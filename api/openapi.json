@@ -34209,6 +34209,7 @@
                             "type": "string",
                             "enum": [
                               "trap",
+                              "access",
                               "bad_address",
                               "log_anomaly",
                               "unknown_device",
@@ -94309,6 +94310,313 @@
         }
       }
     },
+    "/logs/activity": {
+      "get": {
+        "operationId": "logs_get_logs_activity",
+        "summary": "What people and devices did, newest first, as read from the lines: sign-ins, refused sign-ins, changes, connections. Paged by offset and limit (at most 200). 400 bad_window",
+        "tags": [
+          "logs"
+        ],
+        "x-stories": [
+          "S-LOG-1"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "window",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "24h",
+                "7d",
+                "30d"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "signins",
+                "refused",
+                "changes",
+                "connections"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64
+            }
+          },
+          {
+            "name": "story",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Only the steps of this story, whatever the window",
+              "type": "string",
+              "maxLength": 96
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "In the account, the address, the object and the device name",
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{1,6}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "1 to 200 (default 50)",
+              "type": "string",
+              "pattern": "^[0-9]{1,3}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                            "description": "Receive time of its latest line"
+                          },
+                          "first_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                            "description": "Receive time of its first line"
+                          },
+                          "type": {
+                            "type": "string",
+                            "pattern": "^[a-z_]{1,40}$",
+                            "description": "What it is: signin, signout, session, account_added, account_rights, settings_changed, access_opened, config_exported, logging_off, mgmt_changed, script_added, service_installed, vm_off, snapshot_removed, backup_deleted, listed, scan. An open vocabulary"
+                          },
+                          "ok": {
+                            "description": "signin: accepted (true) or refused; null for the others",
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "text": {
+                            "type": "string",
+                            "description": "One plain sentence, written by the box from the fields; never a raw line"
+                          },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of the line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "account": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "description": "Where the person came from, never the device that sent the log",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "device": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The one inventory device with that address"
+                          },
+                          "source_id": {
+                            "type": "string"
+                          },
+                          "source_name": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "How many lines it stands for"
+                          },
+                          "line": {
+                            "description": "What GET /logs/lines takes to show the line; null when the source does not save its lines",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "story": {
+                            "description": "The story it is a step of, when that story is an incident: /incidents/<story> opens it",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "weighty": {
+                            "type": "boolean",
+                            "description": "It matters by itself: a new administrator, logging switched off, settings downloaded"
+                          },
+                          "reported": {
+                            "type": "boolean",
+                            "description": "A person said that this was not them"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "first_at",
+                          "type",
+                          "ok",
+                          "text",
+                          "detail",
+                          "account",
+                          "address",
+                          "device",
+                          "source_id",
+                          "source_name",
+                          "count",
+                          "line",
+                          "story",
+                          "weighty",
+                          "reported"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "held_today": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Less serious stories of today that are only in this list: past 100 in a day they are not made incidents. Serious ones always are"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "held_today"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/activity/{id}/not-us": {
+      "post": {
+        "operationId": "logs_post_logs_activity_id_not_us",
+        "summary": "A person says that this was not them or their company: it becomes a critical incident with what the same person did around it. 409 already_reported",
+        "tags": [
+          "logs"
+        ],
+        "x-stories": [
+          "S-LOG-1",
+          "S-ALERT-3"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, no content"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/logs/bad-connections": {
       "get": {
         "operationId": "logs_get_logs_bad_connections",
@@ -94923,6 +95231,285 @@
                     "events",
                     "total",
                     "next_cursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/known": {
+      "get": {
+        "operationId": "logs_get_logs_known",
+        "summary": "What people said is theirs, which Vedette does not ask about again: sign-ins, and computers meant to look at the others",
+        "tags": [
+          "logs"
+        ],
+        "x-stories": [
+          "S-LOG-1",
+          "S-ALERT-3"
+        ],
+        "x-min-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "signin",
+                              "scan"
+                            ],
+                            "description": "signin: this account signs in from there; scan: this computer is meant to look at the others"
+                          },
+                          "source_id": {
+                            "type": "string"
+                          },
+                          "source_name": {
+                            "type": "string"
+                          },
+                          "account": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "description": "null = from any address",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "device": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The one inventory device with that address"
+                          },
+                          "until": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "created_by": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "source_id",
+                          "source_name",
+                          "account",
+                          "address",
+                          "device",
+                          "until",
+                          "created_at",
+                          "created_by"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/known/{id}": {
+      "delete": {
+        "operationId": "logs_delete_logs_known_id",
+        "summary": "Forget what a person said is theirs: the next one is asked about again",
+        "tags": [
+          "logs"
+        ],
+        "x-stories": [
+          "S-LOG-1",
+          "S-ALERT-3"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done, no content"
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/logs/lines": {
+      "get": {
+        "operationId": "logs_get_logs_lines",
+        "summary": "The stored lines behind steps and activity rows, by reference (at most 50, comma separated). 400 bad_ref",
+        "tags": [
+          "logs"
+        ],
+        "x-stories": [
+          "S-LOG-1",
+          "S-ALERT-3"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "refs",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "ts": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "source_id": {
+                            "type": "string"
+                          },
+                          "source_name": {
+                            "type": "string"
+                          },
+                          "line": {
+                            "type": "string",
+                            "description": "The line as stored: what search and evidence use"
+                          },
+                          "host": {
+                            "description": "The sending host the syslog header names (RFC 5424 or 3164); null when it does not say",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "app": {
+                            "description": "The program the header names (sshd, CRON, …); null when it does not say",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "message": {
+                            "type": "string",
+                            "description": "The line without its syslog header (no \"<38>Nov 13 …\"); the whole line when it has none"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "ts",
+                          "source_id",
+                          "source_name",
+                          "line",
+                          "host",
+                          "app",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "The stored lines whose id, source and time all match; a line that is no longer kept is left out"
+                    }
+                  },
+                  "required": [
+                    "items"
                   ],
                   "additionalProperties": false
                 }
@@ -95617,6 +96204,80 @@
                               "null"
                             ]
                           },
+                          "coverage": {
+                            "type": "object",
+                            "properties": {
+                              "reads": {
+                                "type": "string",
+                                "enum": [
+                                  "changes",
+                                  "signins",
+                                  "none"
+                                ],
+                                "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
+                              },
+                              "signin_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The latest accepted sign-in read from this source; null when none was seen"
+                              },
+                              "refused_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The latest refused sign-in read from this source"
+                              },
+                              "change_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The latest change of settings, accounts or logging read from this source"
+                              },
+                              "events_24h": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Lines read as an event in the last 24 hours"
+                              },
+                              "over_24h": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "Events of the last 24 hours that were counted and not kept one by one: the source sent more than a day may hold"
+                              }
+                            },
+                            "required": [
+                              "reads",
+                              "signin_at",
+                              "refused_at",
+                              "change_at",
+                              "events_24h",
+                              "over_24h"
+                            ],
+                            "additionalProperties": false
+                          },
                           "save_lines": {
                             "type": "boolean",
                             "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
@@ -95695,6 +96356,7 @@
                           "state",
                           "created_at",
                           "client_cert_sha256",
+                          "coverage",
                           "save_lines",
                           "keep_hours",
                           "max_bytes",
@@ -96346,6 +97008,80 @@
                         "null"
                       ]
                     },
+                    "coverage": {
+                      "type": "object",
+                      "properties": {
+                        "reads": {
+                          "type": "string",
+                          "enum": [
+                            "changes",
+                            "signins",
+                            "none"
+                          ],
+                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
+                        },
+                        "signin_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The latest accepted sign-in read from this source; null when none was seen"
+                        },
+                        "refused_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The latest refused sign-in read from this source"
+                        },
+                        "change_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The latest change of settings, accounts or logging read from this source"
+                        },
+                        "events_24h": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Lines read as an event in the last 24 hours"
+                        },
+                        "over_24h": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Events of the last 24 hours that were counted and not kept one by one: the source sent more than a day may hold"
+                        }
+                      },
+                      "required": [
+                        "reads",
+                        "signin_at",
+                        "refused_at",
+                        "change_at",
+                        "events_24h",
+                        "over_24h"
+                      ],
+                      "additionalProperties": false
+                    },
                     "save_lines": {
                       "type": "boolean",
                       "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
@@ -96424,6 +97160,7 @@
                     "state",
                     "created_at",
                     "client_cert_sha256",
+                    "coverage",
                     "save_lines",
                     "keep_hours",
                     "max_bytes",
@@ -96793,6 +97530,80 @@
                         "null"
                       ]
                     },
+                    "coverage": {
+                      "type": "object",
+                      "properties": {
+                        "reads": {
+                          "type": "string",
+                          "enum": [
+                            "changes",
+                            "signins",
+                            "none"
+                          ],
+                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
+                        },
+                        "signin_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The latest accepted sign-in read from this source; null when none was seen"
+                        },
+                        "refused_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The latest refused sign-in read from this source"
+                        },
+                        "change_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "The latest change of settings, accounts or logging read from this source"
+                        },
+                        "events_24h": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Lines read as an event in the last 24 hours"
+                        },
+                        "over_24h": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Events of the last 24 hours that were counted and not kept one by one: the source sent more than a day may hold"
+                        }
+                      },
+                      "required": [
+                        "reads",
+                        "signin_at",
+                        "refused_at",
+                        "change_at",
+                        "events_24h",
+                        "over_24h"
+                      ],
+                      "additionalProperties": false
+                    },
                     "save_lines": {
                       "type": "boolean",
                       "description": "false: the lines are read (matched against the feeds, counted, alerted on) and not stored"
@@ -96871,6 +97682,7 @@
                     "state",
                     "created_at",
                     "client_cert_sha256",
+                    "coverage",
                     "save_lines",
                     "keep_hours",
                     "max_bytes",
@@ -98133,6 +98945,7 @@
                             "enum": [
                               "trap",
                               "intrusion",
+                              "access",
                               "bad_address",
                               "log_anomaly",
                               "unknown_device",
@@ -99531,7 +100344,7 @@
                           "kind": {
                             "type": "string",
                             "pattern": "^[a-z0-9_]{1,40}$",
-                            "description": "What the incident is about: an open vocabulary (trap, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label"
+                            "description": "What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label"
                           },
                           "attempt": {
                             "type": "boolean",
@@ -99762,6 +100575,169 @@
                               }
                             ],
                             "description": "Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo that)"
+                          },
+                          "question": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "signin",
+                                      "scan",
+                                      "learned"
+                                    ],
+                                    "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                  },
+                                  "account": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "address": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "source_id": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "source": {
+                                    "description": "The name of the log source that saw it",
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "class": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "admin",
+                                          "vpn",
+                                          "server",
+                                          "other"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "What the account signed in to"
+                                  },
+                                  "answer": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "yes",
+                                          "no",
+                                          "unsure"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "unsure is a mark for the others who read the page: the question stays open"
+                                  },
+                                  "answered_by": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "answered_at": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ]
+                                  },
+                                  "keeps_open": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "steps",
+                                          "severity"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                  },
+                                  "can_remember": {
+                                    "type": "boolean",
+                                    "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "account",
+                                  "address",
+                                  "source_id",
+                                  "source",
+                                  "class",
+                                  "answer",
+                                  "answered_by",
+                                  "answered_at",
+                                  "keeps_open",
+                                  "can_remember"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "kind access: the question it asks, with its answer; null when it asks none"
+                          },
+                          "account": {
+                            "description": "kind access: the account of the step that made it as serious as it is",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "description": "kind access: where that person came from",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rev": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev"
+                          },
+                          "more_devices": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "kind access: devices past those listed"
+                          },
+                          "steps_total": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "kind access: how many steps there are"
                           }
                         },
                         "required": [
@@ -99784,7 +100760,13 @@
                           "resolved_reason",
                           "first_run_summary",
                           "sends",
-                          "not_sent"
+                          "not_sent",
+                          "question",
+                          "account",
+                          "address",
+                          "rev",
+                          "more_devices",
+                          "steps_total"
                         ],
                         "additionalProperties": false
                       }
@@ -99814,7 +100796,7 @@
     "/notify/incidents/{id}": {
       "get": {
         "operationId": "notify_get_notify_incidents_id",
-        "summary": "Incident details: what happened, content sent per channel, delivery log",
+        "summary": "Incident details: what happened, content sent per channel, delivery log. The id of a story (st-…) finds its incident",
         "tags": [
           "notify"
         ],
@@ -99849,7 +100831,7 @@
                         "kind": {
                           "type": "string",
                           "pattern": "^[a-z0-9_]{1,40}$",
-                          "description": "What the incident is about: an open vocabulary (trap, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label"
+                          "description": "What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label"
                         },
                         "attempt": {
                           "type": "boolean",
@@ -100080,6 +101062,169 @@
                             }
                           ],
                           "description": "Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo that)"
+                        },
+                        "question": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "signin",
+                                    "scan",
+                                    "learned"
+                                  ],
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                },
+                                "account": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "address": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "source_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "source": {
+                                  "description": "The name of the log source that saw it",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "class": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "admin",
+                                        "vpn",
+                                        "server",
+                                        "other"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "What the account signed in to"
+                                },
+                                "answer": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "yes",
+                                        "no",
+                                        "unsure"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "unsure is a mark for the others who read the page: the question stays open"
+                                },
+                                "answered_by": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "answered_at": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "account",
+                                "address",
+                                "source_id",
+                                "source",
+                                "class",
+                                "answer",
+                                "answered_by",
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "kind access: the question it asks, with its answer; null when it asks none"
+                        },
+                        "account": {
+                          "description": "kind access: the account of the step that made it as serious as it is",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "description": "kind access: where that person came from",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rev": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev"
+                        },
+                        "more_devices": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: devices past those listed"
+                        },
+                        "steps_total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: how many steps there are"
                         }
                       },
                       "required": [
@@ -100102,7 +101247,13 @@
                         "resolved_reason",
                         "first_run_summary",
                         "sends",
-                        "not_sent"
+                        "not_sent",
+                        "question",
+                        "account",
+                        "address",
+                        "rev",
+                        "more_devices",
+                        "steps_total"
                       ],
                       "additionalProperties": false
                     },
@@ -100135,11 +101286,134 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "until": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The latest line, when it stands for several"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "type": {
+                            "type": "string",
+                            "pattern": "^[a-z_]{1,40}$"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low",
+                              "info"
+                            ],
+                            "description": "How serious the step is by itself; info = it only says how the rest came about"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "account": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "line": {
+                            "description": "What GET /logs/lines takes to show the line; null when it was not saved",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "activity": {
+                            "description": "In the list of a learned source: the activity row to say \"This was not us\" about (POST /logs/activity/{id}/not-us); null elsewhere",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "at",
+                          "until",
+                          "count",
+                          "type",
+                          "level",
+                          "text",
+                          "detail",
+                          "account",
+                          "address",
+                          "source_id",
+                          "source",
+                          "line",
+                          "activity"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "kind access: what happened, in order (at most 200, those of medium or higher always among them); empty for the other kinds"
+                    },
+                    "steps_left_out": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Steps past the 200"
                     }
                   },
                   "required": [
                     "incident",
-                    "previews"
+                    "previews",
+                    "steps",
+                    "steps_left_out"
                   ],
                   "additionalProperties": false
                 }
@@ -100223,7 +101497,7 @@
                         "kind": {
                           "type": "string",
                           "pattern": "^[a-z0-9_]{1,40}$",
-                          "description": "What the incident is about: an open vocabulary (trap, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label"
+                          "description": "What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label"
                         },
                         "attempt": {
                           "type": "boolean",
@@ -100454,6 +101728,169 @@
                             }
                           ],
                           "description": "Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo that)"
+                        },
+                        "question": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "signin",
+                                    "scan",
+                                    "learned"
+                                  ],
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                },
+                                "account": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "address": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "source_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "source": {
+                                  "description": "The name of the log source that saw it",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "class": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "admin",
+                                        "vpn",
+                                        "server",
+                                        "other"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "What the account signed in to"
+                                },
+                                "answer": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "yes",
+                                        "no",
+                                        "unsure"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "unsure is a mark for the others who read the page: the question stays open"
+                                },
+                                "answered_by": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "answered_at": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "account",
+                                "address",
+                                "source_id",
+                                "source",
+                                "class",
+                                "answer",
+                                "answered_by",
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "kind access: the question it asks, with its answer; null when it asks none"
+                        },
+                        "account": {
+                          "description": "kind access: the account of the step that made it as serious as it is",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "description": "kind access: where that person came from",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rev": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev"
+                        },
+                        "more_devices": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: devices past those listed"
+                        },
+                        "steps_total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: how many steps there are"
                         }
                       },
                       "required": [
@@ -100476,7 +101913,13 @@
                         "resolved_reason",
                         "first_run_summary",
                         "sends",
-                        "not_sent"
+                        "not_sent",
+                        "question",
+                        "account",
+                        "address",
+                        "rev",
+                        "more_devices",
+                        "steps_total"
                       ],
                       "additionalProperties": false
                     },
@@ -100509,11 +101952,813 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "until": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The latest line, when it stands for several"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "type": {
+                            "type": "string",
+                            "pattern": "^[a-z_]{1,40}$"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low",
+                              "info"
+                            ],
+                            "description": "How serious the step is by itself; info = it only says how the rest came about"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "account": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "line": {
+                            "description": "What GET /logs/lines takes to show the line; null when it was not saved",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "activity": {
+                            "description": "In the list of a learned source: the activity row to say \"This was not us\" about (POST /logs/activity/{id}/not-us); null elsewhere",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "at",
+                          "until",
+                          "count",
+                          "type",
+                          "level",
+                          "text",
+                          "detail",
+                          "account",
+                          "address",
+                          "source_id",
+                          "source",
+                          "line",
+                          "activity"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "kind access: what happened, in order (at most 200, those of medium or higher always among them); empty for the other kinds"
+                    },
+                    "steps_left_out": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Steps past the 200"
                     }
                   },
                   "required": [
                     "incident",
-                    "previews"
+                    "previews",
+                    "steps",
+                    "steps_left_out"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notify/incidents/{id}/answer": {
+      "post": {
+        "operationId": "notify_post_notify_incidents_id_answer",
+        "summary": "Answer the question of an incident of kind access. yes closes it unless question.keeps_open says why not (and remembers the sign-in for 90 days when asked and question.can_remember), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)",
+        "tags": [
+          "notify"
+        ],
+        "x-stories": [
+          "S-ALERT-3"
+        ],
+        "x-min-role": "operator",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "yes",
+                      "no",
+                      "unsure"
+                    ]
+                  },
+                  "remember": {
+                    "description": "With yes: do not ask again about this account from this address, or from any address",
+                    "type": "string",
+                    "enum": [
+                      "address",
+                      "account"
+                    ]
+                  },
+                  "seen_rev": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Incident.rev as the person saw it"
+                  }
+                },
+                "required": [
+                  "answer",
+                  "seen_rev"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "incident": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9_]{1,40}$",
+                          "description": "What the incident is about: an open vocabulary (trap, access, bad_address, log_anomaly, unknown_device, intrusion are the ones with their own labels); a kind the app does not know is shown with a generic label"
+                        },
+                        "attempt": {
+                          "type": "boolean",
+                          "description": "bad_address only: the device that logged the connection blocked it, so it was an attempt, not a connection; false for the other kinds"
+                        },
+                        "title": {
+                          "type": "string",
+                          "description": "One plain-words sentence: who did what"
+                        },
+                        "link": {
+                          "type": "string",
+                          "description": "Where to view the source: /honeypot/hits/<id> (trap), /logs with the view and search of the incident (bad address, log anomaly), /devices/<id> (unknown device)"
+                        },
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "severity": {
+                          "type": "string",
+                          "enum": [
+                            "critical",
+                            "high",
+                            "medium",
+                            "low",
+                            "info"
+                          ]
+                        },
+                        "what": {
+                          "type": "string"
+                        },
+                        "action": {
+                          "type": "string"
+                        },
+                        "first_seen": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "last_seen": {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Repeats of the same thing are grouped into one incident"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "new",
+                            "acknowledged",
+                            "resolved"
+                          ]
+                        },
+                        "handled_by": {
+                          "description": "Who acknowledged or resolved it",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "handled_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "resolved_reason": {
+                          "description": "Why Vedette closed it by itself, plain English shown as is (\"Closed by Vedette: the device was approved by an@example.com.\", \"Closed by Vedette: no new activity for 7 days.\"); null when a person handled it last or it is open",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "first_run_summary": {
+                          "type": "boolean",
+                          "description": "Opened in the first 36 hours as a low or medium bad-connection or log incident, so it was told in the hourly first-run summary message instead of its own"
+                        },
+                        "sends": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "channel": {
+                                "type": "string",
+                                "enum": [
+                                  "telegram",
+                                  "slack",
+                                  "zalo",
+                                  "zalo-personal",
+                                  "email",
+                                  "webhook"
+                                ]
+                              },
+                              "to": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "ok": {
+                                "type": "boolean"
+                              },
+                              "error": {
+                                "type": "string"
+                              },
+                              "delayed": {
+                                "type": "boolean",
+                                "description": "The provider asked to slow down (HTTP 429, Zalo -32): the message waits in the queue and is sent again by itself; not a failure, no Resend"
+                              },
+                              "seen_at": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date-time",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "When a person marked this message, which did not arrive, as seen; null: nobody did"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "channel",
+                              "to",
+                              "at",
+                              "ok",
+                              "delayed",
+                              "seen_at"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "not_sent": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "queued",
+                                    "quiet_hours",
+                                    "no_channel",
+                                    "channels_off",
+                                    "channel_off",
+                                    "channel_removed",
+                                    "below_min_severity",
+                                    "failed",
+                                    "dropped_stale",
+                                    "first_run_summary",
+                                    "line_left_out",
+                                    "unknown",
+                                    "trigger_off",
+                                    "not_exploited"
+                                  ],
+                                  "description": "Why no channel has it (INV-24): the decision kept when it was opened; queued and quiet_hours still go out by themselves; line_left_out = a vulnerability notice that was queued and sent, but its line was past what the message could hold; unknown = opened before the reason was kept and today's channels would take it; trigger_off = its kind of event is turned off in the alert settings, or below the lowest severity set there; not_exploited = a finding whose CVE is not exploited in the wild: it sends no alert and is told in the daily summary (schedule notify.summary)"
+                                },
+                                "text": {
+                                  "type": "string",
+                                  "description": "One plain sentence for the customer, e.g. \"Not sent: this incident is medium, and your channels only send high and above.\""
+                                },
+                                "channel": {
+                                  "description": "The channel to fix: the one whose last attempt failed (failed), the one turned off or removed while the message waited (channel_off, channel_removed), or the one with the lowest minimum (below_min_severity)",
+                                  "type": "string",
+                                  "enum": [
+                                    "telegram",
+                                    "slack",
+                                    "zalo",
+                                    "zalo-personal",
+                                    "email",
+                                    "webhook"
+                                  ]
+                                },
+                                "until": {
+                                  "description": "quiet_hours: when the held message goes out",
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                }
+                              },
+                              "required": [
+                                "reason",
+                                "text"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo that)"
+                        },
+                        "question": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "signin",
+                                    "scan",
+                                    "learned"
+                                  ],
+                                  "description": "signin: was this sign-in you or your IT provider? scan: is this computer meant to look at the others? learned: do you know all of these?"
+                                },
+                                "account": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "address": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "source_id": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "source": {
+                                  "description": "The name of the log source that saw it",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "class": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "admin",
+                                        "vpn",
+                                        "server",
+                                        "other"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "What the account signed in to"
+                                },
+                                "answer": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "yes",
+                                        "no",
+                                        "unsure"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "unsure is a mark for the others who read the page: the question stays open"
+                                },
+                                "answered_by": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "answered_at": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "account",
+                                "address",
+                                "source_id",
+                                "source",
+                                "class",
+                                "answer",
+                                "answered_by",
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "kind access: the question it asks, with its answer; null when it asks none"
+                        },
+                        "account": {
+                          "description": "kind access: the account of the step that made it as serious as it is",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "address": {
+                          "description": "kind access: where that person came from",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rev": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: the state of what happened that the incident shows; an answer sends it back as seen_rev"
+                        },
+                        "more_devices": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: devices past those listed"
+                        },
+                        "steps_total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "kind access: how many steps there are"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "kind",
+                        "attempt",
+                        "title",
+                        "link",
+                        "devices",
+                        "severity",
+                        "what",
+                        "action",
+                        "first_seen",
+                        "last_seen",
+                        "count",
+                        "status",
+                        "handled_by",
+                        "handled_at",
+                        "note",
+                        "resolved_reason",
+                        "first_run_summary",
+                        "sends",
+                        "not_sent",
+                        "question",
+                        "account",
+                        "address",
+                        "rev",
+                        "more_devices",
+                        "steps_total"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "previews": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string",
+                            "enum": [
+                              "telegram",
+                              "slack",
+                              "zalo",
+                              "zalo-personal",
+                              "email",
+                              "webhook"
+                            ]
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "text"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "until": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The latest line, when it stands for several"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991
+                          },
+                          "type": {
+                            "type": "string",
+                            "pattern": "^[a-z_]{1,40}$"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "high",
+                              "medium",
+                              "low",
+                              "info"
+                            ],
+                            "description": "How serious the step is by itself; info = it only says how the rest came about"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "account": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "address": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source_id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "source": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "line": {
+                            "description": "What GET /logs/lines takes to show the line; null when it was not saved",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "activity": {
+                            "description": "In the list of a learned source: the activity row to say \"This was not us\" about (POST /logs/activity/{id}/not-us); null elsewhere",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "at",
+                          "until",
+                          "count",
+                          "type",
+                          "level",
+                          "text",
+                          "detail",
+                          "account",
+                          "address",
+                          "source_id",
+                          "source",
+                          "line",
+                          "activity"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "kind access: what happened, in order (at most 200, those of medium or higher always among them); empty for the other kinds"
+                    },
+                    "steps_left_out": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Steps past the 200"
+                    }
+                  },
+                  "required": [
+                    "incident",
+                    "previews",
+                    "steps",
+                    "steps_left_out"
                   ],
                   "additionalProperties": false
                 }
@@ -101206,6 +103451,7 @@
                           "enum": [
                             "trap",
                             "intrusion",
+                            "access",
                             "bad_address",
                             "log_anomaly",
                             "unknown_device",
@@ -101277,6 +103523,7 @@
                             "enum": [
                               "trap",
                               "intrusion",
+                              "access",
                               "bad_address",
                               "log_anomaly",
                               "unknown_device",
@@ -102930,6 +105177,7 @@
                                 "type": "string",
                                 "enum": [
                                   "trap",
+                                  "access",
                                   "bad_address",
                                   "log_anomaly",
                                   "unknown_device",
@@ -105760,6 +108008,7 @@
                                 "type": "string",
                                 "enum": [
                                   "trap",
+                                  "access",
                                   "bad_address",
                                   "log_anomaly",
                                   "unknown_device",
@@ -105795,6 +108044,7 @@
                                 "type": "string",
                                 "enum": [
                                   "trap",
+                                  "access",
                                   "bad_address",
                                   "log_anomaly",
                                   "unknown_device",
@@ -105878,6 +108128,7 @@
                                 "type": "string",
                                 "enum": [
                                   "trap",
+                                  "access",
                                   "bad_address",
                                   "log_anomaly",
                                   "unknown_device",
@@ -107015,6 +109266,7 @@
                                     "type": "string",
                                     "enum": [
                                       "trap",
+                                      "access",
                                       "bad_address",
                                       "log_anomaly",
                                       "unknown_device",
@@ -109845,6 +112097,7 @@
                                     "type": "string",
                                     "enum": [
                                       "trap",
+                                      "access",
                                       "bad_address",
                                       "log_anomaly",
                                       "unknown_device",
@@ -109880,6 +112133,7 @@
                                     "type": "string",
                                     "enum": [
                                       "trap",
+                                      "access",
                                       "bad_address",
                                       "log_anomaly",
                                       "unknown_device",
@@ -109963,6 +112217,7 @@
                                     "type": "string",
                                     "enum": [
                                       "trap",
+                                      "access",
                                       "bad_address",
                                       "log_anomaly",
                                       "unknown_device",

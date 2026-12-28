@@ -24,7 +24,7 @@ func TestWindowsEventNumberCannotBeForgedByAName(t *testing.T) {
 		}
 	}
 	for _, line := range []string{
-		hdr + "7045: A service was installed in the system.  Service Name:  EventID=1102",
+		hdr + "7036: A service changed state.  Service Name:  EventID=1102",
 		hdr + "5722: The session setup from the computer EventID=1102 failed",
 		hdr + "The session setup from the computer EventID=1102 failed",
 		// inside a string value of JSON, the quotes are escaped

@@ -1,0 +1,7 @@
+medium access: Computers inside keep trying wrong passwords on web
+  step 12-03 22:00:00 medium signin: 40 wrong passwords from fw on web for root (the address is hidden behind a shared one)
+high access: Someone got into web by guessing a password
+  who root from 10.0.0.1
+  step 12-03 22:00:00 low signin: 40 wrong passwords from fw on web for root (the address is hidden behind a shared one)
+  step 12-03 22:01:00 high signin: root signed in from fw on web (server) (the address is hidden behind a shared one)
+  message 12-03 22:01:00: Someone got into web by guessing a password

@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Fragment, isValidElement, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
@@ -16,6 +16,7 @@ import { decodeSort, encodeSort, listKey, useListParams, type ListParams } from 
 
 export type { ColumnDef }
 
+const GROUP = '_group'
 const NARROW = '(max-width: 767px)'
 /** A row that needs a look carries a 3 px bar of its tone at the leading edge (docs/UI.md §5). */
 const TONE_BAR = { danger: 'shadow-[inset_2px_0_0_var(--exploited)]', warn: 'shadow-[inset_2px_0_0_var(--warn-vivid)]' } as const // ui-guard: an inset bar, not a shadow
@@ -63,7 +64,7 @@ function useNarrow() {
  * footer under it: "1–50 of 497" left, ‹ Page 1 of 10 › and the page size right. The search, the page and the size live in the URL
  * under `urlKey`, so back, reload and a shared link keep them. A list of cards (`list`) goes through the same search and pager: its columns name what the search reads.
  */
-export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, rowTone, empty, emptyFiltered, filtered, onClearFilters, toolbar, pageSize = 50, initialSort, caption, mobileRow, listBelow, list: listRow, sortSelect, hiddenColumns, fillColumn, search = true, urlKey, resetPageOn, server, summary, actions, settling }: {
+export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, rowTone, empty, emptyFiltered, filtered, onClearFilters, toolbar, pageSize = 50, initialSort, group, caption, mobileRow, listBelow, list: listRow, sortSelect, hiddenColumns, fillColumn, search = true, urlKey, resetPageOn, server, summary, actions, settling }: {
   data: T[]
   columns: ColumnDef<T, any>[] // eslint-disable-line @typescript-eslint/no-explicit-any
   filterPlaceholder?: string
@@ -83,6 +84,9 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   toolbar?: ReactNode
   pageSize?: number
   initialSort?: SortingState
+  /** Rows in groups with a heading each: `of` numbers a row's group (lower first), and the person's sort orders within a group.
+   *  `count` is how many rows of the group the search and filters leave, on every page. */
+  group?: { of: (row: T) => number; label: (group: number, count: number) => ReactNode }
   caption: string
   /** Narrow screen (< 768 px): show a list instead of the table. The content handles its own links/buttons; filtering, sorting and paging are shared. */
   mobileRow?: (row: T) => ReactNode
@@ -132,11 +136,12 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   const size = Math.min(list.size ?? pageSize, server?.max ?? Infinity)
   // The page and size are the list's (URL) state; the server's page is `data` itself (manualPagination)
   const pagination = (pageIndex: number) => ({ pageIndex, pageSize: size })
+  // The group is a hidden column that always sorts first
+  const all = group ? [{ id: GROUP, accessorFn: group.of, enableGlobalFilter: false } as ColumnDef<T, any>, ...columns] : columns // eslint-disable-line @typescript-eslint/no-explicit-any
   const table = useReactTable({
-    data, columns, state: { sorting, globalFilter: filter, pagination: pagination(list.page) },
+    data, columns: all, state: { sorting: group ? [{ id: GROUP, desc: false }, ...sorting] : sorting, globalFilter: filter, pagination: pagination(list.page), columnVisibility: Object.fromEntries([GROUP, ...(hiddenColumns ?? [])].map((id) => [id, false])) },
     onSortingChange: setSorting, enableSorting: !server, manualPagination: !!server, autoResetPageIndex: false,
     getCoreRowModel: getCoreRowModel(), getSortedRowModel: getSortedRowModel(), getFilteredRowModel: getFilteredRowModel(), getPaginationRowModel: getPaginationRowModel(),
-    initialState: { columnVisibility: Object.fromEntries((hiddenColumns ?? []).map((id) => [id, false])) },
   })
   const count = server ? server.total : table.getPrePaginationRowModel().rows.length
   const pages = Math.max(1, Math.ceil(count / size))
@@ -145,6 +150,12 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   const page = Math.min(list.page, pages - 1)
   if (page !== list.page) table.setOptions((o) => ({ ...o, state: { ...o.state, pagination: pagination(page) } }))
   const rows = table.getRowModel().rows
+  /** The group heading over row `i`, when it starts a group. */
+  const heading = (i: number) => {
+    if (!group) return null
+    const g = group.of(rows[i]!.original)
+    return i === 0 || group.of(rows[i - 1]!.original) !== g ? group.label(g, table.getPrePaginationRowModel().rows.filter((r) => group.of(r.original) === g).length) : null
+  }
   // A server-paged list asked for a page past the last (an old link, rows that aged out): the server returned none, so ask for the
   // last page instead of showing an empty table under a pager that says otherwise
   // (a total of 0 is a list not loaded yet or emptied, not a page past the end: the page the URL names is kept)
@@ -194,9 +205,15 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   // the empty list keeps the table's name, so the place it fills is still found by it
   const body = blank ? <section aria-label={caption}>{empty}</section> : asList && rowItem ? (
     <ul aria-label={caption} className="grid divide-y divide-rule rounded-lg border border-rule bg-surface">
-      {rows.length === 0 ? <li className="px-4 py-6 text-center text-muted">{none}</li> : rows.map((r) => {
+      {rows.length === 0 ? <li className="px-4 py-6 text-center text-muted">{none}</li> : rows.map((r, i) => {
         const tone = rowTone?.(r.original)
-        return <li key={r.id} className={cn('px-4 py-3', tone && TONE_BAR[tone])}>{rowItem(r.original)}</li>
+        const title = heading(i)
+        return (
+          <Fragment key={r.id}>
+            {title ? <li className="bg-subtle px-4 py-2 text-sm font-semibold text-ink">{title}</li> : null}
+            <li className={cn('px-4 py-3', tone && TONE_BAR[tone])}>{rowItem(r.original)}</li>
+          </Fragment>
+        )
       })}
     </ul>
   ) : (
@@ -227,17 +244,20 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
         <tbody>
           {rows.length === 0 ? (
             <tr><td colSpan={columns.length} className="px-3 py-10 text-center text-muted">{none}</td></tr>
-          ) : rows.map((r: Row<T>) => {
+          ) : rows.map((r: Row<T>, i) => {
             const tone = rowTone?.(r.original)
+            const title = heading(i)
             return (
+              <Fragment key={r.id}>
+              {title ? <tr className="border-b border-rule bg-subtle"><th colSpan={r.getVisibleCells().length} scope="colgroup" className="px-4 py-2 text-left text-sm font-semibold text-ink">{title}</th></tr> : null}
               <tr
-                key={r.id}
                 // A drag that selects text in a row is a selection, not a click: the row opens only on a click without one
                 onClick={onRowClick ? () => { if (!hasSelection()) onRowClick(r.original) } : undefined}
                 className={cn('h-10 border-b border-rule transition-colors duration-75 last:border-b-0', onRowClick && 'cursor-pointer hover:bg-sunken', tone && TONE_BAR[tone])}
               >
                 {r.getVisibleCells().map((c) => <td key={c.id} className={cn('px-3 py-2 align-middle first:pl-4 last:pr-4', c.column.id === fillColumn && 'w-full max-w-0')}><Flex of={c.column.columnDef.cell} ctx={c.getContext()} /></td>)}
               </tr>
+              </Fragment>
             )
           })}
         </tbody>

@@ -2384,12 +2384,25 @@ type Handler interface {
 	//
 	// PUT /inventory/snmp/devices/{id}
 	InventoryPutInventorySnmpDevicesID(ctx context.Context, req *InventoryPutInventorySnmpDevicesIDReq, params InventoryPutInventorySnmpDevicesIDParams) (*InventoryPutInventorySnmpDevicesIDOK, error)
+	// LogsDeleteLogsKnownID implements logs_delete_logs_known_id operation.
+	//
+	// Forget what a person said is theirs: the next one is asked about again.
+	//
+	// DELETE /logs/known/{id}
+	LogsDeleteLogsKnownID(ctx context.Context, params LogsDeleteLogsKnownIDParams) error
 	// LogsDeleteLogsSourcesID implements logs_delete_logs_sources_id operation.
 	//
 	// Delete a log source; already received logs are kept as long as the source kept them.
 	//
 	// DELETE /logs/sources/{id}
 	LogsDeleteLogsSourcesID(ctx context.Context, params LogsDeleteLogsSourcesIDParams) error
+	// LogsGetLogsActivity implements logs_get_logs_activity operation.
+	//
+	// What people and devices did, newest first, as read from the lines: sign-ins, refused sign-ins,
+	// changes, connections. Paged by offset and limit (at most 200). 400 bad_window.
+	//
+	// GET /logs/activity
+	LogsGetLogsActivity(ctx context.Context, params LogsGetLogsActivityParams) (*LogsGetLogsActivityOK, error)
 	// LogsGetLogsBadConnections implements logs_get_logs_bad_connections operation.
 	//
 	// Connections to known-bad addresses, one row per source address and destination over the range
@@ -2412,6 +2425,20 @@ type Handler interface {
 	//
 	// GET /logs/events
 	LogsGetLogsEvents(ctx context.Context, params LogsGetLogsEventsParams) (*LogsGetLogsEventsOK, error)
+	// LogsGetLogsKnown implements logs_get_logs_known operation.
+	//
+	// What people said is theirs, which Vedette does not ask about again: sign-ins, and computers meant to
+	// look at the others.
+	//
+	// GET /logs/known
+	LogsGetLogsKnown(ctx context.Context) (*LogsGetLogsKnownOK, error)
+	// LogsGetLogsLines implements logs_get_logs_lines operation.
+	//
+	// The stored lines behind steps and activity rows, by reference (at most 50, comma separated). 400
+	// bad_ref.
+	//
+	// GET /logs/lines
+	LogsGetLogsLines(ctx context.Context, params LogsGetLogsLinesParams) (*LogsGetLogsLinesOK, error)
 	// LogsGetLogsSiem implements logs_get_logs_siem operation.
 	//
 	// SIEM forwarding configuration (without the signing key).
@@ -2432,6 +2459,13 @@ type Handler interface {
 	//
 	// GET /logs/unknown-senders
 	LogsGetLogsUnknownSenders(ctx context.Context) (*LogsGetLogsUnknownSendersOK, error)
+	// LogsPostLogsActivityIDNotUs implements logs_post_logs_activity_id_not_us operation.
+	//
+	// A person says that this was not them or their company: it becomes a critical incident with what the
+	// same person did around it. 409 already_reported.
+	//
+	// POST /logs/activity/{id}/not-us
+	LogsPostLogsActivityIDNotUs(ctx context.Context, params LogsPostLogsActivityIDNotUsParams) error
 	// LogsPostLogsSiemTest implements logs_post_logs_siem_test operation.
 	//
 	// Send a test record to the saved SIEM.
@@ -2527,7 +2561,8 @@ type Handler interface {
 	NotifyGetNotifyIncidents(ctx context.Context) (*NotifyGetNotifyIncidentsOK, error)
 	// NotifyGetNotifyIncidentsID implements notify_get_notify_incidents_id operation.
 	//
-	// Incident details: what happened, content sent per channel, delivery log.
+	// Incident details: what happened, content sent per channel, delivery log. The id of a story (st-…)
+	// finds its incident.
 	//
 	// GET /notify/incidents/{id}
 	NotifyGetNotifyIncidentsID(ctx context.Context, params NotifyGetNotifyIncidentsIDParams) (*NotifyGetNotifyIncidentsIDOK, error)
@@ -2596,6 +2631,15 @@ type Handler interface {
 	//
 	// POST /notify/history/seen
 	NotifyPostNotifyHistorySeen(ctx context.Context, req *NotifyPostNotifyHistorySeenReq) (*NotifyPostNotifyHistorySeenOK, error)
+	// NotifyPostNotifyIncidentsIDAnswer implements notify_post_notify_incidents_id_answer operation.
+	//
+	// Answer the question of an incident of kind access. yes closes it unless question.keeps_open says why
+	// not (and remembers the sign-in for 90 days when asked and question.can_remember), no makes it
+	// critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened
+	// since the person opened it: the incident of now comes with it).
+	//
+	// POST /notify/incidents/{id}/answer
+	NotifyPostNotifyIncidentsIDAnswer(ctx context.Context, req *NotifyPostNotifyIncidentsIDAnswerReq, params NotifyPostNotifyIncidentsIDAnswerParams) (*NotifyPostNotifyIncidentsIDAnswerOK, error)
 	// NotifyPostNotifyIncidentsStatus implements notify_post_notify_incidents_status operation.
 	//
 	// Acknowledge or resolve up to 500 incidents with one note; one audit row per changed incident, all or

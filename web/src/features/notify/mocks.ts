@@ -13,7 +13,7 @@ import { identityStore, isLinked } from '@/features/response/state'
 import { CHANNEL_TYPES, FIELDS, OWN_TEXT, ROUTE_SEVERITIES, forbiddenHost, ownHost } from './types'
 import { MAX_BULK_INCIDENTS } from './contract'
 import { OAUTH_HOST, emailBinding, emailProvider, isOAuth, isUserSignin, savedFor } from './emailProviders'
-import type { AlertTrigger, AlertTriggerView, Approver, Channel, ChannelInput, ChannelType, EmailSignin, HistoryItem, Incident, IncidentDetail, IncidentStatus, Preview, Quiet, SendRecord, TestResult, LinkApprover, ZaloContact, ZaloLogin } from './types'
+import type { AlertTrigger, AlertTriggerView, AnswerValue, Approver, Channel, ChannelInput, ChannelType, EmailSignin, HistoryItem, Incident, IncidentDetail, IncidentStatus, IncidentStep, Preview, Quiet, SendRecord, TestResult, LinkApprover, ZaloContact, ZaloLogin } from './types'
 
 const SEV: Record<Severity, string> = { critical: 'Critical', high: 'High', medium: 'Medium', low: 'Low', info: 'Info' }
 
@@ -35,7 +35,7 @@ const rules = collection<{ quiet: Quiet }>('notify_rules', () => ({
   quiet: { enabled: true, from: '22:00', to: '06:30', allow_critical: true },
 }))
 // Alert triggers: the box's defaults (modules/notify/triggers.go defaultTriggers), the stored rule over them.
-const TRIGGER_DEFAULTS: AlertTriggerView[] = ([['trap', true, 'low'], ['intrusion', true, 'high'], ['bad_address', true, 'high'], ['log_anomaly', true, 'high'], ['unknown_device', false, 'medium'], ['system', true, 'high']] as const)
+const TRIGGER_DEFAULTS: AlertTriggerView[] = ([['trap', true, 'low'], ['intrusion', true, 'high'], ['access', true, 'high'], ['bad_address', true, 'high'], ['log_anomaly', true, 'high'], ['unknown_device', false, 'medium'], ['system', true, 'high']] as const)
   .map(([id, on, min]) => ({ id, on, min, default_on: on, default_min: min }))
 // A few of the box's catalogue (core/health), as GET /notify/channels lists it: most serious first.
 const SYSTEM_PROBLEMS = [
@@ -49,7 +49,7 @@ const SYSTEM_PROBLEMS = [
 const triggers = collection<AlertTriggerView[]>('notify_triggers', () => TRIGGER_DEFAULTS.map((t) => ({ ...t })))
 // The vulnerability trigger: on or off only (a finding alerts only when exploited, always Critical).
 const vulnTrigger = collection<{ on: boolean; default_on: boolean }>('notify_vuln_trigger', () => ({ on: true, default_on: true }))
-const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', bad_address: 'connection to a known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen', system: "Vedette's own problems" }
+const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', access: 'sign-ins and changes', bad_address: 'connection to a known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen', system: "Vedette's own problems" }
 const triggerWords = (t: AlertTrigger) => (!t.on ? 'off' : t.min === 'low' ? 'on' : `on from ${t.min}`)
 
 // Vulnerability notices: messages about a finding. They are not incidents; the finding page shows them (slot finding.panels) and Settings, Alert channels, History lists them.
@@ -73,7 +73,27 @@ const approvalSends = collection<{ id: string; at: string; send: SendRecord; wha
   return [{ id: 'ap-1', at: t, what: 'Approval request: block 185.220.101.47 on the firewall', send: s('sd-12', 'slack', '#it-alerts', t) }]
 }, () => [])
 
-interface StoredIncident extends Omit<Incident, 'devices'> { asset_ids: string[] }
+// What only an incident of kind access has: the others leave it out.
+type AccessFields = Pick<Incident, 'account' | 'address' | 'rev' | 'more_devices'>
+type StoredQuestion = Omit<NonNullable<Incident['question']>, 'keeps_open' | 'can_remember'>
+interface StoredIncident extends Omit<Incident, 'devices' | 'steps_total' | 'question' | keyof AccessFields>, Partial<AccessFields> { question?: StoredQuestion | null; asset_ids: string[]; steps?: IncidentStep[]; story?: string }
+/** An account as the box compares it: lower case, without the domain. */
+const normAccount = (a: string | null) => (a ?? '').slice((a ?? '').lastIndexOf('\\') + 1).split('@')[0]!.trim().toLowerCase()
+/** Whether the step is what the question asks about (modules/notify asksAbout); the sample addresses are compared as written. */
+function asksAbout(q: StoredQuestion, x: IncidentStep) {
+  if (q.kind === 'scan') return x.type === 'scan' && x.address === q.address
+  if (q.kind === 'learned') return x.type === 'signin'
+  return x.type === 'signin' && (!q.account || normAccount(q.account) === normAccount(x.account))
+    && (!q.address || x.address === q.address) && (!q.source_id || x.source_id === q.source_id)
+}
+/** What a yes does to the incident as it stands, as the box says it (modules/notify yesDoes). */
+function yesDoes(a: StoredIncident, q: StoredQuestion) {
+  const others = (a.steps ?? []).some((x) => !asksAbout(q, x) && (x.level === 'medium' || x.level === 'high' || x.level === 'critical'))
+  return {
+    keeps_open: others ? 'steps' as const : a.severity !== 'medium' ? 'severity' as const : null,
+    can_remember: q.kind !== 'learned' && a.severity !== 'high' && a.severity !== 'critical',
+  }
+}
 /** The incidents of Vedette's own problems that are open in the sample's system log (core mocks healthSample). */
 export function systemIncidents(): StoredIncident[] {
   return [
@@ -89,6 +109,88 @@ export function systemIncidents(): StoredIncident[] {
       sends: [s('sd-sys-3', 'telegram', 'chat -1002145678901', daysAgo(0, 5))], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null },
   ]
 }
+
+/** One access incident of each kind of story the logs tell, in the sample UI, in the words the box writes; made-up accounts, documentation addresses.
+ *  The diary of the Logs page (logs/activityMocks.ts) shows the same steps. */
+export function accessIncidents(): StoredIncident[] {
+  const at = (hours: number, min = 0) => new Date(Date.now() - hours * 36e5 + min * 6e4).toISOString()
+  let n = 100, stories = 0
+  type Extra = Partial<Pick<IncidentStep, 'count' | 'until' | 'detail' | 'account' | 'address' | 'source_id' | 'source' | 'line' | 'activity'>>
+  const step = (when: string, type: string, level: Severity, text: string, extra: Extra = {}): IncidentStep => {
+    const id = ++n
+    return { key: `s${id}`, at: when, until: null, count: 1, type, level, text, detail: null, account: null, address: null, source_id: 'ls-1', source: 'FW-HQ', line: `${id}.ls-1.${new Date(extra.until ?? when).getTime()}`, activity: null, ...extra }
+  }
+  type Fields = Pick<StoredIncident, 'id' | 'title' | 'what' | 'action' | 'severity' | 'asset_ids'> & { steps: IncidentStep[] } & Partial<StoredIncident>
+  const make = ({ steps, ...f }: Fields): StoredIncident => {
+    const story = `st-0a0b0c0d-a${++stories}`
+    return {
+      kind: 'access', attempt: false, link: `/logs?view=activity&story=${story}`, status: 'new', count: steps.length, first_seen: steps[0]!.at, last_seen: steps.at(-1)!.until ?? steps.at(-1)!.at,
+      sends: [], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null,
+      question: null, account: null, address: null, rev: steps.length, more_devices: 0, steps, story, ...f,
+    }
+  }
+  const ask = (kind: 'signin' | 'scan' | 'learned', account: string | null, address: string | null, cls: 'admin' | 'vpn' | null) =>
+    ({ kind, account, address, source_id: 'ls-1', source: 'FW-HQ', class: cls, answer: null, answered_by: null, answered_at: null })
+  const bad = '203.0.113.45', admin = { account: 'admin', address: bad }
+  const fix = 'Switch on two-step sign-in, or close this sign-in to the internet.\nCheck what was changed on FW-HQ.'
+  return [
+    make({ id: 'in-acc-takeover', severity: 'critical', asset_ids: ['a-fw01'], ...admin,
+      title: 'Someone got into FW-HQ from the internet and added an administrator',
+      what: 'A sign-in as admin was accepted after 40 wrong passwords. That is what a guessed password looks like.',
+      action: 'If this was not you: change the password of admin now.\nDelete the account that was added.\nCheck what was changed on FW-HQ.',
+      sends: [s('sd-acc-1', 'telegram', 'chat -1002145678901', at(5, 11))],
+      steps: [
+        step(at(5), 'signin', 'info', `40 wrong passwords from ${bad} on FW-HQ for admin`, { count: 40, until: at(5, 9), ...admin }),
+        step(at(5, 10), 'signin', 'high', `admin signed in from ${bad} on FW-HQ (administrator)`, admin),
+        step(at(5, 11), 'settings_changed', 'info', `admin from ${bad} changed settings on FW-HQ`, { ...admin, detail: 'Edit system.admin admin' }),
+        step(at(5, 13), 'account_added', 'critical', `admin from ${bad} added the account support2 on FW-HQ`, admin),
+        step(at(5, 14), 'account_rights', 'high', `admin from ${bad} gave administrator rights to support2 on FW-HQ`, admin),
+        step(at(5, 17), 'config_exported', 'high', `admin from ${bad} downloaded the settings on FW-HQ`, admin),
+        step(at(5, 21), 'access_opened', 'high', `admin from ${bad} opened new access on FW-HQ`, { ...admin, detail: 'Add firewall.vip rdp-in' }),
+        step(at(5, 25), 'logging_off', 'critical', `admin from ${bad} removed a log server on FW-HQ`, { ...admin, detail: 'Delete log.syslogd2.setting log.syslogd2.setting' }),
+      ] }),
+    make({ id: 'in-acc-admin', severity: 'medium', asset_ids: ['a-fw01'], account: 'it-admin', address: '198.51.100.77',
+      title: 'Administrator it-admin signed in to FW-HQ from the internet',
+      what: 'Only you or your IT provider should be able to do that.',
+      action: `If this was not you: change the password of it-admin now.\n${fix}`, question: ask('signin', 'it-admin', '198.51.100.77', 'admin'),
+      not_sent: { reason: 'quiet_hours', text: 'Not sent yet: it waits for the end of quiet hours.' },
+      steps: [step(at(3), 'signin', 'medium', 'it-admin signed in from 198.51.100.77 on FW-HQ (administrator)', { account: 'it-admin', address: '198.51.100.77' }),
+        step(at(3, 2), 'settings_changed', 'info', 'it-admin from 198.51.100.77 changed settings on FW-HQ', { account: 'it-admin', address: '198.51.100.77', detail: 'Edit firewall.policy 7' })] }),
+    make({ id: 'in-acc-scan', severity: 'high', asset_ids: ['a-pc05'], address: '192.168.10.105',
+      title: 'PC-SALES-02 is trying the other devices on your network',
+      what: 'It tried 31 devices within ten minutes. This is how an intruder or a harmful program looks for the next computer.',
+      action: 'Disconnect that computer from the network and check it for harmful programs.\nIf it is meant to do this, such as a scanner or a backup server, say so.', question: ask('scan', null, '192.168.10.105', null),
+      steps: [step(at(2), 'scan', 'high', 'PC-SALES-02 tried 31 devices inside the network, seen on FW-HQ', { address: '192.168.10.105' })] }),
+    make({ id: 'in-acc-learned', severity: 'medium', asset_ids: ['a-fw01'], question: ask('learned', null, null, null),
+      title: 'Do you know all of these sign-ins on FW-HQ?',
+      what: 'These signed in from the internet while the box was learning what is usual. Somebody who was there first would look usual too.',
+      action: 'Say yes if all of them are you or your IT provider.\nOtherwise mark the one that is not yours.',
+      steps: ['198.51.100.14', '198.51.100.15', '203.0.113.201'].map((a, i) => step(at(20, i), 'signin', 'medium', `marta signed in from ${a} on FW-HQ (VPN)`, { account: 'marta', address: a }))
+        .map((x) => ({ ...x, activity: `ev-${x.key.slice(1)}` })) }),
+    make({ id: 'in-acc-door', severity: 'medium', asset_ids: ['a-fw01'], address: null,
+      title: 'Your sign-in page on FW-HQ is being tried from the internet',
+      what: 'The sign-in page is open to anybody on the internet, who can keep trying passwords until one works.',
+      action: 'Close the sign-in to the internet if you do not need it.\nOtherwise use strong passwords and two-step sign-in.',
+      not_sent: { reason: 'trigger_off', text: 'Not sent: your alert settings send sign-ins and changes from high.' },
+      steps: ([['192.0.2.151', 38, 'administrator', 8], ['192.0.2.77', 21, 'root', 6], ['192.0.2.203', 17, 'test', 1]] as const).map(([from, count, who, h]) =>
+        step(at(h), 'signin', 'info', `${count} wrong passwords from ${from} on FW-HQ for ${who}`, { count, until: at(h, 4), address: from })) }),
+    make({ id: 'in-acc-yes', severity: 'medium', asset_ids: ['a-fw01'], account: 'marta', address: '198.51.100.9', status: 'resolved', handled_by: 'it@acme.example', handled_at: at(30), resolved_reason: null,
+      title: 'marta signed in to FW-HQ from a new place',
+      what: 'Nobody here has signed in from this part of the internet before. A stolen password is used like this.', action: `If this was not you: change the password of marta now.\n${fix}`,
+      question: { ...ask('signin', 'marta', '198.51.100.9', 'vpn'), answer: 'yes' as const, answered_by: 'it@acme.example', answered_at: at(30) },
+      steps: [step(at(31), 'signin', 'medium', 'marta signed in from 198.51.100.9 on FW-HQ (VPN)', { account: 'marta', address: '198.51.100.9' })] }),
+    make({ id: 'in-acc-no', severity: 'critical', asset_ids: ['a-fw01'], account: 'backup-admin', address: '203.0.113.90',
+      title: 'You said this was not you: backup-admin on FW-HQ',
+      what: 'Treat it as an intruder.',
+      action: 'Change the password of backup-admin now.\nCheck what was changed on FW-HQ.\nTell your IT provider.',
+      question: { ...ask('signin', 'backup-admin', '203.0.113.90', 'admin'), answer: 'no' as const, answered_by: 'it@acme.example', answered_at: at(1) },
+      steps: [step(at(4), 'signin', 'medium', 'backup-admin signed in from 203.0.113.90 on FW-HQ (administrator)', { account: 'backup-admin', address: '203.0.113.90' }),
+        step(at(1), 'answer', 'critical', 'it@acme.example answered: no, this was not us', { account: 'backup-admin', address: '203.0.113.90', source_id: null, source: null, line: null })] }),
+  ]
+}
+
+/** For tests: the sample incidents plus one of each kind of access incident (the sample UI has them already). */
+export const seedAccessIncidents = (change: (l: StoredIncident[]) => StoredIncident[] = (l) => l) => incidents.update((l) => [...l.filter((x) => x.kind !== 'access'), ...change(accessIncidents())])
 
 const incidents = collection<StoredIncident[]>('notify_incidents', () => {
   const p = (iso: string, h: number) => new Date(new Date(iso).getTime() + h * 36e5).toISOString()
@@ -128,7 +230,7 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
       not_sent: { reason: 'first_run_summary', text: 'Not sent on its own: it was in the first-run summary sent at 10:00.' } },
     // Long names and failed email, to check the list at 1280 px: a hostname with a domain, a range of times, an email that failed
     // Extra rows for the sample UI only (make dev); the tests count the incidents above.
-    ...(import.meta.env.MODE === 'test' ? [] : systemIncidents()),
+    ...(import.meta.env.MODE === 'test' ? [] : [...systemIncidents(), ...accessIncidents()]),
     ...(import.meta.env.MODE === 'test' ? [] : ['File token Passwords', 'File token Payroll-2026', 'File token VPN-setup', 'SSH trap', 'FTP trap', 'URL token Router admin']).map((what, n): StoredIncident => {
       const t = daysAgo(0, 3 + n)
       return { id: `al-long-${n}`, kind: 'trap', attempt: false, link: '/honeypot', title: `10.0.0.118 opened the ${what}`, asset_ids: ['sales-laptop-07.corp.example.com'], severity: 'critical', status: 'new', first_seen: n === 5 ? p(t, -1) : t, last_seen: t, count: n + 1,
@@ -138,9 +240,14 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
   ]
 }, () => [])
 
+/** An incident by its id or, as GET takes too, by the id of its story. */
+const incidentOf = (id: unknown) => incidents.get().find((x) => x.id === id || (x.story && x.story === id))
+/** The stories of the sample, for the diary of the Logs page. */
+export const accessStories = () => incidents.get().filter((x) => x.story && x.steps?.length).map((x) => ({ story: x.story!, steps: x.steps! }))
+
 const withDevices = (a: StoredIncident): Incident => {
-  const { asset_ids, ...rest } = a
-  return { ...rest, sends: rest.sends.map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })), not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
+  const { asset_ids, steps, story: _, question, ...rest } = a
+  return { question: question ? { ...question, ...yesDoes(a, question) } : null, account: null, address: null, rev: 0, more_devices: 0, steps_total: steps?.length ?? 0, ...rest, sends: rest.sends.map((x) => ({ ...x, seen_at: seenOf(x.id).seen_at })), not_sent: rest.not_sent ?? null, devices: asset_ids.map((id) => { const x = assetsStore.get().find((y) => y.id === id); return { id, name: x ? (x.hostname ?? x.ip) : id } }) }
 }
 
 function compose(a: Incident, type: ChannelType): Preview {
@@ -157,7 +264,7 @@ function compose(a: Incident, type: ChannelType): Preview {
 const detail = (a: StoredIncident): IncidentDetail => {
   const pub = withDevices(a)
   const types = [...new Set(a.sends.map((x) => x.channel))]
-  return { incident: pub, previews: types.map((t) => compose(pub, t)) }
+  return { incident: pub, previews: types.map((t) => compose(pub, t)), steps: a.steps ?? [], steps_left_out: 0 }
 }
 
 const kevData = kev as { generated_at: string; vulns: { cve: string; date_added: string }[] }
@@ -616,11 +723,31 @@ export const handlers = [
 
   http.get(`${API}/notify/incidents/:id`, ({ params }) => {
     const denied = guard('viewer'); if (denied) return denied
-    const a = incidents.get().find((x) => x.id === params.id)
+    const a = incidentOf(params.id)
     if (!a) return fail(404, 'not_found', 'No such incident. It may have been removed.')
     return HttpResponse.json(detail(a))
   }),
 
+  // The answer to the question of an access incident, as the box takes it: a person who saw an older state is told so.
+  http.post(`${API}/notify/incidents/:id/answer`, async ({ params, request }) => {
+    const denied = guard('operator'); if (denied) return denied
+    const a = incidentOf(params.id)
+    if (!a) return fail(404, 'not_found', 'No such incident.')
+    const b = await body<{ answer: AnswerValue; remember: 'address' | 'account'; seen_rev: number }>(request)
+    if (!a.question) return fail(409, 'no_question', 'This incident asks no question.')
+    if (a.status === 'resolved') return fail(409, 'already_resolved', 'This incident is already resolved.')
+    if ((b.seen_rev ?? -1) < (a.rev ?? 0)) return fail(409, 'changed', 'More has happened since you opened this incident. Look at it again, then answer.')
+    if (b.answer !== 'yes' && b.answer !== 'no' && b.answer !== 'unsure') return fail(400, 'invalid', 'Choose yes, no or not sure.')
+    const by = currentUser()!.email
+    const question = { ...a.question, answer: b.answer, answered_by: by, answered_at: nowIso() }
+    // no makes it critical for good
+    const next: StoredIncident = { ...a, question,
+      ...(b.answer === 'no' ? { severity: 'critical' as const, status: 'new' as const, action: `Change the password of ${a.account ?? 'the account'} now.\nAsk your IT provider to check ${a.question.source ?? 'the device'} today.` } : {}),
+      ...(b.answer === 'yes' && !yesDoes(a, a.question).keeps_open ? { status: 'resolved' as const, handled_by: by, handled_at: nowIso() } : {}) }
+    incidents.update((l) => l.map((x) => (x.id === a.id ? next : x)))
+    audit('notify.incident_answered', a.title, b.answer)
+    return HttpResponse.json(detail(next))
+  }),
   http.patch(`${API}/notify/incidents/:id`, async ({ params, request }) => {
     const denied = guard('operator'); if (denied) return denied
     const id = String(params.id)

@@ -10,6 +10,7 @@ import { DeviceNames } from '@/components/common/ListTable'
 import { useKeepListParams } from '@/components/common/listParams'
 import { EmptyState, QueryState, RequireModule } from '@/components/common/States'
 import { SeverityChip } from '@/components/common/status'
+import { Chip } from '@/components/common/StatusChip'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Segmented } from '@/components/ui/segmented'
@@ -21,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { INCIDENTS_KEY, useChannels, useIncidents } from './api'
 import { MAX_BULK_INCIDENTS } from './contract'
 import { IncidentStatusChip } from './shared'
+import { asks } from './access'
 import { useNewChannel } from './NewChannel'
 import { useAllKindsHidden } from './allKinds'
 import { BulkDialog, DeliveryLine, isGroup, severityRank, toCases, useCaseTitle, useKindLabel, type Case, unsent, namedDevices } from './incidentParts'
@@ -31,8 +33,26 @@ type BulkStatus = 'acknowledged' | 'resolved'
 /** The two lists: Open = new + acknowledged, Resolved. `?severity=urgent` (new, high or critical) and `?sent=no` narrow Open; the
  *  summary under the title links there. */
 type Tab = 'open' | 'resolved'
+/** What a person must look at first: open, and high, critical, or asking a question nobody answered with yes or no. */
+const needsYou = (i: Incident) => i.status !== 'resolved' && (i.severity === 'high' || i.severity === 'critical' || asks(i))
 /** High or critical and nobody took it yet: what the menu's number and Home's red note count. */
 const urgent = (i: Incident) => i.status === 'new' && (i.severity === 'high' || i.severity === 'critical')
+
+/** The person of an access incident on its row (who and from where), and that it asks them something. */
+function Who({ c }: { c: Case }) {
+  const { t } = useTranslation('notify')
+  const i = c.items[0]!
+  if (i.kind !== 'access') return null
+  // each fact once: what the title says is not said again under it
+  const who = [i.account, i.address].filter((x) => x && !i.title.includes(x)).join(' · ')
+  if (!who && !asks(i)) return null
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      {who ? <span className="text-meta text-muted [overflow-wrap:anywhere]">{who}</span> : null}
+      {asks(i) ? <Chip tone="accent">{t('incidents.asks')}</Chip> : null}
+    </span>
+  )
+}
 
 /** Tells the page which rows the table shows now (page, sort, filter), so the select-all banner never speaks of another page. */
 function PageWatch({ ids, onChange }: { ids: string[]; onChange: (key: string) => void }) {
@@ -107,7 +127,7 @@ function Content() {
   const drawerHref = (c: Case) => { const p = new URLSearchParams(params); p.delete('incident'); p.delete('case'); p.set(isGroup(c) ? 'case' : 'incident', c.key); return `?${p}` }
   const openCase = (c: Case) => { const p = new URLSearchParams(params); p.delete('incident'); p.delete('case'); p.set(isGroup(c) ? 'case' : 'incident', c.key); setParams(p, { replace: false, preventScrollReset: true }) }
   const title = (c: Case) => (
-    <Link to={drawerHref(c)} preventScrollReset onClick={(e) => e.stopPropagation()} className="min-w-0 truncate font-medium text-ink no-underline underline-offset-4 hover:underline" title={caseTitle(c)}>{caseTitle(c)}</Link>
+    <Link to={drawerHref(c)} preventScrollReset onClick={(e) => e.stopPropagation()} className="line-clamp-2 min-w-0 font-medium text-ink no-underline underline-offset-4 [overflow-wrap:anywhere] hover:underline" title={caseTitle(c)}>{caseTitle(c)}</Link>
   )
   const cardDevices = (c: Case) => {
     const { named, more } = namedDevices(c.devices)
@@ -125,7 +145,10 @@ function Content() {
       return <><Checkbox checked={on === page.length ? true : on > 0 ? 'indeterminate' : false} onCheckedChange={(v) => set(v === true)} aria-label={t('bulk.selectPage', { count: page.length })} /><PageWatch ids={page} onChange={onPage} /></>
     }, cell: ({ row: { original: c } }) => pick(c) } satisfies ColumnDef<Case>] : []),
     { id: 'incident', header: t('incidents.col.incident'), accessorFn: (c) => [caseTitle(c), kindLabel(c), ...c.items.map((i) => i.title), ...c.devices.map((d) => d.name)].join(' '), cell: ({ row: { original: c } }) => (
-      <span className="flex min-w-0">{title(c)}</span>
+      <span className="grid min-w-0 gap-0.5">
+        <span className="flex min-w-0">{title(c)}</span>
+        <Who c={c} />
+      </span>
     ) },
     { id: 'severity', header: t('incidents.col.severity'), accessorFn: (c) => severityRank(c.severity), cell: ({ row }) => <SeverityChip severity={row.original.severity} /> },
     // a column that is empty for every row of the view says nothing: no device column when no row names one, no Times when each happened once
@@ -207,6 +230,7 @@ function Content() {
               {tab === 'open' && onlyUnsent ? <Button size="sm" onClick={() => setParam('sent', '')}><X />{t('incidents.clearUnsent')}</Button> : null}
             </>} data={cases} columns={columns} onRowClick={openCase}
             rowTone={(c) => (c.status === 'new' && (c.severity === 'critical' || c.severity === 'high') ? (c.severity === 'critical' ? 'danger' : 'warn') : undefined)} initialSort={[{ id: 'seen', desc: true }]}
+            group={tab === 'open' ? { of: (c) => (c.items.some(needsYou) ? 0 : 1), label: (g, count) => t(g === 0 ? 'incidents.needsYou' : 'incidents.canWait', { count }) } : undefined}
             empty={tab === 'open' ? t('incidents.emptyOpenTitle') : t('incidents.emptyResolvedTitle')} filtered={filtersOn} onClearFilters={clearFilters}
             mobileRow={(c) => (
               <div className="flex items-start gap-3" onClick={() => openCase(c)}>
@@ -214,6 +238,7 @@ function Content() {
                 <div className={cn('grid min-w-0 flex-1 gap-1.5')}>
                   <Link to={drawerHref(c)} preventScrollReset onClick={(e) => e.stopPropagation()} className="font-medium text-ink no-underline [overflow-wrap:anywhere]">{caseTitle(c)}</Link>
                   <p className="text-meta text-muted">{kindLabel(c)}{c.devices.length ? ` · ${cardDevices(c)}` : ''}</p>
+                  <Who c={c} />
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <SeverityChip severity={c.severity} /><IncidentStatusChip status={c.status} /><DeliveryLine items={c.items} />
                     <span className="text-meta text-faint tabular-nums">{t('incidents.times', { count: c.count })} · {fmtAgo(c.last_seen)}</span>

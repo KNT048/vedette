@@ -4027,8 +4027,27 @@ func encodeInventoryPutInventorySnmpDevicesIDResponse(response *InventoryPutInve
 	return nil
 }
 
+func encodeLogsDeleteLogsKnownIDResponse(response *LogsDeleteLogsKnownIDNoContent, w http.ResponseWriter) error {
+	w.WriteHeader(204)
+
+	return nil
+}
+
 func encodeLogsDeleteLogsSourcesIDResponse(response *LogsDeleteLogsSourcesIDNoContent, w http.ResponseWriter) error {
 	w.WriteHeader(204)
+
+	return nil
+}
+
+func encodeLogsGetLogsActivityResponse(response *LogsGetLogsActivityOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
 
 	return nil
 }
@@ -4060,6 +4079,32 @@ func encodeLogsGetLogsDigestResponse(response *LogsGetLogsDigestOK, w http.Respo
 }
 
 func encodeLogsGetLogsEventsResponse(response *LogsGetLogsEventsOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeLogsGetLogsKnownResponse(response *LogsGetLogsKnownOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeLogsGetLogsLinesResponse(response *LogsGetLogsLinesOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 
@@ -4107,6 +4152,12 @@ func encodeLogsGetLogsUnknownSendersResponse(response *LogsGetLogsUnknownSenders
 	if _, err := e.WriteTo(w); err != nil {
 		return errors.Wrap(err, "write")
 	}
+
+	return nil
+}
+
+func encodeLogsPostLogsActivityIDNotUsResponse(response *LogsPostLogsActivityIDNotUsNoContent, w http.ResponseWriter) error {
+	w.WriteHeader(204)
 
 	return nil
 }
@@ -4410,6 +4461,19 @@ func encodeNotifyPostNotifyHistoryIDResendResponse(response *NotifyPostNotifyHis
 }
 
 func encodeNotifyPostNotifyHistorySeenResponse(response *NotifyPostNotifyHistorySeenOK, w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(200)
+
+	e := new(jx.Encoder)
+	response.Encode(e)
+	if _, err := e.WriteTo(w); err != nil {
+		return errors.Wrap(err, "write")
+	}
+
+	return nil
+}
+
+func encodeNotifyPostNotifyIncidentsIDAnswerResponse(response *NotifyPostNotifyIncidentsIDAnswerOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

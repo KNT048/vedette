@@ -15,7 +15,7 @@ import { collection } from '@/mocks/db'
 import { assetsStore, auditStore, modulesStore, orgStore, sessionStore } from '@/mocks/stores'
 import type { Role } from '@/lib/session'
 import SiemSettings from './SiemSettings'
-import { CATALOG, ENTRIES, GROUPS, searchCatalog } from './catalog'
+import { CATALOG, ENTRIES, GROUPS, searchCatalog, readsNote } from './catalog'
 import { KIND_IDS } from './kinds'
 import { syslogHeader } from './syslog'
 import type { SourceKind } from './types'
@@ -53,16 +53,15 @@ describe('logs: source catalog (S-LOG-1)', () => {
       expect(e.protos.length, e.id).toBeGreaterThan(0)
       expect(e.steps({ ip: IP, port: 514, proto: e.protos[0]! }).length, e.id).toBeGreaterThan(0)
       expect(e.snippets({ ip: IP, port: 514, proto: e.protos[0]! }).length, e.id).toBeGreaterThan(0)
-      expect(e.readsNote.length, e.id).toBeGreaterThan(10)
       // no Vietnamese in the copy users read
-      expect(JSON.stringify([e.name, e.intro, e.readsNote, e.steps({ ip: IP, port: 514, proto: e.protos[0]! }), e.snippets({ ip: IP, port: 514, proto: e.protos[0]! }), e.notes]), e.id).not.toMatch(/[ạảãàáâấầẩẫậăắằẳẵặẹẻẽèéêếềểễệỉĩìíịọỏõòóôốồổỗộơớờởỡợụủũùúưứừửữựỳỷỹỵýđ]/i)
+      expect(JSON.stringify([e.name, e.intro, readsNote(e), e.steps({ ip: IP, port: 514, proto: e.protos[0]! }), e.snippets({ ip: IP, port: 514, proto: e.protos[0]! }), e.notes]), e.id).not.toMatch(/[ạảãàáâấầẩẫậăắằẳẵặẹẻẽèéêếềểễệỉĩìíịọỏõòóôốồổỗộơớờởỡợụủũùúưứừửữựỳỷỹỵýđ]/i)
     }
-    // honesty: only the kinds that have a profile (modules/logs/data/profiles) say parsed; everyone else says stored, and the digest reads them with the generic pattern finder
-    expect(ENTRIES.filter((e) => e.reads === 'parsed').map((e) => e.id).sort()).toEqual(['cisco-asa', 'fortigate', 'linux-journald', 'linux-rsyslog', 'mikrotik', 'opnsense', 'paloalto', 'pfsense', 'sonicwall', 'sophos', 'ubiquiti', 'windows'])
-    expect(CATALOG.nginx.readsNote).toMatch(/Stored and searchable\./)
-    // A Linux source says its failed logins are read, not "Stored only".
-    expect(CATALOG['linux-rsyslog'].logins).toBe(true)
-    expect(CATALOG['linux-rsyslog'].readsNote).toMatch(/^Failed logins: 5 failed SSH or PAM logins/)
+    // honesty: only the kinds that have a profile (modules/logs/data/profiles) say parsed, and each says which events are read from it
+    expect(ENTRIES.filter((e) => e.reads === 'parsed').map((e) => e.id).sort()).toEqual(['cisco-asa', 'fortigate', 'linux-journald', 'linux-rsyslog', 'mikrotik', 'opnsense', 'paloalto', 'pfsense', 'sonicwall', 'sophos', 'syslog-ng', 'ubiquiti', 'windows'])
+    expect(readsNote(CATALOG.nginx)).toMatch(/^No sign-ins yet/)
+    expect(readsNote(CATALOG['syslog-generic'])).toBe('Sign-ins only (who, from where, accepted or refused).')
+    expect(readsNote(CATALOG.synology)).toBe('Sign-ins (who, from where, accepted or refused) and changes of settings and accounts.')
+    expect(readsNote(CATALOG['linux-rsyslog'])).toMatch(/^Sign-ins .* changes of settings and accounts\. Connections: firewall lines of the kernel/)
   })
 
   it('every snippet that names the box uses the box address and port', () => {
@@ -114,6 +113,15 @@ describe('logs: source catalog (S-LOG-1)', () => {
     expect(conf[0]!.code).toMatch(/to_syslog_bsd\(\)/)
     expect(conf[0]!.code).toMatch(new RegExp(`Host\\s+${IP.replace(/\./g, '\\.')}`))
     expect(conf[0]!.code).toContain('Path    eventlog => vedette')
+    // the listed events go as JSON, the rest stays the text it was
+    expect(conf[0]!.code).toMatch(/Module\s+xm_json/)
+    for (const id of [4624, 4625, 4697, 4698, 4719, 4720, 4722, 4724, 4726, 4728, 4732, 4740, 4756, 4771, 4776, 1102, 4688, 104, 7045]) {
+      expect(conf[0]!.code).toContain(`EventID=${id}`)
+    }
+    expect(conf[0]!.code).toContain('@Name="NewProcessName"]="C:\\Windows\\System32\\vssadmin.exe"')
+    expect(conf[0]!.code).toContain('if $Channel == "Security" or $EventID == 104 or $EventID == 7045')
+    expect(conf[0]!.code).toContain('if $EventID != 1102 and $Message =~ /^([^\\r\\n]+)/ $Message = $1;')
+    expect(conf[0]!.code).toContain('else $Message =~ s/(\\t|\\R)/ /g;')
     expect(code('windows', 'tcp')).toMatch(/Module\s+om_tcp/)
     expect(conf[1]!.code).toBe('Restart-Service nxlog')
     expect(CATALOG.windows.notes.join(' ')).toMatch(/Windows Event Forwarding/)
@@ -268,7 +276,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     const dialog = await screen.findByRole('dialog', { name: /Set up RT-BACKUP to send logs to the box/ })
     expect(within(dialog).getByText(/\/system logging action add name=vedette target=remote remote=192\.168\.10\.250 remote-port=514/)).toBeInTheDocument()
     expect(within(dialog).getByText(/RouterOS syslog always goes over UDP/)).toBeInTheDocument()
-    expect(within(dialog).getByText(/Reads firewall log lines/)).toBeInTheDocument()
+    expect(within(dialog).getByText(/Connections: firewall log lines/)).toBeInTheDocument()
     await expectNoA11yViolations(dialog)
   })
 
@@ -310,7 +318,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     await userEvent.clear(find)
     await userEvent.type(find, 'synology{Enter}')
     expect(within(form).getByText('Device type: Synology DSM (Log Center)')).toBeInTheDocument()
-    expect(within(form).getByText(/Stored and searchable\./)).toBeInTheDocument()
+    expect(within(form).getByText(/^What Vedette reads: Sign-ins \(who, from where, accepted or refused\) and changes/)).toBeInTheDocument()
     await userEvent.click(within(form).getByRole('button', { name: 'Change device type' }))
     expect(within(form).getByLabelText('Find your device or software')).toBeInTheDocument()
   })

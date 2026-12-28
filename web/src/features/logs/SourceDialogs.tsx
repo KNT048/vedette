@@ -12,7 +12,7 @@ import { Field, Input, Select } from '@/components/ui/input'
 import { ApiError } from '@/lib/api'
 import { useCan } from '@/lib/session'
 import { useAddSource, useDeleteSource, useEditSource } from './api'
-import { CATALOG, GROUP_LABEL, GROUPS, searchCatalog } from './catalog'
+import { CATALOG, GROUP_LABEL, GROUPS, readsNote, searchCatalog } from './catalog'
 import { LAN_RANGE } from './places'
 import { BOX_PLACEHOLDER } from './snippets'
 import { defaultPort } from './types'
@@ -48,7 +48,7 @@ function KindPicker({ find, setFind, onPick }: { find: string; setFind: (v: stri
                   <li key={e.id}>
                     <button type="button" onClick={() => onPick(e.id)} className="flex min-h-9 w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-sm hover:bg-sunken focus-visible:bg-sunken">
                       <span>{e.name}</span>
-                      <span className="shrink-0 text-caption text-muted">{e.reads === 'parsed' ? t('config.parsed') : e.logins ? t('config.logins') : t('config.stored')}</span>
+                      <span className="shrink-0 text-caption text-muted">{e.events === 'none' ? t('config.stored') : t(`reads.${e.events}`)}</span>
                     </button>
                   </li>
                 ))}
@@ -120,7 +120,7 @@ export function SourceFormDialog({ open, onOpenChange, source, sender, onAdded }
             <div className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-rule bg-sunken px-3 py-2">
               <div className="grid gap-0.5 text-sm">
                 <span className="font-medium">{t('form.chosen', { name: CATALOG[kind].name })}</span>
-                <span className="text-meta text-muted">{t('form.reads')}: {CATALOG[kind].readsNote}</span>
+                <span className="text-meta text-muted">{t('form.reads')}: {readsNote(CATALOG[kind])}</span>
               </div>
               <Button size="sm" onClick={() => setKind(null)}>{t('form.change')}</Button>
             </div>
@@ -182,7 +182,7 @@ export function ConfigDialog({ source, boxIp, lan, onClose }: { source: LogSourc
               </div>
             ) : null}
             <p className="text-sm">{e.intro}</p>
-            <p className="rounded-md border border-rule bg-sunken px-3 py-2 text-meta"><span className="font-medium">{t('config.reads')}: </span>{e.readsNote}</p>
+            <p className="rounded-md border border-rule bg-sunken px-3 py-2 text-meta"><span className="font-medium">{t('config.reads')}: </span>{readsNote(e)}</p>
             <h3 className="text-sm font-medium">{t('config.steps')}</h3>
             <ol className="ml-5 grid list-decimal gap-1 text-sm">{e.steps(ctx).map((x) => <li key={x}>{x}</li>)}</ol>
             {e.snippets(ctx).map((x) => <CodeBlock key={x.label} label={x.label} code={x.code} />)}

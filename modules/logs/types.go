@@ -77,6 +77,8 @@ type Source struct {
 	State        string       `json:"state"` // receiving | silent | never
 	CreatedAt    time.Time    `json:"created_at"`
 	ClientCert   *string      `json:"client_cert_sha256"` // nil: no pin
+	// Coverage is what the box reads from its lines besides connections.
+	Coverage Coverage `json:"coverage"`
 	Policy
 	Kept
 }
@@ -283,6 +285,10 @@ type Line struct {
 	SourceID string    // a declared source (the listener resolves the sender address to it)
 	At       time.Time // receive time; zero or in the future means now
 	Text     string
+	// full is the sanitized line before the cut of Text, for reading what it says happened; "" when Text is all of it. beyond says that
+	// full is not all of it either.
+	full   string
+	beyond bool
 }
 
 // StoredLine is a line Ingest stored, as Config.Received is handed it: the sanitized text and the receive time, with the source's kind

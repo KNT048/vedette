@@ -47,15 +47,19 @@ async function press(name: string | RegExp) {
 }
 const TOKEN = '8123456789:AAHnewTokenForVedette_1234567890abcdefXY7z'
 
+/** The incidents of a table: its rows without the row of column headings and the headings of the two groups. */
+const incidentRows = (table: HTMLElement) => within(table).getAllByRole('row').filter((r) => !r.querySelector('th'))
+
 describe('notify: incidents (S-ALERT-3)', () => {
   beforeEach(() => { localStorage.removeItem('vedette.incidents.allKindsHidden') })
 
   it('a long title without spaces (an IPS rule name) wraps inside its column instead of running over the next ones', async () => {
     renderApp('/incidents')
     const table = await screen.findByRole('table', { name: 'Incidents' })
-    // one line per row: the title is cut to its column (the whole title is its hover text and the drawer's heading)
+    // two lines at most: what comes last in a title is often the worst of it (the whole title is its hover text and the drawer's heading)
     const title = within(table).getByRole('link', { name: 'PC-HR-01 touched the SMB trap on FILESRV-OLD' })
-    expect(title.className).toContain('truncate')
+    expect(title.className).toContain('line-clamp-2')
+    expect(title.className).toContain('[overflow-wrap:anywhere]')
     expect(title).toHaveAttribute('title', 'PC-HR-01 touched the SMB trap on FILESRV-OLD')
   })
 
@@ -63,7 +67,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
     renderApp('/incidents')
     expect(await screen.findByText('3 new incidents')).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: 'Incidents' })
-    expect(within(table).getAllByRole('row')).toHaveLength(4)
+    expect(incidentRows(table)).toHaveLength(3)
     // the title opens the incident beside the list (?incident=), the device is named, the kind is a filter chip with its count
     expect(within(table).getByRole('link', { name: 'PC-HR-01 touched the SMB trap on FILESRV-OLD' })).toHaveAttribute('href', '/incidents?incident=al-4')
     expect(within(table).getAllByText('PC-HR-01').length).toBeGreaterThan(0)
@@ -107,13 +111,13 @@ describe('notify: incidents (S-ALERT-3)', () => {
     expect(screen.queryByText('A new unknown device appeared: 192.168.10.157')).not.toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /Select all/ })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: /^Trap touches/ }))
-    expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(2)
+    expect(incidentRows(screen.getByRole('table', { name: 'Incidents' }))).toHaveLength(1)
   })
 
   it('the viewer chooses which kinds All kinds shows, kept in this browser; the counts above the list follow it', async () => {
     renderApp('/incidents')
     const table = await screen.findByRole('table', { name: 'Incidents' })
-    expect(within(table).getAllByRole('row')).toHaveLength(4)
+    expect(incidentRows(table)).toHaveLength(3)
     await userEvent.click(screen.getByRole('button', { name: '1 not in All kinds' }))
     const menu = await screen.findByRole('menu')
     expect(within(menu).getByRole('menuitemcheckbox', { name: 'Unknown devices' })).toHaveAttribute('aria-checked', 'false')
@@ -139,7 +143,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
   it('a link with ?kind= opens that kind', async () => {
     renderApp('/incidents?kind=log_anomaly')
     const table = await screen.findByRole('table', { name: 'Incidents' })
-    expect(within(table).getAllByRole('row')).toHaveLength(2)
+    expect(incidentRows(table)).toHaveLength(1)
     expect(screen.getByRole('radio', { name: /^Log anomalies/ })).toHaveAttribute('aria-checked', 'true')
   })
 
@@ -163,9 +167,9 @@ describe('notify: incidents (S-ALERT-3)', () => {
   it('?severity=urgent narrows Open to the new high and critical ones and the chip clears it', async () => {
     renderApp('/incidents?tab=open&severity=urgent')
     await screen.findByRole('table', { name: 'Incidents' })
-    expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(3)
+    expect(incidentRows(screen.getByRole('table', { name: 'Incidents' }))).toHaveLength(2)
     await userEvent.click(screen.getByRole('button', { name: 'Showing new high and critical only' }))
-    expect(within(screen.getByRole('table', { name: 'Incidents' })).getAllByRole('row')).toHaveLength(4)
+    expect(incidentRows(screen.getByRole('table', { name: 'Incidents' }))).toHaveLength(3)
   })
 
   it('an incident Vedette closed by itself says why on the list and the detail', async () => {
@@ -324,8 +328,8 @@ describe('notify: incidents (S-ALERT-3)', () => {
     installStore.set({ kind: 'container' })
     try {
       renderApp('/incidents')
-      expect(await screen.findByText(/^When a machine connects to a known-bad address/)).toBeInTheDocument()
-      expect(screen.queryByText(/When a trap is touched/)).toBeNull()
+      expect(await screen.findByText(/^When someone gets in or changes an account or a setting, a machine connects/)).toBeInTheDocument()
+      expect(screen.queryByText(/a trap is touched/)).toBeNull()
     } finally { installStore.set({ kind: 'appliance' }) }
   })
 
@@ -1744,7 +1748,7 @@ describe('notify: how incidents about many things are said (S-ALERT-3)', () => {
     first_seen: at, last_seen: at, count: 1, status: 'new', handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, sends: [], not_sent: null, ...over })
   const serve = (...list: ReturnType<typeof inc>[]) => server.use(http.get('*/api/v1/notify/incidents', () => HttpResponse.json({ incidents: list })),
     http.get('*/api/v1/notify/incidents/:id', ({ params }) => HttpResponse.json({ incident: list.find((i) => i.id === params.id), previews: [] })))
-  const rows = async () => within(await screen.findByRole('table', { name: 'Incidents' })).getAllByRole('row').slice(1)
+  const rows = async () => incidentRows(await screen.findByRole('table', { name: 'Incidents' }))
 
   it('a high or critical log anomaly keeps its own row and title beside three low ones of the same device', async () => {
     serve(inc('h', { kind: 'log_anomaly', title: 'PC-1 cleared its security log' }), inc('c', { kind: 'log_anomaly', severity: 'critical', title: 'PC-1 stopped logging' }),

@@ -95,7 +95,7 @@ Extracted **statically** from every call of `fail(`/`refuse(`/the `bad(` functio
 
 Codes built by a validation function with its own table (`response/state.ts` `checkCatalog`: `invalid`, `read_only`; `feeds/parsers.ts`: `too_large`, `bad_config`, `bad_sample`) were added by hand.
 
-#### HTTP 400 (266 codes)
+#### HTTP 400 (268 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -182,7 +182,9 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `bad_version` | 400 | The version may only contain letters, digits, dots, hyphens and brackets, up to 40 characters. Example 7.2.5. | module inventory (shared validator) |
 | `bad_vendor` | 400 | Choose a vendor from the list, or none. | `POST /honeypot/trap-ips`; `PUT /honeypot/trap-ips/{id}` |
 | `bad_webhook` | 400 | A Slack Incoming Webhook URL starts with https://hooks.slack.com/services/. Copy it again from your Slack app. | module notify (shared validator) |
-| `bad_window` | 400 | window must be 24h or 7d. / The time range must be 24h, 7d or 30d. | 4 endpoints with 24h/7d (/feeds, /inventory, /logs, /notify); `GET /detection/alerts` (24h, 7d or 30d) |
+| `bad_window` | 400 | window must be 24h or 7d. / The time range must be 24h, 7d or 30d. | 4 endpoints with 24h/7d (/feeds, /inventory, /logs, /notify); `GET /detection/alerts`, `GET /logs/activity` (24h, 7d or 30d) |
+| `bad_ref` | 400 | Ask for 1 to 50 lines by the references the box gave. | `GET /logs/lines` |
+| `bad_answer` | 400 | Answer yes, no or unsure. | `POST /notify/incidents/{id}/answer` |
 | `code_expired` | 400 | This code has expired. Ask for a new code. | module core (shared validator) |
 | `code_required` | 400 | Type the 6-digit two-step code to approve a high-risk AI request. | `POST /response/actions/{id}/approve` |
 | `confirm_mismatch` | 400 | The organization name does not match. Type it exactly to confirm deletion. | `POST /core/data/purge` |
@@ -408,7 +410,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `unknown` | 404 | This link is not valid. | `POST /response/approve/{token}` |
 | `unknown_cve` | 404 | This CVE is not on the exploited list the box holds. The AI only explains CVEs the box has data for. | `POST /ai/cve/{id}/explain`; `POST /ai/cve/{id}/news` |
 
-#### HTTP 409 (132 codes)
+#### HTTP 409 (136 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -421,6 +423,10 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `blocked_by_hook` | 409 | The AI was not asked: a hook stopped the question. The text contains an ID number. It was not sent to the AI. Remove the number and ask again. Rephrase and try again; an administrator can adjust the hooks in Settings, AI assistant, Hooks. | `POST /findings/{id}/ai`, `POST /ai/cve/{id}/explain`, `POST /ai/cve/{id}/news`, `POST /ai/ask`, `POST /ai/logs/digest`, `POST /reports/weekly/ai-summary`, `POST /reports/pdpl/ai-summary`: a `before_ai` hook blocks the question or the data that goes with it (the message says which part) or an `after_ai` hook blocks the answer; `POST /ai/ask` returns 200 with the hook in `hooks[].step` instead of this code |
 | `already_on` | 409 | Two-step sign-in is already on. Turn it off first to set up the other method. | `POST /core/account/2fa/email/confirm`; `POST /core/account/2fa/email/start`; `POST /core/account/2fa/start` |
 | `already_open` | 409 | This finding is already open. | `POST /findings/{id}/reopen` |
+| `already_reported` | 409 | Someone already said that this was not them. | `POST /logs/activity/{id}/not-us` |
+| `no_question` | 409 | This incident asks nothing. | `POST /notify/incidents/{id}/answer` |
+| `already_resolved` | 409 | This incident is already resolved. | `POST /notify/incidents/{id}/answer` |
+| `changed` | 409 | More has happened since you opened this incident. Look at it again, then answer. | `POST /notify/incidents/{id}/answer` (the answer carries the `rev` the person saw) |
 | `already_verified` | 409 | This finding is already confirmed. | `POST /findings/{id}/verify` |
 | `not_one_cve` | 409 | This question decides several CVEs: correct the software on the device (its version) instead. | `POST /findings/questions/{id}/answer` |
 | `not_suspected` | 409 | Only a suspected finding can be confirmed. | `POST /findings/{id}/verify` |

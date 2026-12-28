@@ -93,7 +93,7 @@ export const Watcher = z.object({
   action: WatcherAction.nullable().describe('null when nothing can be done here (unavailable)'),
 })
 
-export const DetectionKind = z.enum(['trap', 'bad_address', 'log_anomaly', 'unknown_device', 'intrusion'])
+export const DetectionKind = z.enum(['trap', 'access', 'bad_address', 'log_anomaly', 'unknown_device', 'intrusion'])
 export const KindCount = z.object({
   kind: DetectionKind,
   incidents: z.number().int().min(0).describe('Incidents of this kind with activity in the window'),

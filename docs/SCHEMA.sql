@@ -1829,7 +1829,7 @@ CREATE TABLE notify_incident (
     handled_at TEXT    CHECK (handled_at IS NULL OR handled_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     note       TEXT    CHECK (note IS NULL OR length(note) <= 2000),
     dedupe_key TEXT    NOT NULL CHECK (length(dedupe_key) = 64)
-, attempt INTEGER NOT NULL DEFAULT 0 CHECK (attempt IN (0, 1)), unsent TEXT CHECK (unsent IS NULL OR length(unsent) BETWEEN 1 AND 40), unsent_floor TEXT CHECK (unsent_floor IS NULL OR unsent_floor IN ('critical', 'high', 'medium', 'low')), unsent_channel TEXT CHECK (unsent_channel IS NULL OR unsent_channel IN ('telegram', 'slack', 'zalo', 'zalo-personal', 'email', 'webhook')), resolved_reason TEXT CHECK (resolved_reason IS NULL OR length(resolved_reason) <= 500), active_at TEXT CHECK (active_at IS NULL OR active_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), first_run INTEGER NOT NULL DEFAULT 0 CHECK (first_run IN (0, 1)), summary_id TEXT CHECK (summary_id IS NULL OR length(summary_id) <= 64), daily_summary_id TEXT);
+, attempt INTEGER NOT NULL DEFAULT 0 CHECK (attempt IN (0, 1)), unsent TEXT CHECK (unsent IS NULL OR length(unsent) BETWEEN 1 AND 40), unsent_floor TEXT CHECK (unsent_floor IS NULL OR unsent_floor IN ('critical', 'high', 'medium', 'low')), unsent_channel TEXT CHECK (unsent_channel IS NULL OR unsent_channel IN ('telegram', 'slack', 'zalo', 'zalo-personal', 'email', 'webhook')), resolved_reason TEXT CHECK (resolved_reason IS NULL OR length(resolved_reason) <= 500), active_at TEXT CHECK (active_at IS NULL OR active_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), first_run INTEGER NOT NULL DEFAULT 0 CHECK (first_run IN (0, 1)), summary_id TEXT CHECK (summary_id IS NULL OR length(summary_id) <= 64), daily_summary_id TEXT, story TEXT, story_rev INTEGER NOT NULL DEFAULT 0, question TEXT, answer TEXT, answered_by TEXT, answered_at TEXT, account TEXT, address TEXT, more_devices INTEGER NOT NULL DEFAULT 0, more_steps INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE notify_incident_device (
     incident_id TEXT NOT NULL REFERENCES notify_incident (id) ON DELETE CASCADE,
@@ -1987,6 +1987,32 @@ CREATE TABLE notify_system_notice (
 );
 
 CREATE INDEX notify_system_notice_incident_ix ON notify_system_notice (incident_id);
+
+CREATE INDEX notify_incident_story_ix ON notify_incident (story) WHERE story IS NOT NULL;
+
+CREATE TABLE notify_incident_step (
+    incident_id TEXT    NOT NULL REFERENCES notify_incident (id) ON DELETE CASCADE,
+    key         TEXT    NOT NULL CHECK (length(key) BETWEEN 1 AND 64),
+    at          TEXT    NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    until       TEXT,
+    count       INTEGER NOT NULL CHECK (count >= 1),
+    type        TEXT    NOT NULL CHECK (length(type) BETWEEN 1 AND 40 AND type NOT GLOB '*[^a-z_]*'),
+    level       TEXT    NOT NULL CHECK (level IN ('', 'low', 'medium', 'high', 'critical')),
+    text        TEXT    NOT NULL CHECK (length(text) BETWEEN 1 AND 400),
+    detail      TEXT    CHECK (length(detail) <= 200),
+    account     TEXT,
+    address     TEXT,
+    source_id   TEXT,
+    source      TEXT,
+    line        TEXT,
+    line_at     TEXT,
+    activity    TEXT,
+    told_at     TEXT,
+    sent_at     TEXT,
+    PRIMARY KEY (incident_id, key)
+);
+
+CREATE INDEX notify_incident_step_at_ix ON notify_incident_step (incident_id, at);
 
 -- module sensor-passive
 
@@ -2536,6 +2562,19 @@ CREATE TABLE logs_ignored_senders (
   ignored_by TEXT NOT NULL
 );
 
+CREATE TABLE logs_known (
+    id         TEXT NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 64),
+    kind       TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 16 AND kind NOT GLOB '*[^a-z_]*'),
+    source_id  TEXT NOT NULL CHECK (length(source_id) <= 64),
+    who        TEXT NOT NULL CHECK (length(who) <= 64),
+    account    TEXT NOT NULL CHECK (length(account) <= 64),
+    address    TEXT NOT NULL CHECK (length(address) <= 45),
+    until_at   TEXT NOT NULL CHECK (until_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    created_at TEXT NOT NULL CHECK (created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    created_by TEXT NOT NULL CHECK (length(created_by) BETWEEN 1 AND 320),
+    UNIQUE (kind, source_id, who, address)
+);
+
 -- module ids
 
 CREATE TABLE ids_alert (
@@ -2973,7 +3012,7 @@ CREATE TABLE logs_ioc_hits (
     feeds      TEXT    NOT NULL CHECK (json_valid(feeds)),
     confidence REAL    NOT NULL CHECK (confidence BETWEEN 0 AND 1),
     source_id  TEXT    NOT NULL CHECK (length(source_id) BETWEEN 1 AND 64)
-, blocked INTEGER NOT NULL DEFAULT 0, listed_as TEXT NOT NULL DEFAULT '');
+, blocked INTEGER NOT NULL DEFAULT 0, listed_as TEXT NOT NULL DEFAULT '', unannounced INTEGER NOT NULL DEFAULT 0);
 
 CREATE INDEX logs_events_ts ON logs_events (ts);
 
@@ -2996,3 +3035,102 @@ CREATE TABLE logs_source_size (
     bytes     INTEGER NOT NULL CHECK (bytes >= 0),
     lines     INTEGER NOT NULL CHECK (lines >= 0)
 ) WITHOUT ROWID;
+
+CREATE TABLE logs_sec_events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT, -- never reused: a story is named after its first row
+    seq        INTEGER NOT NULL UNIQUE,
+    first_at   TEXT    NOT NULL CHECK (first_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    at         TEXT    NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
+    source_id  TEXT    NOT NULL CHECK (length(source_id) <= 64),
+    type       TEXT    NOT NULL CHECK (length(type) BETWEEN 1 AND 40 AND type NOT GLOB '*[^a-z_]*'),
+    ok         INTEGER NOT NULL CHECK (ok IN (0, 1)),
+    class      TEXT    NOT NULL CHECK (length(class) <= 16),
+    action     TEXT    NOT NULL CHECK (length(action) <= 16),
+    admin      INTEGER NOT NULL CHECK (admin IN (0, 1)),
+    account    TEXT    NOT NULL CHECK (length(account) <= 64),
+    who        TEXT    NOT NULL CHECK (length(who) <= 64),
+    from_ip    TEXT    NOT NULL CHECK (length(from_ip) <= 45),
+    object     TEXT    NOT NULL CHECK (length(object) <= 120),
+    detail     TEXT    NOT NULL CHECK (json_valid(detail) AND length(detail) <= 4096),
+    count      INTEGER NOT NULL CHECK (count > 0),
+    line_first INTEGER NOT NULL CHECK (line_first >= 0),
+    line_last  INTEGER NOT NULL CHECK (line_last >= 0),
+    line_at    TEXT    NOT NULL,
+    fold       TEXT    UNIQUE CHECK (fold IS NULL OR length(fold) BETWEEN 1 AND 200),
+    actor      TEXT    NOT NULL DEFAULT '' CHECK (length(actor) <= 200),
+    story      TEXT    NOT NULL DEFAULT '' CHECK (length(story) <= 96)
+);
+
+CREATE INDEX logs_sec_events_at ON logs_sec_events (at);
+
+CREATE INDEX logs_sec_events_source ON logs_sec_events (source_id, type, at);
+
+CREATE INDEX logs_sec_events_signin ON logs_sec_events (source_id, ok, at) WHERE type = 'signin';
+
+CREATE INDEX logs_sec_events_actor ON logs_sec_events (actor, at) WHERE actor <> '';
+
+CREATE INDEX logs_sec_events_story ON logs_sec_events (story) WHERE story <> '';
+
+CREATE INDEX logs_sec_events_open ON logs_sec_events (source_id, who, ok) WHERE fold IS NOT NULL;
+
+CREATE TABLE logs_sec_state (
+    id           INTEGER PRIMARY KEY CHECK (id = 1),
+    epoch        TEXT    NOT NULL CHECK (length(epoch) = 8),
+    seq          INTEGER NOT NULL CHECK (seq >= 0),
+    cursor       INTEGER NOT NULL CHECK (cursor >= 0),
+    medium_day   TEXT    NOT NULL DEFAULT '',
+    medium_count INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE logs_sec_quota (
+    hour      INTEGER NOT NULL, -- unix seconds / 3600
+    source_id TEXT    NOT NULL CHECK (length(source_id) BETWEEN 1 AND 64),
+    class     TEXT    NOT NULL CHECK (length(class) BETWEEN 1 AND 16),
+    kept      INTEGER NOT NULL CHECK (kept >= 0),
+    over      INTEGER NOT NULL CHECK (over >= 0),
+    PRIMARY KEY (hour, source_id, class)
+) WITHOUT ROWID;
+
+CREATE TABLE logs_story (
+    id        TEXT    NOT NULL PRIMARY KEY CHECK (length(id) BETWEEN 1 AND 96),
+    kind      TEXT    NOT NULL CHECK (length(kind) BETWEEN 1 AND 16),
+    key       TEXT    NOT NULL CHECK (length(key) BETWEEN 1 AND 200),
+    opened_at TEXT    NOT NULL,
+    last_at   TEXT    NOT NULL,
+    level     INTEGER NOT NULL CHECK (level BETWEEN 0 AND 4),
+    rev       INTEGER NOT NULL,
+    state     TEXT    NOT NULL CHECK (json_valid(state))
+) WITHOUT ROWID;
+
+CREATE INDEX logs_story_last ON logs_story (last_at);
+
+CREATE TABLE logs_link (
+    kind      TEXT NOT NULL CHECK (length(kind) BETWEEN 1 AND 16),
+    key       TEXT NOT NULL CHECK (length(key) BETWEEN 1 AND 200),
+    value     TEXT NOT NULL CHECK (length(value) <= 45),
+    who       TEXT NOT NULL CHECK (length(who) <= 64),
+    source_id TEXT NOT NULL CHECK (length(source_id) <= 64),
+    at        TEXT NOT NULL,
+    PRIMARY KEY (kind, key)
+) WITHOUT ROWID;
+
+CREATE TABLE logs_habit (
+    kind     TEXT    NOT NULL CHECK (length(kind) BETWEEN 1 AND 16),
+    who      TEXT    NOT NULL CHECK (length(who) BETWEEN 1 AND 200),
+    value    TEXT    NOT NULL CHECK (length(value) <= 120),
+    first_at TEXT    NOT NULL,
+    last_at  TEXT    NOT NULL,
+    days     INTEGER NOT NULL CHECK (days > 0),
+    flags    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (kind, who, value)
+) WITHOUT ROWID;
+
+CREATE INDEX logs_habit_last ON logs_habit (last_at);
+
+CREATE TABLE logs_hold (
+    event_id INTEGER NOT NULL PRIMARY KEY,
+    due_at   TEXT    NOT NULL,
+    why      TEXT    NOT NULL CHECK (length(why) <= 40),
+    key      TEXT    NOT NULL CHECK (length(key) <= 400),
+    row      TEXT    NOT NULL CHECK (json_valid(row))
+);

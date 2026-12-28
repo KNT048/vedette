@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { Digest, EventsResponse, EventWindow, IocPairs, LogSource, SiemConfig, SiemInput, SourceInput, SourceStorage, SourcesResponse, UnknownSendersResponse } from './types'
+import type { ActivityGroup, ActivityResponse, Digest, KnownResponse, LinesResponse, EventsResponse, EventWindow, IocPairs, LogSource, SiemConfig, SiemInput, SourceInput, SourceStorage, SourcesResponse, UnknownSendersResponse } from './types'
 
 export const useSources = () => useQuery({ queryKey: ['logs', 'sources'], queryFn: () => api.get<SourcesResponse>('/logs/sources') })
 // Operator and up (the addresses of dropped senders); refreshed with the rest of the page (query key under 'logs').
@@ -48,3 +48,13 @@ export const useSetStorageLimit = () => useInvalidating((max_bytes: number | nul
 export const useSiem = () => useQuery({ queryKey: ['logs', 'siem'], queryFn: () => api.get<SiemConfig>('/logs/siem') })
 export const useSaveSiem = () => useInvalidating((v: SiemInput) => api.put<SiemConfig>('/logs/siem', v))
 export const useTestSiem = () => useInvalidating(() => api.post<{ ok: boolean; at: string; detail: string }>('/logs/siem/test'))
+
+/** The diary: one page of what people and devices did, filtered and paged by the box. `story`: only the steps of that incident. */
+export type ActivityQuery = { window: '24h' | '7d' | '30d'; type?: ActivityGroup; source?: string; story?: string; q?: string; offset: number; limit: number }
+export const activityUrl = (p: ActivityQuery) => `/logs/activity?${new URLSearchParams(Object.entries(p).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)]))}`
+export const useActivity = (p: ActivityQuery) => useQuery({ queryKey: ['logs', 'activity', p], queryFn: () => api.get<ActivityResponse>(activityUrl(p)), placeholderData: keepPreviousData })
+/** The stored line behind a row (`ref` is ActivityItem.line). */
+export const useLine = (ref: string | null) => useQuery({ queryKey: ['logs', 'lines', ref], queryFn: () => api.get<LinesResponse>(`/logs/lines?refs=${encodeURIComponent(ref!)}`), enabled: !!ref })
+export const useNotUs = () => useInvalidating((id: string) => api.post<void>(`/logs/activity/${encodeURIComponent(id)}/not-us`))
+export const useKnown = (enabled: boolean) => useQuery({ queryKey: ['logs', 'known'], queryFn: () => api.get<KnownResponse>('/logs/known'), enabled })
+export const useForgetKnown = () => useInvalidating((id: string) => api.del<void>(`/logs/known/${encodeURIComponent(id)}`))

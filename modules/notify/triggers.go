@@ -63,6 +63,7 @@ var defaultTriggers = []Trigger{
 	{ID: string(IncidentTrap), On: true, Min: Low},
 	{ID: TriggerVuln, On: true},
 	{ID: string(IncidentIntrusion), On: true, Min: High},
+	{ID: string(IncidentAccess), On: true, Min: High},
 	{ID: string(IncidentBadAddress), On: true, Min: High},
 	{ID: string(IncidentLogAnomaly), On: true, Min: High},
 	{ID: string(IncidentUnknownDevice), On: false, Min: Medium},
@@ -74,6 +75,7 @@ var triggerNames = map[string]string{
 	string(IncidentTrap):          "decoy touched",
 	TriggerVuln:                   "vulnerability exploited in the wild",
 	string(IncidentIntrusion):     "intrusion alert",
+	string(IncidentAccess):        "sign-ins and changes",
 	string(IncidentBadAddress):    "connection to a known-bad address",
 	string(IncidentLogAnomaly):    "log anomaly",
 	string(IncidentUnknownDevice): "new device seen",
@@ -116,6 +118,9 @@ func (ts Triggers) holds(n Notice) (bool, Severity) {
 	t := ts.find(id)
 	if !t.On {
 		return true, ""
+	}
+	if n.Asks { // a question goes out whatever the lowest severity set
+		return false, ""
 	}
 	if t.ID != TriggerVuln && !MeetsMin(n.Severity, t.Min) {
 		return true, t.Min

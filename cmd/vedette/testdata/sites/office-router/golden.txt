@@ -1,0 +1,60 @@
+medium access: Your sign-in page on web01 is being tried from the internet
+  step 12-07 00:00:06 medium signin: 1 wrong password from 192.0.2.10 on web01 for pi
+  step 12-07 00:04:05 medium signin: 1 wrong password from 192.0.2.12 on web01 for ubuntu
+  step 12-07 00:04:29 medium signin: 1 wrong password from 192.0.2.14 on web01 for admin
+  step 12-07 00:16:04 medium signin: 2 wrong passwords from 192.0.2.18 on web01 for deploy1, pi
+  step 12-07 00:19:26 medium signin: 1 wrong password from 192.0.2.19 on web01 for deploy1
+  step 12-07 00:23:17 medium signin: 2 wrong passwords from 192.0.2.21 on web01 for oracle
+  step 12-07 00:24:46 medium signin: 1 wrong password from 192.0.2.22 on web01 for pi
+  step 12-07 00:26:48 medium signin: 1 wrong password from 192.0.2.23 on web01 for root
+  step 12-07 00:42:03 medium signin: 2 wrong passwords from 192.0.2.25 on web01 for ubuntu, postgres
+  step 12-07 00:44:53 medium signin: 2 wrong passwords from 192.0.2.26 on web01 for admin, postgres
+  step 12-07 00:46:31 medium signin: 1 wrong password from 192.0.2.27 on web01 for deploy1
+  step 12-07 00:49:37 medium signin: 1 wrong password from 192.0.2.28 on web01 for oracle
+  step 12-07 00:54:34 medium signin: 2 wrong passwords from 192.0.2.29 on web01 for oracle, user
+  step 12-07 00:56:02 medium signin: 1 wrong password from 192.0.2.31 on web01 for test
+  step 12-07 00:57:09 medium signin: 2 wrong passwords from 192.0.2.32 on web01 for oracle, user
+  step 12-07 00:58:29 medium signin: 1 wrong password from 192.0.2.34 on web01 for pi
+  step 12-07 01:04:59 medium signin: 1 wrong password from 192.0.2.36 on web01 for postgres
+  step 12-07 01:05:45 medium signin: 1 wrong password from 192.0.2.37 on web01 for ftpuser
+  step 12-07 01:05:53 medium signin: 1 wrong password from 192.0.2.38 on web01 for postgres
+  step 12-07 01:10:07 medium signin: 1 wrong password from 192.0.2.39 on web01 for deploy1
+  step 12-07 01:18:47 medium signin: 1 wrong password from 192.0.2.41 on web01 for git
+  step 12-07 01:19:00 medium signin: 1 wrong password from 192.0.2.42 on web01 for git
+  step 12-07 01:21:25 medium signin: 1 wrong password from 192.0.2.24 on web01 for oracle
+medium access: Your sign-in page on NASWS is being tried from the internet
+  step 12-07 00:04:28 medium signin: 1 wrong password from 192.0.2.13 on NASWS for administrator
+  step 12-07 00:07:09 medium signin: 1 wrong password from 192.0.2.15 on NASWS for admin
+  step 12-07 00:08:12 medium signin: 1 wrong password from 192.0.2.16 on NASWS for guest
+  step 12-07 00:14:08 medium signin: 1 wrong password from 192.0.2.17 on NASWS for admin
+  step 12-07 00:17:37 medium signin: 1 wrong password from 192.0.2.12 on NASWS for guest
+  step 12-07 00:21:27 medium signin: 1 wrong password from 192.0.2.20 on NASWS for root
+  step 12-07 00:30:01 medium signin: 1 wrong password from 192.0.2.24 on NASWS for guest
+  step 12-07 00:36:36 medium signin: 2 wrong passwords from 192.0.2.25 on NASWS for admin
+  step 12-07 00:55:59 medium signin: 3 wrong passwords from 192.0.2.30 on NASWS for guest, administrator
+  step 12-07 00:57:26 medium signin: 3 wrong passwords from 192.0.2.33 on NASWS for administrator, admin
+  step 12-07 01:02:32 medium signin: 2 wrong passwords from 192.0.2.35 on NASWS for root, guest
+  step 12-07 01:03:23 medium signin: 1 wrong password from 192.0.2.28 on NASWS for guest
+  step 12-07 01:12:38 medium signin: 1 wrong password from 192.0.2.40 on NASWS for administrator
+  step 12-07 01:20:08 medium signin: 1 wrong password from 192.0.2.43 on NASWS for guest
+  step 12-07 01:21:37 medium signin: 1 wrong password from 192.0.2.44 on NASWS for root
+  step 12-07 01:38:25 medium signin: 1 wrong password from 192.0.2.29 on NASWS for guest
+  step 12-07 01:45:47 medium signin: 1 wrong password from 192.0.2.45 on NASWS for admin
+  step 12-07 02:00:14 medium signin: 1 wrong password from 192.0.2.26 on NASWS for administrator
+  step 12-07 02:06:34 medium signin: 1 wrong password from 192.0.2.46 on NASWS for admin
+  step 12-07 02:14:32 medium signin: 1 wrong password from 192.0.2.42 on NASWS for guest
+  step 12-07 02:23:47 medium signin: 1 wrong password from 192.0.2.47 on NASWS for admin
+  step 12-07 02:30:58 medium signin: 1 wrong password from 192.0.2.32 on NASWS for admin
+  step 12-07 02:31:02 medium signin: 1 wrong password from 192.0.2.19 on NASWS for root
+critical access: admin added an administrator on MikroTik from the internet
+  who admin from 192.0.2.64
+  step 12-08 23:18:04 low signin: 2 wrong passwords from 192.0.2.64 on MikroTik for admin
+  step 12-08 23:20:11 high signin: admin signed in from 192.0.2.64 on MikroTik (administrator)
+  step 12-08 23:21:25 critical account_added: admin from 192.0.2.64 added the account ops on MikroTik
+  step 12-08 23:22:17 high signin: ops signed in from 192.0.2.64 on MikroTik (administrator)
+  step 12-08 23:23:01 critical script_added: ops from 192.0.2.64 added a scheduled job on MikroTik [new script]
+  step 12-08 23:23:36 critical script_added: ops from 192.0.2.64 added a scheduled job on MikroTik [new scheduler]
+  step 12-08 23:24:33 critical mgmt_changed: ops from 192.0.2.64 changed the DNS servers on MikroTik [dns changed]
+  message 12-08 23:20:11: Administrator admin signed in to MikroTik from the internet
+  message 12-08 23:21:25: admin added an administrator on MikroTik from the internet
+  message 12-08 23:36:50: admin added an administrator on MikroTik from the internet

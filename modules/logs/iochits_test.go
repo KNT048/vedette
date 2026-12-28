@@ -820,7 +820,7 @@ func TestIOCPurgeFollowsTheRetentionAndIsSilent(t *testing.T) {
 			t.Errorf("job %s housekeeping %v", j.Name, j.Housekeeping)
 		}
 	}
-	if len(names) != 4 {
+	if len(names) != 5 {
 		t.Errorf("jobs %v", names)
 	}
 }

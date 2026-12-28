@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/logs/signature"
 )
 
 // ErrBatchTooLarge is returned by Ingest for more than MaxBatch lines.
@@ -21,15 +22,21 @@ var ErrBatchTooLarge = errors.New("logs: batch has more than the allowed number 
 // UTF-8 becomes U+FFFD, NUL and other control characters except tab become a space (a line is shown and exported as text;
 // it is never interpreted), and a line longer than MaxLineBytes is cut on a character boundary and marked.
 func sanitizeLine(s string) string {
+	kept, _, _ := sanitizeBoth(s)
+	return kept
+}
+
+// sanitizeBoth also gives the whole sanitized line when it is not what is stored, at most maxIngestLineBytes of it, for reading what the
+// line says happened. A line that reaches that limit was cut, here or by the listener: beyond is true then, and full ends before its last,
+// possibly half, word, so that a cut address is never another address. A line that only ends in the words of the mark was not cut: whoever
+// can write the end of a line must not be able to say so.
+func sanitizeBoth(s string) (kept, full string, beyond bool) {
 	early := false
+	beyond = len(s) >= maxIngestLineBytes
 	if len(s) > maxIngestLineBytes { // before the walks below: a huge line costs 4x the kept size at most
-		cut := maxIngestLineBytes
-		for k := 0; k < utf8.UTFMax-1 && cut > 0 && !utf8.RuneStart(s[cut]); k++ { // a rune is at most 4 bytes: three steps back at most
-			cut--
-		}
-		s, early = s[:cut], true
+		s, early = s[:runeCut(s, maxIngestLineBytes)], true
 	}
-	s = strings.ToValidUTF8(s, "�")
+	s = strings.ToValidUTF8(s, "\uFFFD")
 	if strings.IndexFunc(s, isControl) >= 0 {
 		s = strings.Map(func(r rune) rune {
 			if isControl(r) {
@@ -38,18 +45,30 @@ func sanitizeLine(s string) string {
 			return r
 		}, s)
 	}
+	if beyond || len(s) > maxIngestLineBytes { // U+FFFD is longer than the byte it stands for
+		beyond = true
+		full = s[:runeCut(s, maxIngestLineBytes)]
+		full = strings.TrimRight(full[:strings.LastIndexAny(full, " \t,\"|;")+1], " ") + signature.CutMark
+	}
 	s = strings.TrimRight(s, " ")
 	if len(s) <= MaxLineBytes && !early { // a line that was cut before is always marked, whatever is left of it
-		return s
+		return s, full, beyond
 	}
-	const mark = " ...[cut]"
-	if cut := MaxLineBytes - len(mark); len(s) > cut {
-		for cut > 0 && !utf8.RuneStart(s[cut]) {
-			cut--
-		}
-		s = s[:cut]
+	if full == "" {
+		full = s
 	}
-	return s + mark
+	return s[:runeCut(s, MaxLineBytes-len(signature.CutMark))] + signature.CutMark, full, beyond
+}
+
+// runeCut is the most of n bytes of s that ends on a character boundary.
+func runeCut(s string, n int) int {
+	if len(s) <= n {
+		return len(s)
+	}
+	for k := 0; k < utf8.UTFMax-1 && n > 0 && !utf8.RuneStart(s[n]); k++ { // a rune is at most 4 bytes: three steps back at most
+		n--
+	}
+	return n
 }
 
 // isControl says whether a rune must not reach a stored line: every control (Cc: C0, DEL, C1 with NEL), format (Cf: the
@@ -95,6 +114,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	seen := map[string]time.Time{}
 	keep := make([]Line, 0, len(lines))
 	save := make([]Line, 0, len(lines))
+	var savedAs []int // for each kept line, its place in save; -1: not saved
 	for _, l := range lines {
 		if known[l.SourceID] == "" {
 			res.Unknown++
@@ -104,9 +124,11 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 			l.At = now // the time is the receive time: one outside the time its source keeps is a bug of the sender or of the listener
 		}
 		l.At = l.At.UTC().Truncate(time.Millisecond)
-		l.Text = sanitizeLine(l.Text)
+		l.Text, l.full, l.beyond = sanitizeBoth(l.Text)
 		keep = append(keep, l)
+		savedAs = append(savedAs, -1)
 		if pol[l.SourceID].SaveLines {
+			savedAs[len(savedAs)-1] = len(save)
 			save = append(save, l)
 		}
 		buckets[key{l.SourceID, l.At.Unix() / bucketSeconds}]++
@@ -134,12 +156,26 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	var total int64
 	var full bool
 	var fresh []iocRow
+	var noted bool
 	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		fresh = fresh[:0]
+		var saved []int64
 		if !paused {
-			if full, err = storeLines(ctx, tx, save, pol); err != nil {
+			if saved, full, err = storeLines(ctx, tx, save, pol); err != nil {
 				return err
 			}
+		}
+		var ids []int64 // by the place of a kept line
+		if len(sigs.events) > 0 && len(saved) > 0 {
+			ids = make([]int64, len(keep))
+			for i, n := range savedAs {
+				if n >= 0 {
+					ids[i] = saved[n]
+				}
+			}
+		}
+		if noted, err = s.storeEvents(ctx, tx, sigs.events, ids); err != nil {
+			return err
 		}
 		for k, n := range buckets {
 			if err := countLines(ctx, tx, k.source, k.bucket, n); err != nil {
@@ -167,8 +203,10 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 		return IngestResult{}, err
 	}
 	sigs.commit.apply(s) // the exact counts of the addresses that did not get a row, now that the batch is stored
+	if noted {
+		s.wakeStories()
+	}
 	s.announceIOC(ctx, fresh)
-	s.announceAuth(ctx, sigs.auth, names, senders)
 	if s.cfg.Received != nil {
 		out := make([]StoredLine, len(keep))
 		for i, l := range keep {
@@ -189,44 +227,49 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 	return res, nil
 }
 
-// storeLines writes the lines of a batch to logs_events and adds their bytes to the size of their source and to logs_volume.line_bytes
+// storeLines writes the lines of a batch to logs_events, returns their ids in order, and adds their bytes to the size of their source and to logs_volume.line_bytes
 // (an older binary reads it). full says that a source is now over its own limit.
-func storeLines(ctx context.Context, tx *sql.Tx, lines []Line, pol map[string]namedPolicy) (full bool, err error) {
+func storeLines(ctx context.Context, tx *sql.Tx, lines []Line, pol map[string]namedPolicy) (ids []int64, full bool, err error) {
 	if len(lines) == 0 {
-		return false, nil
+		return nil, false, nil
 	}
 	ins, err := tx.PrepareContext(ctx, `INSERT INTO logs_events (ts, source_id, line) VALUES (?, ?, ?)`)
 	if err != nil {
-		return false, fmt.Errorf("logs: storing lines: %w", err)
+		return nil, false, fmt.Errorf("logs: storing lines: %w", err)
 	}
 	defer func() { _ = ins.Close() }()
+	ids = make([]int64, len(lines))
 	added := int64(0)
 	per := map[string]sourceSize{}
-	for _, l := range lines {
+	for i, l := range lines {
 		added += int64(len(l.Text))
 		z := per[l.SourceID]
 		z.bytes, z.lines = z.bytes+int64(len(l.Text)), z.lines+1
 		per[l.SourceID] = z
-		if _, err := ins.ExecContext(ctx, store.FormatTS(l.At), l.SourceID, l.Text); err != nil {
-			return false, fmt.Errorf("logs: storing a line: %w", err)
+		res, err := ins.ExecContext(ctx, store.FormatTS(l.At), l.SourceID, l.Text)
+		if err == nil {
+			ids[i], err = res.LastInsertId()
+		}
+		if err != nil {
+			return nil, false, fmt.Errorf("logs: storing a line: %w", err)
 		}
 	}
 	for id, z := range per {
 		if err := addSize(ctx, tx, id, z.bytes, z.lines); err != nil {
-			return false, err
+			return nil, false, err
 		}
 		if limit := pol[id].MaxBytes; limit != nil {
 			now := sourceSize{}
 			if err := tx.QueryRowContext(ctx, `SELECT bytes, lines FROM logs_source_size WHERE source_id = ?`, id).Scan(&now.bytes, &now.lines); err != nil {
-				return false, fmt.Errorf("logs: reading the size of a source: %w", err)
+				return nil, false, fmt.Errorf("logs: reading the size of a source: %w", err)
 			}
 			full = full || now.disk() > *limit
 		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE logs_volume SET line_bytes = line_bytes + ? WHERE id = 1`, added); err != nil {
-		return false, fmt.Errorf("logs: counting bytes: %w", err)
+		return nil, false, fmt.Errorf("logs: counting bytes: %w", err)
 	}
-	return full, nil
+	return ids, full, nil
 }
 
 // countLines adds n lines to a source's 5-minute counter.

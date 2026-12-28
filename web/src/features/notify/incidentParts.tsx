@@ -15,6 +15,7 @@ import { Field, Textarea } from '@/components/ui/input'
 import { fmtAgo, fmtDateTime } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useBulkIncidents, useSetStatus } from './api'
+import { AccessSections } from './accessParts'
 import { MessagePreview, NotSentFix, kindKey, needsFix, waitingReason } from './shared'
 import { knownKind, type Incident, type IncidentDetail, type IncidentStatus, type NotSent, type SendRecord } from './types'
 import { errorText } from '@/lib/errorText'
@@ -36,11 +37,12 @@ export type Case = {
   count: number
 }
 
-/** A serious log incident is never one of several "log anomalies": it keeps its own row and its own title. */
-const standsAlone = (i: Incident) => i.kind === 'log_anomaly' && severityRank(i.severity) >= severityRank('high')
+/** A serious log incident is never one of several "log anomalies", and an access incident is one person's story: each keeps its own
+ *  row and its own title. */
+const standsAlone = (i: Incident) => i.kind === 'access' || (i.kind === 'log_anomaly' && severityRank(i.severity) >= severityRank('high'))
 
-/** Groups the incidents of a list into cases: the same kind on the same devices. Incidents with no device and serious log
- *  incidents stay on their own. */
+/** Groups the incidents of a list into cases: the same kind on the same devices. Incidents with no device, serious log incidents and
+ *  access incidents stay on their own. */
 export function toCases(rows: Incident[]): Case[] {
   const by = new Map<string, Incident[]>()
   for (const r of rows) {
@@ -235,13 +237,26 @@ export function handledText(t: ReturnType<typeof useTranslation>['t'], a: Incide
   return a.note ? `${who} ${t('detail.noteShown', { note: a.note })}` : who
 }
 
-/** The sections of one incident, in order; `Part` draws each (a drawer section or a page section). */
+/** How one section of an incident is drawn: a drawer section or a page section. A component of its own, never made while rendering:
+ *  what a section holds (an open log line, a question being answered) must outlive a re-read. */
+export type Part = (p: { id: string; title: string; children: ReactNode }) => ReactNode
+
+/** The sections of one incident, in order. */
 export function IncidentSections({ d, Part, admin, onSetupChannel, facts = true }: {
-  d: IncidentDetail; Part: (p: { id: string; title: string; children: ReactNode }) => ReactNode; admin: boolean; onSetupChannel?: ReactNode; facts?: boolean
+  d: IncidentDetail; Part: Part; admin: boolean; onSetupChannel?: ReactNode; facts?: boolean
 }) {
   const { t } = useTranslation('notify')
   const a = d.incident
   const handled = handledText(t, a)
+  if (a.kind === 'access') {
+    return (
+      <>
+        <AccessSections d={d} Part={Part} />
+        {facts ? <Part id="details" title={t('access.details')}><Facts items={accessFacts(t, d)} /></Part> : null}
+        <Part id="sent" title={t('detail.alertTitle')}><Deliveries d={d} admin={admin} onSetupChannel={onSetupChannel} /></Part>
+      </>
+    )
+  }
   return (
     <>
       <Part id="what" title={t('detail.what')}>
@@ -268,6 +283,21 @@ export function IncidentSections({ d, Part, admin, onSetupChannel, facts = true 
       </Part>
     </>
   )
+}
+
+/** The facts of an access incident: who, from where, which log source saw it, when, and who handled it. */
+export function accessFacts(t: ReturnType<typeof useTranslation>['t'], d: IncidentDetail) {
+  const a = d.incident
+  const handled = handledText(t, a)
+  const sources = [...new Set(d.steps.map((s) => s.source).filter(Boolean))].join(', ')
+  return [
+    ...(a.account ? [{ label: t('access.account'), value: a.account }] : []),
+    ...(a.address ? [{ label: t('access.from'), value: a.address }] : []),
+    ...(sources ? [{ label: t('access.seenBy'), value: sources }] : []),
+    { label: t('detail.firstSeen'), value: fmtDateTime(a.first_seen) },
+    ...(a.last_seen !== a.first_seen ? [{ label: t('detail.lastSeen'), value: fmtDateTime(a.last_seen) }] : []),
+    ...(handled ? [{ label: t('detail.handled'), value: handled }] : []),
+  ]
 }
 
 /** Label and value pairs on hairlines (the drawer's facts, used on the page too). */
@@ -299,7 +329,7 @@ function Deliveries({ d, admin, onSetupChannel }: { d: IncidentDetail; admin: bo
           <NotSentFix notSent={a.not_sent} admin={admin} />
         </div>
       ) : !sends.length ? (
-        <div className="grid gap-1"><p className="text-ink">{t('detail.noSendsTitle')}</p><p className="text-meta text-muted">{t('detail.noSendsBody')}</p>{onSetupChannel}</div>
+        <div className="grid gap-1"><p className="text-ink">{t('detail.noSendsTitle')}</p><p className="text-meta text-muted">{t('detail.noSendsBody')}</p>{onSetupChannel ? <div className="mt-1">{onSetupChannel}</div> : null}</div>
       ) : null}
       {sends.length ? (
         <ul aria-label={t('detail.logTitle')} className="grid divide-y divide-rule rounded-md border border-rule">

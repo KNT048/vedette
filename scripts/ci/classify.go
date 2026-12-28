@@ -36,6 +36,7 @@ var rules = []rule{
 	{"modules/response/data/triggers.json", Result{true, true}},            // web/src/features/response/triggers.test.ts holds data.ts to it
 	{"modules/core/testdata/", Result{true, true}},                         // chain_vectors.json is a vector for Go and web
 	{"modules/inventory/testdata/", Result{true, true}},                    // naming.json: the naming rule's cases for Go and web
+	{"modules/logs/data/events/", Result{true, true}},                      // web/src/features/logs/kinds.parity.test.ts: the setup guides send what these files read
 	{"web/src/features/response/templates/", Result{true, true}},           // Go reads the *.sample.json files
 	{"web/src/features/core/testdata/", Result{true, true}},                // Go reads connections_matrix.json and keys/
 	{"web/src/features/exposure/contract.ts", Result{true, true}},          // modules/exposure/notice_test.go: the mock's commitment sentence equals the box's

@@ -1,0 +1,32 @@
+{
+  "id": "pfsense",
+  "title": "pfSense and OPNsense sign-ins and changes",
+  "source": "https://docs.netgate.com/pfsense/en/latest/monitoring/logs/index.html",
+  "kinds": ["pfsense", "opnsense"],
+  "include": ["sshd", "openvpn-as"],
+  "rules": [
+    {"type": "skip", "apps": ["filterlog", "dhcpd"]},
+    {"type": "signin", "ok": true, "class": "admin", "has": "Successful login for user", "pattern": "^(?:/\\S+: )?Successful login for user \\'(?P<account>.*)\\' from:? (?P<from>[0-9A-Fa-f.:]+)(?: \\([^)]*\\))?$"},
+    {"type": "signin", "ok": false, "class": "admin", "has": "authentication error for", "pattern": "^(?:/\\S+: )?(?:webConfigurator |Web GUI )?[Aa]uthentication error for (?:user )?\\'(?P<account>.*)\\' from:? (?P<from>[0-9A-Fa-f.:]+)(?: \\([^)]*\\))?$"},
+    {"type": "settings_changed", "change": true, "has": "Configuration Change: ", "pattern": "^(?:/\\S+: )?Configuration Change: (?P<account>[^@ ]+)@(?P<from>[0-9A-Fa-f.:]+)(?: \\([^)]*\\))?: (?P<object>.*)$"},
+    {"type": "settings_changed", "change": true, "has": " changed configuration to ", "pattern": "^user (?P<account>[^@ ]+)@(?P<from>[0-9A-Fa-f.:]+) changed configuration to \\S+ in (?P<object>.*)$"},
+    {"type": "account_added", "has": "Successfully ", "pattern": "^(?:/\\S+: )?Successfully (?:created|added) user:? \\'?(?P<object>[\\w.\\-]+)\\'?$"},
+    {"type": "signin", "ok": true, "class": "vpn", "apps": ["openvpn"], "has": "' - connect", "pattern": "^(?:openvpn server \\'[^\\']*\\' )?user \\'(?P<account>.*)\\' address \\'(?P<from>\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d+)?\\' - connect(?:ed|ing)?$"},
+    {"type": "signout", "class": "vpn", "apps": ["openvpn"], "has": "' - disconnect", "pattern": "^(?:openvpn server \\'[^\\']*\\' )?user \\'(?P<account>.*)\\' address \\'(?P<from>\\d{1,3}(?:\\.\\d{1,3}){3})(?::\\d+)?\\' - disconnect(?:ed|ing)?$"},
+    {"type": "signin", "ok": false, "class": "vpn", "apps": ["openvpn"], "has": "could not authenticate", "pattern": "^(?:openvpn server \\'[^\\']*\\' )?user \\'(?P<account>.*)\\' could not authenticate\\.?$"}
+  ],
+  "samples": [
+    {"line": "<134>Nov  9 10:00:00 filterlog[53123]: 5,,,1000000103,igc1,match,pass,out,4,0x0,,64,41237,0,DF,6,tcp,60,192.0.2.1,198.51.100.47,51234,443,0,S", "none": true},
+    {"line": "<134>Dec 15 15:02:00 gw audit[9120]: /index.php: Successful login for user 'root' from: 172.16.30.11", "event": {"type": "signin", "class": "admin", "ok": true, "account": "root", "from": "172.16.30.11"}},
+    {"line": "<38>Oct 26 14:50:21 pfSense php-fpm[374]: /index.php: webConfigurator authentication error for user 'toto' from: 203.0.113.9", "event": {"type": "signin", "class": "admin", "account": "toto", "from": "203.0.113.9"}},
+    {"line": "<35>1 2026-01-19T15:14:32+00:00 OPNsense.localdomain audit 24409 - [meta sequenceId=\"4\"] /index.php: Web GUI authentication error for 'toto' from 203.0.113.9", "event": {"type": "signin", "class": "admin", "account": "toto", "from": "203.0.113.9"}},
+    {"line": "<34>Dec  9 01:18:04 fw php-fpm[388]: /index.php: webConfigurator authentication error for user 'a' from: 8.8.8.8' from: 203.0.113.9 (Local Database)", "event": {"type": "signin", "class": "admin", "account": "a' from: 8.8.8.8", "from": "203.0.113.9"}},
+    {"line": "<134>Dec 12 21:43:00 fw php-fpm[388]: /system.php: Configuration Change: admin@198.51.100.7 (Local Database): changed the DNS server list", "event": {"type": "mgmt_changed", "action": "dns", "account": "admin", "object": "changed the DNS server list", "from": "198.51.100.7"}},
+    {"line": "<134>Dec 12 21:43:01 gw audit[9]: user root@172.16.30.11 changed configuration to /conf/backup/config-1797336120.xml in /firewall_rules_edit.php made changes", "event": {"type": "settings_changed", "account": "root", "object": "/firewall_rules_edit.php made changes", "from": "172.16.30.11"}},
+    {"line": "<134>Dec 12 21:43:02 fw php-fpm[388]: /system_usermanager.php: Successfully created user: 'ops'", "event": {"type": "account_added", "object": "ops"}},
+    {"line": "<134>Dec 12 21:43:03 fw openvpn[9]: openvpn server 'ovpns1' user 'anna' address '198.51.100.4:4000' - connecting", "event": {"type": "signin", "class": "vpn", "ok": true, "account": "anna", "from": "198.51.100.4"}},
+    {"line": "<134>Dec 12 21:43:04 fw openvpn[9]: openvpn server 'ovpns1' user 'anna' address '198.51.100.4:4000' - disconnected", "event": {"type": "signout", "class": "vpn", "account": "anna", "from": "198.51.100.4"}},
+    {"line": "<134>Dec 12 21:43:05 fw openvpn[9]: user 'anna' could not authenticate.", "event": {"type": "signin", "class": "vpn", "account": "anna"}},
+    {"line": "<30>Dec 12 21:43:06 fw php-fpm[388]: /rc.bootup: Bootup complete", "none": true}
+  ]
+}

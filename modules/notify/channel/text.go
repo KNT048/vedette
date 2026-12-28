@@ -81,6 +81,7 @@ func (m Message) norm() Message {
 		IncidentKind: one(m.IncidentKind, 30),
 		Incident:     one(m.Incident, 100),
 		Resolved:     m.Resolved,
+		Updated:      m.Updated,
 		Doc:          m.Doc, // cleaned and escaped when it is rendered
 	}
 	for i, d := range m.Devices {
@@ -169,12 +170,17 @@ func (m Message) lines(link string) []string {
 	if m.What != "" {
 		l = append(l, m.What)
 	}
+	var action, items []string
 	if m.Action != "" {
-		l = append(l, "What to do first: "+m.Action)
+		action = []string{"What to do first: " + m.Action}
 	}
 	for _, it := range m.Items {
-		l = append(l, "- "+it)
+		items = append(items, "- "+it)
 	}
+	if m.IncidentKind == "access" { // the items are what happened: they come before what to do about it
+		action, items = items, action
+	}
+	l = append(append(l, action...), items...)
 	last := "Details: " + link
 	if link == "" {
 		last = openVedetteLine

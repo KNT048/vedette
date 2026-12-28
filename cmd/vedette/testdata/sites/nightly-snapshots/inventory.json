@@ -1,0 +1,14 @@
+{
+ "devices": [
+  {
+   "ip": "10.0.0.5",
+   "name": "esx1",
+   "kind": "esxi",
+   "role": "hypervisor",
+   "notes": ""
+  }
+ ],
+ "networks": [
+  "10.0.0.0/24"
+ ]
+}

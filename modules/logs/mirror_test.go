@@ -78,7 +78,12 @@ func TestMirrorMetadataMatchesTheFeedsAndStoresOnlyHits(t *testing.T) {
 	if n := hitCount(t, e); n != 3 {
 		t.Fatalf("%d hits, want 3", n)
 	}
-	if after := rowCounts(t, e); !mapsEqual(before, after) {
+	after := rowCounts(t, e)
+	if after["logs_sec_events"] != 3 { // each hit is also something that happened
+		t.Errorf("listed events = %d", after["logs_sec_events"])
+	}
+	before["logs_sec_events"], after["logs_sec_events"] = 0, 0
+	if !mapsEqual(before, after) {
 		t.Errorf("tables other than the hits changed: %v -> %v", before, after)
 	}
 	for _, l := range ff.lookups() {

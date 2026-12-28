@@ -4,7 +4,8 @@
   "kinds": [
     "ubiquiti",
     "linux-rsyslog",
-    "linux-journald"
+    "linux-journald",
+    "syslog-ng"
   ],
   "rule": {
     "type": "template",

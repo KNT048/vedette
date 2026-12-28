@@ -267,9 +267,13 @@ func (s *Service) enqueue(ctx context.Context, tx *sql.Tx, n Notice) error {
 		if len(n.Only) > 0 && !slices.Contains(n.Only, tg.t) {
 			continue
 		}
-		verdict, release := Decide(local, tg.floor, rules.Quiet, n.Severity)
+		minimum := tg.floor
+		if n.Asks { // a question goes to every channel that is on, whatever its lowest severity
+			minimum = Low
+		}
+		verdict, release := Decide(local, minimum, rules.Quiet, n.Severity)
 		if verdict == Send && n.After > 0 { // quiet hours hold what comes due in them, not only what is queued in them (INV-5)
-			verdict, release = Decide(local.Add(n.After), tg.floor, rules.Quiet, n.Severity)
+			verdict, release = Decide(local.Add(n.After), minimum, rules.Quiet, n.Severity)
 		}
 		reason, due := "now", now
 		switch {
@@ -711,6 +715,16 @@ func fallbackMessage(n Notice) channel.Message {
 	return channel.Message{ID: n.ID, Kind: n.Kind, Severity: string(n.Severity), Title: n.Title, Device: joinDevices(n.Devices), What: n.What, Action: n.Action, Link: n.Link}
 }
 
+// toldBefore says whether a message about the incident reached the channel already. A send is kept under the incident, or (Vedette's own
+// problems) under the id of the message, which begins with it.
+func toldBefore(ctx context.Context, q dbtx, incident string, ch channel.Type) (told bool, err error) {
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM notify_send WHERE kind = 'incident' AND (ref_id = ?1 OR ref_id GLOB ?1 || '-*') AND channel = ?2 AND ok = 1)`,
+		incident, string(ch)).Scan(&told); err != nil {
+		return false, fmt.Errorf("notify: read what a channel was told: %w", err)
+	}
+	return told, nil
+}
+
 func (s *Service) deliver(ctx context.Context, cl claim) error {
 	first := cl.batch.Notices[0]
 	msg, merr := cl.batch.Message()
@@ -718,6 +732,13 @@ func (s *Service) deliver(ctx context.Context, cl claim) error {
 	var snd channel.Sender
 	if err == nil && merr == nil {
 		snd, err = s.savedSender(ctx, c, nil)
+	}
+	if merr == nil && msg.Incident != "" && !msg.Resolved {
+		told, terr := toldBefore(ctx, s.cfg.DB.Reader(), msg.Incident, cl.channel)
+		if terr != nil && ctx.Err() == nil { // the alert goes out all the same, as a new one
+			s.cfg.Log.WarnContext(ctx, "notify: reading what a channel was told failed", "error", terr)
+		}
+		msg.Updated = told
 	}
 	if err != nil && ctx.Err() != nil { // not attempted because the run ended, not because the settings are bad
 		s.release(ctx, []claim{cl})
@@ -752,6 +773,13 @@ func (s *Service) deliver(ctx context.Context, cl claim) error {
 	err = s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		if err := insertSend(wctx, tx, rec, kind, ref, msg.Title, link, "", msg); err != nil {
 			return err
+		}
+		if rec.OK {
+			for _, n := range cl.batch.Notices {
+				if err := s.markStepsSent(wctx, tx, n); err != nil {
+					return err
+				}
+			}
 		}
 		if kind == "vuln" {
 			told := cl.batch.Listed() // a failure: the findings it would have named, so their page says "Not delivered"
@@ -838,9 +866,13 @@ func insertSend(ctx context.Context, tx *sql.Tx, rec SendRecord, kind, ref, what
 // maxKeptMessage is the most bytes of a message a send record keeps.
 const maxKeptMessage = 16000
 
-// keptMessage is msg as its send record keeps it. It lists at most as many devices as a message shows (channel.MaxItems; what was
-// sent lists them all), and fewer when their names still do not fit, so that a message is always recorded.
+// keptMessage is msg as its send record keeps it: whole, unless it does not fit. Then it lists at most as many devices as a message
+// shows (channel.MaxItems; what was sent lists them all), and fewer when their names still do not fit, so that a message is always
+// recorded.
 func keptMessage(msg channel.Message) ([]byte, error) {
+	if raw, err := json.Marshal(msg); err != nil || len(raw) <= maxKeptMessage {
+		return raw, err
+	}
 	msg.Devices = msg.Devices[:min(len(msg.Devices), channel.MaxItems)]
 	for {
 		raw, err := json.Marshal(msg)

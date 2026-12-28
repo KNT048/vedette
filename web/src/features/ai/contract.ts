@@ -63,7 +63,7 @@ export const AiConfigView = z.object({
   research_used_month: z.number().int().min(0).describe('Tokens the research of CVEs spent this calendar month (every layer, answered or not)'),
   research_estimates: z.record(ResearchMode, ResearchEstimate).describe('Tokens one research takes in each mode, never money'),
   logs_ai: z.boolean().describe('The AI may read log lines: it watches them, checks incidents and answers questions from them. Default true'),
-  logs_ai_notice: z.boolean().describe('The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so'),
+  logs_ai_notice: z.boolean().describe('The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a model is set up for the watch)'),
 })
 export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER).nullable().describe('Any whole number of tokens; null = unlimited'), redact_pii: z.boolean(),
   auto_read: z.boolean().optional().describe('Absent: unchanged'), daily_reads: z.number().int().min(1).max(5000).optional().describe('Absent: unchanged'),
@@ -195,7 +195,9 @@ export const LogNote = z.object({
   reason: z.string().describe('failed: why, as one sentence'), model: z.string(), tokens: z.number().int().describe('Charged tokens: cached input counts one tenth'),
 })
 export const LogWatch = z.object({
-  on: z.boolean().describe('The switch "Let the AI read log lines"'), stopped: LogStopped.nullable(), busy: z.boolean().describe('A look is running'),
+  on: z.boolean().describe('The switch "Let the AI read log lines"'), stopped: LogStopped.nullable(), busy: z.boolean().describe('A look is running, or starts in a moment because a person asked for it'),
+  retry: z.object({ reason: z.string().describe('Why, as one sentence'), at: iso }).nullable().describe('The last look was tried and got no answer that could be used; the box tries again at this time. Null: none waits for that'),
+  held_back: z.number().int().min(0).describe('Serious things the AI noticed today that opened no incident, because enough were opened today: a person reads them in the notes'),
   last: z.object({ at: iso, read: z.number().int().min(0), called: z.boolean() }).nullable().describe('The last finished look'),
   waiting: z.number().int().min(0).describe('New things that wait for the next look'), next_at: iso.nullable(),
   looks_today: z.number().int().min(0), looks_a_day: z.number().int().min(0).describe('How many this month\'s budget allows a day now'), tokens_a_month: z.number().int().min(0).describe('What watching takes a month at this pace'),
@@ -209,7 +211,7 @@ export const LogCheckResult = z.object({
 })
 export const LogCheck = z.object({
   state: z.enum(['none', 'waiting', 'running', 'done', 'failed']), stopped: LogStopped.nullable(), due_at: iso.nullable(), result: LogCheckResult.nullable(),
-  reason: z.string().describe('failed: why, as one sentence'),
+  reason: z.string().describe('failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty'),
   noticed: z.array(z.object({ key: z.string().describe('The step of the incident'), says: z.string(), lines: z.array(LogRef), at: iso })).describe('What the AI thought at the steps it noticed itself'),
 })
 export const LogModelTest = z.object({

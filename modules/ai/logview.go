@@ -66,10 +66,18 @@ type lastLookView struct {
 	Called bool   `json:"called"`
 }
 
+// logRetryView is a look that got no answer and waits for another try.
+type logRetryView struct {
+	Reason string `json:"reason"`
+	At     string `json:"at"`
+}
+
 type logWatchView struct {
 	On           bool            `json:"on"`
 	Stopped      *logStoppedView `json:"stopped"`
 	Busy         bool            `json:"busy"`
+	Retry        *logRetryView   `json:"retry"`
+	HeldBack     int             `json:"held_back"`
 	Last         *lastLookView   `json:"last"`
 	Waiting      int             `json:"waiting"`
 	NextAt       *string         `json:"next_at"`

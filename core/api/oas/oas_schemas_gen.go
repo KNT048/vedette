@@ -1185,7 +1185,8 @@ type AiGetAiConfigOK struct {
 	// Default true.
 	LogsAi bool `json:"logs_ai"`
 	// The box had an AI model before the AI could read log lines, and nobody has closed the notice that
-	// says so.
+	// says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a
+	// model is set up for the watch).
 	LogsAiNotice bool `json:"logs_ai_notice"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
@@ -4078,7 +4079,7 @@ type AiGetAiLogsChecksStoryOK struct {
 	DueAt NilDateTime `json:"due_at"`
 	// What the AI thought at the steps it noticed itself.
 	Noticed []AiGetAiLogsChecksStoryOKNoticedItem `json:"noticed"`
-	// Failed: why, as one sentence.
+	// Failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty.
 	Reason  string                             `json:"reason"`
 	Result  NilAiGetAiLogsChecksStoryOKResult  `json:"result"`
 	State   AiGetAiLogsChecksStoryOKState      `json:"state"`
@@ -4842,8 +4843,11 @@ func (s *AiGetAiLogsTestOKProfilesItemState) UnmarshalText(data []byte) error {
 }
 
 type AiGetAiLogsWatchOK struct {
-	// A look is running.
+	// A look is running, or starts in a moment because a person asked for it.
 	Busy bool `json:"busy"`
+	// Serious things the AI noticed today that opened no incident, because enough were opened today: a
+	// person reads them in the notes.
+	HeldBack int `json:"held_back"`
 	// The last finished look.
 	Last NilAiGetAiLogsWatchOKLast `json:"last"`
 	// How many this month's budget allows a day now.
@@ -4853,7 +4857,10 @@ type AiGetAiLogsWatchOK struct {
 	NextAt     NilDateTime                   `json:"next_at"`
 	Notes      []AiGetAiLogsWatchOKNotesItem `json:"notes"`
 	// The switch "Let the AI read log lines".
-	On      bool                         `json:"on"`
+	On bool `json:"on"`
+	// The last look was tried and got no answer that could be used; the box tries again at this time.
+	// Null: none waits for that.
+	Retry   NilAiGetAiLogsWatchOKRetry   `json:"retry"`
 	Stopped NilAiGetAiLogsWatchOKStopped `json:"stopped"`
 	// What watching takes a month at this pace.
 	TokensAMonth int `json:"tokens_a_month"`
@@ -4865,6 +4872,11 @@ type AiGetAiLogsWatchOK struct {
 // GetBusy returns the value of Busy.
 func (s *AiGetAiLogsWatchOK) GetBusy() bool {
 	return s.Busy
+}
+
+// GetHeldBack returns the value of HeldBack.
+func (s *AiGetAiLogsWatchOK) GetHeldBack() int {
+	return s.HeldBack
 }
 
 // GetLast returns the value of Last.
@@ -4902,6 +4914,11 @@ func (s *AiGetAiLogsWatchOK) GetOn() bool {
 	return s.On
 }
 
+// GetRetry returns the value of Retry.
+func (s *AiGetAiLogsWatchOK) GetRetry() NilAiGetAiLogsWatchOKRetry {
+	return s.Retry
+}
+
 // GetStopped returns the value of Stopped.
 func (s *AiGetAiLogsWatchOK) GetStopped() NilAiGetAiLogsWatchOKStopped {
 	return s.Stopped
@@ -4925,6 +4942,11 @@ func (s *AiGetAiLogsWatchOK) GetWaiting() int {
 // SetBusy sets the value of Busy.
 func (s *AiGetAiLogsWatchOK) SetBusy(val bool) {
 	s.Busy = val
+}
+
+// SetHeldBack sets the value of HeldBack.
+func (s *AiGetAiLogsWatchOK) SetHeldBack(val int) {
+	s.HeldBack = val
 }
 
 // SetLast sets the value of Last.
@@ -4960,6 +4982,11 @@ func (s *AiGetAiLogsWatchOK) SetNotes(val []AiGetAiLogsWatchOKNotesItem) {
 // SetOn sets the value of On.
 func (s *AiGetAiLogsWatchOK) SetOn(val bool) {
 	s.On = val
+}
+
+// SetRetry sets the value of Retry.
+func (s *AiGetAiLogsWatchOK) SetRetry(val NilAiGetAiLogsWatchOKRetry) {
+	s.Retry = val
 }
 
 // SetStopped sets the value of Stopped.
@@ -5550,6 +5577,32 @@ func (s *AiGetAiLogsWatchOKNotesItemWhat) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type AiGetAiLogsWatchOKRetry struct {
+	At time.Time `json:"at"`
+	// Why, as one sentence.
+	Reason string `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *AiGetAiLogsWatchOKRetry) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *AiGetAiLogsWatchOKRetry) GetReason() string {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *AiGetAiLogsWatchOKRetry) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiGetAiLogsWatchOKRetry) SetReason(val string) {
+	s.Reason = val
 }
 
 type AiGetAiLogsWatchOKStopped struct {
@@ -10619,7 +10672,7 @@ type AiPostAiLogsChecksStoryOK struct {
 	DueAt NilDateTime `json:"due_at"`
 	// What the AI thought at the steps it noticed itself.
 	Noticed []AiPostAiLogsChecksStoryOKNoticedItem `json:"noticed"`
-	// Failed: why, as one sentence.
+	// Failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty.
 	Reason  string                              `json:"reason"`
 	Result  NilAiPostAiLogsChecksStoryOKResult  `json:"result"`
 	State   AiPostAiLogsChecksStoryOKState      `json:"state"`
@@ -11230,7 +11283,8 @@ type AiPostAiLogsNoticeOK struct {
 	// Default true.
 	LogsAi bool `json:"logs_ai"`
 	// The box had an AI model before the AI could read log lines, and nobody has closed the notice that
-	// says so.
+	// says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a
+	// model is set up for the watch).
 	LogsAiNotice bool `json:"logs_ai_notice"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
@@ -11881,8 +11935,11 @@ func (s *AiPostAiLogsTestProfileOKState) UnmarshalText(data []byte) error {
 }
 
 type AiPostAiLogsWatchOK struct {
-	// A look is running.
+	// A look is running, or starts in a moment because a person asked for it.
 	Busy bool `json:"busy"`
+	// Serious things the AI noticed today that opened no incident, because enough were opened today: a
+	// person reads them in the notes.
+	HeldBack int `json:"held_back"`
 	// The last finished look.
 	Last NilAiPostAiLogsWatchOKLast `json:"last"`
 	// How many this month's budget allows a day now.
@@ -11892,7 +11949,10 @@ type AiPostAiLogsWatchOK struct {
 	NextAt     NilDateTime                    `json:"next_at"`
 	Notes      []AiPostAiLogsWatchOKNotesItem `json:"notes"`
 	// The switch "Let the AI read log lines".
-	On      bool                          `json:"on"`
+	On bool `json:"on"`
+	// The last look was tried and got no answer that could be used; the box tries again at this time.
+	// Null: none waits for that.
+	Retry   NilAiPostAiLogsWatchOKRetry   `json:"retry"`
 	Stopped NilAiPostAiLogsWatchOKStopped `json:"stopped"`
 	// What watching takes a month at this pace.
 	TokensAMonth int `json:"tokens_a_month"`
@@ -11904,6 +11964,11 @@ type AiPostAiLogsWatchOK struct {
 // GetBusy returns the value of Busy.
 func (s *AiPostAiLogsWatchOK) GetBusy() bool {
 	return s.Busy
+}
+
+// GetHeldBack returns the value of HeldBack.
+func (s *AiPostAiLogsWatchOK) GetHeldBack() int {
+	return s.HeldBack
 }
 
 // GetLast returns the value of Last.
@@ -11941,6 +12006,11 @@ func (s *AiPostAiLogsWatchOK) GetOn() bool {
 	return s.On
 }
 
+// GetRetry returns the value of Retry.
+func (s *AiPostAiLogsWatchOK) GetRetry() NilAiPostAiLogsWatchOKRetry {
+	return s.Retry
+}
+
 // GetStopped returns the value of Stopped.
 func (s *AiPostAiLogsWatchOK) GetStopped() NilAiPostAiLogsWatchOKStopped {
 	return s.Stopped
@@ -11964,6 +12034,11 @@ func (s *AiPostAiLogsWatchOK) GetWaiting() int {
 // SetBusy sets the value of Busy.
 func (s *AiPostAiLogsWatchOK) SetBusy(val bool) {
 	s.Busy = val
+}
+
+// SetHeldBack sets the value of HeldBack.
+func (s *AiPostAiLogsWatchOK) SetHeldBack(val int) {
+	s.HeldBack = val
 }
 
 // SetLast sets the value of Last.
@@ -11999,6 +12074,11 @@ func (s *AiPostAiLogsWatchOK) SetNotes(val []AiPostAiLogsWatchOKNotesItem) {
 // SetOn sets the value of On.
 func (s *AiPostAiLogsWatchOK) SetOn(val bool) {
 	s.On = val
+}
+
+// SetRetry sets the value of Retry.
+func (s *AiPostAiLogsWatchOK) SetRetry(val NilAiPostAiLogsWatchOKRetry) {
+	s.Retry = val
 }
 
 // SetStopped sets the value of Stopped.
@@ -12589,6 +12669,32 @@ func (s *AiPostAiLogsWatchOKNotesItemWhat) UnmarshalText(data []byte) error {
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type AiPostAiLogsWatchOKRetry struct {
+	At time.Time `json:"at"`
+	// Why, as one sentence.
+	Reason string `json:"reason"`
+}
+
+// GetAt returns the value of At.
+func (s *AiPostAiLogsWatchOKRetry) GetAt() time.Time {
+	return s.At
+}
+
+// GetReason returns the value of Reason.
+func (s *AiPostAiLogsWatchOKRetry) GetReason() string {
+	return s.Reason
+}
+
+// SetAt sets the value of At.
+func (s *AiPostAiLogsWatchOKRetry) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiPostAiLogsWatchOKRetry) SetReason(val string) {
+	s.Reason = val
 }
 
 type AiPostAiLogsWatchOKStopped struct {
@@ -14834,7 +14940,8 @@ type AiPutAiConfigOK struct {
 	// Default true.
 	LogsAi bool `json:"logs_ai"`
 	// The box had an AI model before the AI could read log lines, and nobody has closed the notice that
-	// says so.
+	// says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a
+	// model is set up for the watch).
 	LogsAiNotice bool `json:"logs_ai_notice"`
 	// Tokens used this calendar month by all profiles.
 	MonthUsed int `json:"month_used"`
@@ -233184,6 +233291,51 @@ func (o NilAiGetAiLogsWatchOKNotesItemWhat) Or(d AiGetAiLogsWatchOKNotesItemWhat
 	return d
 }
 
+// NewNilAiGetAiLogsWatchOKRetry returns new NilAiGetAiLogsWatchOKRetry with value set to v.
+func NewNilAiGetAiLogsWatchOKRetry(v AiGetAiLogsWatchOKRetry) NilAiGetAiLogsWatchOKRetry {
+	return NilAiGetAiLogsWatchOKRetry{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsWatchOKRetry is nullable AiGetAiLogsWatchOKRetry.
+type NilAiGetAiLogsWatchOKRetry struct {
+	Value AiGetAiLogsWatchOKRetry
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsWatchOKRetry) SetTo(v AiGetAiLogsWatchOKRetry) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsWatchOKRetry) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsWatchOKRetry) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsWatchOKRetry
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsWatchOKRetry) Get() (v AiGetAiLogsWatchOKRetry, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsWatchOKRetry) Or(d AiGetAiLogsWatchOKRetry) AiGetAiLogsWatchOKRetry {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilAiGetAiLogsWatchOKStopped returns new NilAiGetAiLogsWatchOKStopped with value set to v.
 func NewNilAiGetAiLogsWatchOKStopped(v AiGetAiLogsWatchOKStopped) NilAiGetAiLogsWatchOKStopped {
 	return NilAiGetAiLogsWatchOKStopped{
@@ -233808,6 +233960,51 @@ func (o NilAiPostAiLogsWatchOKNotesItemWhat) Get() (v AiPostAiLogsWatchOKNotesIt
 
 // Or returns value if set, or given parameter if does not.
 func (o NilAiPostAiLogsWatchOKNotesItemWhat) Or(d AiPostAiLogsWatchOKNotesItemWhat) AiPostAiLogsWatchOKNotesItemWhat {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsWatchOKRetry returns new NilAiPostAiLogsWatchOKRetry with value set to v.
+func NewNilAiPostAiLogsWatchOKRetry(v AiPostAiLogsWatchOKRetry) NilAiPostAiLogsWatchOKRetry {
+	return NilAiPostAiLogsWatchOKRetry{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsWatchOKRetry is nullable AiPostAiLogsWatchOKRetry.
+type NilAiPostAiLogsWatchOKRetry struct {
+	Value AiPostAiLogsWatchOKRetry
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsWatchOKRetry) SetTo(v AiPostAiLogsWatchOKRetry) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsWatchOKRetry) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsWatchOKRetry) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsWatchOKRetry
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsWatchOKRetry) Get() (v AiPostAiLogsWatchOKRetry, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsWatchOKRetry) Or(d AiPostAiLogsWatchOKRetry) AiPostAiLogsWatchOKRetry {
 	if v, ok := o.Get(); ok {
 		return v
 	}

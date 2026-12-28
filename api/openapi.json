@@ -2461,7 +2461,7 @@
                     },
                     "logs_ai_notice": {
                       "type": "boolean",
-                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so"
+                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a model is set up for the watch)"
                     }
                   },
                   "required": [
@@ -2926,7 +2926,7 @@
                     },
                     "logs_ai_notice": {
                       "type": "boolean",
-                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so"
+                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a model is set up for the watch)"
                     }
                   },
                   "required": [
@@ -5924,7 +5924,7 @@
                     },
                     "reason": {
                       "type": "string",
-                      "description": "failed: why, as one sentence"
+                      "description": "failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty"
                     },
                     "noticed": {
                       "type": "array",
@@ -6228,7 +6228,7 @@
                     },
                     "reason": {
                       "type": "string",
-                      "description": "failed: why, as one sentence"
+                      "description": "failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty"
                     },
                     "noticed": {
                       "type": "array",
@@ -6623,7 +6623,7 @@
                     },
                     "logs_ai_notice": {
                       "type": "boolean",
-                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so"
+                      "description": "The box had an AI model before the AI could read log lines, and nobody has closed the notice that says so; true only while the AI can really read them (the Logs module is on, a source sends lines, a model is set up for the watch)"
                     }
                   },
                   "required": [
@@ -6984,7 +6984,40 @@
                     },
                     "busy": {
                       "type": "boolean",
-                      "description": "A look is running"
+                      "description": "A look is running, or starts in a moment because a person asked for it"
+                    },
+                    "retry": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "description": "Why, as one sentence"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last look was tried and got no answer that could be used; the box tries again at this time. Null: none waits for that"
+                    },
+                    "held_back": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Serious things the AI noticed today that opened no incident, because enough were opened today: a person reads them in the notes"
                     },
                     "last": {
                       "anyOf": [
@@ -7272,6 +7305,8 @@
                     "on",
                     "stopped",
                     "busy",
+                    "retry",
+                    "held_back",
                     "last",
                     "waiting",
                     "next_at",
@@ -7375,7 +7410,40 @@
                     },
                     "busy": {
                       "type": "boolean",
-                      "description": "A look is running"
+                      "description": "A look is running, or starts in a moment because a person asked for it"
+                    },
+                    "retry": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "reason": {
+                              "type": "string",
+                              "description": "Why, as one sentence"
+                            },
+                            "at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            }
+                          },
+                          "required": [
+                            "reason",
+                            "at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The last look was tried and got no answer that could be used; the box tries again at this time. Null: none waits for that"
+                    },
+                    "held_back": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Serious things the AI noticed today that opened no incident, because enough were opened today: a person reads them in the notes"
                     },
                     "last": {
                       "anyOf": [
@@ -7663,6 +7731,8 @@
                     "on",
                     "stopped",
                     "busy",
+                    "retry",
+                    "held_back",
                     "last",
                     "waiting",
                     "next_at",

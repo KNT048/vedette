@@ -211,7 +211,7 @@ sources that still have lines), `logs_retention` (the shared limit), `logs_siem`
 (`logs_source_buckets`, `logs_source_seen`, `logs_signature_daily`, `logs_signature_buckets`, `logs_signature_addrs`),
 `logs_volume` (bytes held, for the size bound), `logs_anomaly_sent` and `logs_ioc_hits`; what the lines say happened (`logs_sec_events`, with
 `logs_sec_state` and `logs_sec_quota`), what the rules made of it (`logs_story`, `logs_link`, `logs_habit`, `logs_hold`) and what is new and
-waits for a look of the AI (`logs_news`). `logs_known` in `vedette.db` is what people said is theirs or expected.
+waits for a look of the AI (`logs_news`, its keys taken in `logs_news_had`). `logs_known` in `vedette.db` is what people said is theirs or expected.
 
 ### 4.9 `ai` (`ai_`)
 
@@ -447,7 +447,7 @@ The tables that grow with the network or with time, and what bounds them:
 | `logs_events` (`logs.db`) | the retention a person chose (7, 30, 90 or 180 days) and a byte bound kept in `logs_volume` |
 | `logs_sec_events` (`logs.db`) | 30 days, or as long as its source keeps lines when that is less; gone with its source; at most 300,000 rows (refused sign-ins go first); unread ones at least 24 hours |
 | `logs_story`, `logs_link`, `logs_habit`, `logs_sec_quota` (`logs.db`) | 72 hours after the last step, at most 2,000; 72 hours, at most 10,000; 90 days, at most 20,000; 8 days |
-| `logs_news` (`logs.db`) | 30 days, at most 2,000 rows; gone with its source |
+| `logs_news`, `logs_news_had` (`logs.db`) | 30 days, 7 while nobody looks, at most 2,000 rows; the keys 3 days; gone with its source |
 | `logs_known` | until it runs out (90 days) or its source is deleted |
 | `ai_log_run` | 90 days, at most 2,000 rows |
 | `core_audit` | 365 days, at most 200,000 rows |

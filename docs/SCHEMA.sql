@@ -3170,7 +3170,9 @@ CREATE TABLE logs_news (
     kind      TEXT    NOT NULL CHECK (length(kind) BETWEEN 1 AND 16 AND kind NOT GLOB '*[^a-z_]*'),
     source_id TEXT    NOT NULL CHECK (length(source_id) <= 64),
     at        TEXT    NOT NULL CHECK (at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    signature TEXT    NOT NULL DEFAULT '' CHECK (length(signature) <= 400),
+    signature TEXT    NOT NULL DEFAULT '' CHECK (length(signature) <= 400), -- of a count of what is not listed: its half
+    first_at  TEXT    NOT NULL DEFAULT '',
+    told      INTEGER NOT NULL DEFAULT 0 CHECK (told >= 0),
     count     INTEGER NOT NULL DEFAULT 1 CHECK (count > 0),
     event_id  INTEGER NOT NULL DEFAULT 0 CHECK (event_id >= 0), -- the row of the diary, 0 none
     line      INTEGER NOT NULL DEFAULT 0 CHECK (line >= 0),     -- a stored line that shows it, 0 none
@@ -3183,3 +3185,13 @@ CREATE TABLE logs_news (
 CREATE INDEX logs_news_waiting ON logs_news (id) WHERE seen_by = '';
 
 CREATE INDEX logs_news_at ON logs_news (at);
+
+CREATE TABLE logs_news_had (
+    key       TEXT    PRIMARY KEY CHECK (length(key) BETWEEN 1 AND 400),
+    half      TEXT    NOT NULL CHECK (half IN ('messages', 'diary')),
+    source_id TEXT    NOT NULL CHECK (length(source_id) <= 64),
+    day       TEXT    NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+    listed    INTEGER NOT NULL CHECK (listed IN (0, 1))
+);
+
+CREATE INDEX logs_news_had_listed ON logs_news_had (day, source_id, half) WHERE listed = 1;

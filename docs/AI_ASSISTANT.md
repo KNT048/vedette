@@ -100,6 +100,9 @@ Settings → AI → Models; on by default, also on a box that had a model before
 - **One door.** `ai` reads through `ai.LogBox`, which the `logs` module implements; the two modules do not import each other. Every
   line is masked before it is cut, counted or searched (passwords, keys, tokens, the unknown name of a refused sign-in), and every
   read is bounded in lines and time and says what it covered. Names and addresses are not masked. Masking is best effort.
+- **Computing over lines.** For what no search or count answers (the interval of something that repeats, the first time, the longest
+  silence) the model writes one SQL statement, `log_query`, over every line a filter picks. It runs in a process of the box's own
+  program that holds nothing but those lines. A result is never a line: only the lines the box adds by their numbers can be cited.
 - **The AI watch** (job `log-digest`) looks when something is new (a kind of line never seen or far more frequent than usual, a first
   sign-in or change), once a day when nothing is new but something happened, and on **Look now**; at most 8 times a day, fewer when
   the budget is small, never none. Its answer is a call (now, today, nobody needed), what kind of thing, one sentence and the lines.

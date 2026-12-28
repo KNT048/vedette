@@ -983,6 +983,7 @@
       "log_sources": "Looking at your log sources",
       "log_lines": "Reading log lines",
       "log_count": "Counting log lines",
+      "log_query": "Computing over log lines",
       "log_activity": "Reading sign-ins and changes",
       "log_story": "Reading the steps of an incident"
     },

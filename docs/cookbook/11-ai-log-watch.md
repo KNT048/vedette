@@ -71,7 +71,7 @@ A call of **now** is read a second time before it is raised. It is sent to your 
 
 ## Part D: ask about your logs
 
-In **Ask AI**, ask for example "Who signed in to the firewall from outside this week?". The answer comes with a table the box built and names the lines it used. After a question has read lines, that conversation offers no button to approve or resolve anything.
+In **Ask AI**, ask for example "Who signed in to the firewall from outside this week?". The answer comes with a table the box built and names the lines it used. For a question that needs a calculation ("how often does this repeat?", "when was this account first seen?"), the model writes one database query over all the matching lines; the query is in the details of the answer. After a question has read lines, that conversation offers no button to approve or resolve anything.
 
 ## What it costs
 

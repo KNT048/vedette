@@ -27,6 +27,7 @@ import (
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/health/capture"
 	"github.com/knt048/vedette/core/jobs"
+	"github.com/knt048/vedette/core/linesql"
 	"github.com/knt048/vedette/core/modreg"
 	"github.com/knt048/vedette/core/pdftext"
 	"github.com/knt048/vedette/core/secrets"
@@ -57,7 +58,11 @@ func main() {
 	if pdftextCommand(os.Args[1:]) { // the PDF reader child: its own limits, no signals, no database
 		os.Exit(pdftext.ChildMain(os.Stdin, os.Stdout, os.Stderr))
 	}
-	pdftext.UseSelf() // this binary is the one that may serve as the PDF child; no other binary registers
+	if linesqlCommand(os.Args[1:]) { // the query child over log lines: the same, and nothing but what is on stdin
+		os.Exit(linesql.ChildMain(os.Stdin, os.Stdout, os.Stderr))
+	}
+	pdftext.UseSelf() // this binary is the one that may serve as these children; no other binary registers
+	linesql.UseSelf()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()

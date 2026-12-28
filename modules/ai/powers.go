@@ -43,13 +43,13 @@ type power struct {
 }
 
 // logJobTools are the tools of the box of the AI watch and check.
-var logJobTools = []string{toolLogActivity, toolLogCount, toolLogLines, toolLogSources, toolLogStory, "lookup_cve", "lookup_ioc", "search_assets"}
+var logJobTools = []string{toolLogActivity, toolLogCount, toolLogLines, toolLogQuery, toolLogSources, toolLogStory, "lookup_cve", "lookup_ioc", "search_assets"}
 
 // jobPowers is the table. A job missing from it can do nothing but answer.
 var jobPowers = map[Job]power{
 	JobAskMyData: {
 		classes: []toolClass{toolBox, toolConnLAN, toolConnOut},
-		boxTools: []string{commandsTool, "device_updates", "get_finding", "list_findings", toolLogActivity, toolLogCount, toolLogLines, toolLogSources,
+		boxTools: []string{commandsTool, "device_updates", "get_finding", "list_findings", toolLogActivity, toolLogCount, toolLogLines, toolLogQuery, toolLogSources,
 			toolLogStory, "lookup_cve", "lookup_ioc", readBoxTool, "search_assets"},
 		writes: "its own answer, with commands as text a person copies and runs, never run by the box; memory suggestions, which an administrator accepts or not",
 		egress: "the read tools of connections: inside the network, or outside it only for a connection an administrator allowed for Ask",

@@ -125,6 +125,14 @@ const guessLine = `(s.source = 'nmap' AND EXISTS (SELECT 1 FROM inv_software_rea
 const packagerLine = `CASE WHEN s.packaged = 1 THEN ifnull((SELECT pr.pkg_meta FROM inv_software_reading pr WHERE pr.software_id = s.id AND pr.pkg_meta LIKE '%"origin":"` +
 	observe.OriginVendor + `"%' LIMIT 1), '') ELSE '' END`
 
+// installedLine is the SQL condition on a software line (alias s) that an agent found its program, whoever gave the version it has now (a
+// person's correction, MatchSoftware.ReportedSource). It reads no version.
+var installedLine = `(CASE WHEN s.source = 'manual' THEN EXISTS (SELECT 1 FROM inv_software_reading ar WHERE ar.software_id = s.id AND ar.source IN ` +
+	agentList + `) ELSE s.source IN ` + agentList + ` END)`
+
+// agentList is agentSources as an SQL list.
+var agentList = `('` + strings.Join(agentSources, `', '`) + `')`
+
 // shownLine is the SQL condition on a software line (alias s) that a device shows it: not removed, never an nmap OS guess the device
 // does not use (hiddenGuess). A line a person said is not installed is shown, marked.
 var shownLine = `(s.state <> 'removed' AND NOT ` + hiddenGuess + `)`

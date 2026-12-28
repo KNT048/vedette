@@ -804,6 +804,9 @@ type Match struct {
 	// reach: matchOne's nvdReaches of the pair when it read the row through NVD's list (viaNVD): 0 when it did not ask, 1 + whether it
 	// holds otherwise; kept by devMatch.noteReach so the coverage does not ask again. Never read to decide anything.
 	reach uint8
+	// farOff: only a further name of the line reaches the entry (readNames), and the line's version is outside every row about it (outsideRows):
+	// rows that do not say every version's status prove nothing by that, and the name alone opens nothing either (scanKeeps)
+	farOff bool
 	// silent: with outNone, why the matcher left the pair with nothing (silent.go: one of silentCauses), "" for a pair the data does not
 	// relate; on judge's outcome, the cause its branch gives the pair if viaNVD drops it (silentOf). Never read to decide anything.
 	silent string
@@ -818,7 +821,7 @@ func otherLines(best Match, matched []Match, v Vuln, now time.Time) []Match {
 		if m.SoftwareID == "" || m.SoftwareID == best.SoftwareID {
 			continue
 		}
-		if aged(v, now) && !confirmedMatch(m) && !v.scanDecides() || !versionBacked(m) && !v.scanDecides() {
+		if (aged(v, now) && !confirmedMatch(m) || !versionBacked(m)) && !v.scanKeeps(m) {
 			continue
 		}
 		if i, ok := at[m.SoftwareID]; ok {
@@ -950,6 +953,10 @@ func (v Vuln) answered() bool {
 // holds a finding of an exploited CVE on anything weaker than a statement, so one opened on the name would stay although the record then
 // leaves the version out.
 func (v Vuln) scanDecides() bool { return v.HasTemplate && v.answered() }
+
+// scanKeeps says m, a match of v on the product's name alone, stays a finding for the safe check (scanDecides). Not one whose version is outside
+// the list and whose name a rule or a table gave the line (Match.farOff): it is asked about, like a CVE no check reads.
+func (v Vuln) scanKeeps(m Match) bool { return v.scanDecides() && !m.farOff }
 
 // Gap is, for a match MatchResult.NameOnly lists, why no version could be compared ("Vedette cannot compare version 15.2(4)M3 of …").
 func (m Match) Gap() string { return m.gap }
@@ -1661,7 +1668,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			}
 			continue
 		}
-		if aged(v, now) && !confirmedMatch(*best) && !v.scanDecides() { // An old KEV CVE only with a version compared or a scan hit; a scannable one stays for the scan
+		if aged(v, now) && !confirmedMatch(*best) && !v.scanKeeps(*best) { // An old KEV CVE only with a version compared or a scan hit; a scannable one stays for the scan
 			r := *best
 			r.said = best.Evidence.Summary
 			reason, listed := uncheckedReason(sws[bestRow], infos[bestRow], v, false)
@@ -1691,7 +1698,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			decided[v.CVE] = needs
 			continue
 		}
-		if !versionBacked(*best) && !v.scanDecides() { // No finding on the product name alone; a scannable CVE stays, on any row (the scan checks it, #939)
+		if !versionBacked(*best) && !v.scanKeeps(*best) { // No finding on the product name alone; a scannable CVE stays, on any row (the scan checks it, #939)
 			r := *best
 			reason, listed := uncheckedReason(sws[bestRow], infos[bestRow], v, false)
 			if listed && isMultiProduct(v.Product) && len(rowEntries(sws[bestRow], infos[bestRow], v)) == 0 {
@@ -1964,13 +1971,15 @@ func rank(b Basis) int {
 }
 
 // betterMatch says whether m beats best for one CVE across the device's rows: the stronger basis, then version evidence
-// (versionBacked), then the agent's row; otherwise the first row stays.
+// (versionBacked), then one that is not farOff, then the agent's row; otherwise the first row stays.
 func betterMatch(m, best Match) bool {
 	switch {
 	case rank(m.Basis) != rank(best.Basis):
 		return rank(m.Basis) > rank(best.Basis)
 	case versionBacked(m) != versionBacked(best):
 		return versionBacked(m)
+	case m.farOff != best.farOff: // before one that opens nothing (scanKeeps)
+		return best.farOff
 	}
 	return m.Evidence.AgentRow && !best.Evidence.AgentRow
 }
@@ -2014,11 +2023,18 @@ const looseMark = "\x00"
 // rowKeys is the row's KEV keys normalised as keyedTo compares them, then each one's productid.LooseKey (marked looseMark), and the row's
 // further names, as in holds them.
 func rowKeys(s Software, in swInfo) rowNames {
-	out := make([]string, len(s.KevKeys), 2*len(s.KevKeys))
-	for i, k := range s.KevKeys {
+	kev := s.KevKeys
+	if in.reviewed.HasOthers() {
+		kev = slices.DeleteFunc(slices.Clone(kev), func(k string) bool {
+			v, p, _ := strings.Cut(k, "|")
+			return otherProductsName(s, in, v, p)
+		})
+	}
+	out := make([]string, len(kev), 2*len(kev))
+	for i, k := range kev {
 		out[i] = productid.NormalizeKey(k)
 	}
-	for _, k := range s.KevKeys {
+	for _, k := range kev {
 		if l := productid.LooseOfKey(k); l != "" {
 			out = append(out, looseMark+l)
 		}
@@ -2809,6 +2825,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 		// the rows name other Windows releases only (NVD's, or a CVE record's that windowsDecide does not read)
 		m.silent = SilentOtherRelease
 	}
+	m.farOff = tri == Unknown && in.further != nil && in.given && outsideRows(in, v)
 	switch {
 	case ps.ask != askNone: // Only a person's answer decides; the CVE goes to "Could not be checked" with the question
 		l, fix := platformLimits[v.CVE], distroFixes(v.CVE, v.Distro)
@@ -3189,11 +3206,23 @@ func newSWInfo(s Software, osName string) swInfo {
 		in.further.ver, in.further.reads = in.ver, reads && in.given
 		in.reviewed = in.further.Names
 	}
+	in.ids = slices.DeleteFunc(in.ids, func(i identity) bool { return otherProductsName(s, in, i.vendor, i.product) })
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)
 	in.winOnly = winBuildOnlyOf(s, in)
 	return in
+}
+
+// otherProductsName says vendor and product, a name of program line s by the words its installer registered, is another product's in the
+// reviewed table (content/programs "!"): a desktop app that has the very name of the server it opens ("Acme, Inc." "Acme" beside the lists'
+// "acme" "acme"). What a person chose for the line is what they mean; a version they give the line an agent found changes no name.
+func otherProductsName(s Software, in swInfo, vendor, product string) bool {
+	if s.builtBy() != "agent" || !in.reviewed.HasOthers() || vendor == "" || product == "" {
+		return false
+	}
+	l := productid.ListedNameOf(vendor, product)
+	return in.reviewed.Another(&l)
 }
 
 // unchosen is the row's reading without the product the AI chose for it: what the line's own names decide.
@@ -3708,6 +3737,25 @@ func decide(in swInfo, v Vuln, key []identity) (t Tri, within VersionRange, ever
 		return No, VersionRange{}, every, proofRange // a pre-release ("2.0.0-rc1") near a bound proves nothing (clearOfBounds)
 	}
 	return result, VersionRange{}, every, proofNone
+}
+
+// outsideRows says rows of v name the line, and its version compares with each and is outside it.
+func outsideRows(in swInfo, v Vuln) bool {
+	sib, rows := siblingsOf(&v), 0
+	for _, af := range v.Affected {
+		c, err := af.cpe()
+		if err != nil {
+			continue
+		}
+		if own, _ := in.owns(c, af); !own {
+			continue
+		}
+		if t, _ := in.eval(c, af, in.ver, sib); t != No || !versionEvidence(af) {
+			return false
+		}
+		rows++
+	}
+	return rows > 0
 }
 
 // lostRow says a row of v that names the line (its own, or the exploited list's key) is a CVE record row of a product an entry of which

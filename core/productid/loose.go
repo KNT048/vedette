@@ -82,9 +82,11 @@ var (
 	dnCommon  = regexp.MustCompile(`(?i)(?:^|,)\s*CN\s*=\s*("[^"]*"|[^,]*)`)
 )
 
-func makerKey(vendor string) string {
+// statedMaker is the maker's name in vendor: the organisation of a code-signing subject, else its common name, or the first part of a registry
+// path, without a note in brackets.
+func statedMaker(vendor string) string {
 	v := strings.TrimSpace(vendor)
-	if strings.Contains(v, "=") { // a code-signing subject: its organisation, else its common name
+	if strings.Contains(v, "=") {
 		for _, re := range []*regexp.Regexp{dnOrg, dnCommon} {
 			if m := re.FindStringSubmatch(v); m != nil && strings.Trim(m[1], `" `) != "" {
 				v = strings.Trim(m[1], `" `)
@@ -92,10 +94,14 @@ func makerKey(vendor string) string {
 			}
 		}
 	}
-	if a, _, ok := strings.Cut(v, `\`); ok && strings.TrimSpace(a) != "" { // a registry path "Google\Chrome": the maker is the first part
+	if a, _, ok := strings.Cut(v, `\`); ok && strings.TrimSpace(a) != "" { // "Google\Chrome"
 		v = a
 	}
-	v = parenNote.ReplaceAllString(v, " ")
+	return parenNote.ReplaceAllString(v, " ")
+}
+
+func makerKey(vendor string) string {
+	v := statedMaker(vendor)
 	n := Norm(v)
 	if n == "" {
 		return ""

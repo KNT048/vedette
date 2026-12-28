@@ -1,7 +1,9 @@
 package findings
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
@@ -143,6 +145,12 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 	if firmwareLine(s, in) || in.hasCPE && partIs(in.cpe.Part, "h") {
 		return nil
 	}
+	if s.Source == "manual" && productid.DeviceSystem(s.Vendor, s.Product) {
+		if n := productid.SystemNames(s.Vendor, s.Product); n != nil {
+			return &lineNames{Names: n}
+		}
+		return nil
+	}
 	for _, a := range aliasesOf(s.Vendor, s.Product) {
 		if !a.prefix && !a.record {
 			known = append(known, [2]string{a.vendor, a.product})
@@ -152,9 +160,12 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 		known = append(known, [2]string{s.Vendor, s.Product})
 	}
 	var n *productid.Names
-	if vendorBuilt && productid.Norm(s.Vendor) == productid.Norm(s.Product) { // no catalogue names it: the line is the package's name
+	switch {
+	case vendorBuilt && productid.Norm(s.Vendor) == productid.Norm(s.Product): // no catalogue names it: the line is the package's name
 		n = productid.PackageNames(s.Product, s.Meta, known...)
-	} else {
+	case s.builtBy() == "agent" && !s.Packaged:
+		n = productid.InstalledNames(s.Vendor, s.Product, s.Display, s.Version, known...)
+	default:
 		n = productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
 	}
 	if n == nil {
@@ -169,11 +180,17 @@ func (in swInfo) exact() swInfo {
 	return in
 }
 
-// of is n, a line's further names, for entry v (ek: keyOf): nil when none is a name the entry gives a product, so they say nothing of it
-// (foldReach, keyedBy). An entry that names the line's edition and the plain product ("Acme Vault Enterprise" and "Acme Vault", each with its
-// own releases) is read by the edition alone.
-func (n *lineNames) of(v Vuln, ek entryKey) *lineNames {
-	if n == nil || !n.speaks(v) {
+// of is n, a line's further names, for entry v (ek: keyOf; own: the line's own exploited-list keys are its key): nil when none is a name the
+// entry gives a product, so they say nothing of it (foldReach, keyedBy). An entry that names the line's edition and the plain product ("Acme
+// Vault Enterprise" and "Acme Vault", each with its own releases) is read by the edition alone.
+func (n *lineNames) of(v Vuln, ek entryKey, own bool) *lineNames {
+	if n == nil {
+		return nil
+	}
+	if names := n.InOwnEntry(); own && names != n.Names {
+		n = &lineNames{Names: names, beside: n.beside, ver: n.ver, reads: n.reads}
+	}
+	if !n.speaks(v) {
 		return nil
 	}
 	var named []*productid.ListedName
@@ -216,13 +233,14 @@ func (n *lineNames) of(v Vuln, ek entryKey) *lineNames {
 func fixNames(in swInfo, keys rowNames, v Vuln) (swInfo, []identity) {
 	ek, exact := keyOf(v), in.exact()
 	var key []identity
-	if keyedBy(keys.own(), ek) {
+	own := keyedBy(keys.own(), ek)
+	if own {
 		key = keyIDs(v)
 	}
 	if in.further == nil && keys.further == nil || len(fixedPartsOf(exact, v, key).ents) > 0 {
 		return exact, key
 	}
-	if in.further = in.further.of(v, ek); in.further == nil && keys.further.of(v, ek) == nil {
+	if in.further = in.further.of(v, ek, own); in.further == nil && keys.further.of(v, ek, own) == nil {
 		return exact, key
 	}
 	if key == nil && keyedBy(keys, ek) {
@@ -243,7 +261,7 @@ func readNames(a Asset, s Software, in swInfo, v Vuln, keys rowNames, ek entryKe
 	if m.otherProduct || settles(m, out) {
 		return m, out, exact, keyed
 	}
-	if in.further = in.further.of(v, ek); in.further == nil && keys.further.of(v, ek) == nil {
+	if in.further = in.further.of(v, ek, keyed); in.further == nil && keys.further.of(v, ek, keyed) == nil {
 		return m, out, exact, keyed
 	}
 	allKeyed := keyedBy(keys, ek)
@@ -320,10 +338,66 @@ func eachListName(v Vuln, f func(l *productid.ListedName)) {
 			if err != nil {
 				continue
 			}
-			if l := c.listName(); l != nil && (last == nil || l != last && (l.Vendor != last.Vendor || l.Product != last.Product)) {
+			if l := c.listName(); l != nil && (last == nil || l != last && (l.Vendor != last.Vendor || l.Product != last.Product || l.Addon != last.Addon)) {
 				last = l
 				f(l)
 			}
 		}
 	}
+}
+
+// misnamedNote says why a finding of entry v on program line s was a wrong match, "" when nothing shows it: the reviewed table
+// (content/programs "!" and "~") names a product v gives as another one than the program, and neither a row of v nor its exploited entry
+// names the line by any name it has now. A rule the matcher no longer has opened it. Only the table's word counts: that the rules no longer
+// reach the line is no proof, as a mistake in a rule would then end real findings.
+func misnamedNote(a Asset, s Software, v Vuln) string {
+	if s.builtBy() != "agent" {
+		return ""
+	}
+	in := rowInfo(s, a)
+	if !in.reviewed.HasOthers() || keyedBy(rowKeys(s, in), keyOf(v)) {
+		return ""
+	}
+	other := ""
+	for _, afs := range [4][]Affected{v.Affected, v.StatedUnaffected, v.VendorLists, v.VendorRecord} {
+		for _, af := range afs {
+			c, err := af.cpe()
+			if err != nil { // a row kept as its vendor wrote it may hold a version no CPE can ("6.7.x 6.7.0"): its product is read alone
+				if c, err = cpeAnyVersion(af.CPE); err != nil {
+					return ""
+				}
+			}
+			if own, known := in.owns(c, af); own || !known {
+				return ""
+			}
+			if l := c.listName(); other == "" && l != nil && in.reviewed.Another(l) {
+				other = cpeProductName(c)
+			}
+		}
+	}
+	if other == "" {
+		return ""
+	}
+	return fmt.Sprintf("This match was wrong and Vedette took it back: %q in the vulnerability lists is another product than %s, or counts its versions another way.",
+		other, clean(s.Display))
+}
+
+// cpeAnyVersion is a CPE by its part, vendor and product alone.
+func cpeAnyVersion(cpe string) (CPE, error) {
+	f := strings.SplitN(cpe, ":", 6)
+	if len(f) < 6 {
+		return CPE{}, ErrInvalidCPE
+	}
+	return ParseCPE(strings.Join(f[:5], ":") + ":*:*:*:*:*:*:*:*")
+}
+
+// cpeProductName is a CPE's vendor and product in a sentence: "acme sync client".
+func cpeProductName(c CPE) string {
+	v, _ := c.Vendor.Literal()
+	p, _ := c.Product.Literal()
+	name := strings.ReplaceAll(p, "_", " ")
+	if productid.Norm(v) != productid.Norm(p) {
+		name = strings.ReplaceAll(v, "_", " ") + " " + name
+	}
+	return clean(name)
 }

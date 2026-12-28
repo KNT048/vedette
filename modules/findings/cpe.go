@@ -54,7 +54,7 @@ type CPE struct {
 // normedNames are a CPE's vendor and product literals as names compare them, with the attributes they were read from: a CPE whose vendor
 // or product changed since reads them again.
 type normedNames struct {
-	of   [2]Attr
+	of   [3]Attr // vendor, product and target_sw
 	list productid.ListedName
 }
 
@@ -63,14 +63,44 @@ func (c CPE) withNames() CPE {
 	v, okV := c.Vendor.Literal()
 	p, okP := c.Product.Literal()
 	if okV && okP {
-		c.names = &normedNames{of: [2]Attr{c.Vendor, c.Product}, list: productid.ListedNameOf(productid.Norm(v), productid.Norm(p))}
+		l := productid.ListedNameOf(productid.Norm(v), productid.Norm(p))
+		l.Addon = c.addon()
+		c.names = &normedNames{of: c.namedBy(), list: l}
 	}
 	return c
 }
 
+// namedBy are the attributes a CPE's list name is read from.
+func (c CPE) namedBy() [3]Attr { return [3]Attr{c.Vendor, c.Product, c.TargetSW} }
+
+// addon says c names no program: its target_sw is another program it extends ("wordpress", "chrome", "jenkins"), or a language, while its
+// vendor is only the package's own name ("http_server_project" "http_server" for "node.js": NVD's name for a package of a collection that
+// no company makes). A program written in a language ("electronjs" "electron" for "node.js") is a program.
+func (c CPE) addon() bool {
+	t, ok := c.TargetSW.Literal()
+	if t = strings.ToLower(t); !ok || t == "" || osFamilies[t] != "" || platformTargets[t] || familyOf(strings.ReplaceAll(t, "_", " ")) != "" {
+		return false
+	}
+	if !runtimes[t] {
+		return true
+	}
+	v, p, ok := c.normNames()
+	return ok && v == p+"project"
+}
+
+// platformTargets are the target_sw values that name neither a system of osFamilies nor another program: other systems, processors, the
+// hypervisor, container or cloud a program runs on, and editions NVD writes there.
+var platformTargets = map[string]bool{"unix": true, "solaris": true, "aix": true, "hp-ux": true, "freebsd": true, "openbsd": true, "netbsd": true,
+	"bsd": true, "z/os": true, "ibm_i": true, "os/2": true, "netware": true, "x86": true, "x64": true, "x86_64": true, "arm64": true, "win32": true,
+	"win64": true, "cygwin": true, "vmware": true, "vsphere": true, "vmware_vsphere": true, "vcenter": true, "vmware_vcenter": true, "hyper-v": true,
+	"kvm": true, "xenserver": true, "docker": true, "kubernetes": true, "openshift": true, "openstack": true, "azure": true, "aws": true, "cloud": true,
+	"saas": true, "nas": true, "mac": true, "macintosh": true, "chrome_os": true, "tvos": true, "watchos": true, "visionos": true, "android_tv": true,
+	"fire_os": true, "tizen": true, "webos": true, "blackberry": true, "symbian": true, "windows_phone": true, "windows_mobile": true, "desktop": true,
+	"enterprise": true, "education": true, "community": true, "professional": true, "pro": true, "qt": true}
+
 // normNames is productid.Norm of c's vendor and product literals; false when either is not a literal (ANY, NA, a wildcard).
 func (c CPE) normNames() (vendor, product string, ok bool) {
-	if n := c.names; n != nil && n.of == [2]Attr{c.Vendor, c.Product} {
+	if n := c.names; n != nil && n.of == c.namedBy() {
 		return n.list.Vendor, n.list.Product, true
 	}
 	v, okV := c.Vendor.Literal()
@@ -83,7 +113,7 @@ func (c CPE) normNames() (vendor, product string, ok bool) {
 
 // listName is c's normalised names with their loose forms; nil where normNames gives none.
 func (c CPE) listName() *productid.ListedName {
-	if n := c.names; n != nil && n.of == [2]Attr{c.Vendor, c.Product} {
+	if n := c.names; n != nil && n.of == c.namedBy() {
 		return &n.list
 	}
 	v, p, ok := c.normNames()
@@ -91,6 +121,7 @@ func (c CPE) listName() *productid.ListedName {
 		return nil
 	}
 	l := productid.ListedNameOf(v, p)
+	l.Addon = c.addon()
 	return &l
 }
 

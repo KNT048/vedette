@@ -774,6 +774,13 @@ func (s *Service) deliver(ctx context.Context, cl claim) error {
 		if err := insertSend(wctx, tx, rec, kind, ref, msg.Title, link, "", msg); err != nil {
 			return err
 		}
+		if rec.OK {
+			for _, n := range cl.batch.Notices {
+				if err := s.markStepsSent(wctx, tx, n); err != nil {
+					return err
+				}
+			}
+		}
 		if kind == "vuln" {
 			told := cl.batch.Listed() // a failure: the findings it would have named, so their page says "Not delivered"
 			if rec.OK {

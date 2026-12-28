@@ -434,13 +434,13 @@ func (s *Service) saveState(ctx context.Context, tx *sql.Tx, id string, e storyS
 		if cut != "" && t.At <= cut {
 			told = cut
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, detail, account, address, source_id, source, line, line_at, activity, told_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, detail, account, address, source_id, source, line, line_at, activity, told_at, sent_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (incident_id, key) DO UPDATE SET at = excluded.at, until = excluded.until, count = max(count, excluded.count), type = excluded.type,
 				level = excluded.level, text = excluded.text, detail = excluded.detail, account = excluded.account, address = excluded.address, source_id = excluded.source_id,
 				source = excluded.source, line = excluded.line, line_at = excluded.line_at, activity = excluded.activity`,
 			id, t.Key, t.At, nullable(t.Until), t.N, t.Type, t.Level, t.Text, nullable(t.Detail), nullable(t.Account), nullable(t.Address), nullable(t.SourceID), nullable(t.Source),
-			nullable(t.Line), nullable(t.LineAt), nullable(t.Activity), told); err != nil {
+			nullable(t.Line), nullable(t.LineAt), nullable(t.Activity), told, told); err != nil {
 			return nil, fmt.Errorf("notify: save a step: %w", err)
 		}
 	}

@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"slices"
+	"strings"
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/events"
@@ -56,6 +58,53 @@ const (
 	KeptBySteps    = "steps"    // other steps of medium or higher happened in it
 	KeptBySeverity = "severity" // it is serious enough that a person closes it after a look
 )
+
+// holdsOthers says whether the serious steps of an incident (both as JSON) hold one its question does not ask about.
+func holdsOthers(question, serious string) (bool, error) {
+	var q storyQuestion
+	var steps []storyStep
+	if err := errors.Join(json.Unmarshal([]byte(question), &q), json.Unmarshal([]byte(serious), &steps)); err != nil {
+		return false, fmt.Errorf("notify: read what a question asks about: %w", err)
+	}
+	return slices.ContainsFunc(steps, func(t storyStep) bool { return !q.asksAbout(t) }), nil
+}
+
+// asksAbout says whether the step is what the question asks about. A sign-in question asks about sign-ins of its account, from its
+// address, on its source (a field it does not have is not compared); a scan question about the scan of its computer; the question of a
+// learned source about every sign-in of its list.
+func (q storyQuestion) asksAbout(t storyStep) bool {
+	switch q.Kind {
+	case "scan":
+		return t.Type == "scan" && sameAddress(q.Address, t.Address)
+	case "learned":
+		return t.Type == "signin"
+	}
+	return t.Type == "signin" && (q.Account == "" || normAccount(q.Account) == normAccount(t.Account)) &&
+		(q.Address == "" || sameAddress(q.Address, t.Address)) && (q.SourceID == "" || q.SourceID == t.SourceID)
+}
+
+// normAccount is an account as the log rules compare it: lower case, without the domain ("OFFICE\Anna", "anna@office.example": "anna").
+func normAccount(a string) string {
+	a = a[strings.LastIndexByte(a, '\\')+1:]
+	a, _, _ = strings.Cut(a, "@")
+	return strings.ToLower(strings.TrimSpace(a))
+}
+
+// sameAddress compares addresses as the log rules follow them: an IPv6 one by its /64.
+func sameAddress(a, b string) bool {
+	x, errX := netip.ParseAddr(a)
+	y, errY := netip.ParseAddr(b)
+	if errX != nil || errY != nil {
+		return a == b
+	}
+	followed := func(ip netip.Addr) netip.Addr {
+		if ip = ip.Unmap().WithZone(""); ip.Is6() {
+			return netip.PrefixFrom(ip, 64).Masked().Addr()
+		}
+		return ip
+	}
+	return followed(x) == followed(y)
+}
 
 // yesDoes is what a yes to the question of an incident does: it closes a medium incident in which nothing but what it asks about is
 // medium or higher (others), and nothing serious is remembered (nor the list of a learned source, which the yes itself settles).

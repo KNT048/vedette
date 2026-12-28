@@ -83,6 +83,8 @@ type Notice struct {
 	Asks bool `json:",omitempty"`
 	// StepLines are what happened, one line each ("14:05 admin signed in to fw-01 from 203.0.113.7"), at most 6: every channel shows them.
 	StepLines []string `json:",omitempty"`
+	// Steps are the keys of the steps the notice tells: those on its lines and those it only counts.
+	Steps []string `json:",omitempty"`
 }
 
 // Sendable implements INV-2: a vulnerability notice needs at least one matched

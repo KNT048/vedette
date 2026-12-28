@@ -35,17 +35,20 @@ func (r *HookRunner) checkLines(ctx context.Context, text string, mask func(stri
 		}
 		text = strings.Join(lines, "\n")
 	}
-	// over the whole text: a private key is many lines
-	secrets, err := secretDef.find(ctx, &scanText{orig: text})
-	if err != nil {
-		return linesCheck{}, err
+	// line by line: a line of the logs was written by anybody, and nothing it holds (an opening key header) may reach past its end
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		secrets, err := secretDef.find(ctx, &scanText{orig: l})
+		if err != nil {
+			return linesCheck{}, err
+		}
+		lines[i] = maskSpans(l, secrets)
 	}
-	out := linesCheck{Text: maskSpans(text, secrets)}
+	out := linesCheck{Text: strings.Join(lines, "\n")}
 	own := func(d hookDef) bool { return d.when == BeforeAI && d.kind == KindCustom }
 	if !slices.ContainsFunc(r.defs, own) {
 		return out, nil
 	}
-	lines := strings.Split(out.Text, "\n")
 	for i, l := range lines {
 		res, err := r.run(ctx, l, own)
 		if errors.Is(err, ErrHookInputTooLarge) {

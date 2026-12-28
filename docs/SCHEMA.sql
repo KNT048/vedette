@@ -2008,6 +2008,7 @@ CREATE TABLE notify_incident_step (
     line_at     TEXT,
     activity    TEXT,
     told_at     TEXT,
+    sent_at     TEXT,
     PRIMARY KEY (incident_id, key)
 );
 

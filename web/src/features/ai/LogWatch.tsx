@@ -15,7 +15,7 @@ import { useCan } from '@/lib/session'
 import { StoredLines } from '@/features/logs/StoredLines'
 import { useLogWatch, useLookNow } from './api'
 import { StopNote } from './logParts'
-import { canStart, when } from './logReads'
+import { canStart, saidBefore, when } from './logReads'
 import { ActionError } from './parts'
 import type { LogNote, LogRef, LogWatch as Watch } from './types'
 
@@ -41,7 +41,7 @@ export default function LogWatch() {
             </div>
             <ActionError error={look.error} />
             <DataTable<LogNote> urlKey="watch" caption={t('logAi.watch.notes')} data={w.notes} pageSize={PAGE} server={{ total: w.total, list, max: 100 }}
-              columns={[{ id: 'at', header: t('logAi.watch.col'), accessorKey: 'at' }]} list={(n) => <Note n={n} />}
+              columns={[{ id: 'at', header: t('logAi.watch.col'), accessorKey: 'at' }]} list={(n) => <Note n={n} before={saidBefore(n, w.notes)} />}
               empty={<EmptyState title={t('logAi.watch.empty')}>{t('logAi.watch.emptyBody')}</EmptyState>} />
           </div>
         )}
@@ -80,17 +80,20 @@ function State({ w }: { w: Watch }) {
   )
 }
 
-/** A look that called nobody is one line, its words behind it: what needs a person stands out in a day of looks. */
-function Note({ n }: { n: LogNote }) {
+/** A look that called nobody, or said what an earlier one said, is one line, its words behind it: what is new to a person stands out
+ *  in a day of looks. */
+function Note({ n, before }: { n: LogNote; before?: LogNote | undefined }) {
   const { t } = useTranslation('ai')
   const [open, setOpen] = useState(false)
   const time = when(n.at)
-  const quiet = n.state !== 'failed' && n.call === 'no'
-  const call = n.call ? t(`logAi.note.call.${n.call}`) : ''
-  const what = n.call && n.call !== 'no' && n.what && n.what !== 'nothing' ? t(`logAi.note.what.${n.what}`) : ''
+  const none = n.state !== 'failed' && n.call === 'no'
+  const quiet = none || !!before
+  const what = n.call && !none && n.what && n.what !== 'nothing' ? t(`logAi.note.what.${n.what}`) : ''
+  const call = !n.call ? '' : what ? t('logAi.note.callWhat', { call: t(`logAi.note.call.${n.call}`), what }) : t(`logAi.note.call.${n.call}`)
+  const line = before ? t('logAi.note.again', { call, time: when(before.at) }) : call
   const words = (
     <AiBlock model={n.model}>
-      {call && !quiet ? <p className="font-semibold">{what ? t('logAi.note.callWhat', { call, what }) : call}</p> : null}
+      {call && !quiet ? <p className="font-semibold">{call}</p> : null}
       {n.says ? <p className="[overflow-wrap:anywhere]">{n.says}</p> : null}
       {n.innocent ? <p className="text-muted [overflow-wrap:anywhere]">{t('logAi.note.innocent', { text: n.innocent })}</p> : null}
       {n.not_checked.length ? <NotChecked items={n.not_checked} id={n.id} time={time} /> : null}
@@ -104,12 +107,12 @@ function Note({ n }: { n: LogNote }) {
           {[n.sources.join(', '), n.by ? t('logAi.note.by', { user: n.by }) : ''].filter(Boolean).join(', ')}
         </p>
         {n.story ? <Link to={`/incidents/${encodeURIComponent(n.story)}`} className="link text-meta font-medium">{t('logAi.note.partOf')}</Link> : null}
-        {quiet ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} controls={`${n.id}-words`} label={t('logAi.note.quietOf', { call, time })}>{call}</ExpandToggle> : null}
+        {quiet ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} controls={`${n.id}-words`} label={t('logAi.note.quietOf', { call: line, time })}>{line}</ExpandToggle> : null}
       </div>
       {n.state === 'failed' ? <p className="text-warn">{t('logAi.note.failed', { reason: n.reason })}</p>
         : quiet ? <Collapse id={`${n.id}-words`} open={open}>{words}</Collapse> : words}
       {/* each fact once: a note that is part of an incident says so by its link alone */}
-      {[n.who ? t('logAi.note.about', { who: n.who }) : '', n.story ? '' : n.outcome_text].filter(Boolean).map((x) => <p key={x} className="[overflow-wrap:anywhere]">{x}</p>)}
+      {[n.who ? t('logAi.note.about', { who: n.who }) : '', n.story || before ? '' : n.outcome_text].filter(Boolean).map((x) => <p key={x} className="[overflow-wrap:anywhere]">{x}</p>)}
       {n.tried_to_instruct ? <p className="font-medium text-warn">{t('logAi.note.instruct')}</p> : null}
       {n.withheld ? <p className="text-muted">{t('logAi.note.withheld', { count: n.withheld })}</p> : null}
       {n.lines.length ? <NoteLines refs={n.lines} time={time} /> : null}

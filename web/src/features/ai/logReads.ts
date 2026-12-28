@@ -1,7 +1,7 @@
 // What the pages of the AI on the logs decide, apart from how they draw it: when a time was, which models read lines, whether a
 // person can start a look or a check.
 import { fmtDate, fmtDateTime, fmtTime } from '@/lib/format'
-import type { AiJob, AiProfile, Assignments, LogStopped } from './types'
+import type { AiJob, AiProfile, Assignments, LogNote, LogStopped } from './types'
 
 /** The time of today, the date and time of another day. */
 export const when = (iso: string) => (fmtDate(iso) === fmtDate(new Date().toISOString()) ? fmtTime(iso) : fmtDateTime(iso))
@@ -20,3 +20,8 @@ export function logReaders(profiles: AiProfile[], assign: Assignments) {
 
 /** A person may start a look or a check in these states; in the others nothing would answer. */
 export const canStart = (stopped: LogStopped | null) => !stopped || stopped.code === 'budget' || stopped.code === 'model_failing'
+
+/** The note before n that said the same: the same kind of thing, resting on a line they share. A look tells what an earlier one told
+ *  again while it goes on; the page shows it once. One that is part of an incident is never folded away. */
+export const saidBefore = (n: LogNote, notes: LogNote[]) => (n.story || n.state === 'failed' || !n.call || n.call === 'no' ? undefined
+  : notes.filter((x) => x.at < n.at && x.what === n.what && x.call !== 'no' && x.lines.some((l) => n.lines.some((m) => m.ref === l.ref))).sort((a, b) => b.at.localeCompare(a.at))[0])

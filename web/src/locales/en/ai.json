@@ -1078,6 +1078,7 @@
     },
     "note": {
       "label": "Note of {{time}}",
+      "again": "{{call}}, as at {{time}}",
       "quietOf": "{{call}}: what the AI said at {{time}}",
       "partOf": "Part of an incident",
       "by": "started by {{user}}",

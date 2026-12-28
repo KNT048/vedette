@@ -60,6 +60,26 @@ describe('logs: AI watch', () => {
     await expectNoA11yViolations()
   })
 
+  it('what an earlier look said is told once: the later note is one line that names it, except in an incident', async () => {
+    const at = (h: number) => new Date(Date.UTC(2026, 11, 16, h)).toISOString()
+    const ref = (x: string) => ({ ref: x, at: at(1), source: 'SRV-FILE', source_id: 'ls-1' })
+    const base = { state: 'done', by: null, read: 3, sources: ['SRV-FILE'], call: 'today', innocent: '', not_checked: [], who: null, outcome: null, outcome_text: 'A note only: a change to confirm does not make an incident.', story: null, tried_to_instruct: false, withheld: 0, reason: '', model: 'm', tokens: 1 }
+    const mine = [
+      { ...base, id: 'n4', at: at(5), what: 'takeover', says: 'fourth', lines: [ref('a')], outcome: 'told', story: 'st-1' },
+      { ...base, id: 'n3', at: at(4), what: 'unconfirmed_change', says: 'third', lines: [ref('z')] },
+      { ...base, id: 'n2', at: at(3), what: 'unconfirmed_change', says: 'second', lines: [ref('b'), ref('c')] },
+      { ...base, id: 'n1', at: at(2), what: 'unconfirmed_change', says: 'first', lines: [ref('a'), ref('b')] },
+      { ...base, id: 'n0', at: at(1), what: 'takeover', says: 'zeroth', lines: [ref('a')], outcome: 'told', story: 'st-1' },
+    ]
+    server.use(http.get('*/api/v1/ai/logs/watch', () => HttpResponse.json({ on: true, stopped: null, busy: false, retry: null, held_back: 0, last: { at: at(5), read: 3, called: true }, waiting: 0, next_at: null, looks_today: 5, looks_a_day: 8, tokens_a_month: 1, model: 'm', notes: mine, total: mine.length })))
+    await open()
+    const shown = notes().map((n) => ({ says: ['zeroth', 'first', 'second', 'third', 'fourth'].filter((x) => within(n).queryByText(x)), fold: within(n).queryByRole('button', { name: /^Look today: a change to confirm, as at / }) }))
+    expect(shown.map((x) => x.says)).toEqual([['fourth'], ['third'], [], ['first'], ['zeroth']])
+    expect(shown.map((x) => !!x.fold)).toEqual([false, false, true, false, false])
+    await userEvent.click(shown[2]!.fold!)
+    expect(await within(notes()[2]!).findByText('second')).toBeVisible()
+  })
+
   it('opens the lines a note rests on', async () => {
     await open()
     const jonas = notes().find((n) => n.textContent!.includes('jonas read'))!

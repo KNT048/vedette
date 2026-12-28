@@ -73,7 +73,7 @@ func TestInstallSh_AptsWordsLeadToTheProxy(t *testing.T) {
 // A box that has a proxy uses it when install.sh runs again without --proxy; vedette-host keeps what it has.
 func TestInstallSh_UsesTheProxyTheBoxHas(t *testing.T) {
 	state := t.TempDir()
-	if err := ops.WriteProxy(state, t.TempDir(), api.ProxySettings{Host: "10.0.0.5", Port: 3128, Username: `ACME\svc`, Password: "a@b c"}); err != nil { //nolint:gosec // G101: test data
+	if err := ops.WriteProxy(state, t.TempDir(), api.ProxySettings{Host: "10.0.0.5", Port: 3128, Username: `ACME\svc`, Password: "a@b c"}); err != nil {
 		t.Fatal(err)
 	}
 	const show = `read_proxy; store_proxy; echo "$PROXY|$PROXY_URL|$PROXY_USER"`

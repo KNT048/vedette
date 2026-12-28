@@ -202,9 +202,9 @@ func answered(answer string) bool { return answer == AnswerYes || answer == Answ
 // words is what an incident says of a state: the story's own, or, once an earlier incident of the story was resolved at cut, those of
 // the most serious (of equals the newest) step after it, so what was handled is not told again.
 type words struct {
-	severity                   Severity
-	title, what, action        string
-	account, address, question string
+	severity            Severity
+	title, what, action string
+	account, address    string
 }
 
 func storyWords(e storyState, cut string) words {

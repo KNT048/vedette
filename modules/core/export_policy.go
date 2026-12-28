@@ -215,6 +215,7 @@ var exportPolicy = map[string]tablePolicy{
 	"logs_ignored_senders":   {export: "ip ignored_at ignored_by"},
 	"logs_other_sources":     {export: "id name save_lines keep_hours max_bytes"},
 	"logs_known":             {export: "id kind source_id who account address level until_at created_at created_by"},
+	"logs_learned":           {export: "source_id used_at used_by ready_at tried_at tries outcome lines like_kind not_like looked_at", json: "used ready"}, // field names and words of a device, never a line
 	"rep_definition":         {export: "id name kind updated_at updated_by send_due_at send_by draft_note draft_at", json: "options recipients brief_recipients draft_hidden"},
 	"rep_history":            {export: "id definition_id ts title period_from period_to trigger status error sent_by", json: "recipients document"},
 	"rep_pdpl":               {export: "id", json: "org report"},

@@ -139,7 +139,7 @@ func (s *Service) logHeld(ctx context.Context, job Job) (*logStop, error) {
 	if err != nil || !failing {
 		return nil, err
 	}
-	return stopf(stopModelFailing, "The AI model of the %s does not answer, or its answers cannot be used. Check it in Settings, AI, AI profiles.", job.Name()), nil
+	return stopf(stopModelFailing, "The AI model of the %s does not answer, or its answers cannot be used. Check it in Settings, AI, AI models.", job.Name()), nil
 }
 
 // failingTries is how many tries a run that still waits has to have failed before its model is said to fail.
@@ -222,7 +222,7 @@ func runReasonText(reason string, job Job) string {
 	case causeTimeout:
 		return "The model did not answer in time. Try again, or choose a faster model in Settings, AI."
 	case causeTransient:
-		return "The model could not be reached. Check it in Settings, AI, AI profiles, and try again."
+		return "The model could not be reached. Check it in Settings, AI, AI models, and try again."
 	case reasonRestart:
 		return "The box stopped twice while this ran. Try again."
 	case stopBudget:

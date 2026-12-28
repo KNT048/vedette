@@ -814,6 +814,45 @@ func TestDevicesRunning_AFurtherStemOfTheLine(t *testing.T) {
 	}
 }
 
+// "Do you have it?" agrees with the findings on a desktop app that goes by its server's or its maker's name: the installed app is not the
+// server, and it is what a list calls the maker's desktop app, also once a person corrected its version. A picked product is what was picked.
+func TestDevicesRunning_ADesktopAppIsNotTheServerOfItsName(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, withKEV(fakeKEV{cves: map[string][]string{}}))
+	app := e.addDevice(inventory.AddInput{Vendor: "Microsoft", Product: "Windows 11", IP: "192.168.30.21"})
+	if err := e.svc.ReplaceSoftware(e.ctx(), observe.AssetHint{IP: netip.MustParseAddr("192.168.30.21"), Agent: "osquery:n21"}, observe.Osquery, nil, []observe.Software{
+		{Display: "ownCloud", Vendor: "ownCloud GmbH", Product: "ownCloud", Version: "5.2.1.13040", Confidence: 0.95},
+		{Display: "Quillstack", Vendor: "Quillstack Messenger, LLC", Product: "Quillstack", Version: "7.1.2", Confidence: 0.95}}); err != nil {
+		t.Fatal(err)
+	}
+	server := e.addDevice(inventory.AddInput{Vendor: "ownCloud", Product: "ownCloud", Version: "10.9.0", IP: "192.168.30.22"})
+	e.addDevice(inventory.AddInput{Vendor: "Quillstack", Product: "Quillstack", Version: "7.1.2", IP: "192.168.30.23"})
+	check := func(when string) {
+		t.Helper()
+		for q, want := range map[inventory.ProductQuery]string{{Vendor: "ownCloud", Product: "ownCloud"}: server, {Vendor: "Quillstack", Product: "Quillstack Desktop"}: app} {
+			got, err := e.svc.DevicesRunning(e.ctx(), []inventory.ProductQuery{q})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m := got[q.Key()]; len(m) != 1 || m[0].ID != want || !m[0].Exact {
+				t.Errorf("%s, %s: %+v, want the device %s alone", when, q.Product, m, want)
+			}
+		}
+	}
+	check("as the agent reads it")
+	for _, l := range e.device(app).Software {
+		if v := "5.3.0"; l.Source == "agent" {
+			if err := e.svc.EditSoftware(e.ctx(), "it@acme.example", app, l.ID, inventory.SoftwareEdit{Version: &v, Confirm: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if n := e.count(`SELECT count(*) FROM inv_software WHERE asset_id = ? AND source = 'manual' AND version = '5.3.0'`, app); n != 2 {
+		t.Fatalf("%d lines hold the person's version, want 2", n)
+	}
+	check("with a person's version")
+}
+
 // A device's maker is spelled by its card ("Fortinet, Inc."), a program's publisher ("Fortinet Technologies Inc") and CISA's list
 // ("Fortinet"): the CVE page's "Do you have it?" and the firewall vendor check read every spelling as the one maker.
 func TestDevicesRunning_AMakersLegalNameIsTheListsMaker(t *testing.T) {

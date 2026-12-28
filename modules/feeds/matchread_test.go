@@ -86,7 +86,7 @@ type matchReadCounts struct {
 func TestMatchReads_ASharedNameIsReadAsTheProductTheWordsName(t *testing.T) {
 	t.Parallel()
 	s, db := newStore(t)
-	const app, server, mobile = "CVE-2026-31001", "CVE-2026-31002", "CVE-2026-31003"
+	const app, server, mobile, scored = "CVE-2026-31001", "CVE-2026-31002", "CVE-2026-31003", "CVE-2026-31004"
 	rec := func(cve, text string, rows ...Range) CVERecord {
 		for i := range rows {
 			rows[i].CVE, rows[i].DefaultStatus = cve, DefaultUnaffected
@@ -101,16 +101,23 @@ func TestMatchReads_ASharedNameIsReadAsTheProductTheWordsName(t *testing.T) {
 			Range{Origin: OriginCNA, Vendor: "mattermost", Product: "mattermost", StartIncl: "10.5.0", EndIncl: "10.5.1", VersionType: "semver"}),
 		rec(mobile, "Mattermost Mobile Apps versions <=2.37 fail to verify a server.",
 			Range{Origin: OriginCNA, Vendor: "mattermost", Product: "mattermost", EndIncl: "2.37", VersionType: "semver"}),
+		rec(scored, "Mattermost Desktop App versions <=5.10.0 fail to stop a script.",
+			Range{Origin: OriginCNA, Vendor: "mattermost", Product: "mattermost", EndIncl: "5.10.0", VersionType: "semver"},
+			Range{Origin: OriginADP, Part: "a", Vendor: "mattermost", Product: "mattermost", CPE: "cpe:2.3:a:mattermost:mattermost:*:*:*:*:*:*:*:*", EndIncl: "5.10.0"}),
 	}
 	write(t, db, func(tx *sql.Tx) error {
 		k, err := recordKeepOf(t.Context(), tx, epoch0, nil)
 		if err != nil {
 			return err
 		}
-		_, err = writeRecords(t.Context(), tx, recs, k, epoch0)
+		if _, err = writeRecords(t.Context(), tx, recs, k, epoch0); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(t.Context(), `INSERT INTO feeds_cve_range (cve, origin, part, vendor, product, cpe, start_incl, start_excl, end_incl, end_excl, fixed, version_type, default_status)
+			VALUES (?, 'nvd', 'a', 'mattermost', 'mattermost_desktop', 'cpe:2.3:a:mattermost:mattermost_desktop:*:*:*:*:*:*:*:*', '', '', '', '5.10.1', '', '', '')`, scored)
 		return err
 	})
-	got, err := s.MatchReads(t.Context(), []string{app, server, mobile})
+	got, err := s.MatchReads(t.Context(), []string{app, server, mobile, scored})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,8 +133,15 @@ func TestMatchReads_ASharedNameIsReadAsTheProductTheWordsName(t *testing.T) {
 			t.Errorf("%s is read as %q, want %q", cve, n, want)
 		}
 	}
-	if slices.ContainsFunc(got[app].Ranges, func(r Range) bool { return r.CPE != "" && r.Product != "mattermost" }) {
-		t.Errorf("a row that states its CPE is read under another name: %+v", got[app].Ranges)
+	// what another container says of the record under the shared name's CPE is of the app too, and beside NVD's word on the app it adds no server
+	for cve, n := range map[string]int{app: 2, scored: 2} {
+		rows := got[cve].Ranges
+		if len(rows) != n || slices.ContainsFunc(rows, func(r Range) bool {
+			row, ok := r.RecordRow()
+			return !ok || r.Product == "mattermost" || strings.Contains(row.CPE, ":mattermost:mattermost:")
+		}) {
+			t.Errorf("%s is read as %d rows, want %d of the app alone: %+v", cve, len(rows), n, rows)
+		}
 	}
 	if n := got[app].Unlisted; !slices.ContainsFunc(n, func(c string) bool { return strings.Contains(c, ":mattermost:mattermostdesktop:") }) {
 		t.Errorf("the vendor's word on the versions it does not list is not the app's: %q", n)

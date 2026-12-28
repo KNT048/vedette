@@ -1176,9 +1176,9 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 
 // nameShared files the CVE record's rows under a name several products of their maker share (productid.Shared) under the product the CVE's own
 // words are about (productid.SharedName), in groups, each one CVE's rows: "Acme" "Acme" of "Acme Desktop App versions before 2.1 ..." is the
-// desktop app, not the server of that name. NVD's rows, and an entry's that names a CPE, say their product themselves.
+// desktop app, not the server of that name. NVD's rows say their product themselves; a CPE of that name in the record is only its name again.
 func nameShared(ctx context.Context, q queryer, groups [][]Range) error {
-	shared := func(r Range) bool { return r.CPE == "" && productid.Shared(r.Vendor, r.Product) }
+	shared := func(r Range) bool { return r.Origin != OriginNVD && productid.Shared(r.Vendor, r.Product) }
 	var cves []string
 	for _, per := range groups {
 		if slices.ContainsFunc(per, shared) {
@@ -1198,6 +1198,12 @@ func nameShared(ctx context.Context, q queryer, groups [][]Range) error {
 			if text != "" && shared(r) {
 				if v, p, ok := productid.SharedName(r.Vendor, r.Product, text); ok {
 					per[i].Vendor, per[i].Product = v, p
+					if f := strings.Split(r.CPE, ":"); len(f) == 13 {
+						f[3], f[4] = v, p
+						per[i].CPE = strings.Join(f, ":")
+					} else { // none, or one this does not read: the row goes by its names
+						per[i].CPE = ""
+					}
 				}
 			}
 		}

@@ -163,10 +163,10 @@ func furtherNames(s Software, vendorBuilt bool) *lineNames {
 	switch {
 	case vendorBuilt && productid.Norm(s.Vendor) == productid.Norm(s.Product): // no catalogue names it: the line is the package's name
 		n = productid.PackageNames(s.Product, s.Meta, known...)
-	case s.Source == "manual" || s.Packaged:
-		n = productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
-	default:
+	case s.builtBy() == "agent" && !s.Packaged:
 		n = productid.InstalledNames(s.Vendor, s.Product, s.Display, s.Version, known...)
+	default:
+		n = productid.LineNames(s.Vendor, s.Product, s.Display, s.Version, known...)
 	}
 	if n == nil {
 		return nil
@@ -351,7 +351,7 @@ func eachListName(v Vuln, f func(l *productid.ListedName)) {
 // names the line by any name it has now. A rule the matcher no longer has opened it. Only the table's word counts: that the rules no longer
 // reach the line is no proof, as a mistake in a rule would then end real findings.
 func misnamedNote(a Asset, s Software, v Vuln) string {
-	if s.Source != "agent" {
+	if s.builtBy() != "agent" {
 		return ""
 	}
 	in := rowInfo(s, a)
@@ -362,8 +362,10 @@ func misnamedNote(a Asset, s Software, v Vuln) string {
 	for _, afs := range [4][]Affected{v.Affected, v.StatedUnaffected, v.VendorLists, v.VendorRecord} {
 		for _, af := range afs {
 			c, err := af.cpe()
-			if err != nil {
-				return ""
+			if err != nil { // a row kept as its vendor wrote it may hold a version no CPE can ("6.7.x 6.7.0"): its product is read alone
+				if c, err = cpeAnyVersion(af.CPE); err != nil {
+					return ""
+				}
 			}
 			if own, known := in.owns(c, af); own || !known {
 				return ""
@@ -378,6 +380,15 @@ func misnamedNote(a Asset, s Software, v Vuln) string {
 	}
 	return fmt.Sprintf("This match was wrong and Vedette took it back: %q in the vulnerability lists is another product than %s, or counts its versions another way.",
 		other, clean(s.Display))
+}
+
+// cpeAnyVersion is a CPE by its part, vendor and product alone.
+func cpeAnyVersion(cpe string) (CPE, error) {
+	f := strings.SplitN(cpe, ":", 6)
+	if len(f) < 6 {
+		return CPE{}, ErrInvalidCPE
+	}
+	return ParseCPE(strings.Join(f[:5], ":") + ":*:*:*:*:*:*:*:*")
 }
 
 // cpeProductName is a CPE's vendor and product in a sentence: "acme sync client".

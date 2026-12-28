@@ -3216,9 +3216,9 @@ func newSWInfo(s Software, osName string) swInfo {
 
 // otherProductsName says vendor and product, a name of program line s by the words its installer registered, is another product's in the
 // reviewed table (content/programs "!"): a desktop app that has the very name of the server it opens ("Acme, Inc." "Acme" beside the lists'
-// "acme" "acme"). What a person chose for the line is what they mean.
+// "acme" "acme"). What a person chose for the line is what they mean; a version they give the line an agent found changes no name.
 func otherProductsName(s Software, in swInfo, vendor, product string) bool {
-	if s.Source != "agent" || !in.reviewed.HasOthers() || vendor == "" || product == "" {
+	if s.builtBy() != "agent" || !in.reviewed.HasOthers() || vendor == "" || product == "" {
 		return false
 	}
 	l := productid.ListedNameOf(vendor, product)

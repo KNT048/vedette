@@ -809,6 +809,7 @@ func (s *Service) DevicesRunning(ctx context.Context, products []ProductQuery) (
 			}
 			// the further names findings also reads the line by (productid.Names), so this answer agrees with the findings
 			hit = hit || !multi && l.further != nil && l.further.Reaches(&name)
+			hit = hit && !(l.installed && l.further.Another(&name)) // a desktop app is not the server it has the name of
 			switch {
 			case hit: // an exact match names its own line before a vendor-only one
 				if !slices.Contains(exact, l.assetID) {
@@ -874,13 +875,14 @@ type keyedLine struct {
 	assetID, product, display string // product lower case
 	keys, loose, makers       []string
 	further                   *productid.Names // furtherNames
+	installed                 bool             // installedLine
 }
 
 // furtherNames are the further names of a line, as findings reads them (its furtherNames): only a program the agent read, a package the
 // device's package manager says another party than the distribution built (meta) or a line a person gave has them, never a distribution's
 // package, firmware, an operating system or hardware.
-func furtherNames(vendor, product, display, version, source, cpe string, packaged bool, meta observe.PkgMeta) *productid.Names {
-	if source != sourceManual && (!agentSource(source) || packaged && meta.Origin != observe.OriginVendor) || strings.HasPrefix(cpe, "cpe:2.3:o:") ||
+func furtherNames(vendor, product, display, version, source, cpe string, installed, packaged bool, meta observe.PkgMeta) *productid.Names {
+	if source != sourceManual && (!installed || packaged && meta.Origin != observe.OriginVendor) || strings.HasPrefix(cpe, "cpe:2.3:o:") ||
 		strings.HasPrefix(cpe, "cpe:2.3:h:") || strings.HasSuffix(productid.Norm(product), "firmware") {
 		return nil
 	}
@@ -896,10 +898,10 @@ func furtherNames(vendor, product, display, version, source, cpe string, package
 	if packaged && productid.Norm(vendor) == productid.Norm(product) { // no catalogue names it: the line is the package's name
 		return productid.PackageNames(product, meta, known...)
 	}
-	if source == sourceManual || packaged {
-		return productid.LineNames(vendor, product, display, version, known...)
+	if installed && !packaged {
+		return productid.InstalledNames(vendor, product, display, version, known...)
 	}
-	return productid.InstalledNames(vendor, product, display, version, known...)
+	return productid.LineNames(vendor, product, display, version, known...)
 }
 
 // deviceMaker is a device and the maker it states (its vendor), for a list entry that names only a maker.
@@ -926,7 +928,7 @@ func (s *Service) deviceMakers(ctx context.Context) ([]deviceMaker, error) {
 // keyedLines reads every software line that counts for matching, with its match keys (matchKeys), ordered by device.
 func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 	rows, err := s.db.Reader().QueryContext(ctx, `SELECT s.asset_id, lower(s.product), s.display, s.product_key, `+guessLine+`, s.vendor, s.source, ifnull(s.cpe, ''), s.packaged, ifnull(s.version, ''),
-	`+packagerLine+`
+	`+packagerLine+`, `+installedLine+`
 	FROM inv_software s WHERE `+liveSW+` ORDER BY s.asset_id, s.display`)
 	if err != nil {
 		return nil, fmt.Errorf("inventory: read match keys: %w", err)
@@ -937,7 +939,7 @@ func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 		var l keyedLine
 		var key, vendor, source, cpe, version, meta string
 		var guess, packaged bool
-		if err := rows.Scan(&l.assetID, &l.product, &l.display, &key, &guess, &vendor, &source, &cpe, &packaged, &version, &meta); err != nil {
+		if err := rows.Scan(&l.assetID, &l.product, &l.display, &key, &guess, &vendor, &source, &cpe, &packaged, &version, &meta, &l.installed); err != nil {
 			return nil, fmt.Errorf("inventory: read match keys: %w", err)
 		}
 		if l.keys = matchKeys(key, guess); len(l.keys) > 0 {
@@ -945,7 +947,7 @@ func (s *Service) keyedLines(ctx context.Context) ([]keyedLine, error) {
 				v, _, _ := strings.Cut(k, "|")
 				l.loose, l.makers = append(l.loose, productid.LooseOfKey(k)), append(l.makers, productid.MakerKey(v))
 			}
-			l.further = furtherNames(vendor, l.product, l.display, version, source, cpe, packaged, metaOf(meta))
+			l.further = furtherNames(vendor, l.product, l.display, version, source, cpe, l.installed, packaged, metaOf(meta))
 			out = append(out, l)
 		}
 	}

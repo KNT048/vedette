@@ -1669,7 +1669,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   not so for a program its maker built with a version it states, which has one numbering however a list writes its name. A list name the
   reviewed table below calls another product is none of a program's loose names (`TestMatch_ANameReviewedAsAnotherProductIsNot`), and none
   of its own when its installer registered it: a desktop app may have the very name of the server it opens (`otherProductsName`; what a
-  person picked stays what they picked; `TestMatch_ADesktopAppIsNotTheServerOfItsName`).
+  person picked stays what they picked, and a version a person gives a program an agent found changes none of its names;
+  `TestMatch_ADesktopAppIsNotTheServerOfItsName`, `TestMatch_ACorrectedVersionKeepsTheProgramsNames`).
   Every other such row opens and proves like a row of the line's own name, so a finding it opened closes when the version leaves the
   range. The finding says how NVD writes the product (`foldNote`). CISA's keys match the same way (INV-4).
   `TestMatch_ALooseNameReachesTheMakersRows`, `TestMatch_ALooseNameIsNoOtherProduct`, `TestFirmware_AMakerWrittenAsOneWordWithItsKindOfCompany`,

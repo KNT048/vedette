@@ -558,6 +558,44 @@ func TestMatch_ADesktopAppIsNotTheServerOfItsName(t *testing.T) {
 	}
 }
 
+// A person who corrects the version of a program an agent found says which version runs there, not that it is another program: it keeps the
+// names of the installed app. The same product picked by a person for a line no agent reads is what they picked.
+func TestMatch_ACorrectedVersionKeepsTheProgramsNames(t *testing.T) {
+	t.Parallel()
+	entry := func(cve, product string) Vuln {
+		return formsVuln(cve, "", "", Affected{CPE: "cpe:2.3:a:" + product + ":*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "10.9.0"}})
+	}
+	server, client := entry("CVE-2026-0031", "owncloud:owncloud"), entry("CVE-2026-0032", "owncloud:owncloud_client")
+	brand, registry := entry("CVE-2026-0033", "quillstack:quillstack-desktop"), entry("CVE-2026-0034", "harbor:harbor")
+	vs := []Vuln{server, client, brand, registry}
+	for _, c := range []struct {
+		source, reported, vendor, product string
+		want                              []string
+		wrong                             Vuln // the entry of another product
+		taken                             bool // which is a wrong match, taken back
+	}{
+		{"agent", "", "ownCloud GmbH", "ownCloud", []string{client.CVE}, server, true},
+		{"manual", "agent", "ownCloud GmbH", "ownCloud", []string{client.CVE}, server, true},
+		{"manual", "", "ownCloud", "ownCloud", []string{server.CVE, client.CVE}, server, false},
+		{"agent", "", "harbor", "Harbor", nil, registry, true},
+		{"manual", "agent", "harbor", "Harbor", nil, registry, true},
+		{"manual", "", "harbor", "Harbor", []string{registry.CVE}, registry, false},
+		{"agent", "", "Quillstack Messenger, LLC", "Quillstack", []string{brand.CVE}, server, false},
+		{"manual", "agent", "Quillstack Messenger, LLC", "Quillstack", []string{brand.CVE}, server, false},
+		{"manual", "", "Quillstack Messenger, LLC", "Quillstack", nil, server, false},
+	} {
+		line := formsLine(c.source, c.vendor, c.product, "5.2.1")
+		line.ReportedSource = c.reported
+		a := formsAsset(line)
+		if got := newCVEs(MatchAsset(a, vs, nil, formsNow)); !slices.Equal(got, c.want) {
+			t.Errorf("%s from %q (read by %q): findings %v, want %v", c.product, c.source, c.reported, got, c.want)
+		}
+		if got := misnamedNote(a, line, c.wrong) != ""; got != c.taken {
+			t.Errorf("%s from %q (read by %q): %s is taken back %v, want %v", c.product, c.source, c.reported, c.wrong.CVE, got, c.taken)
+		}
+	}
+}
+
 // A row about an extension of another program, or about a package of a language's collection, is no program of a like name.
 func TestMatch_AnExtensionOrAPackageIsNoProgramOfItsName(t *testing.T) {
 	t.Parallel()
@@ -600,6 +638,14 @@ func TestMatch_AnEntryOfAnotherProductIsReadToTakeItBack(t *testing.T) {
 	}
 	if want := `"filez client" in the vulnerability lists is another product than FileZilla 3.66.5, or`; !strings.Contains(misnamedNote(a, s, v), want) {
 		t.Errorf("the note %q does not hold %q", misnamedNote(a, s, v), want)
+	}
+	// a row of the record whose version text no CPE can hold still says which product it is about
+	for product, taken := range map[string]bool{"filez:client": true, "filezilla:filezilla_client": false} {
+		w := v
+		w.VendorRecord = []Affected{{CPE: "cpe:2.3:*:" + product + `:10.x\ 10.4:*:*:*:*:*:*:*`, CNARow: true}}
+		if got := misnamedNote(a, s, w) != ""; got != taken {
+			t.Errorf("beside a row of %s in its maker's own words: taken back %v, want %v", product, got, taken)
+		}
 	}
 	other := formsLine("agent", "Acme", "Acme Relay", "3.66.5")
 	if got := newMatchSet([]Vuln{v}).forDevice(formsAsset(other)); len(got) != 0 {

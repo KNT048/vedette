@@ -262,15 +262,15 @@ describe('logs: learning to read a device', () => {
     expect(d.getByRole('button', { name: 'Stop using' })).toBeEnabled()
     runIs({ state: 'waiting', due_at: new Date().toISOString() })
     await userEvent.setup().click(d.getByRole('button', { name: /Learn now/ }))
-    expect(await d.findByText(/^Vedette looks at the lines of AP-CTRL at /)).toBeInTheDocument()
+    expect(await d.findByText('Vedette is about to look at the lines of AP-CTRL.')).toBeInTheDocument()
     expect(d.queryByText(/did not finish/)).toBeNull()
   })
 
   it('in use, a run that waits for its turn is shown, and nothing below speaks about a test', async () => {
     acceptedOnly()
-    runIs({ state: 'waiting' })
+    runIs({ state: 'waiting', due_at: new Date(Date.now() + 36e5).toISOString() })
     const d = await drawer('ls-ap', 'AP-CTRL')
-    expect(await d.findByText('Vedette is about to look at the lines of AP-CTRL.')).toBeInTheDocument()
+    expect(await d.findByText(/^Vedette looks at the lines of AP-CTRL at /)).toBeInTheDocument()
     expect(d.getByRole('button', { name: 'Stop using' })).toBeEnabled()
     expect(d.queryByText(/refused sign-in on AP-CTRL looks like/)).toBeNull()
     expect(d.queryByRole('button', { name: 'Test it' })).toBeNull()

@@ -20,7 +20,7 @@ import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { useLearnNow, useLogLearn } from '@/features/ai/api'
 import { StopNote } from '@/features/ai/logParts'
-import { canStart, when } from '@/features/ai/logReads'
+import { canStart, isAhead, when } from '@/features/ai/logReads'
 import type { LogLearn } from '@/features/ai/types'
 import { useDecideLearned, useEditSource, useLearned } from './api'
 import { CATALOG, shortName } from './catalog'
@@ -240,7 +240,7 @@ function Running({ source, run }: { source: LogSource; run: LogLearn }) {
     <>
       <p role="status" className="[overflow-wrap:anywhere]">
         {run.due_at && run.reason ? t('learned.retry', { reason: run.reason, time: when(run.due_at) })
-          : run.due_at ? t('learned.waiting', { name: source.name, time: when(run.due_at) }) : t('learned.soon', { name: source.name })}
+          : run.due_at && isAhead(run.due_at) ? t('learned.waiting', { name: source.name, time: when(run.due_at) }) : t('learned.soon', { name: source.name })}
       </p>
       {run.stopped ? <StopNote stopped={run.stopped} /> : null}
     </>

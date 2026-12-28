@@ -159,7 +159,7 @@ const answerMaxArgs = 16 << 10
 // tool: they go nowhere but to the hooks on answers.
 func (ts *toolSession) takeAnswer(tc provider.ToolCall) provider.ToolResult {
 	res := provider.ToolResult{CallID: tc.ID, Name: tc.Name}
-	text, err := canonicalJSON(tc.Arguments, answerMaxArgs)
+	text, err := canonicalJSON(tc.Arguments, cmp.Or(ts.reply.MaxBytes, answerMaxArgs))
 	if err != nil {
 		text = string(tc.Arguments) // not the answer's format: the job's Check refuses it
 	} else if ts.check != nil {

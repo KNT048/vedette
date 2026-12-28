@@ -62,7 +62,7 @@ const learnSchema = `{"type":"object","additionalProperties":false,"required":["
 	`"outcome":{"type":"string","enum":["accepted","refused",""],"description":"Of a signin; \"\" otherwise."},` +
 	`"account":{"type":"string"},"address":{"type":"string"},"object":{"type":"string"},"says":{"type":"string"}}}}}}`
 
-var learnAnswerTool = &AnswerTool{Name: learnTool, Description: "Point at the sign-ins, sign-outs and new accounts in the lines.", Schema: json.RawMessage(learnSchema)}
+var learnAnswerTool = &AnswerTool{Name: learnTool, Description: "Point at the sign-ins, sign-outs and new accounts in the lines.", Schema: json.RawMessage(learnSchema), MaxBytes: learnAnswerBytes}
 
 // The words of a label.
 const (
@@ -76,6 +76,8 @@ const (
 const (
 	learnLineRunes                                       = 1000 // of one line as the model reads it: a device cuts its own lines about there
 	learnLabels                                          = 60
+	learnResultBytes                                     = 18_000   // of a row\'s result, which the table holds to 20,000 characters
+	learnAnswerBytes                                     = 256 << 10 // learnLabels long labels are more than the answer of another tool may be
 	labelAccountRunes, labelAddressRunes, labelSaysRunes = 128, 64, 200
 	learnRunsADay                                        = 4 // of the box's own
 	learnAgain, learnAgainAfterWaste                     = 24 * time.Hour, 7 * 24 * time.Hour
@@ -170,6 +172,22 @@ func learnLines(lines []LogLine) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
+// labelsThatFit are the first of the labels with which res can still be stored: long names, which anybody can write into a log, must
+// not lose a run that was paid for.
+func labelsThatFit(res learnResult, labels []LogLabel) ([]LogLabel, error) {
+	for n := range labels {
+		res.Labels = labels[:n+1]
+		raw, err := json.Marshal(res)
+		if err != nil {
+			return nil, fmt.Errorf("ai: encode a run of the logs: %w", err)
+		}
+		if len(raw) >= learnResultBytes {
+			return labels[:n], nil
+		}
+	}
+	return labels, nil
+}
+
 // goneSource says the logs have no such source any more, or nothing to learn of it.
 func goneSource(err error) bool {
 	e, ok := apierr.As(err)
@@ -214,7 +232,9 @@ func (s *Service) runLearn(ctx context.Context, r logRun) error {
 			if err != nil {
 				return err
 			}
-			res.Labels = labels
+			if res.Labels, err = labelsThatFit(res, labels); err != nil {
+				return err
+			}
 			return s.finishWith(ctx, tx, r, res, jr)
 		}})
 	return err

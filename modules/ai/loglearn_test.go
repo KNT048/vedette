@@ -425,3 +425,50 @@ func TestARunWithNoLinesSaysNothingAboutTheModel(t *testing.T) {
 		t.Fatal(after, err)
 	}
 }
+
+func TestSixtyOfTheLongestLabelsStillGiveAPersonARunThatIsDone(t *testing.T) {
+	t.Parallel()
+	for name, char := range map[string]string{"multi-byte": "漢", "escaped": "<", "four bytes": "𠀋"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newLearnBox(t)
+			b.logs.LearnErr = errors.New("not now") // the row keeps the labels, with the fields of handing them on
+			long := func(n int) string { return strings.Repeat(char, n) }
+			var all []labelLine
+			for i := range learnLabels {
+				all = append(all, labelLine{Line: 1, Type: labelAccountAdded, Account: strconv.Itoa(100+i) + long(labelAccountRunes-3),
+					Address: long(labelAddressRunes), Object: long(labelAccountRunes), Says: long(labelSaysRunes)})
+			}
+			answer, err := json.Marshal(map[string]any{"labels": all})
+			if err != nil {
+				t.Fatal(err)
+			}
+			b.play(labelsSay(string(answer)))
+			b.learnNow(time.Time{})
+			b.work()
+			if s := b.states(runLearn); s != runDone || len(b.requests()) != 1 {
+				for _, q := range b.requests() {
+					for _, m := range q.Messages {
+						for _, r := range m.ToolResults {
+							t.Log("result:", r.Content)
+						}
+					}
+					t.Log(len(q.Messages), requestSize(q))
+				}
+				t.Fatalf("the run: %s, %d requests", s, len(b.requests()))
+			}
+			b.logs.LearnErr = nil
+			b.advance(learnHandWait)
+			b.pass()
+			got := b.logs.Labels[learnSource]
+			if len(got) == 0 || len(got) >= learnLabels {
+				t.Fatalf("%d labels", len(got))
+			}
+			for i, l := range got {
+				if !strings.HasPrefix(l.Account, strconv.Itoa(100+i)) {
+					t.Fatalf("label %d is not the %d. of the answer", i, i+1)
+				}
+			}
+		})
+	}
+}

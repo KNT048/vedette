@@ -173,12 +173,16 @@ func TestACheckPackKeepsItsPartsAndSaysWhatItLeftOut(t *testing.T) {
 	if n := utf8.RuneCountInString(text); n > 40_000 || !seen.cut {
 		t.Errorf("%d characters, cut %v", n, seen.cut)
 	}
-	// a line that two parts hold is written once
+	// a step's own line stands under the box's sentence for it, under the same number, and is written once
 	seen = packSeen()
 	dup := longLine("st.1", "DUP")
 	text = checkPack(seen, checkInput{now: judgeNow, steps: in.steps, around: []LogLine{dup}, about: []LogLine{dup}})
-	if strings.Contains(text, "DUP") {
-		t.Errorf("a step's line is written again: %s", text)
+	if strings.Count(text, "DUP") != 1 || !strings.Contains(text, "STEP a password was guessed (high)\nL1 ") {
+		t.Errorf("the step's line: %s", text)
+	}
+	seen.show(text)
+	if l, ok := seen.lineOf("L1"); !ok || l.SourceID != "s" {
+		t.Errorf("the number names %+v %v", l, ok)
 	}
 }
 

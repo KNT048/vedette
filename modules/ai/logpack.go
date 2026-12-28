@@ -224,13 +224,28 @@ func checkPack(seen *logSeen, in checkInput) string {
 		p.b.WriteString(cleanLine(h, 400) + "\n")
 	}
 	p.lines("THE LINES IT RESTS ON", roomCited, in.cited)
+	stored := map[string]LogLine{} // what the lookups found, by reference: a step's own line goes under the step
+	for _, l := range slices.Concat(in.around, in.about) {
+		stored[l.Ref] = l
+	}
 	p.part("ITS STEPS", didNotFit, roomSteps, len(in.steps), 0, func(i int) (string, []string) {
 		x := in.steps[i]
 		text := x.Text
 		if x.Level != "" {
 			text += " (" + x.Level + ")"
 		}
-		return p.line(LogLine{Ref: x.Ref, At: x.At, Source: x.Source, Text: text})
+		raw, refs := "", []string(nil)
+		if l, ok := stored[x.Ref]; ok && x.Ref != "" && !p.has[x.Ref] {
+			raw, refs = p.line(l) // first, so that the number names the stored line and not the sentence about it
+		}
+		said := p.seen.line(LogLine{Ref: x.Ref, At: x.At, Source: x.Source, Text: text})
+		if raw != "" {
+			return said + "\n" + raw, refs
+		}
+		if x.Ref != "" {
+			refs = []string{x.Ref}
+		}
+		return said, refs
 	})
 	p.lines("LINES AROUND THEM", roomCheckAround, in.around)
 	p.lines("LINES ABOUT THE SAME ADDRESSES AND ACCOUNTS", roomCheckAbout, in.about)

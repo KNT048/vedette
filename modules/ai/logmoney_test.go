@@ -235,7 +235,7 @@ func (e *engine) looks(n int, at time.Time, tokens int) {
 	if err := e.cfg.DB.Write(context.Background(), func(tx *sql.Tx) error {
 		for i := range n {
 			e.spent++
-			if _, err := tx.Exec(`INSERT INTO ai_log_run (id, kind, state, due_at, created_at, started_at, finished_at, tokens) VALUES (?, 'watch', 'done', ?, ?, ?, ?, ?)`,
+			if _, err := tx.ExecContext(context.Background(), `INSERT INTO ai_log_run (id, kind, state, due_at, created_at, started_at, finished_at, tokens) VALUES (?, 'watch', 'done', ?, ?, ?, ?, ?)`,
 				fmt.Sprintf("r%d-%d", e.spent, i), FormatTS(at), FormatTS(at), FormatTS(at), FormatTS(at), tokens); err != nil {
 				return err
 			}

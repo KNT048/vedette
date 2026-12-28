@@ -33,9 +33,10 @@ func (b *watchBox) step() {
 	}
 }
 
-func (b *watchBox) stopCode(job Job) (string, string) {
+// stopCode says why the watch does not run, "" when it does.
+func (b *watchBox) stopCode() (code, text string) {
 	b.t.Helper()
-	st, err := b.logStopped(context.Background(), job)
+	st, err := b.logStopped(context.Background(), JobLogDigest)
 	if err != nil {
 		b.t.Fatal(err)
 	}
@@ -80,11 +81,11 @@ func TestARealRunThatReadTooLittleHasTheModelTestedAgainAndStopsNothingByItself(
 	if s := b.states(runTest); s != "done waiting" {
 		t.Fatalf("tests: %q", s)
 	}
-	if code, text := b.stopCode(JobLogDigest); code != stopUntested || !strings.Contains(text, "tested again") {
+	if code, text := b.stopCode(); code != stopUntested || !strings.Contains(text, "tested again") {
 		t.Fatalf("%s %q", code, text)
 	}
 	b.endTest(runDone, "", goodScore)
-	if code, _ := b.stopCode(JobLogDigest); code != "" {
+	if code, _ := b.stopCode(); code != "" {
 		t.Fatalf("still stopped after the test passed: %s", code)
 	}
 
@@ -95,7 +96,7 @@ func TestARealRunThatReadTooLittleHasTheModelTestedAgainAndStopsNothingByItself(
 	if s := b.states(runWatch); s != "failed:reads_too_little failed:reads_too_little" {
 		t.Fatalf("looks: %q", s)
 	}
-	if code, _ := b.stopCode(JobLogDigest); code == stopReadsLess || code == stopUntested {
+	if code, _ := b.stopCode(); code == stopReadsLess || code == stopUntested {
 		t.Fatalf("stopped by a run over real lines: %s", code)
 	}
 	if s := b.states(runTest); s != "done done" {
@@ -110,7 +111,7 @@ func TestARealRunThatReadTooLittleHasTheModelTestedAgainAndStopsNothingByItself(
 		t.Fatalf("tests: %q", s)
 	}
 	b.endTest(runFailed, causeReadsLess, `{}`)
-	if code, _ := b.stopCode(JobLogDigest); code != stopReadsLess {
+	if code, _ := b.stopCode(); code != stopReadsLess {
 		t.Fatalf("a failed test does not stop: %q", code)
 	}
 }
@@ -194,11 +195,11 @@ func TestAStopOfTheOldModelDoesNotHoldTheModelThatWouldRunNow(t *testing.T) {
 	b.work()
 	b.advance(3 * time.Minute)
 	b.work()
-	if code, _ := b.stopCode(JobLogDigest); code != stopTooSlow {
+	if code, _ := b.stopCode(); code != stopTooSlow {
 		t.Fatalf("%q after %q", code, b.states(runWatch))
 	}
 	b.assignLogs("Second")
-	if code, _ := b.stopCode(JobLogDigest); code != "" {
+	if code, _ := b.stopCode(); code != "" {
 		t.Fatalf("another model was chosen and the watch is still stopped: %s", code)
 	}
 }
@@ -388,18 +389,18 @@ func TestAModelThatWasTooSlowIsTestedAgainByTheBox(t *testing.T) {
 		if !waits() {
 			t.Fatalf("test %d: not tested again after %s", i+1, rest)
 		}
-		if code, text := b.stopCode(JobLogDigest); code != stopUntested || !strings.Contains(text, "being tested again. It goes on") {
+		if code, text := b.stopCode(); code != stopUntested || !strings.Contains(text, "being tested again. It goes on") {
 			t.Fatalf("%s %s", code, text)
 		}
 		if i < 4 {
 			b.endTest(runFailed, reasonTooSlow, `{}`)
-			if code, text := b.stopCode(JobLogDigest); code != stopTooSlow || !strings.Contains(text, "tests it again by itself") {
+			if code, text := b.stopCode(); code != stopTooSlow || !strings.Contains(text, "tests it again by itself") {
 				t.Fatalf("%s %s", code, text)
 			}
 		}
 	}
 	b.endTest(runDone, "", goodScore)
-	if code, text := b.stopCode(JobLogDigest); code != "" {
+	if code, text := b.stopCode(); code != "" {
 		t.Fatalf("a model that answered in time is still stopped: %s %s", code, text)
 	}
 }
@@ -427,7 +428,7 @@ func TestAModelTooSlowOnlyForRealRunsIsNotTestedForEver(t *testing.T) {
 	if tests != slowMost-1 {
 		t.Errorf("tested %d times, want %d", tests, slowMost-1)
 	}
-	if code, text := b.stopCode(JobLogDigest); code != stopTooSlow || !strings.Contains(text, "passes its test") {
+	if code, text := b.stopCode(); code != stopTooSlow || !strings.Contains(text, "passes its test") {
 		t.Errorf("%s %s", code, text)
 	}
 }

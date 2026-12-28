@@ -51,12 +51,13 @@ const (
 	// MaxFindingRefs is how many lines a finding names.
 	MaxFindingRefs = 10
 	maxFindingRows = 3 // one for each source named
-	// MaxNoticedMedium and MaxNoticedHigh are how many stories the findings open in a day at each level: medium ones, which nobody is
-	// sent, never use the room of a high one.
+	// MaxNoticedMedium is how many stories of medium level the findings open in a day: nobody is sent them, and they never use the room
+	// of a high one.
 	MaxNoticedMedium = 3
-	MaxNoticedHigh   = 5
-	knownSpan        = 72 * time.Hour
-	resolvedSpan     = 7 * 24 * time.Hour
+	// MaxNoticedHigh is the same for high ones.
+	MaxNoticedHigh = 5
+	knownSpan      = 72 * time.Hour
+	resolvedSpan   = 7 * 24 * time.Hour
 )
 
 // Handled is what people did about the incidents of a story (the fields of notify's StoryHandled).

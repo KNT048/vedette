@@ -11,8 +11,8 @@ import (
 func TestAroundSaysThePickOfEachLineAndServesTheNewestMomentFirst(t *testing.T) {
 	e := newEnv(t)
 	a := e.addKind("linux-rsyslog", "SRV-1", "192.168.10.2")
-	send := func(min int, text string) {
-		*e.clock = t0.Add(time.Duration(min) * time.Minute)
+	send := func(minute int, text string) {
+		*e.clock = t0.Add(time.Duration(minute) * time.Minute)
 		e.ingest(a, text)
 	}
 	send(0, "app: old thing happened")

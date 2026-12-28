@@ -54,7 +54,9 @@ func TestAWatchThatIsWantedAndDoesNotLookIsAProblem(t *testing.T) {
 		}, false, health.EndRemoved},
 		"a model too slow": {func(t *testing.T, b *watchBox) {
 			b.news(20 * time.Minute)
-			b.pass()
+			if err := b.logPass(ctx); err != nil {
+				t.Fatal(err)
+			}
 			r, ok, err := b.claimLogRun(ctx, nil)
 			if err != nil || !ok {
 				t.Fatal(ok, err)
@@ -71,7 +73,7 @@ func TestAWatchThatIsWantedAndDoesNotLookIsAProblem(t *testing.T) {
 		}, true, health.EndRecovered},
 	} {
 		t.Run(name, func(t *testing.T) {
-			b := newWatchBox(t)
+			b := newWatchBox(t) //nolint:contextcheck // the box of a test makes its own
 			tc.change(t, b)
 			c := watchCheck(t, b)
 			got, known, err := c.Run(ctx)

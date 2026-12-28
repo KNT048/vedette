@@ -160,7 +160,7 @@ type siteLine struct {
 
 func readSite(t *testing.T, dir string) []siteLine {
 	t.Helper()
-	f, err := os.Open(filepath.Join(dir, "lines.tsv"))
+	f, err := os.Open(filepath.Join(dir, "lines.tsv")) //nolint:gosec // the folder whoever runs the replay names
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func withHistory(t *testing.T, dir string, days int, told map[int]bool) (string,
 		write(l)
 	}
 	out := filepath.Join(t.TempDir(), filepath.Base(dir))
-	inventory, err := os.ReadFile(filepath.Join(dir, "inventory.json"))
+	inventory, err := os.ReadFile(filepath.Join(dir, "inventory.json")) //nolint:gosec // the folder whoever runs the replay names
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func withHistory(t *testing.T, dir string, days int, told map[int]bool) (string,
 	if err := os.WriteFile(filepath.Join(out, "lines.tsv"), []byte(b.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(out, "inventory.json"), inventory, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(out, "inventory.json"), inventory, 0o600); err != nil { //nolint:gosec // a folder of this test
 		t.Fatal(err)
 	}
 	return out, start
@@ -478,7 +478,7 @@ func TestReplayLooks(t *testing.T) {
 					fmt.Fprintf(&packs, "\n===== look %d at %s, %d lines of the site\nIt is now %s", i+1, l.at.UTC().Format("2 Jan 15:04"), len(l.lines), data)
 				}
 				for name, text := range map[string]string{site + ".looks.txt": b.String(), site + ".packs.txt": packs.String()} {
-					if err := os.WriteFile(filepath.Join(out, name), []byte(text), 0o600); err != nil {
+					if err := os.WriteFile(filepath.Join(out, name), []byte(text), 0o600); err != nil { //nolint:gosec // the folder whoever runs the replay names
 						t.Fatal(err)
 					}
 				}

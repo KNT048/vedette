@@ -133,7 +133,7 @@ func buildMaskRules() []maskRule {
 		rule("net", `net1?(?:\.exe)?"?`+sp+`user`+sp+`(?:/\S+`+sp+`)*(?:"[^"]*"|[^\s/"]\S*)`+sp+`("[^"]*"?|[^\s/*"]\S*)`).unless(netUserProse),
 		rule("net", `net1?(?:\.exe)?"?`+sp+`use`+sp+`(?:(?:[a-z]:|\*|lpt[0-9]:?)`+sp+`)?(?:"\\\\[^"]*"|\\\\\S+)(?:`+sp+`/[a-z]+(?::(?:"[^"]*"|[^\s"]+))?)*`+sp+`("[^"]*"?|[^\s/*"]\S*)`).unless(proseWord),
 		rule("-p", `-p[ \t]*`+val).asWritten().after(commandPrograms...).unless(notAValue),
-		rule("-p", `-P[ \t]*`+val).asWritten().after("sqlcmd", "bcp", "osql", "zip ", "mosquitto", "ipmitool").unless(notAValue),
+		rule("-p", `-P[ \t]*`+val).asWritten().after("sqlcmd", "bcp", "osql", "zip ", "mosquitto", "ipmitool").unless(notAValue), //nolint:misspell // the name of a program
 		rule("-a", `-a[ \t]+`+val).asWritten().after("redis-cli").unless(notAValue),
 		rule("-w", `-w[ \t]*`+val).asWritten().after("ldapsearch", "ldapmodify", "ldapadd", "ldapdelete", "ldappasswd", "ldapwhoami", "ldapcompare").unless(notAValue),
 		rule("-s", `-s[ \t]*`+val).asWritten().after("ldappasswd").unless(notAValue),

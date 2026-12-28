@@ -116,7 +116,7 @@ func hasNumber(text, n string) bool {
 		}
 		i += from
 		j := i + len(n)
-		if !digit(i-1) && !(dot(i-1) && digit(i-2)) && !digit(j) && !(dot(j) && digit(j+1)) {
+		if !digit(i-1) && (!dot(i-1) || !digit(i-2)) && !digit(j) && (!dot(j) || !digit(j+1)) {
 			return true
 		}
 		from = i + 1
@@ -467,7 +467,7 @@ func (s *Service) countAll(ctx context.Context, r *reader, q LineQuery, minutes 
 				low, open = oldest, ">="
 			}
 		}
-		rows, err := s.cfg.Volume.Reader().QueryContext(ctx, head+` FROM logs_events WHERE source_id = ? AND ts `+open+` ? AND ts <= ?`+group, //nolint:gosec // constants and placeholders
+		rows, err := s.cfg.Volume.Reader().QueryContext(ctx, head+` FROM logs_events WHERE source_id = ? AND ts `+open+` ? AND ts <= ?`+group,
 			source, store.FormatTS(low), store.FormatTS(high))
 		if err != nil {
 			return nil, fmt.Errorf("logs: counting lines: %w", err)
@@ -903,7 +903,10 @@ func (s *Service) Around(ctx context.Context, moments []Moment, limit int) (Line
 	}
 	share := max(1, limit/max(1, len(picks)))
 	for _, i := range newest {
-		for n := 0; n < share && len(chosen) < limit && take(i); n++ {
+		for range share {
+			if len(chosen) >= limit || !take(i) {
+				break
+			}
 		}
 	}
 	for more := true; more && len(chosen) < limit; {
@@ -1094,7 +1097,7 @@ func (s *Service) eventLines(ctx context.Context, terms []string, from, to time.
 	}
 	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT source_id, line_last, line_at FROM logs_sec_events
 		WHERE at >= ? AND at <= ? AND line_last > 0 AND type NOT IN (`+boxRows+`) AND (from_ip IN `+marks+` OR who IN `+marks+`)
-		ORDER BY at DESC, id DESC LIMIT `+strconv.Itoa(limit), args...) //nolint:gosec // constants and placeholders
+		ORDER BY at DESC, id DESC LIMIT `+strconv.Itoa(limit), args...)
 	if err != nil {
 		return nil, fmt.Errorf("logs: reading events: %w", err)
 	}
@@ -1216,7 +1219,7 @@ func (s *Service) Deeds(ctx context.Context, who Who, from, to time.Time, limit 
 		where += " AND (" + strings.Join(or, " OR ") + ")"
 	}
 	db := s.cfg.Volume.Reader()
-	rows, err := secRows(ctx, db, `SELECT `+secColumns+` FROM logs_sec_events WHERE `+where+` ORDER BY at DESC, id DESC LIMIT `+strconv.Itoa(limit), args...) //nolint:gosec // constants and placeholders
+	rows, err := secRows(ctx, db, `SELECT `+secColumns+` FROM logs_sec_events WHERE `+where+` ORDER BY at DESC, id DESC LIMIT `+strconv.Itoa(limit), args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1438,18 +1441,18 @@ func (r *reader) knownSentences(ctx context.Context, who Who) ([]string, error) 
 		if k.Address != nil {
 			address = *k.Address
 		}
-		if !(account != "" && names[signature.NormAccount(account)] || address != "" && addrs[address]) {
+		if (account == "" || !names[signature.NormAccount(account)]) && (address == "" || !addrs[address]) {
 			continue
 		}
 		until := " (until " + orgtime.Short(k.Until, loc) + ")."
-		switch {
-		case k.Kind == knownSignin:
+		switch k.Kind {
+		case knownSignin:
 			from := "from anywhere"
 			if address != "" {
 				from = "from " + address
 			}
 			out = append(out, "A person said that sign-ins of "+account+" "+from+" on "+k.SourceName+" are theirs"+until)
-		case k.Kind == knownScan:
+		case knownScan:
 			out = append(out, "A person said that "+address+" is meant to look at the other computers"+until)
 		default:
 			whom := cmp.Or(account, address, k.SourceName)

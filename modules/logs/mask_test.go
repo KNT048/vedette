@@ -239,7 +239,7 @@ func TestMaskLineKeepsSyntheticSitesReadable(t *testing.T) {
 	total, changed := 0, 0
 	seen := map[string]int{}
 	for _, f := range files {
-		raw, err := os.ReadFile(f)
+		raw, err := os.ReadFile(f) //nolint:gosec // the folder whoever runs the measurement names
 		if err != nil {
 			t.Fatal(err)
 		}

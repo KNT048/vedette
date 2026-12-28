@@ -187,7 +187,7 @@ func (s *Service) runCheck(ctx context.Context, r logRun) error {
 	}
 	ask := kept[checkResult](r).Ask
 	r.StoryRev, r.Steps = story.Rev, len(story.Steps)+story.MoreSteps
-	_, err = s.investigate(ctx, r, ts, seen, task, asked, in, facts, "Checked an incident in the logs", func(res *checkResult) {
+	err = s.investigate(ctx, r, ts, seen, task, asked, in, facts, "Checked an incident in the logs", func(res *checkResult) {
 		res.Ask, res.Last = ask, FormatTS(story.Last)
 		if len(res.More) > 0 {
 			res.Todo = todoMore
@@ -202,8 +202,7 @@ const todoMore = "more"
 // investigate is one run of the AI check, of an incident or of a finding: it answers by answer_check, and what code makes of it is
 // stored with its activity row.
 func (s *Service) investigate(ctx context.Context, r logRun, ts *toolSession, seen *logSeen, task, question Instruction, in checkInput,
-	facts checkFacts, summary string, keep func(*checkResult)) (checkResult, error) {
-	var res checkResult
+	facts checkFacts, summary string, keep func(*checkResult)) error {
 	text := checkPack(seen, in)
 	_, err := s.RunJob(ctx, JobSpec{Job: JobLogInvestigate, Actor: actorOf(r), LogRun: true, tools: ts, Task: task, Question: question,
 		Data: []DataBlock{Untrusted(SourceLogLines, "what the incident rests on", text)}, Answer: checkAnswerTool, MaxTokens: lookTokens, Summary: summary,
@@ -213,14 +212,14 @@ func (s *Service) investigate(ctx context.Context, r logRun, ts *toolSession, se
 			if err != nil {
 				return err
 			}
-			res = judgeCheck(a, seen, facts)
+			res := judgeCheck(a, seen, facts)
 			if jr.NoTools {
 				res.NotChecked = append(res.NotChecked, noToolsUnchecked)
 			}
 			keep(&res)
 			return s.finishWith(ctx, tx, r, res, jr)
 		}})
-	return res, err
+	return err
 }
 
 // drop ends a claimed run whose subject is gone, without a request.
@@ -338,7 +337,7 @@ func (s *Service) runSecondLook(ctx context.Context, r logRun) error {
 	}
 	rctx, cancel := context.WithTimeout(ctx, max(confirmWait-ago(now, look.Finished), time.Second))
 	defer cancel()
-	_, err = s.investigate(rctx, r, ts, seen, confirmTask, "Is there a harmless explanation for this?", in, checkFacts{},
+	err = s.investigate(rctx, r, ts, seen, confirmTask, "Is there a harmless explanation for this?", in, checkFacts{},
 		"Looked a second time at what the AI watch raised", func(*checkResult) {})
 	return err
 }

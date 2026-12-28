@@ -55,19 +55,20 @@ func (b *watchBox) rose(rev int64, level string) changed {
 }
 
 // story puts a story of the logs with one step and its line.
-func (b *watchBox) story(id, level string) LogStory {
+func (b *watchBox) story(level string) LogStory {
 	at := b.clock().Add(-time.Minute)
 	l := b.line("3.src-fw.1", "Admin login successful user=anna srcip=203.0.113.7")
-	v := LogStory{ID: id, Level: level, Title: "Somebody signed in from outside", First: at, Last: at, Rev: 5,
+	v := LogStory{ID: "st-1", Level: level, Title: "Somebody signed in from outside", First: at, Last: at, Rev: 5,
 		Steps: []LogStep{{Key: "k0", At: at, Level: level, Text: "anna signed in from 203.0.113.7", Source: "FW-HQ", Ref: l.Ref}}}
 	b.logs.StoryList = append(b.logs.StoryList, v)
 	b.logs.Page = LogLines{Lines: []LogLine{l}}
 	return v
 }
 
-func (b *watchBox) checkRow(story string) (logRun, checkResult) {
+// checkRow is the check of the story of story.
+func (b *watchBox) checkRow() (logRun, checkResult) {
 	b.t.Helper()
-	r, ok, err := b.lastRun(context.Background(), runCheck, story)
+	r, ok, err := b.lastRun(context.Background(), runCheck, "st-1")
 	if err != nil || !ok {
 		b.t.Fatal("no check", err)
 	}
@@ -78,7 +79,7 @@ func TestAStoryThatRisesToHighIsCheckedFiveMinutesAfterItsLastStep(t *testing.T)
 	t.Parallel()
 	b := newWatchBox(t)
 	b.changed("st-1", b.rose(5, "high"))
-	r, res := b.checkRow("st-1")
+	r, res := b.checkRow()
 	if r.State != runWaiting || r.Urgent || res.Ask || !r.DueAt.Equal(b.clock().Add(4*time.Minute)) || r.StoryRev != 5 || r.Steps != 1 {
 		t.Fatalf("%+v %+v", r, res)
 	}
@@ -92,12 +93,12 @@ func TestAStoryThatRisesToHighIsCheckedFiveMinutesAfterItsLastStep(t *testing.T)
 		b.advance(3 * time.Minute)
 		b.changed("st-1", b.rose(int64(6+i), "critical"))
 	}
-	r, _ = b.checkRow("st-1")
+	r, _ = b.checkRow()
 	if len(b.runs(runCheck)) != 1 || !r.Urgent || !r.DueAt.Equal(rose.Add(10*time.Minute)) || r.StoryRev != 9 {
 		t.Fatalf("%+v, rose %v", r, rose)
 	}
 	b.changed("st-1", b.rose(7, "high")) // an older state, out of order
-	if r, _ = b.checkRow("st-1"); r.StoryRev != 9 {
+	if r, _ = b.checkRow(); r.StoryRev != 9 {
 		t.Fatalf("%+v", r)
 	}
 }
@@ -126,12 +127,12 @@ func TestOnlySeriousStoriesAndQuestionsAreChecked(t *testing.T) {
 func TestALaterStepThatIsToldIsCheckedAgainOnceAnHourAndThreeTimesADay(t *testing.T) {
 	t.Parallel()
 	b := newWatchBox(t)
-	b.story("st-1", "high")
+	b.story("high")
 	b.changed("st-1", b.rose(5, "high"))
 	b.play(checkSays("attack", "L1"))
 	b.advance(5 * time.Minute)
 	b.work()
-	first, res := b.checkRow("st-1")
+	first, res := b.checkRow()
 	if first.State != runDone || res.Verdict != "attack" || first.StoryRev != 5 || first.Steps != 1 || res.Last == "" {
 		t.Fatalf("%+v %+v", first, res)
 	}
@@ -151,7 +152,7 @@ func TestALaterStepThatIsToldIsCheckedAgainOnceAnHourAndThreeTimesADay(t *testin
 	}
 	b.advance(2 * time.Minute)
 	later(7)
-	r, _ := b.checkRow("st-1")
+	r, _ := b.checkRow()
 	if len(b.runs(runCheck)) != 2 || !r.DueAt.Equal(first.Started.Add(time.Hour)) {
 		t.Fatalf("%d checks, due %v, the first started %v", len(b.runs(runCheck)), r.DueAt, first.Started)
 	}
@@ -179,7 +180,7 @@ func TestACheckTheBoxCannotMakeIsNotQueuedButOneThatWaitsForATestIs(t *testing.T
 func TestACheckReadsTheStepsTheLinesAndTheDevicesAndKeepsReferencesOnly(t *testing.T) {
 	t.Parallel()
 	b := newWatchBox(t)
-	v := b.story("st-1", "high")
+	v := b.story("high")
 	b.logs.StoryList[0].Known = []string{"KNOWN anna signs in from 198.51.100.1"}
 	b.logs.StoryList[0].Lost = true
 	other := b.line("9.src-fw.1", "OTHER-LINE user=anna export config")
@@ -199,7 +200,7 @@ func TestACheckReadsTheStepsTheLinesAndTheDevicesAndKeepsReferencesOnly(t *testi
 			t.Errorf("the check lacks %q", want)
 		}
 	}
-	r, res := b.checkRow("st-1")
+	r, res := b.checkRow()
 	// events were over the quota: it cannot say that it found nothing
 	if r.State != runDone || res.Verdict != "unclear" || res.FoundNothing || len(res.Points) != 1 || res.Points[0].Lines[0].Ref != "9.src-fw.1" {
 		t.Fatalf("%+v", res)
@@ -217,7 +218,7 @@ func TestACheckReadsTheStepsTheLinesAndTheDevicesAndKeepsReferencesOnly(t *testi
 func TestAStoryThatOnlyAsksGetsFactsAndNoVerdict(t *testing.T) {
 	t.Parallel()
 	b := newWatchBox(t)
-	b.story("st-1", "medium")
+	b.story("medium")
 	b.logs.StoryList[0].Question = "Was this you, or your IT provider?"
 	c := b.rose(5, "medium")
 	c.asks = true
@@ -225,7 +226,7 @@ func TestAStoryThatOnlyAsksGetsFactsAndNoVerdict(t *testing.T) {
 	b.advance(5 * time.Minute)
 	b.play(checkSays("attack", "L1"))
 	b.work()
-	_, res := b.checkRow("st-1")
+	_, res := b.checkRow()
 	if res.Verdict != "" || res.Text != "" || len(res.Points) != 1 || !res.Ask {
 		t.Fatalf("%+v", res)
 	}
@@ -271,13 +272,13 @@ func TestNothingFoundSaysSoOnlyWhenEverythingWasRead(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			b := newWatchBox(t)
-			b.story("st-1", "high")
+			b.story("high")
 			tc.cut(&b.logs.Page)
 			b.changed("st-1", b.rose(5, "high"))
 			b.advance(5 * time.Minute)
 			b.play(checkSays("nothing_found"))
 			b.work()
-			if _, res := b.checkRow("st-1"); res.Verdict != "unclear" || res.FoundNothing != tc.want {
+			if _, res := b.checkRow(); res.Verdict != "unclear" || res.FoundNothing != tc.want {
 				t.Fatalf("%+v", res)
 			}
 		})

@@ -197,9 +197,8 @@ func pushOut(ctx context.Context, tx *sql.Tx, half, source string, have, keep in
 	drawn := keep / drawnShare
 	first := min(keptFirst, keep-drawn)
 	newest := keep - first - drawn
-	res, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id IN (SELECT id FROM
-		(SELECT id, draw FROM logs_news WHERE `+waitingOf(half)+` AND source_id = ? ORDER BY id LIMIT ? OFFSET ?)
-		ORDER BY draw, id LIMIT -1 OFFSET ?)`, source, have-first-newest, first, drawn) //nolint:gosec // constants
+	middle := `SELECT id, draw FROM logs_news WHERE ` + waitingOf(half) + ` AND source_id = ? ORDER BY id LIMIT ? OFFSET ?`
+	res, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id IN (SELECT id FROM (`+middle+`) ORDER BY draw, id LIMIT -1 OFFSET ?)`, source, have-first-newest, first, drawn)
 	if err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)
 	}
@@ -589,7 +588,8 @@ func (r *reader) newsWords(ctx context.Context, n *News, about newsAbout, raw st
 			if err != nil {
 				return fmt.Errorf("logs: reading the news: %w", err)
 			}
-			n.Text = "A kind of message first seen " + first.In(orgtime.At(ctx, r.s.cfg.Zone)).Format("2 Jan 15:04") + " from " + n.Source +
+			zone := orgtime.At(ctx, r.s.cfg.Zone)
+			n.Text = "A kind of message first seen " + orgtime.Short(first, zone) + " " + orgtime.Clock(first, zone) + " from " + n.Source +
 				" keeps coming: " + plural(n.Count, "line") + " so far"
 		default:
 			n.Text = "A kind of message never seen before from " + n.Source + " (" + plural(n.Count, "line") + " so far)"
@@ -687,7 +687,7 @@ func (s *Service) purgeNews(ctx context.Context, now time.Time, declared map[str
 		}
 	}
 	var some bool
-	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_news WHERE `+where+`) OR (SELECT count(*) FROM logs_news) > ? OR EXISTS (SELECT 1 FROM logs_news_had WHERE `+hadWhere+`)`, //nolint:gosec // generated placeholders only
+	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_news WHERE `+where+`) OR (SELECT count(*) FROM logs_news) > ? OR EXISTS (SELECT 1 FROM logs_news_had WHERE `+hadWhere+`)`,
 		slices.Concat(args, []any{maxNewsRows}, hadArgs)...).Scan(&some); err != nil {
 		return fmt.Errorf("logs: purging the news: %w", err)
 	}

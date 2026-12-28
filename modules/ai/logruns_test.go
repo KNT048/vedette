@@ -159,7 +159,7 @@ func TestLogRunAPersonAsksForIsQueuedNowAndIsNotPushedBack(t *testing.T) {
 	}
 	// the box's waiting row is gone: one waiting run per kind and subject
 	var waiting, dropped int
-	if err := b.cfg.DB.Reader().QueryRow(`SELECT sum(state = 'waiting'), sum(state = 'dropped') FROM ai_log_run`).Scan(&waiting, &dropped); err != nil || waiting != 1 || dropped != 1 {
+	if err := b.cfg.DB.Reader().QueryRowContext(context.Background(), `SELECT sum(state = 'waiting'), sum(state = 'dropped') FROM ai_log_run`).Scan(&waiting, &dropped); err != nil || waiting != 1 || dropped != 1 {
 		t.Fatalf("waiting %d dropped %d %v", waiting, dropped, err)
 	}
 	// a step that arrives now does not move the person's run later

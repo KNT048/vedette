@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/orgtime"
 )
 
 // The lookups of the log lines (LogBox, logport.go), for Ask, the AI watch and the AI check: log_sources, log_lines, log_count,
@@ -174,20 +175,19 @@ func (s *logSeen) quoteTurns(turns []AskResult) {
 
 // The times of an answer: the day (with its year when it is not this one), the day and minute, and a range.
 func (s *logSeen) day(t time.Time) string {
-	layout := "2 Jan"
 	if t.In(s.loc).Year() != s.now().In(s.loc).Year() {
-		layout = "2 Jan 2006"
+		return orgtime.Day(t, s.loc)
 	}
-	return t.In(s.loc).Format(layout)
+	return orgtime.Short(t, s.loc)
 }
 
-func (s *logSeen) at(t time.Time) string { return s.day(t) + " " + t.In(s.loc).Format("15:04:05") }
+func (s *logSeen) at(t time.Time) string { return s.day(t) + " " + orgtime.Exact(t, s.loc) }
 
-func (s *logSeen) minute(t time.Time) string { return s.day(t) + " " + t.In(s.loc).Format("15:04") }
+func (s *logSeen) minute(t time.Time) string { return s.day(t) + " " + orgtime.Clock(t, s.loc) }
 
 func (s *logSeen) span(from, to time.Time) string {
 	if s.day(from) == s.day(to) {
-		return s.minute(from) + " to " + to.In(s.loc).Format("15:04")
+		return s.minute(from) + " to " + orgtime.Clock(to, s.loc)
 	}
 	return s.minute(from) + " to " + s.minute(to)
 }

@@ -72,7 +72,7 @@ type logRetryView struct {
 	At     string `json:"at"`
 }
 
-type logWatchView struct {
+type LogWatchView struct {
 	On           bool            `json:"on"`
 	Stopped      *logStoppedView `json:"stopped"`
 	Busy         bool            `json:"busy"`
@@ -113,7 +113,7 @@ type logNoticedView struct {
 	At    string       `json:"at"`
 }
 
-type logCheckView struct {
+type LogCheckView struct {
 	State   string           `json:"state"`
 	Stopped *logStoppedView  `json:"stopped"`
 	DueAt   *string          `json:"due_at"`
@@ -201,8 +201,8 @@ func noteView(r logRun) logNoteView {
 const notePage = 20
 
 // LogWatch is GET /ai/logs/watch.
-func (s *Service) LogWatch(ctx context.Context, offset, limit int) (logWatchView, error) {
-	var v logWatchView
+func (s *Service) LogWatch(ctx context.Context, offset, limit int) (LogWatchView, error) {
+	var v LogWatchView
 	if limit <= 0 {
 		limit = notePage
 	}
@@ -366,35 +366,35 @@ func (s *Service) ask(ctx context.Context, who string, r logRun) error {
 }
 
 // LookNow is POST /ai/logs/watch: a look at the last 24 hours, now.
-func (s *Service) LookNow(ctx context.Context, who string) (logWatchView, error) {
+func (s *Service) LookNow(ctx context.Context, who string) (LogWatchView, error) {
 	if err := s.ask(ctx, who, logRun{Kind: runWatch}); err != nil {
-		return logWatchView{}, err
+		return LogWatchView{}, err
 	}
 	return s.LogWatch(ctx, 0, 0)
 }
 
 // CheckNow is POST /ai/logs/checks/{story}.
-func (s *Service) CheckNow(ctx context.Context, who, story string) (logCheckView, error) {
+func (s *Service) CheckNow(ctx context.Context, who, story string) (LogCheckView, error) {
 	if err := s.refusePerson(ctx, runCheck); err != nil { // logs that are off are said before a story is looked for in them
-		return logCheckView{}, err
+		return LogCheckView{}, err
 	}
 	v, found, err := s.cfg.Logs.Story(ctx, story)
 	if err != nil {
-		return logCheckView{}, fmt.Errorf("ai: read the story to check: %w", err)
+		return LogCheckView{}, fmt.Errorf("ai: read the story to check: %w", err)
 	}
 	if !found {
-		return logCheckView{}, apierr.New(http.StatusNotFound, "not_found", "The logs no longer hold what this incident was made from, so it cannot be checked.")
+		return LogCheckView{}, apierr.New(http.StatusNotFound, "not_found", "The logs no longer hold what this incident was made from, so it cannot be checked.")
 	}
 	if err := s.ask(ctx, who, logRun{Kind: runCheck, Subject: story, StoryRev: v.Rev, Steps: len(v.Steps) + v.MoreSteps, Urgent: v.Level == "critical"}); err != nil {
-		return logCheckView{}, err
+		return LogCheckView{}, err
 	}
 	return s.LogCheck(ctx, story)
 }
 
 // LogCheck is GET /ai/logs/checks/{story}: the state of its newest check, the result of the newest that finished, and what the watch
 // noticed at its steps.
-func (s *Service) LogCheck(ctx context.Context, story string) (logCheckView, error) {
-	v := logCheckView{State: "none"}
+func (s *Service) LogCheck(ctx context.Context, story string) (LogCheckView, error) {
+	v := LogCheckView{State: "none"}
 	stopped, st, err := s.stoppedView(ctx, JobLogInvestigate)
 	if err != nil {
 		return v, err
@@ -440,12 +440,12 @@ func (s *Service) LogCheck(ctx context.Context, story string) (logCheckView, err
 		v.Result = &logResultView{At: FormatTS(done.Finished), Verdict: orNull(res.Verdict), FoundNothing: res.FoundNothing, Text: res.Text, Points: points,
 			NotChecked: res.NotChecked, After: after, Model: done.Model, Tokens: done.Tokens}
 	}
-	v.Noticed, err = s.noticedAt(ctx, q, story, held)
+	v.Noticed, err = s.noticedAt(ctx, story, held)
 	return v, err
 }
 
 // noticedAt is what the watch thought at the steps of a story it noticed itself.
-func (s *Service) noticedAt(ctx context.Context, q queryer, story string, held LogStory) ([]logNoticedView, error) {
+func (s *Service) noticedAt(ctx context.Context, story string, held LogStory) ([]logNoticedView, error) {
 	looks, err := s.runsSince(ctx, runWatch, time.Time{})
 	if err != nil {
 		return nil, err

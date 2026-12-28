@@ -164,7 +164,7 @@ func (e *engine) lastRow() actRowOf {
 	e.t.Helper()
 	var r actRowOf
 	var hooks string
-	if err := e.cfg.DB.Reader().QueryRow(`SELECT summary, hooks, result, tokens_in, tokens_cached FROM ai_activity ORDER BY seq DESC LIMIT 1`).Scan(&r.Summary, &hooks, &r.Result, &r.TokensIn, &r.Cached); err != nil {
+	if err := e.cfg.DB.Reader().QueryRowContext(context.Background(), `SELECT summary, hooks, result, tokens_in, tokens_cached FROM ai_activity ORDER BY seq DESC LIMIT 1`).Scan(&r.Summary, &hooks, &r.Result, &r.TokensIn, &r.Cached); err != nil {
 		e.t.Fatal(err)
 	}
 	if err := json.Unmarshal([]byte(hooks), &r.Hooks); err != nil {

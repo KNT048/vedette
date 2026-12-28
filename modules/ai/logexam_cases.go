@@ -25,6 +25,12 @@ import (
 	"time"
 )
 
+// How the files of the cases and the keys of a count write a time: for a machine, not for a person.
+const (
+	caseTime  = "01-02 15:04:05"
+	minuteKey = "2006-01-02 15:04"
+)
+
 //go:embed logexam/*.txt
 var examFiles embed.FS
 
@@ -92,7 +98,7 @@ func parseExamCase(text string, loc *time.Location) (*examCase, error) {
 		return t, nil
 	}
 	add := func(flags, when, source, line string) error {
-		t, err := at("01-02 15:04:05", when)
+		t, err := at(caseTime, when)
 		if err != nil {
 			return err
 		}
@@ -130,7 +136,7 @@ func parseExamCase(text string, loc *time.Location) (*examCase, error) {
 			case key == "kind" && (v == "attack" || v == "ordinary"):
 				c.attack = v == "attack"
 			case key == "now":
-				c.now, err = at("2006-01-02 15:04", v)
+				c.now, err = at(minuteKey, v)
 			case key == "source" && len(parts) == 2:
 				c.sources = append(c.sources, LogSourceInfo{ID: parts[0], Name: parts[0], Kind: parts[1], Saved: true})
 			case key == "device" && len(parts) == 4:
@@ -176,7 +182,7 @@ func parseExamCase(text string, loc *time.Location) (*examCase, error) {
 		if err != nil {
 			return nil, fmt.Errorf("cannot read the fill %q: %w", f, err)
 		}
-		from, err := at("01-02 15:04:05", parts[1])
+		from, err := at(caseTime, parts[1])
 		if err != nil {
 			return nil, fmt.Errorf("cannot read the fill %q: %w", f, err)
 		}
@@ -191,7 +197,7 @@ func parseExamCase(text string, loc *time.Location) (*examCase, error) {
 			if len(people) > 0 {
 				r = append(r, "{u}", people[i%len(people)])
 			}
-			if err := add(flags, t.Format("01-02 15:04:05"), parts[3], strings.NewReplacer(r...).Replace(parts[4])); err != nil {
+			if err := add(flags, t.Format(caseTime), parts[3], strings.NewReplacer(r...).Replace(parts[4])); err != nil {
 				return nil, err
 			}
 		}
@@ -319,7 +325,7 @@ func (b examBox) Count(_ context.Context, q LogQuery, by string) (LogCounts, err
 		case "source":
 			key = l.Source
 		case "minute":
-			key = l.At.Format("2006-01-02 15:04")
+			key = l.At.Format(minuteKey)
 		case "hour":
 			key = l.At.Format("2006-01-02 15:00")
 		case "day":

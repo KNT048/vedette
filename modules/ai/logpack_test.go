@@ -18,10 +18,11 @@ func longLine(ref, mark string) LogLine {
 	return LogLine{Ref: ref, At: judgeNow.Add(-time.Hour), SourceID: "s", Source: "FW-HQ", Text: mark + " " + filler(500)}
 }
 
-func manyLines(mark string, n int) []LogLine {
+// manyLines are n long lines that each say flood.
+func manyLines(n int) []LogLine {
 	out := make([]LogLine, n)
 	for i := range out {
-		out[i] = longLine(fmt.Sprintf("%s.%d", mark, i), mark)
+		out[i] = longLine(fmt.Sprintf("flood.%d", i), "flood")
 	}
 	return out
 }
@@ -82,11 +83,11 @@ func TestEachPartOfAPackKeepsItsRoomWhenAnotherIsFlooded(t *testing.T) {
 	t.Parallel()
 	for name, flood := range map[string]func(*watchInput){
 		"news": func(in *watchInput) { in.news, in.waiting = append(in.news[:1:1], manyNews("SRV", 400)...), 401 },
-		"due":  func(in *watchInput) { in.due = append(in.due, manyLines("flood", 300)...) },
+		"due":  func(in *watchInput) { in.due = append(in.due, manyLines(300)...) },
 		"around": func(in *watchInput) {
-			in.around = append(in.around, manyLines("flood", 300)...)
+			in.around = append(in.around, manyLines(300)...)
 		},
-		"about": func(in *watchInput) { in.about = append(in.about, manyLines("flood", 300)...) },
+		"about": func(in *watchInput) { in.about = append(in.about, manyLines(300)...) },
 		"diary": func(in *watchInput) {
 			for i := range 500 {
 				in.diary = append(in.diary, LogDeed{At: judgeNow, Text: "flood " + filler(200), Source: "FW-HQ", Ref: fmt.Sprint("d.", i)})
@@ -172,7 +173,7 @@ func TestACheckPackKeepsItsPartsAndSaysWhatItLeftOut(t *testing.T) {
 	t.Parallel()
 	in := checkInput{now: judgeNow, head: []string{"HEAD the incident"}, cited: []LogLine{longLine("c.1", "CITED")},
 		steps:  []LogStep{{Key: "a", At: judgeNow, Level: "high", Text: "STEP a password was guessed", Source: "FW-HQ", Ref: "st.1"}},
-		around: manyLines("flood", 300), about: []LogLine{longLine("ab.1", "ABOUT")}, devices: []string{"DEVICE NAS-1"}, known: []string{"KNOWN anna signs in from 203.0.113.7"}}
+		around: manyLines(300), about: []LogLine{longLine("ab.1", "ABOUT")}, devices: []string{"DEVICE NAS-1"}, known: []string{"KNOWN anna signs in from 203.0.113.7"}}
 	seen := packSeen()
 	text := checkPack(seen, in)
 	wantAll(t, text, []string{"HEAD", "CITED", "STEP a password", "(high)", "ABOUT", "DEVICE NAS-1", "KNOWN anna", "more did not fit"})

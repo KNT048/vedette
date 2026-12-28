@@ -279,8 +279,8 @@ func TestAroundReadsOneLineOfEachShapeNearEachMoment(t *testing.T) {
 	e := newEnv(t)
 	a := e.add("FW-HQ", "192.168.10.1")
 	b := e.addKind("linux-rsyslog", "SRV-1", "192.168.10.2")
-	send := func(src Source, min int, text string) {
-		*e.clock = t0.Add(time.Duration(min) * time.Minute)
+	send := func(src Source, minute int, text string) {
+		*e.clock = t0.Add(time.Duration(minute) * time.Minute)
 		e.ingest(src, text)
 	}
 	send(a, 0, "too early 1")

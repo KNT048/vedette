@@ -349,7 +349,7 @@ func (r *HookRunner) runPublic(ctx context.Context, text string) (HookResult, er
 // name of an account stay in it: they are what the lines are searched for, and the lines go to the same model with them. An ID number, a
 // phone number, a secret and the company's own rules are treated as always.
 func (r *HookRunner) runQuestion(ctx context.Context, text string, logs bool) (HookResult, error) {
-	return r.run(ctx, text, func(d hookDef) bool { return d.when == BeforeAI && !(logs && d.who) })
+	return r.run(ctx, text, func(d hookDef) bool { return d.when == BeforeAI && (!logs || !d.who) })
 }
 
 func (r *HookRunner) run(ctx context.Context, text string, use func(hookDef) bool) (HookResult, error) {

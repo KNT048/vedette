@@ -19,7 +19,7 @@ func watchSpec() JobSpec {
 func (e *engine) count(table string) int {
 	e.t.Helper()
 	var n int
-	if err := e.cfg.DB.Reader().QueryRow(`SELECT count(*) FROM ` + table).Scan(&n); err != nil {
+	if err := e.cfg.DB.Reader().QueryRowContext(context.Background(), `SELECT count(*) FROM `+table).Scan(&n); err != nil {
 		e.t.Fatal(err)
 	}
 	return n

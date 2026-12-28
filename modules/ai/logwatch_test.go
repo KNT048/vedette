@@ -27,11 +27,11 @@ type moduleSwitch struct{ off map[string]bool }
 func (m *moduleSwitch) Enabled(id string) bool { return !m.off[id] }
 
 // newWatchBox is a box at 10:00 whose logs can be read, with a cloud model and nothing new.
-func newWatchBox(t *testing.T, change ...func(*Config)) *watchBox {
+func newWatchBox(t *testing.T) *watchBox {
 	t.Helper()
 	b := &watchBox{logs: &FakeLogBox{SourceList: []LogSourceInfo{{ID: "src-fw", Name: "FW-HQ", Kind: "fortigate", Lines24h: 100, Saved: true}}},
 		modules: &moduleSwitch{off: map[string]bool{}}}
-	b.engine = newEngine(t, append([]func(*Config){func(c *Config) { c.Logs, c.Modules = b.logs, b.modules }}, change...)...)
+	b.engine = newEngine(t, func(c *Config) { c.Logs, c.Modules = b.logs, b.modules })
 	b.now = time.Date(2026, 11, 10, 10, 0, 0, 0, time.UTC)
 	b.add("Claude", LocationCloud)
 	if err := b.ModelsPassed(); err != nil {

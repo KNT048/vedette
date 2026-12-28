@@ -190,6 +190,47 @@ func generalRead(l *line, e *Event) {
 	}
 }
 
+// insideRE finds what looks like an IPv4 address; whether it is one, and of the office, is for netip to say.
+var insideRE = regexp.MustCompile(`\d{1,3}(?:\.\d{1,3}){3}`)
+
+// InsideOf is the computer of the office a line is about, for a line that no reader takes anything from: the one private address in what
+// a network device, or a device the box does not know, says itself (deviceText). Of several it is the one written behind a word for
+// where something came from ("from=", "src="); none when that is not clear. It is good enough to tell two computers apart and to name
+// one, never to make an event of.
+func (s *Set) InsideOf(kind, raw string) netip.Addr {
+	if !generalKinds[kind] {
+		return netip.Addr{}
+	}
+	text, ok := deviceText(newLine(raw))
+	if !ok {
+		return netip.Addr{}
+	}
+	var all, from []netip.Addr
+	for _, at := range insideRE.FindAllStringIndex(text, 64) {
+		if at[0] > 0 && (isDigit(text[at[0]-1]) || text[at[0]-1] == '.') || at[1] < len(text) && isDigit(text[at[1]]) {
+			continue
+		}
+		a, err := netip.ParseAddr(text[at[0]:at[1]])
+		if err != nil || !a.IsPrivate() {
+			continue
+		}
+		if !slices.Contains(all, a) {
+			all = append(all, a)
+		}
+		key, eq := strings.CutSuffix(text[strings.LastIndexAny(text[:at[0]], " \t")+1:at[0]], "=")
+		if eq && (key == "from" || remoteKeys[lowerKey(key)]) && !slices.Contains(from, a) {
+			from = append(from, a)
+		}
+	}
+	switch {
+	case len(all) == 1:
+		return all[0]
+	case len(from) == 1:
+		return from[0]
+	}
+	return netip.Addr{}
+}
+
 // assignPatterns are the ways of saying which address a session was given; each runs only on a line that has one of its literals.
 var (
 	assignStems = []string{"assign", "virtual", "tunnel", "framed", "private ip", "office", "leased", "pool returned"} // one scan for all the literals below

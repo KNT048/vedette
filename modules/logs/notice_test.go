@@ -358,6 +358,29 @@ func TestTheAddressAFindingIsAbout(t *testing.T) {
 	}
 }
 
+// On a firewall of a maker the box does not know, what two computers do is two matters, each named after its computer.
+func TestTwoComputersBehindAnUnknownFirewallAreTwoMatters(t *testing.T) {
+	e, _, p := storyEnv(t)
+	gate := e.addKind("syslog-generic", "GATE", "192.168.10.9")
+	flow := func(from, to string) string {
+		return fmt.Sprintf(`<134>Dec 15 15:12:00 gate edgewall: node=gate cat=flow act=carried way=lan>wan proto=tcp from=%s:50211 to=%s:443 policy="lan-out" octets_out=1330000000`, from, to)
+	}
+	got := e.notice(finding("run-1", "data_leaving", "medium", e.sent(gate, flow("10.0.0.5", "34.249.201.17")), e.sent(gate, flow("10.0.0.5", "34.249.201.17"))))
+	if got.Outcome != OutcomeTold || got.Who != "10.0.0.5" {
+		t.Fatalf("told %+v", got)
+	}
+	e.storyStep()
+	if v := p.last(t); v.Title != "10.0.0.5: files may be leaving the network (noticed by the AI)" || !strings.Contains(v.What, "GATE") {
+		t.Errorf("story %q, %q", v.Title, v.What)
+	}
+	if got := e.notice(finding("run-2", "data_leaving", "medium", e.sent(gate, flow("10.0.0.5", "1.1.1.1")))); got.Outcome != OutcomeKnown {
+		t.Errorf("the same computer: %+v", got)
+	}
+	if got := e.notice(finding("run-3", "data_leaving", "medium", e.sent(gate, flow("10.0.0.6", "34.249.201.17")))); got.Outcome != OutcomeTold || got.Who != "10.0.0.6" {
+		t.Errorf("another computer: %+v", got)
+	}
+}
+
 // Several people at one device are nobody, but the box still tells them apart: what was done about one finding covers no later one that
 // shows somebody else, and a yes is about that incident alone.
 func TestWhatWasDoneAboutSeveralPeopleCoversNobodyElse(t *testing.T) {

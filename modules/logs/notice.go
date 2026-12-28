@@ -145,6 +145,19 @@ func (s *Service) lineWho(src sourceRow, text string, never func(netip.Addr) boo
 	return account, from
 }
 
+// insideOf is the computer inside that a line of a device the box cannot read is about: on a firewall of an unknown maker every line
+// would else be about the firewall, and two computers one matter.
+func (s *Service) insideOf(src sourceRow, text string, never func(netip.Addr) bool) netip.Addr {
+	if res := s.read(src.Kind, text); res.Read || res.Event.Type != "" {
+		return netip.Addr{}
+	}
+	a := s.sigs.InsideOf(src.Kind, text)
+	if a.IsValid() && (a.String() == src.SenderIP || never(a)) {
+		return netip.Addr{}
+	}
+	return a
+}
+
 // place is where a line says that something came from.
 type place struct {
 	says, is netip.Addr
@@ -166,6 +179,9 @@ func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[str
 			who := clip(signature.NormAccount(account), 64)
 			accounts[who] = cmp.Or(accounts[who], account)
 			out.shows = append(out.shows, "account "+who)
+		}
+		if !from.IsValid() && account == "" {
+			from = s.insideOf(sources[l.source], l.text, never)
 		}
 		if !from.IsValid() {
 			continue

@@ -41,11 +41,15 @@ const (
 	SourceTool     Source = "tool"     // the result of a tool the model called
 	SourceCustomer Source = "customer" // what a person typed into the box (the organisation's sector, the actions of a catalog)
 	SourceBox      Source = "box"      // the box's own records, which may quote any of the above (a host it could not read)
+	// SourceLogLines is lines of the logs themselves, and everything a run reads from them (what waits for a look, the diary, a story):
+	// already masked by the logs (logport.go). The built-in checks of personal data and of the topic do not read it, device secrets are
+	// masked again, and the administrator's own hooks read it line by line: a line they stop is left out, never the run (hooks_lines.go).
+	SourceLogLines Source = "log_lines"
 )
 
 // Sources lists every source, in the order the attack test walks them.
 func Sources() []Source {
-	return []Source{SourceFeed, SourceWeb, SourceDevice, SourceSoftware, SourceLog, SourceDocument, SourceMemory, SourceTool, SourceCustomer, SourceBox}
+	return []Source{SourceFeed, SourceWeb, SourceDevice, SourceSoftware, SourceLog, SourceDocument, SourceMemory, SourceTool, SourceCustomer, SourceBox, SourceLogLines}
 }
 
 func (s Source) valid() bool {
@@ -192,6 +196,18 @@ func decodeAnswer[T any](text string, check func(*T) error) (T, error) {
 		}
 	}
 	return v, nil
+}
+
+// unfence takes the JSON out of a markdown code block: an answer given without structured output (the tool loop) may come in one.
+func unfence(text string) string {
+	t := strings.TrimSpace(text)
+	if !strings.HasPrefix(t, "```") {
+		return t
+	}
+	if i := strings.IndexByte(t, '\n'); i >= 0 {
+		t = t[i+1:]
+	}
+	return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(t), "```"))
 }
 
 // exactKeys walks one JSON value beside the Go type it is decoded into and refuses a key the type does not name exactly (encoding/json

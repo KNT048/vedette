@@ -130,7 +130,7 @@ func TestContract_INV3_InternalOnlyNeverReachesCloud(t *testing.T) {
 	}
 	// turning the rule on while a cloud profile holds an internal-data job is refused with the privacy_rule code
 	m := a.want("PUT", "/ai/assignments", "admin", assignBody(true, map[string][2]string{"log-digest": {c, ""}}), 400, "privacy_rule")
-	if msg := m["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "Claude") || !strings.Contains(msg, "log summaries") {
+	if msg := m["error"].(map[string]any)["message"].(string); !strings.Contains(msg, "Claude") || !strings.Contains(msg, "AI watch") {
 		t.Fatalf("message = %q", msg)
 	}
 	// internal profiles for the internal-data jobs and the cloud profile for the public ones: saved
@@ -251,7 +251,7 @@ func TestContract_INV4_ConfigAndEstimates(t *testing.T) {
 	a := newAPI(t)
 	got := a.want("GET", "/ai/config", "viewer", "", 200, "")
 	est := got["tier_estimates"].(map[string]any)
-	if got["configured"] != false || got["tier"] != "med" || got["monthly_budget"] != float64(6000000) || got["month_used"] != float64(0) || got["renews_on"] == "" || got["redact_pii"] != true || est["min"] != float64(10000) || est["med"] != float64(60000) || est["max"] != nil {
+	if got["configured"] != false || got["tier"] != "med" || got["monthly_budget"] != float64(12000000) || got["month_used"] != float64(0) || got["renews_on"] == "" || got["redact_pii"] != true || est["min"] != float64(10000) || est["med"] != float64(60000) || est["max"] != nil {
 		t.Fatalf("default config = %v", got)
 	}
 	put := a.want("PUT", "/ai/config", "admin", `{"tier":"max","monthly_budget":250000,"redact_pii":false}`, 200, "")

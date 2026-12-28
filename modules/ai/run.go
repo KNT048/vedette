@@ -64,6 +64,21 @@ type JobSpec struct {
 	Ask []AskQuery
 	// askInner marks a call that is one layer of a research: the research claims and settles its question, the call reports to it.
 	askInner bool
+	// Answer is the one tool the job answers with, instead of text: the arguments of its call are what Check and Store get. With lookups
+	// (tools) a call it refuses, or an answer in words, is sent back once; without lookups, or on a model that takes no tools, it is one
+	// request with Answer.Schema as structured output. Not with Schema.
+	Answer *AnswerTool
+	// LogRun marks a run of the AI watch or the AI check (and of the test of their model). ai_log_run is its ledger, so a background one
+	// names no question (Ask); it stops at its share of the month, not where other scheduled work does; it carries no knowledge document
+	// and little memory; and a model that did not read the whole prompt fails it (ErrPromptCut).
+	LogRun bool
+}
+
+// AnswerTool is the tool a job answers with.
+type AnswerTool struct {
+	Name        string          // letters, digits and underscores, 64 at most
+	Description string          // a constant of the job
+	Schema      json.RawMessage // every property required, additionalProperties false; the job's Check enforces it
 }
 
 // JobResult is the answer of one call.
@@ -80,6 +95,14 @@ type JobResult struct {
 	Blocked bool
 	// Documents are the file names of the knowledge documents whose pieces went with the call (S-AI-7), for the answer's sources.
 	Documents []string
+	// ProfileID is the id of the profile that answered, the fallback when it did.
+	ProfileID string
+	// Charged is the tokens of the call as the budget counts them: cached input one tenth.
+	Charged int
+	// Withheld is the number of lines of the logs an administrator's hook kept from the model.
+	Withheld int
+	// NoTools: the model takes no tools, so it answered from what it was sent alone and could not look further.
+	NoTools bool
 }
 
 func apiUnavailable(msg string) error { return apierr.New(http.StatusConflict, "ai_unavailable", msg) }
@@ -228,10 +251,11 @@ func detached(ctx context.Context) (context.Context, context.CancelFunc) {
 
 // guard runs the before_ai hooks on the question and on every data block, separately, so a mask never touches the markers around
 // them; a block of public text the box fetched itself (DataBlock.public) goes through the customer's own hooks only, the question always
-// through all of them. Any block, hold or failed run stops the call (fail closed): nothing is sent. stop says which part was stopped (the question,
+// through all of them. A block of log lines is read line by line (checkLines): a line a hook stops is left out and counted in withheld,
+// never a stop. Any other block, hold or failed run stops the call (fail closed): nothing is sent. stop says which part was stopped (the question,
 // or the data from a named source) and why; matched is set when a hook matched it (a rephrase or a change of the hook helps), not
 // when the hooks could not run; late when they could not finish in time (they decided nothing: the same call may pass later).
-func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (question Instruction, data []DataBlock, names []string, stop string, matched, late bool) {
+func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (question Instruction, data []DataBlock, names []string, withheld int, stop string, matched, late bool) {
 	// The same deadline as the after_ai pass, for the whole pass: a hook that cannot finish is a block (fail closed).
 	ctx, cancel := context.WithTimeout(ctx, s.hookTimeout())
 	defer cancel()
@@ -258,18 +282,33 @@ func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (q
 	}
 	q, ok := run(string(spec.Question), "the question", false)
 	if !ok {
-		return "", nil, dedupe(names), stop, matched, late
+		return "", nil, dedupe(names), 0, stop, matched, late
 	}
 	for _, d := range spec.Data {
 		d.Text = cleanUntrusted(d.Text) // a block a caller changed after Untrusted is checked in the form it is sent
+		if d.Kind == SourceLogLines {
+			c, err := hooks.checkLines(ctx, d.Text, s.cfg.MaskLine)
+			if err != nil {
+				return "", nil, dedupe(names), 0, "The log lines sent with it could not be checked against the hooks in time, so it was not sent. Try again.", false, true
+			}
+			for _, h := range c.Hits {
+				names = append(names, h.Name)
+			}
+			d.Text, withheld = c.Text, withheld+c.Withheld
+			if spec.tools != nil {
+				spec.tools.seen.show(d.Text) // the lines of a pack have their numbers in the same list as those of the lookups
+			}
+			data = append(data, d)
+			continue
+		}
 		t, ok := run(d.Text, fmt.Sprintf("the data sent with it (%s)", clipRunes(cleanLine(d.Source, 80), 80)), d.public)
 		if !ok {
-			return "", nil, dedupe(names), stop, matched, late
+			return "", nil, dedupe(names), 0, stop, matched, late
 		}
 		d.Text = t
 		data = append(data, d)
 	}
-	return maskedInstruction(q), data, dedupe(names), "", false, false
+	return maskedInstruction(q), data, dedupe(names), withheld, "", false, false
 }
 
 func dedupe(in []string) []string {
@@ -287,22 +326,27 @@ func dedupe(in []string) []string {
 // RunJob runs one job call (S-AI-2, S-AI-6): hooks, prompt, routing, meter, hooks again on the answer, the format check, and one
 // activity row for the call, written with the result in one transaction. Errors that a person should see are *apierr.Error:
 // 409 ai_unavailable (also when a hook stopped the request or the answer was not usable) and 429 budget_reached (this month's budget,
-// or a scheduled job past scheduledPausePct) or rate_limited (the runaway fuse, or calls in flight holding the rest of the budget).
+// or a scheduled job past where its automatic work stops) or rate_limited (the runaway fuse, or calls in flight holding the rest of the budget).
 func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err error) {
-	if !spec.Job.Valid() || spec.Actor == "" || spec.MaxTokens <= 0 {
+	a := spec.Answer
+	if !spec.Job.Valid() || spec.Actor == "" || spec.MaxTokens <= 0 || a != nil && (spec.Schema != nil || a.Name == "" || !json.Valid(a.Schema)) {
 		return JobResult{}, fmt.Errorf("ai: run job: invalid spec")
 	}
-	if spec.Actor == "system" && len(spec.Ask) == 0 && !spec.askInner {
+	if spec.Actor == "system" && len(spec.Ask) == 0 && !spec.askInner && !spec.LogRun {
 		return JobResult{}, fmt.Errorf("ai: run job: a background %s call must name the questions it asks", spec.Job)
 	}
-	if spec.tools != nil && len(jobPowers[spec.Job].classes) == 0 {
+	if spec.tools != nil && len(jobPowers[spec.Job].classes) == 0 && spec.Answer == nil {
 		return JobResult{}, fmt.Errorf("ai: run job: %s may not use tools", spec.Job)
 	}
 	if err := s.Ready(spec.Job); err != nil {
 		return JobResult{}, err // nothing was attempted: no activity row
 	}
 	if spec.Actor == "system" {
-		if err := s.scheduledPause(ctx, spec.Job); err != nil {
+		pause := s.scheduledPause
+		if spec.LogRun {
+			pause = s.logPause
+		}
+		if err := pause(ctx, spec.Job); err != nil {
 			return JobResult{}, err // a scheduled job past its share of the budget: nothing attempted, no row
 		}
 		if err := s.checkHourly(ctx, spec.Job); err != nil {
@@ -365,13 +409,16 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			return JobResult{}, err
 		}
 	}
+	if spec.LogRun {
+		mem = mem.capped(logMemoryChars)
+	}
 	// The memory block is not in guard's pass: each of its lines was checked by these same hooks, and a second pass over the joined
 	// block would let a pattern match across a line break and stop the call for two memories that touch. It is added after the pass,
 	// first, with the same fencing as any data block.
 	// The documents of the knowledge base come the same way: pieces found for this job, each one through the hooks alone, added after
 	// the pass as a data block (S-AI-7, INV-10).
 	know := spec.knowledge // already retrieved by a caller that needed it for its cache key (explain): one retrieval, one hook pass
-	if know == nil && spec.publicOnly {
+	if know == nil && (spec.publicOnly || spec.LogRun) {
 		know = &knowCall{}
 	}
 	if know == nil {
@@ -381,7 +428,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		}
 		know = &k
 	}
-	question, data, hookNames, stop, matched, late := s.guard(ctx, hooks, spec)
+	question, data, hookNames, withheld, stop, matched, late := s.guard(ctx, hooks, spec)
 	entry.Hooks = dedupe(append(append(append(append(hookNames, mem.names...), mem.leftNames...), know.names...), know.leftNames...))
 	if stop == "" && len(know.refs) > 0 {
 		data = append([]DataBlock{know.block}, data...)
@@ -434,7 +481,22 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			entry.use(res.Response.Usage)
 		}
 	} else {
+		if spec.Answer != nil {
+			req = answerOnly(req, spec.Answer)
+		}
 		res, err = s.router.Call(ctx, spec.Job, req)
+		if err == nil && spec.LogRun && promptCut(req, res.Response.Usage.InputTokens) {
+			err = errPromptCut()
+		}
+	}
+	noTools := false
+	if spec.tools != nil {
+		withheld, noTools = withheld+spec.tools.linesWithheld, spec.tools.noTools
+	}
+	// an answer to a prompt that was cut is judged like any other that cannot be used: its row has its tokens
+	cutPrompt := errors.Is(err, ErrPromptCut)
+	if cutPrompt {
+		err = nil
 	}
 	if err != nil {
 		s.touchSent(ctx, mem.ids, res)
@@ -446,7 +508,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		report(o, false)
 		return JobResult{}, s.capNote(s.failed(ctx, spec, entry, res, err), res)
 	}
-	if spec.tools != nil && spec.Schema != nil {
+	if spec.Answer != nil || spec.tools != nil && spec.Schema != nil {
 		// the tool loop asks for the JSON without structured output: out of a code block before the hooks walk its strings, so a
 		// \u escape cannot hide a word from an after_ai pattern
 		res.Response.Text = unfence(res.Response.Text)
@@ -467,9 +529,9 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 	cut := res.Response.Stop == provider.StopMaxTokens
 	var after HookResult
 	var herr error
-	if !cut {
+	if !cut && !cutPrompt {
 		hctx, hcancel := context.WithTimeout(store.Detach(ctx), s.hookTimeout())
-		structured := spec.Schema != nil && spec.Check != nil && spec.Check(res.Response.Text) == nil // the format is checked first; a bad answer is refused below
+		structured := (spec.Schema != nil || spec.Answer != nil) && spec.Check != nil && spec.Check(res.Response.Text) == nil // the format is checked first; a bad answer is refused below
 		after, herr = afterHooks(hctx, hooks, structured, res.Response.Text)
 		hcancel()
 	}
@@ -481,6 +543,9 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 	blocked := false
 	failKind := ""
 	switch {
+	case cutPrompt:
+		failKind = failCutOff
+		entry.Result, entry.Summary, bad = ResultError, "The answer was not used: the model did not read the whole prompt.", errPromptCut()
 	case cut:
 		failKind = failCutOff
 		limit := spec.MaxTokens
@@ -502,11 +567,15 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 		entry.Result, entry.Summary, bad = ResultError, "The answer did not match the expected format and was discarded.", apiBadFormat("The AI answered, but not in the format Vedette needs, so the answer was discarded. Try again, or use a stronger model for this job.")
 	}
 	var id string
+	result := func(id string) JobResult {
+		return JobResult{Text: text, Model: res.Model, Profile: res.Profile, ProfileID: res.ProfileID, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
+			Charged: spentTokens(res), Hits: after.Hits, Blocked: blocked, Documents: know.docs, Withheld: withheld, NoTools: noTools}
+	}
 	storeFailed := false
 	werr := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
 		ctx := wctx
 		if bad == nil && !blocked {
-			entry.Summary = spec.Summary + spec.tools.note() + leftOutNote(mem.left) + knowledgeNote(*know)
+			entry.Summary = spec.Summary + spec.tools.note() + noToolsSummary(noTools) + withheldNote(withheld) + leftOutNote(mem.left) + knowledgeNote(*know)
 			if res.Fallback {
 				entry.Summary += " (answered by the fallback profile)"
 			}
@@ -525,8 +594,7 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			}
 		}
 		if bad == nil && spec.Store != nil {
-			if err := spec.Store(ctx, tx, JobResult{Text: text, Model: res.Model, Profile: res.Profile, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
-				Hits: after.Hits, Blocked: blocked, Documents: know.docs}); err != nil {
+			if err := spec.Store(ctx, tx, result(id)); err != nil {
 				storeFailed = true
 				return err
 			}
@@ -552,11 +620,20 @@ func (s *Service) RunJob(ctx context.Context, spec JobSpec) (out JobResult, err 
 			o.v = askTransient
 		}
 		report(o, false)
+		if cutPrompt {
+			return JobResult{}, bad // told apart by errors.Is (ErrPromptCut), which the note on the budget would lose
+		}
 		return JobResult{}, s.capNote(bad, res)
 	}
 	report(askOutcome{v: askAnswered, profile: res.ProfileID, activity: id}, true)
-	return JobResult{Text: text, Model: res.Model, Profile: res.Profile, TokensIn: entry.TokensIn, TokensOut: entry.TokensOut, Fallback: res.Fallback, ActivityID: id,
-		Hits: after.Hits, Blocked: blocked, Documents: know.docs}, nil
+	return result(id), nil
+}
+
+func noToolsSummary(noTools bool) string {
+	if !noTools {
+		return ""
+	}
+	return " (the model takes no tools)"
 }
 
 // leftOutNote names the memories a hook kept out of the call (ids, never text).
@@ -586,9 +663,9 @@ func (s *Service) touchSent(ctx context.Context, ids []string, res CallResult) {
 	}
 }
 
-// spentTokens is what the requests of a call used, all turns of a tool loop together.
+// spentTokens is what the requests of a call used, all turns of a tool loop together, as charged.
 func spentTokens(res CallResult) int {
-	return res.Response.Usage.InputTokens + res.Response.Usage.OutputTokens
+	return chargedInput(res.Response.Usage) + res.Response.Usage.OutputTokens
 }
 
 // profileCappedLast returns the profile whose own monthly budget stopped the last turn of a call, when every profile of that turn was skipped
@@ -704,6 +781,9 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 		// the question ran out of time, or the model kept asking for tools and never answered: the calls that were made keep their row
 		s.nameLastProfile(&entry, res)
 		entry.Summary = "Stopped: the question used up its time."
+		if spec.LogRun {
+			entry.Summary = "Stopped: the run used up its time."
+		}
 		out := apiTimeout("The AI did not finish in time. Try again, or use a faster profile for this job.")
 		if spec.Job == JobAskMyData {
 			out = apiTimeout("The AI did not finish in time. Ask a narrower question, or use a faster profile for this job.")
@@ -716,7 +796,7 @@ func (s *Service) failed(ctx context.Context, spec JobSpec, entry ActivityEntry,
 			return rerr
 		}
 		return out
-	case spec.tools != nil && errors.As(err, &ue) && toolsRefused(res):
+	case spec.tools != nil && spec.Answer == nil && errors.As(err, &ue) && toolsRefused(res):
 		entry.Summary = "No profile accepted tool calls: " + strings.Join(attemptReasons(res, ue), "; ")
 		if rerr := s.record(ctx, entry); rerr != nil {
 			return rerr

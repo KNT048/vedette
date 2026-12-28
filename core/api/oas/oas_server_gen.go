@@ -137,12 +137,6 @@ type Handler interface {
 	//
 	// GET /ai/logs/checks/{story}
 	AiGetAiLogsChecksStory(ctx context.Context, params AiGetAiLogsChecksStoryParams) (*AiGetAiLogsChecksStoryOK, error)
-	// AiGetAiLogsDigest implements ai_get_ai_logs_digest operation.
-	//
-	// AI log digest for the selected tier (null = none generated yet; no AI call, INV-6).
-	//
-	// GET /ai/logs/digest
-	AiGetAiLogsDigest(ctx context.Context) (*AiGetAiLogsDigestOK, error)
 	// AiGetAiLogsTest implements ai_get_ai_logs_test operation.
 	//
 	// The test of the models that would watch the logs, by profile.
@@ -238,12 +232,6 @@ type Handler interface {
 	//
 	// POST /ai/logs/checks/{story}
 	AiPostAiLogsChecksStory(ctx context.Context, params AiPostAiLogsChecksStoryParams) (*AiPostAiLogsChecksStoryOK, error)
-	// AiPostAiLogsDigest implements ai_post_ai_logs_digest operation.
-	//
-	// Regenerate the log digest now.
-	//
-	// POST /ai/logs/digest
-	AiPostAiLogsDigest(ctx context.Context) (*AiPostAiLogsDigestOK, error)
 	// AiPostAiLogsNotice implements ai_post_ai_logs_notice operation.
 	//
 	// Close the notice that the AI now reads log lines; turn_off also switches that off.

@@ -172,12 +172,6 @@ export const ExplainResult = z.object({
 })
 export const FetchedSource = z.object({ kind: z.enum(['advisory', 'github', 'rss']), title: z.string(), url: z.string(), status: z.enum(['ok', 'failed']), note: z.string() })
 export const NewsResult = z.object({ cve: z.string(), generated_at: iso, sources: z.array(FetchedSource), lines: z.array(z.string()), citations: z.array(Citation), model: z.string(), profile: z.string(), tokens: Tokens })
-export const DigestItem = z.object({ severity: z.enum(['high', 'medium', 'info']), title: z.string(), evidence: z.array(z.string()), recommendation: z.string(), asset_id: z.string().optional() })
-export const LogDigest = z.object({
-  tier: AiTier, generated_at: iso, cadence: z.string(), summary: z.string(), items: z.array(DigestItem), tool_calls: z.array(ToolCall), model: z.string(), profile: z.string(), tokens: Tokens,
-  empty: z.boolean().describe('true = no log events to summarize yet; AI not called, no tokens spent'),
-  memories_suggested: z.number().int().min(0).describe('memories the AI suggested while making this digest (0 when read back); they wait for an administrator (S-AI-7)'),
-})
 
 // ---- The AI on the logs (S-AI-4, S-ALERT-3): it watches what is new and checks incidents. It reads masked lines, never acts, and never
 // says that something is fine.
@@ -330,6 +324,4 @@ export const endpoints = defineEndpoints([
   { method: 'get', path: '/ai/logs/test', summary: 'The test of the models that would watch the logs, by profile', stories: ['S-AI-4'], role: 'viewer', response: z.object({ profiles: z.record(z.string(), LogModelTest) }) },
   { method: 'post', path: '/ai/logs/test/{profile}', summary: 'Test again whether this model is good enough to watch the logs (about 60,000 tokens)', stories: ['S-AI-4'], role: 'admin', params: z.object({ profile: z.string() }), response: LogModelTest },
   { method: 'post', path: '/ai/logs/notice', summary: 'Close the notice that the AI now reads log lines; turn_off also switches that off', stories: ['S-AI-4'], role: 'admin', body: z.object({ turn_off: z.boolean() }), response: AiConfigView },
-  { method: 'get', path: '/ai/logs/digest', summary: 'AI log digest for the selected tier (null = none generated yet; no AI call, INV-6)', stories: ['S-AI-4'], role: 'viewer', response: z.object({ digest: LogDigest.nullable() }) },
-  { method: 'post', path: '/ai/logs/digest', summary: 'Regenerate the log digest now', stories: ['S-AI-4'], role: 'operator', response: z.object({ digest: LogDigest }) },
 ])

@@ -221,6 +221,7 @@ func (s *Service) Config(ctx context.Context) ConfigView {
 	v.AutoRead, v.DailyReads, v.ReadsToday = ar.Auto, ar.Daily, min(ar.Used, ar.Daily)
 	v.ResearchMode, v.ResearchShare, v.ResearchEstimates = s.ResearchMode(), sn.cfg.researchShare(), s.ResearchEstimates(ctx)
 	v.ResearchOldBoxOnly, v.LogsAI = !sn.cfg.ResearchOldWeb, !sn.cfg.LogsAIOff
+	v.LogsAINotice = v.LogsAI && s.logsNoticeOpen(ctx)
 	v.ResearchUsedMonth, _ = s.ResearchUsedMonth(ctx)
 	v.LastHourTokens, _ = s.lastHourTokens(ctx) // what the hourly limit counts now; 0 when it cannot be read
 	return v

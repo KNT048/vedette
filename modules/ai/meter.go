@@ -6,7 +6,16 @@ import (
 	"math"
 	"sync"
 	"time"
+
+	"github.com/knt048/vedette/modules/ai/provider"
 )
+
+// Charged tokens are what every limit counts: input the provider read from its prompt cache counts one tenth, as it costs about that.
+// chargedSQL is the same of one row of ai_activity.
+const chargedSQL = `(tokens_in - tokens_cached + tokens_cached / 10 + tokens_out)`
+
+// chargedInput is the input of a call as it is charged.
+func chargedInput(u provider.Usage) int { return u.InputTokens - u.CachedTokens + u.CachedTokens/10 }
 
 // DefaultTimeZone is the box time zone unless the administrator picks another (`core_org.timezone`).
 const DefaultTimeZone = "Asia/Ho_Chi_Minh"
@@ -231,7 +240,8 @@ func (m *Meter) Reserve(profileID string, profileCap, estimate int) (*Reservatio
 	return &Reservation{m: m, month: m.month, profile: profileID, tokens: estimate}, nil
 }
 
-// Settle releases the hold and counts what the call really used (also for a failed call whose usage is known, such as a refusal).
+// Settle releases the hold and counts what the call really used (also for a failed call whose usage is known, such as a refusal):
+// tokensIn as charged (chargedInput).
 func (r *Reservation) Settle(tokensIn, tokensOut int) {
 	r.m.mu.Lock()
 	defer r.m.mu.Unlock()

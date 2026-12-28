@@ -22,6 +22,8 @@ var coveredBy = map[string]string{
 	"job agent-intake/wazuh-pull":         "job",
 	"job ai/activity-prune":               "job",
 	"job ai/activity-verify":              "job",
+	"job ai/logs-look":                    "job",
+	"job ai/logs-run":                     "job, lasting",
 	"job core/audit-prune":                "job",
 	"job core/audit-verify":               "job",
 	"job core/auth-prune":                 "job",

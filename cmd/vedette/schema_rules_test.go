@@ -23,6 +23,7 @@ var jsonColumnAllowList = []string{
 	"ai_activity.links",
 	"ai_activity.tools",
 	"ai_knowledge_doc.jobs",
+	"ai_log_run.result",
 	"ai_result.payload",
 	"ai_rule.jobs",
 	"ai_setting.value",

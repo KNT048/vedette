@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -127,6 +128,8 @@ type AskResult struct {
 	Hooks          []AskHook     `json:"hooks"`
 	// MemoriesSuggested is how many memories the AI suggested with this answer; 0 when the history is read back.
 	MemoriesSuggested int `json:"memories_suggested"`
+	// charged is the tokens of the turn as every limit counts them (cached input one tenth); 0 for a turn stored before that.
+	charged int
 }
 
 type askTokens struct {
@@ -144,6 +147,7 @@ type askBody struct {
 	ToolCalls []AskToolCall `json:"tool_calls"`
 	Citations []Citation    `json:"citations"`
 	Hooks     []AskHook     `json:"hooks"`
+	Charged   int           `json:"charged,omitempty"`
 }
 
 // Limits of asking.
@@ -307,7 +311,7 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 		if limit := s.snap.Load().cfg.ConversationLimit; limit > 0 {
 			spent := 0
 			for _, t := range earlier {
-				spent = satAdd(spent, t.Tokens.Input+t.Tokens.Output)
+				spent = satAdd(spent, cmp.Or(t.charged, t.Tokens.Input+t.Tokens.Output))
 			}
 			if spent >= limit {
 				return AskResult{}, apierr.New(http.StatusConflict, "conversation_limit", fmt.Sprintf("This conversation used %s tokens, and one conversation may use at most %s. Start a new conversation; the earlier ones stay in the list. An administrator can change the limit in Settings, AI, Safety limits.", number(spent), number(limit)))
@@ -351,11 +355,23 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 		s.cfg.Log.WarnContext(ctx, "ai: could not read whether memory suggestions are on", "error", err)
 		suggest = false
 	}
+	// Once a question of this conversation read log lines, what follows rests on text strangers wrote too (the earlier answers go with
+	// the question): the limits of such a turn hold from its start.
+	read := readsLines(earlier)
+	suggest = suggest && !read
 	var task Instruction = askTask + askActionTask
 	if suggest {
 		task += askRememberTask
 	}
 	ts := s.newToolSession(ctx, JobAskMyData)
+	ts.seen, ts.linesRead = newLogSeen(JobAskMyData, s.loc, s.cfg.Clock), read
+	if read {
+		ts.seen.quoteTurns(earlier)
+	}
+	if s.logsForAsk(ctx) {
+		ts.addLogTools(s.cfg.Logs, ts.seen)
+		task += askLogsTask
+	}
 	run, done := s.asking.start(actor, opt.ProgressID)
 	defer done()
 	ts.run, ts.typed = run, sent
@@ -394,6 +410,9 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 			if suggest && remember == nil { // the memory line may stand above the action lines
 				text, remember = takeRemember(text)
 			}
+			if ts.linesRead {
+				wanted = withoutDecisions(wanted)
+			}
 			actions = s.possibleActions(sctx, ts.data, wanted)
 			answer, perr = parseAsk(text)
 			return perr
@@ -401,7 +420,7 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 		Store: func(ctx context.Context, tx *sql.Tx, r JobResult) error {
 			docs = r.Documents // the documents that went with the question are named first among the sources
 			out = AskResult{ID: id, ConversationID: conversation, Question: sent, AskedAt: FormatTS(now), Answer: answer, Table: ts.table, Commands: nonNilCommands(ts.commands), Actions: actions, ToolCalls: nonNilCalls(ts.calls), Citations: nonNilCites(append(documentsCite(docs), ts.cites...)),
-				Model: r.Model, Profile: r.Profile, Tokens: askTokens{r.TokensIn, r.TokensOut}, Hooks: askHooks(stepHooks(StepQuestion, "", pre.Hits), ts.hits, stepHooks(StepAnswer, "", r.Hits))}
+				Model: r.Model, Profile: r.Profile, Tokens: askTokens{r.TokensIn, r.TokensOut}, Hooks: askHooks(stepHooks(StepQuestion, "", pre.Hits), ts.hits, stepHooks(StepAnswer, "", r.Hits)), charged: r.Charged}
 			if ts.leftOut { // the box says so, not the model: an answer from part of the data must not read as complete
 				out.Answer = append(out.Answer, askLeftOut)
 			}
@@ -422,10 +441,29 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 	}
 	kctx, cancel := detached(ctx) // the tokens are spent: the suggestion is kept even if the person has gone
 	defer cancel()
-	if ts.n > 0 { // the fact must come from what the tools returned, not from the question alone
+	// the fact must come from what the tools returned, not from the question alone; and no fact from a turn that read log lines,
+	// where a stranger could have written it
+	if ts.n > 0 && !ts.linesRead {
 		out.MemoriesSuggested = s.suggestFrom(kctx, remember, askEvidence(sent, ts.calls, docs), "a question")
 	}
 	return out, nil
+}
+
+// suggestFrom hands the memories the AI suggested in an answer to SuggestMemory, which keeps them for an administrator (INV-8), and says
+// how many were kept. evidence says where they came from and by names it in the log. A suggestion that is not kept (suggestions just
+// turned off, too many waiting, a text the hooks stop, one already remembered or waiting) is not an error of the question.
+func (s *Service) suggestFrom(ctx context.Context, remember []string, evidence, by string) int {
+	kept := 0
+	for _, text := range remember {
+		stored, err := s.suggestMemory(ctx, plainText(text), evidence) // a suggestion is kept without links, like every text of a model
+		if stored {
+			kept++
+		}
+		if err != nil && !errors.Is(err, ErrSuggestionsOff) && !errors.Is(err, ErrTooManySuggestions) && !errors.Is(err, ErrInvalidPromptInput) {
+			s.cfg.Log.WarnContext(ctx, "ai: could not keep a memory suggestion", "by", by, "error", err)
+		}
+	}
+	return kept
 }
 
 func nonNilCalls(in []AskToolCall) []AskToolCall {
@@ -468,7 +506,7 @@ func (s *Service) storeAsk(ctx context.Context, entry ActivityEntry, res AskResu
 // insertAsk stores one turn under its conversation (ai_result.key) and removes the asker's conversations beyond AskConversations, the
 // least recently used first, in the caller's transaction.
 func insertAsk(ctx context.Context, tx *sql.Tx, r AskResult, actor, activityID string) error {
-	payload, err := json.Marshal(askBody{Question: r.Question, Answer: r.Answer, Table: r.Table, Commands: r.Commands, Actions: r.Actions, ToolCalls: r.ToolCalls, Citations: r.Citations, Hooks: r.Hooks})
+	payload, err := json.Marshal(askBody{Question: r.Question, Answer: r.Answer, Table: r.Table, Commands: r.Commands, Actions: r.Actions, ToolCalls: r.ToolCalls, Citations: r.Citations, Hooks: r.Hooks, Charged: r.charged})
 	if err != nil {
 		return fmt.Errorf("ai: encode answer: %w", err)
 	}
@@ -596,7 +634,7 @@ func (s *Service) turns(ctx context.Context, actor, id string) ([]AskResult, err
 		if r.Actions = b.Actions; r.Actions == nil {
 			r.Actions = []AskAction{}
 		}
-		r.ToolCalls, r.Citations, r.Hooks = nonNilCalls(b.ToolCalls), nonNilCites(b.Citations), b.Hooks
+		r.ToolCalls, r.Citations, r.Hooks, r.charged = nonNilCalls(b.ToolCalls), nonNilCites(b.Citations), b.Hooks, b.Charged
 		for i, h := range r.Hooks { // an answer stored before the step was recorded: the step its moment and the answer allow
 			if h.Step == "" {
 				r.Hooks[i].Step = legacyStep(h, r.Model)
@@ -624,7 +662,8 @@ func (s *Service) turns(ctx context.Context, actor, id string) ([]AskResult, err
 // whole, up to askContextTurns and askContextChars; the block lists them oldest first. A turn carries its question, its answer and the
 // table the box built (its columns and rows, so "the second one" can be found), never the tool results themselves: the model reads those
 // again. The answers are model text written from tool results, so the block is labelled like a tool result (untrusted data, INV-21),
-// never the box's own records and never instructions.
+// never the box's own records and never instructions. After a turn read log lines the block is log lines too: it may quote them, and
+// a number of an answer must not stop the next question as an identity number.
 func askContext(earlier []AskResult) (DataBlock, string, bool) {
 	var parts []string
 	size, last := 0, ""
@@ -662,7 +701,11 @@ func askContext(earlier []AskResult) (DataBlock, string, bool) {
 		return none, "", false
 	}
 	slices.Reverse(parts)
-	return Untrusted(SourceTool, "Earlier turns of this conversation, oldest first: the person's questions and the AI's answers from tool results", strings.Join(parts, "\n")), last, true
+	source := SourceTool
+	if readsLines(earlier) {
+		source = SourceLogLines
+	}
+	return Untrusted(source, "Earlier turns of this conversation, oldest first: the person's questions and the AI's answers from tool results", strings.Join(parts, "\n")), last, true
 }
 
 // keepStoppedTurn stores a question that a safety limit stopped partway through as a turn of its conversation (no model: no answer,
@@ -675,7 +718,7 @@ func (s *Service) keepStoppedTurn(ctx context.Context, err error, turn AskResult
 		return
 	}
 	m.mu.Lock()
-	turn.Tokens = askTokens{m.spentIn, m.spentOut}
+	turn.Tokens, turn.charged = askTokens{m.spentIn, m.spentOut}, m.spent
 	m.mu.Unlock()
 	if turn.Tokens.Input+turn.Tokens.Output == 0 {
 		return

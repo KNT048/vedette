@@ -252,7 +252,8 @@ func TestPruneJob(t *testing.T) {
 	a.want("POST", "/ai/profiles/test", "admin", cloudBody("Draft", keyA), 200, "")
 	a.ageing(500)
 	js := a.svc.Jobs()
-	if len(js) != 2 || js[1].Name != "activity-verify" || js[0].Module != "ai" || js[0].Name != "activity-prune" || js[0].Every < time.Hour || js[0].Run == nil {
+	// the box has logs: the two jobs of the AI watch and check stand between them
+	if len(js) != 4 || js[1].Name != "logs-run" || js[2].Name != "logs-look" || js[3].Name != "activity-verify" || js[0].Module != "ai" || js[0].Name != "activity-prune" || js[0].Every < time.Hour || js[0].Run == nil {
 		t.Fatalf("jobs = %+v", js)
 	}
 	if err := js[0].Run(a.ctx()); err != nil {

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log/slog"
-	"net/netip"
 	"os"
 	"testing"
 	"time"
@@ -57,21 +56,8 @@ func (liveBox) IOC(context.Context, string, string) (ai.IOCFact, bool, error) {
 	return ai.IOCFact{}, false, nil
 }
 
-func liveDigest(context.Context) (ai.LogDigestData, bool, error) {
-	name := "PC-ACCOUNTS-03"
-	return ai.LogDigestData{Lines24h: 48210, BaselineDays: 7,
-		New:            []ai.LogDigestNew{{Signature: "sshd: Failed password for invalid user <*> from <ip>", SourceName: "FW-HQ", Count: 312, FirstSeen: "2026-11-13T01:12:00.000Z"}},
-		Spikes:         []ai.LogDigestSpike{{Signature: "DNS query for <domain>", SourceName: "DNS-01", Count: 9100, BaselinePerDay: 1200}},
-		BadConnections: []ai.LogDigestBadConn{{TS: "2026-11-13T02:40:00.000Z", AssetName: &name, SrcIP: "192.168.1.23", Dest: "203.0.113.50", DestKind: "ip", SeenVia: "firewall", Feeds: []string{"Feodo Tracker"}, Confidence: 0.9}},
-	}, true, nil
-}
-
-func liveAround(context.Context, netip.Addr, time.Time, time.Time) (ai.LogAroundData, bool, error) {
-	return ai.LogAroundData{Lines: 40, Kinds: []ai.LogAroundKind{{Signature: "allow tcp <ip>:<port> -> <ip>:443", SourceName: "FW-HQ", Count: 40}}}, true, nil
-}
-
 // TestLiveEveryAIJob runs every AI job that has a caller once against a real model (local only: VEDETTE_LIVE_AI=1, never CI;
-// translate-advisory has no caller yet). The key is read from ANTHROPIC_API_KEY, held in memory for the calls, and never printed or
+// translate-advisory has no caller yet; the AI watch and check need logs behind them and are run over whole sites elsewhere). The key is read from ANTHROPIC_API_KEY, held in memory for the calls, and never printed or
 // stored. Each job must come back parsed, and no answer may be cut at the output limit (beta 0.1.0-beta.1: Claude Haiku 5.5 cut every
 // explanation at 1,000 tokens). Run:
 //
@@ -92,7 +78,7 @@ func TestLiveEveryAIJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc, err := ai.New(ctx, ai.Config{DB: db, Secrets: sec, Audit: audit.New(time.Now), Log: slog.New(slog.DiscardHandler),
-		Facts: liveBox{}, Data: liveBox{}, LogDigest: liveDigest, LogAround: liveAround})
+		Facts: liveBox{}, Data: liveBox{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,12 +94,9 @@ func TestLiveEveryAIJob(t *testing.T) {
 	if _, err := svc.SetAssignments(ctx, "test", asg); err != nil {
 		t.Fatal(err)
 	}
-	setTier := func(tier ai.Tier) {
-		if _, err := svc.SetConfig(ctx, "test", ai.Settings{Tier: tier, MonthlyBudget: 500000, RedactPII: true}); err != nil {
-			t.Fatal(err)
-		}
+	if _, err := svc.SetConfig(ctx, "test", ai.Settings{Tier: ai.TierMed, MonthlyBudget: 500000, RedactPII: true}); err != nil {
+		t.Fatal(err)
 	}
-	setTier(ai.TierMed)
 	finding := []ai.DataBlock{ai.Untrusted(ai.SourceFeed, "exploited list entry CVE-2024-3400", "CVE: CVE-2024-3400\nVendor: Palo Alto Networks\nProduct: PAN-OS\nRequired action (CISA): Apply mitigations per vendor instructions.\n"),
 		ai.Untrusted(ai.SourceDevice, "the device of the finding", "Device: FW-HQ, IP 192.168.1.1, kind firewall, Palo Alto Networks PA-440 PAN-OS 11.1.0\n")}
 	jobs := []struct {
@@ -130,13 +113,6 @@ func TestLiveEveryAIJob(t *testing.T) {
 			return err
 		}},
 		{ai.JobCVENews, func() error { _, err := svc.NewsCVE(ctx, "test", "CVE-2024-3400"); return err }},
-		{ai.JobLogDigest, func() error { _, err := svc.LogDigest(ctx, "test"); return err }},
-		{ai.JobLogInvestigate, func() error {
-			setTier(ai.TierMax)
-			_, err := svc.LogDigest(ctx, "test")
-			setTier(ai.TierMed)
-			return err
-		}},
 		{ai.JobAskMyData, func() error {
 			r, err := svc.Ask(ctx, "test", "Which devices need attention first, and why?", "")
 			if err != nil {

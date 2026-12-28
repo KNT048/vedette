@@ -256,19 +256,6 @@ func encodeAiGetAiLogsChecksStoryResponse(response *AiGetAiLogsChecksStoryOK, w 
 	return nil
 }
 
-func encodeAiGetAiLogsDigestResponse(response *AiGetAiLogsDigestOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
 func encodeAiGetAiLogsTestResponse(response *AiGetAiLogsTestOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
@@ -452,19 +439,6 @@ func encodeAiPostAiKnowledgeResponse(response *AiPostAiKnowledgeOK, w http.Respo
 }
 
 func encodeAiPostAiLogsChecksStoryResponse(response *AiPostAiLogsChecksStoryOK, w http.ResponseWriter) error {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-
-	e := new(jx.Encoder)
-	response.Encode(e)
-	if _, err := e.WriteTo(w); err != nil {
-		return errors.Wrap(err, "write")
-	}
-
-	return nil
-}
-
-func encodeAiPostAiLogsDigestResponse(response *AiPostAiLogsDigestOK, w http.ResponseWriter) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(200)
 

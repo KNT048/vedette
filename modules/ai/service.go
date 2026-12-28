@@ -121,8 +121,8 @@ func (s *Service) hookTimeout() time.Duration {
 	return 5 * time.Second
 }
 
-// DefaultSettings is what a fresh box starts with. The budget is 6,000,000 tokens a month (the earlier 200,000 a day times 30):
-// a few dollars with a Haiku-class model, and no single day of an incident is cut short by a daily cap.
+// DefaultSettings is what a fresh box starts with. The budget is 12,000,000 tokens a month, of which the log watch may take 45 % and the
+// check of incidents 15 %; no single day of an incident is cut short by a daily cap.
 func DefaultSettings() Settings {
 	return Settings{Tier: TierMed, MonthlyBudget: DefaultMonthlyBudget, RedactPII: true, RunLimit: DefaultRunLimit, RepeatLimit: DefaultRepeatLimit, HourlyLimit: DefaultHourlyLimit, ConversationLimit: DefaultConversationLimit}
 }
@@ -193,13 +193,6 @@ type Config struct {
 	// ConnTargets returns the address of each connection by id (core/conn List). While the privacy rule is on, only the tools of a
 	// connection whose address is inside the network are offered; nil = none are (fail closed).
 	ConnTargets func(ctx context.Context) (map[string]string, error)
-	// LogDigest reads the digest of the logs (kinds of line, counts, spikes, bad connections, never a line); the bool is false while the
-	// logs module is off. nil = the log digest answers 409 ai_unavailable. The adapter is in cmd/vedette; ai never imports logs.
-	LogDigest func(ctx context.Context) (LogDigestData, bool, error)
-	// LogAround reads what the logs counted about one address from from to to (kinds of line and counts, connections to listed
-	// destinations, never a line): the events_around tool of log investigation. The bool is false while the logs module is off.
-	// nil = the tool is not offered.
-	LogAround func(ctx context.Context, ip netip.Addr, from, to time.Time) (LogAroundData, bool, error)
 	// AskArea reads one area of read_box (AskAreas): short rows, no log line, no secret. The bool is false while the module of the area is off.
 	// nil = the tool is not offered. The adapter is in cmd/vedette.
 	AskArea func(ctx context.Context, area string) (AreaData, bool, error)
@@ -207,6 +200,11 @@ type Config struct {
 	// question or a suggested action may name an older one. The bool is false for an id the box does not hold and while notify is off.
 	// nil = no incident is held.
 	AskIncident func(ctx context.Context, id string) (AreaData, bool, error)
+	// Logs is what the AI reads of the logs (logport.go); nil = no log tools, no watch, no check, and nothing of the budget kept for them.
+	Logs LogBox
+	// MaskLine is the masking of log lines of the logs module, run a second time on every line before it goes to a model; nil = only the
+	// masking of device secrets runs here.
+	MaskLine func(string) string
 	// AskTimeout bounds one question in all: every model turn and every tool call. 0 = 2 minutes. Tests set a tiny one.
 	AskTimeout time.Duration
 	// HookTimeout bounds the after_ai hooks of one call and one hook test. 0 = 5 seconds. Tests set a tiny one to run out of time.
@@ -291,7 +289,8 @@ type Service struct {
 	mu           sync.Mutex                      // serialises changes
 	testSlot     chan struct{}                   // one place: a hook test runs while it holds it, so tests cannot pile up work
 	indexSlot    chan struct{}                   // one place: the documents of the knowledge base are read one at a time (slice 4c)
-	digestSlot   chan struct{}                   // one place: a log digest is made by one caller at a time, the next one finds it stored (no tokens twice)
+	logWake      chan struct{}                   // one place: something was queued for the AI watch or check (logwatch.go)
+	logMu        sync.Mutex                      // one caller at a time hands findings on (settleLogs)
 	queued       atomic.Int64                    // uploads that hold their bytes in memory until they are read
 	indexing     sync.WaitGroup                  // the readers in flight: a test waits for them
 	snap         atomic.Pointer[snapshot]
@@ -343,11 +342,14 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), digestSlot: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil), started: cfg.Clock()}
+	s := &Service{cfg: cfg, loc: loc, testSlot: make(chan struct{}, 1), indexSlot: make(chan struct{}, 1), logWake: make(chan struct{}, 1), news: newNewsFetcher(cfg.Clock), refs: newRefFetcher(systemResolve, nil), started: cfg.Clock()}
 	s.harness.Store(h0)
 	none := map[string]bool{}
 	s.skillsOff.Store(&none)
 	sn, err := s.load(ctx)
+	if err == nil {
+		err = s.settleBudget(ctx, sn)
+	}
 	if err == nil {
 		err = s.build(sn, loc)
 	}
@@ -386,6 +388,9 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 			return nil, err
 		}
 	}
+	if err := s.recoverLogRuns(ctx); err != nil {
+		cfg.Log.WarnContext(ctx, "ai: could not end the runs of the logs a restart cut off; they stay running until the next start", "error", err)
+	}
 	if err := s.checkFTS(ctx); err != nil {
 		cfg.Log.WarnContext(ctx, "ai: could not check the knowledge index", "error", err)
 	}
@@ -396,6 +401,39 @@ func New(ctx context.Context, cfg Config) (*Service, error) {
 		cfg.Log.WarnContext(ctx, "ai: could not mark the questions a new build may ask again; they keep their wait", "error", err)
 	}
 	return s, nil
+}
+
+// budgetSettledKey marks, in ai_setting, that the box's budget was settled when the default changed.
+const budgetSettledKey = "budget_settled"
+
+// settleBudget runs once, at the first start of a box with this default. A box that has a model and stored no setting of its own spent
+// at most the earlier default: that number is written, so an update never raises what a box may spend. A box without a model, a fresh
+// one too, takes the new default. A stored setting is left as it is.
+func (s *Service) settleBudget(ctx context.Context, sn *snapshot) error {
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { //nolint:wrapcheck // wrapped below, or the store's own error
+		now := s.cfg.Clock()
+		r, err := tx.ExecContext(ctx, `INSERT INTO ai_setting (key, value, updated_at, updated_by) VALUES (?, '{}', ?, 'system') ON CONFLICT (key) DO NOTHING`,
+			budgetSettledKey, store.FormatTS(now))
+		if err != nil {
+			return fmt.Errorf("ai: settle the budget: %w", err)
+		}
+		if first, _ := r.RowsAffected(); first == 0 || len(sn.profiles) == 0 {
+			return nil
+		}
+		// its model was set up before the AI read log lines: the page says once that it does now
+		if err := upsertSetting(ctx, tx, logsNoticeSetting, logsNotice{Open: true}, now, "system"); err != nil {
+			return err
+		}
+		r, err = tx.ExecContext(ctx, `INSERT INTO ai_setting (key, value, updated_at, updated_by) VALUES ('config', ?, ?, 'system') ON CONFLICT (key) DO NOTHING`,
+			fmt.Sprintf(`{"budget":%d,"monthly_budget":%d}`, earlierMonthlyBudget, earlierMonthlyBudget), store.FormatTS(now))
+		if err != nil {
+			return fmt.Errorf("ai: keep the budget: %w", err)
+		}
+		if kept, _ := r.RowsAffected(); kept == 1 {
+			sn.cfg.MonthlyBudget = earlierMonthlyBudget
+		}
+		return nil
+	})
 }
 
 // own is where the self-connection rule reads the addresses of Vedette itself.

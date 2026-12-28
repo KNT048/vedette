@@ -418,10 +418,13 @@ func piiDef(action HookAction, what, message string, find func(context.Context, 
 	return hookDef{id: HookBlockPII, name: builtinInfo[0].Name, kind: KindBuiltin, when: BeforeAI, action: action, what: what, message: message, find: find}
 }
 
+// secretDef masks device secrets. It also reads the lines of the logs, whatever the switches say (checkLines).
+var secretDef = piiDef(ActionMask, "a device secret", "A device secret (a password, hash, SNMP community or key) was masked before the text went to the AI.", plainCtx(scanDeviceSecrets))
+
 // Blocking first, then masking: an ID number stops the text at once instead of being masked piecemeal.
 var piiDefs = []hookDef{
 	piiDef(ActionBlock, "an ID number", "The text contains an ID number. It was not sent to the AI. Remove the number and ask again.", plain(findIDNumbers)),
-	piiDef(ActionMask, "a device secret", "A device secret (a password, hash, SNMP community or key) was masked before the text went to the AI.", plainCtx(scanDeviceSecrets)),
+	secretDef,
 	piiDef(ActionMask, "an email address", "An email address was masked before the text went to the AI.", plain(findEmails)),
 	piiDef(ActionMask, "a phone number", "A phone number was masked before the text went to the AI.", plain(findPhones)),
 	piiDef(ActionMask, "a person's name next to an account", "A person name next to an account was masked before the text went to the AI.", plain(findAccountNames)),

@@ -148,8 +148,8 @@ digitalvolcano|textcrawlerpro	DigitalVolcano Software Ltd|TextCrawler Free
 avbdiscsoft|daemontoolslite	Disc Soft Ltd|DAEMON Tools Lite
 discord|client	Discord Inc.|Discord	Discord Inc.|Discord Canary	Discord Inc.|Discord PTB
 docker|engine mobyproject|moby docker|commandlineinterface docker|daemon moby|dockerengine	Docker Inc.|Docker CLI
-docker|docker	Docker Inc.|Docker Desktop
-docker|desktop docker|docker	Docker Inc.|Docker Desktop Edge
+!docker|docker	Docker Inc.|Docker Desktop
+docker|desktop !docker|docker	Docker Inc.|Docker Desktop Edge
 docker|dockersandboxes	Docker Inc|Dash by Docker
 dokany|dokany	Dokany Project|Dokan Library	Dokany Project|Dokan Library Bundle
 keepass|keepass	Dominik Reichl|KeePass
@@ -200,6 +200,7 @@ foxitsoftware|phantompdf	Foxit Software Inc.|Foxit PDF Editor
 foxitsoftware|reader talos|foxit	Foxit Software Inc.|Foxit PDF Reader
 foxit|pdfeditor	Foxit|PhantomPDF
 !perspectivedev|perspective	gdiObjects|Perspective
+!apostrophecms|apostrophe	gerardofranco|Apostrophe
 gilbertchen|duplicacy	gilbertchen|Duplicacy Command Line Version
 peazip|peazip	Giorgio Tani|PeaZip
 github|copilotcommandlineinterface microsoft|githubcopilotcli	GitHub, Inc.|Copilot CLI
@@ -664,6 +665,7 @@ maotoumao|musicfreedesktop	猫头猫|MusicFree
 netease|cloudmusicforwindows	网易公司|网易云音乐
 lenovo|appstore	联想（北京）有限公司|联想应用商店
 microsoft|azureadsshloginextensionforlinux	aadsshlogin
+!pinpointapm|pinpoint	AB0WV|PinPoint
 aws|amazonefsutils	amazon-efs-utils
 arangodb|arangodb arangodb|communityedition	arangodb
 asterisk|asterisk sangoma|asterisk	asterisk
@@ -823,6 +825,7 @@ rapid7|velociraptor velocidex|velociraptor	velociraptor-server	velociraptor-clie
 opentext|vertica	vertica
 oracle|vmvirtualbox oracle|virtualbox	virtualbox
 devin|desktop	windsurf	devin-desktop
+!xai|grok	xAI Corp.|Grok Build
 !xen|xapi	xapi-core
 xwiki|platform xwiki|xwiki xwiki|commons	xwiki-common	xwiki-tomcat-mariadb	xwiki-tomcat-mysql	xwiki-tomcat-pgsql
 zabbix|zabbix	zabbix-server-mysql	zabbix-server-pgsql	zabbix-proxy-mysql	zabbix-proxy-pgsql	zabbix-proxy-sqlite

@@ -40,6 +40,17 @@ func TestLineNames_RulesForAnyMaker(t *testing.T) {
 		{"Jane Example", "Marblewren", "9.1", []name{{"marblewren", "marblewren"}, {"marblewren_project", "marblewren"}}, []name{{"acme", "marblewren"}}},
 		{"Jane Example", "Wren", "9.1", nil, []name{{"wren", "wren"}}}, // a short common word may be two products
 		{"Marblewren Contributors", "marblewren-1.13", "1.13", []name{{"marblewren", "marblewren"}}, nil},
+		// everyday words alone name a program only beside its maker, in full or by its first words
+		{"Quillforge", "Quillforge Client", "3.6", []name{{"quillforge", "client"}, {"quillforge_project", "quillforge_client"}}, []name{{"quill", "client"}, {"quillforgeworks", "client"}}},
+		{"CN=Quillforge Web Services, O=Quillforge Web Services, C=US", "Quillforge Client", "3.6", []name{{"quillforge", "client"}}, []name{{"quill", "client"}}},
+		{"Quillforge", "Quillforge Backup & Sync", "4.1", []name{{"quillforge", "backup_and_sync"}}, []name{{"quill", "backup_and_sync"}, {"quill", "backup_sync"}}},
+		{"Quillforge Corporation", "Quillforge Management Console", "4.1", []name{{"quillforge", "management_console"}}, []name{{"quillforgebras", "management_console"}}},
+		{"Quillforge FZ-LLC", "Quillforge Desktop", "5.1", []name{{"quillforge", "desktop"}, {"quillforge", "quillforge_desktop"}}, []name{{"quill", "desktop"}}},
+		{"Quillforge Corporation", "Quillforge Software Installer", "24.7", []name{{"quillforge", "software_installer"}},
+			[]name{{"quillforge_board_kit_firmware_update_tool_software", "quillforge_board_kit_firmware_update_tool_software"}}},
+		{"Marble River Technologies", "ScreenDrive", "5.0", []name{{"marblerivertech", "screendrive"}}, nil}, // a word its maker coined of two of them is a name
+		// two names are not one because each loses a word of its own
+		{"Quillforge Limited", "Quillforge SSH Server", "9.6", []name{{"quillforge", "ssh_server"}, {"quillforge", "ssh"}}, []name{{"quillforge", "ssh_client"}}},
 	} {
 		n := LineNames(c.publisher, c.program, c.program, c.version)
 		for _, x := range c.yes {

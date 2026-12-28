@@ -34,7 +34,10 @@ type Names struct {
 type makerNames struct {
 	maker string   // its MakerKey
 	exact bool     // a list's maker must be this one, not a longer or shorter name of it (kin)
+	short []string // the shorter names of it that are its first words ("acme" of "Acme Web Services")
 	stems []string // ProductStem of the program's name and of each shorter form of it
+	bare  []string // those of stems that are everyday words alone (bareName)
+	tiers []string // the stems of its name without a word for an edition or a part of the product (LineForms)
 }
 
 // listKey is a list name's MakerKey and ProductStem.
@@ -161,17 +164,26 @@ func newNames(vendor, product, display, version string, known [][2]string) *Name
 	return n.indexed()
 }
 
-// addMaker adds the names forms give the program as one of maker, and the stems more.
+// addMaker adds the names forms give the program as one of maker, and more (LineForms).
 func (n *Names) addMaker(maker string, exact bool, forms []string, more ...string) {
-	b := makerNames{maker: MakerKey(maker), exact: exact}
-	for _, f := range forms {
-		b.stems = addName(addName(b.stems, ProductStem(f, maker)), withoutShortMaker(f, b.maker))
-		if o := otherAnd(f); o != "" {
-			b.stems = addName(b.stems, ProductStem(o, maker))
+	b := makerNames{maker: MakerKey(maker), exact: exact, short: firstWords(maker), tiers: more}
+	add := func(name, stem string) {
+		b.stems = addName(b.stems, stem)
+		if bareName(name, stem) {
+			b.bare = addName(b.bare, stem)
 		}
 	}
-	for _, s := range more {
-		b.stems = addName(b.stems, s)
+	for _, f := range forms {
+		add(f, ProductStem(f, maker))
+		add(f, withoutShortMaker(f, b.maker))
+		if o := otherAnd(f); o != "" {
+			add(o, ProductStem(o, maker))
+		}
+		for _, s := range more {
+			if bareName(f, s) {
+				b.bare = addName(b.bare, s)
+			}
+		}
 	}
 	if b.maker != "" && len(b.stems) > 0 && !slices.ContainsFunc(n.by, func(x makerNames) bool { return x.maker == b.maker && x.exact == b.exact }) {
 		n.by = append(n.by, b)
@@ -192,7 +204,7 @@ func (n *Names) indexed() *Names {
 		return nil
 	}
 	for _, b := range n.by {
-		for _, s := range b.stems {
+		for _, s := range slices.Concat(b.stems, b.tiers) {
 			n.keys = addName(n.keys, s)
 		}
 	}
@@ -215,7 +227,9 @@ func addName(l []string, s string) []string {
 
 // Reaches says whether list name l names the program: a name the table gives it; else a name of the same maker, written in full or
 // shorter, with one of the program's stems (a list's word for the desktop or Windows build aside); else a product filed under its own name
-// instead of a company's. Never a name the table says is another product.
+// instead of a company's. Never a name the table says is another product. A stem of everyday words alone ("Acme Client") needs the maker
+// itself, in full or by its first words: a maker whose name only begins alike has a client too. And the list's word stays beside a name that
+// lost its own word for a part ("Server", "Suite"): "Acme SSH Server" and "acme" "ssh_client" are both "ssh" without theirs.
 func (n *Names) Reaches(l *ListedName) bool {
 	if l.Maker != "" && l.Stem != "" {
 		k := listKey{l.Maker, l.Stem}
@@ -226,7 +240,14 @@ func (n *Names) Reaches(l *ListedName) bool {
 			return true
 		}
 		for _, b := range n.by {
-			if (l.Maker == b.maker || !b.exact && kin(l.Maker, b.maker)) && (slices.Contains(b.stems, l.Stem) || !n.pkg && !n.system && slices.Contains(b.stems, l.short)) {
+			if l.Maker != b.maker && (b.exact || !kin(l.Maker, b.maker)) {
+				continue
+			}
+			ofMaker := func(stem string) bool {
+				return l.Maker == b.maker || !slices.Contains(b.bare, stem) || slices.Contains(b.short, l.Maker)
+			}
+			if (slices.Contains(b.stems, l.Stem) || slices.Contains(b.tiers, l.Stem)) && ofMaker(l.Stem) ||
+				!n.pkg && !n.system && slices.Contains(b.stems, l.short) && ofMaker(l.short) {
 				return true
 			}
 		}
@@ -305,6 +326,36 @@ func distinctive(f, whole string) bool {
 	return len(whole) >= 8 || len(whole) >= 4 && len(makerWords(parenNote.ReplaceAllString(f, " "))) > 1
 }
 
+// bareName says stem, words of name f without its maker, is everyday words alone ("Acme Client", "Acme Remote Desktop"). A word a maker coined
+// of them is a name ("Acme WebDrive").
+func bareName(f, stem string) bool {
+	if everydayWords[stem] || slices.Contains(kindWords, stem) {
+		return true
+	}
+	ws := makerWords(parenNote.ReplaceAllString(f, " "))
+	for i := range ws {
+		for j := i + 1; j <= len(ws); j++ {
+			if WithoutKind(strings.Join(ws[i:j], "")) == stem {
+				return everydayName(strings.Join(ws[i:j], " "))
+			}
+		}
+	}
+	return false
+}
+
+// firstWords are the shorter names of maker made of its first words, legal forms and places aside: "acme" and "acmeweb" of "Acme Web Services".
+func firstWords(maker string) []string {
+	var out []string
+	name := ""
+	for _, w := range makerWords(statedMaker(maker)) {
+		if !notBrand[w] {
+			name += w
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
 // everydayName says name f is made of everyday words alone ("Remote Desktop", "Cloud Backup"): any maker may call a program so.
 func everydayName(f string) bool {
 	ws := makerWords(parenNote.ReplaceAllString(f, " "))
@@ -322,7 +373,10 @@ var everydayWords = map[string]bool{"remote": true, "desktop": true, "help": tru
 	"password": true, "vpn": true, "network": true, "monitor": true, "monitoring": true, "agent": true, "gateway": true, "access": true, "security": true,
 	"antivirus": true, "firewall": true, "database": true, "data": true, "system": true, "service": true, "services": true, "workspace": true,
 	"workstation": true, "for": true, "and": true, "the": true, "free": true, "pro": true, "plus": true, "home": true, "business": true, "enterprise": true,
-	"online": true, "mobile": true, "launcher": true, "installer": true, "converter": true, "zip": true, "archiver": true, "explorer": true, "commander": true}
+	"online": true, "mobile": true, "launcher": true, "installer": true, "converter": true, "zip": true, "archiver": true, "explorer": true, "commander": true,
+	"console": true, "dashboard": true, "portal": true, "hub": true, "engine": true, "core": true, "host": true, "platform": true, "framework": true, "runtime": true,
+	"library": true, "plugin": true, "extension": true, "wizard": true, "helper": true, "suite": true, "setup": true, "package": true, "component": true,
+	"components": true, "software": true, "firmware": true, "application": true, "applications": true, "program": true, "programs": true}
 
 // platformTails are the words a list writes after a product's name for its desktop or Windows build, the longest first: on a Windows
 // computer that build is the product. A list may also write a release after the name ("Acme Studio 2022 version 17.14 (includes 17.0)").

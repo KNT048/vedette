@@ -49,6 +49,10 @@ func TestLineNames_RulesForAnyMaker(t *testing.T) {
 		{"Quillforge Corporation", "Quillforge Software Installer", "24.7", []name{{"quillforge", "software_installer"}},
 			[]name{{"quillforge_board_kit_firmware_update_tool_software", "quillforge_board_kit_firmware_update_tool_software"}}},
 		{"Marble River Technologies", "ScreenDrive", "5.0", []name{{"marblerivertech", "screendrive"}}, nil}, // a word its maker coined of two of them is a name
+		// what the program's own name begins with is its maker's shorter name, unless that is an everyday word too
+		{"QuillSoft", "Quill Viewer Component", "3.0", []name{{"quill", "viewer_component"}, {"quillsoft", "viewer_component"}}, []name{{"quills", "viewer_component"}}},
+		{"QuillSoft", "QuillSoft Viewer Component", "3.0", []name{{"quillsoft", "viewer_component"}}, []name{{"quill", "viewer_component"}}},
+		{"RemoteSoft", "Remote Viewer", "3.0", nil, []name{{"remote", "viewer"}}},
 		// nor are they one project's own name, written apart or joined, nor a maker's shorter one
 		{"Jane Example", "Download Manager", "5.1", nil, []name{{"download-manager", "download_manager"}, {"download_manager_project", "download_manager"}}},
 		{"Jane Example", "VideoDownloader", "0.7", nil, []name{{"video_downloader_project", "video_downloader"}}},

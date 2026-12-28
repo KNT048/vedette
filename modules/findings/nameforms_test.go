@@ -518,19 +518,24 @@ func TestMatch_ANameOfOneEntryOnly(t *testing.T) {
 func TestMatch_ADesktopAppIsNotTheServerOfItsName(t *testing.T) {
 	t.Parallel()
 	before := VersionRange{EndExcl: "6.5.0"}
-	server := formsVuln("CVE-2022-1385", "", "", Affected{CPE: "cpe:2.3:a:mattermost:mattermost:*:*:*:*:*:*:*:*", Range: before})
-	record := formsVuln("CVE-2022-1386", "", "", Affected{CPE: "cpe:2.3:*:mattermost:mattermost:*:*:*:*:*:*:*:*", Range: before, CNARow: true})
-	listed := formsVuln("CVE-2022-1387", "Mattermost", "Mattermost", Affected{CPE: "cpe:2.3:a:mattermost:mattermost:*:*:*:*:*:*:*:*", Range: before})
-	app := formsVuln("CVE-2022-1388", "", "", Affected{CPE: "cpe:2.3:a:mattermost:mattermost_desktop:*:*:*:*:*:*:*:*", Range: before})
+	server := formsVuln("CVE-2022-1385", "", "", Affected{CPE: "cpe:2.3:a:nextcloud:talk:*:*:*:*:*:*:*:*", Range: before})
+	record := formsVuln("CVE-2022-1386", "", "", Affected{CPE: "cpe:2.3:*:nextcloud:talk:*:*:*:*:*:*:*:*", Range: before, CNARow: true})
+	listed := formsVuln("CVE-2022-1387", "Nextcloud", "Talk", Affected{CPE: "cpe:2.3:a:nextcloud:talk:*:*:*:*:*:*:*:*", Range: before})
+	app := formsVuln("CVE-2022-1388", "", "", Affected{CPE: "cpe:2.3:a:nextcloud:talk_desktop:*:*:*:*:*:*:*:*", Range: before})
 	vs := []Vuln{server, record, listed, app}
-	if res := MatchAsset(formsAsset(formsLine("agent", "Mattermost, Inc.", "Mattermost", "6.4.3.0")), vs, nil, formsNow); !slices.Equal(newCVEs(res), []string{app.CVE}) || len(res.Unchecked) != 0 {
+	if res := MatchAsset(formsAsset(formsLine("agent", "Nextcloud GmbH", "Nextcloud Talk", "2.0.2")), vs, nil, formsNow); !slices.Equal(newCVEs(res), []string{app.CVE}) || len(res.Unchecked) != 0 {
 		t.Errorf("the installed app: findings %v, questions %+v, want %s alone", newCVEs(res), res.Unchecked, app.CVE)
 	}
-	picked := newCVEs(MatchAsset(formsAsset(formsLine("manual", "Mattermost", "Mattermost", "6.4.3")), vs, nil, formsNow))
+	picked := newCVEs(MatchAsset(formsAsset(formsLine("manual", "Nextcloud", "Talk", "6.4.3")), vs, nil, formsNow))
 	for _, v := range vs[:3] {
 		if !slices.Contains(picked, v.CVE) {
 			t.Errorf("a picked server: findings %v, want %s too", picked, v.CVE)
 		}
+	}
+	// a maker that files its desktop app's flaws under the server's name too: the app reads them all
+	both := formsVuln("CVE-2026-121591", "", "", Affected{CPE: "cpe:2.3:*:mattermost:mattermost:*:*:*:*:*:*:*:*", Range: VersionRange{EndIncl: "6.3.2"}, CNARow: true})
+	if got := newCVEs(MatchAsset(formsAsset(formsLine("agent", "Mattermost, Inc.", "Mattermost", "6.3.2.0")), []Vuln{both}, nil, formsNow)); len(got) != 1 {
+		t.Errorf("the app of a maker with one name for both: findings %v, want %s", got, both.CVE)
 	}
 }
 
@@ -557,5 +562,28 @@ func TestMatch_AnExtensionOrAPackageIsNoProgramOfItsName(t *testing.T) {
 		formsVuln("CVE-2026-0014", "", "", Affected{CPE: "cpe:2.3:a:fernwheel_studio_project:fernwheel_studio:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.1.4"}})}
 	if got := newMatchSet(vs).forDevice(formsAsset(s)); len(got) != 1 || got[0].CVE != "CVE-2026-0014" {
 		t.Errorf("the pass offers the device %d entries, want the program's alone", len(got))
+	}
+}
+
+// A device's match reads the entries of a product its program was once taken for, whoever makes it: they open nothing, and what they opened
+// before is taken back.
+func TestMatch_AnEntryOfAnotherProductIsReadToTakeItBack(t *testing.T) {
+	t.Parallel()
+	v := formsVuln("CVE-2025-2068", "", "", Affected{CPE: "cpe:2.3:*:filez:client:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "11.0.0.10"}, CNARow: true})
+	s := formsLine("agent", "FileZilla", "FileZilla Client", "3.66.5")
+	s.Display = "FileZilla 3.66.5"
+	a := formsAsset(s)
+	if got := newMatchSet([]Vuln{v}).forDevice(a); len(got) != 1 {
+		t.Errorf("the pass offers the device %d entries, want the one to take back", len(got))
+	}
+	if res := MatchAsset(a, []Vuln{v}, nil, formsNow); len(res.New)+len(res.Unchecked) != 0 {
+		t.Errorf("findings %+v, questions %+v, want none", res.New, res.Unchecked)
+	}
+	if want := `"filez client" in the vulnerability lists is another product than FileZilla 3.66.5, or`; !strings.Contains(misnamedNote(a, s, v), want) {
+		t.Errorf("the note %q does not hold %q", misnamedNote(a, s, v), want)
+	}
+	other := formsLine("agent", "Acme", "Acme Relay", "3.66.5")
+	if got := newMatchSet([]Vuln{v}).forDevice(formsAsset(other)); len(got) != 0 {
+		t.Errorf("another program is offered %d entries, want none", len(got))
 	}
 }

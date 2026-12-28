@@ -373,7 +373,8 @@ func misnamedNote(a Asset, s Software, v Vuln) string {
 	if other == "" {
 		return ""
 	}
-	return fmt.Sprintf("%s was matched to %s by its name. That is another product, so %s is not about it.", clean(s.Display), other, v.CVE)
+	return fmt.Sprintf("This match was wrong and Vedette took it back: %q in the vulnerability lists is another product than %s, or counts its versions another way.",
+		other, clean(s.Display))
 }
 
 // cpeProductName is a CPE's vendor and product in a sentence: "acme sync client".

@@ -35,7 +35,7 @@ type Names struct {
 type makerNames struct {
 	maker string   // its MakerKey
 	exact bool     // a list's maker must be this one, not a longer or shorter name of it (kin)
-	short []string // the shorter names of it that are its first words ("acme" of "Acme Web Services")
+	short []string // the shorter names of it: its first words ("acme" of "Acme Web Services"), and what its program's name begins with ("AcmeSoft" "Acme Viewer")
 	stems []string // ProductStem of the program's name and of each shorter form of it
 	bare  []string // those of stems that are everyday words alone (bareName)
 	tiers []string // the stems of its name without a word for an edition or a part of the product (LineForms)
@@ -179,7 +179,12 @@ func (n *Names) addMaker(maker string, exact bool, forms []string, more ...strin
 	}
 	for _, f := range forms {
 		add(f, ProductStem(f, maker))
-		add(f, withoutShortMaker(f, b.maker))
+		if lead, stem := withoutShortMaker(f, b.maker); stem != "" {
+			add(f, stem)
+			if !everydayWords[lead] {
+				b.short = addName(b.short, lead)
+			}
+		}
 		if o := otherAnd(f); o != "" {
 			add(o, ProductStem(o, maker))
 		}
@@ -287,6 +292,14 @@ func (n *Names) Another(l *ListedName) bool {
 // HasOthers says the reviewed table names other products for the program (Another).
 func (n *Names) HasOthers() bool { return n != nil && len(n.other)+len(n.entry) > 0 }
 
+// OtherKeys are what the list names of those other products are indexed under (ListedName.Keys); Another decides.
+func (n *Names) OtherKeys() (out []string) {
+	for _, k := range slices.Concat(n.other, n.entry) {
+		out = addName(out, k.stem)
+	}
+	return out
+}
+
 // PartOf says the program's name is m's with more words after it: "Acme Studio 5.1 Help Pack" beside "Acme Studio 5.1". Of two packages that
 // both hold a product ("acme-db-server", "acme-db-common-static") the longer name is the part, then the later one.
 func (n *Names) PartOf(m *Names) bool {
@@ -324,19 +337,19 @@ var everydayMakers = map[string]bool{"open": true, "free": true, "easy": true, "
 	"simple": true, "super": true, "secure": true, "net": true, "web": true, "app": true, "the": true, "all": true, "one": true, "pro": true, "code": true,
 	"home": true, "auto": true, "first": true, "real": true, "true": true, "fast": true, "quick": true, "soft": true, "tech": true}
 
-// withoutShortMaker is the stem of name f without the first words that are the maker's shorter name ("Acme Vault" of "Acme Web Services" is
-// "vault", as the lists that file it under acme write it); "" when it starts with none.
-func withoutShortMaker(f, maker string) string {
-	ws, lead := strings.Fields(f), ""
+// withoutShortMaker is the maker's shorter name that name f starts with, and the stem of f without it ("Acme Vault" of "Acme Web Services" is
+// "acme" and "vault", as the lists that file it under acme write it); "" when it starts with none.
+func withoutShortMaker(f, maker string) (lead, stem string) {
+	ws := strings.Fields(f)
 	for i := 0; i < len(ws)-1; i++ {
 		if lead += Norm(ws[i]); !strings.HasPrefix(maker, lead) {
 			break
 		}
-		if stem := ProductStem(strings.Join(ws[i+1:], " "), ""); len(lead) >= 4 && len(lead) < len(maker) && len(stem) >= 3 && !allDigits(stem) {
-			return stem
+		if stem = ProductStem(strings.Join(ws[i+1:], " "), ""); len(lead) >= 4 && len(lead) < len(maker) && len(stem) >= 3 && !allDigits(stem) {
+			return lead, stem
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // ownProject says a list's vendor (normalised) is no company but the product's own name, as the lists file open projects.

@@ -389,6 +389,35 @@ type nameEntries struct {
 
 // named are the catalogue's entries one of whose rows a further name of n reaches; an entry may repeat.
 func (m *matchSet) named(n *productid.Names) (out []int) {
+	m.indexNames()
+	for _, k := range n.Keys() {
+		for _, x := range m.byName[k] {
+			if n.Reaches(m.listNames[x].name) {
+				out = append(out, m.listNames[x].at...)
+			}
+		}
+	}
+	return out
+}
+
+// misnamed are the catalogue's entries that name a product the reviewed table says is another one than n's program: the device's match opens
+// nothing of them, and its closing step takes back what such a name opened before (misnamedNote).
+func (m *matchSet) misnamed(n *productid.Names) (out []int) {
+	if !n.HasOthers() {
+		return nil
+	}
+	m.indexNames()
+	for _, k := range n.OtherKeys() {
+		for _, x := range m.byName[k] {
+			if n.Another(m.listNames[x].name) {
+				out = append(out, m.listNames[x].at...)
+			}
+		}
+	}
+	return out
+}
+
+func (m *matchSet) indexNames() {
 	m.nameOnce.Do(func() {
 		m.byName = map[string][]int{}
 		type name struct {
@@ -423,14 +452,6 @@ func (m *matchSet) named(n *productid.Names) (out []int) {
 			})
 		}
 	})
-	for _, k := range n.Keys() {
-		for _, x := range m.byName[k] {
-			if n.Reaches(m.listNames[x].name) {
-				out = append(out, m.listNames[x].at...)
-			}
-		}
-	}
-	return out
 }
 
 // devIdx is forDevice as indexes into the set: the entries that can concern a by what it runs, outside the reporting window too (each
@@ -462,7 +483,7 @@ func (m *matchSet) devIdx(a Asset) []int {
 			at = append(at, m.byMaker[mk]...)
 		}
 		if n := furtherNames(s, vendorPackage(a.OS, s)); n != nil {
-			at = append(at, m.named(n.Names)...)
+			at = append(append(at, m.named(n.Names)...), m.misnamed(n.Names)...)
 		}
 	}
 	if len(m.byPkg) > 0 {

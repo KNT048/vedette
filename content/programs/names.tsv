@@ -130,7 +130,7 @@ ankitects|anki	Damien Elmes|Anki
 dundee|gdu	Daniel Milde|gdu
 dassaultsystmes|delmiaapriso 3ds|delmiaapriso	Dassault Systemes|DELMIA Apriso 2016 Desktop Client Launcher
 datadog|ddtracedotnet	Datadog, Inc.|Datadog .NET Tracer	Datadog, Inc.|Datadog APM .NET Tracer
-explorerplusplus|explorer32	David Erceg|Explorer++
+explorerplusplus|explorer explorerplusplus|explorer32	David Erceg|Explorer++
 dbeaver|dbeaver	DBeaver Corp|DBeaverEE	DBeaver Corp|DBeaverLite	DBeaver Corp|DBeaverTeam	DBeaver Corp|DBeaverUltimate
 t8y2|dbx	dbx|DBX
 deepseekai|deepseekharness	DeepSeek|DeepSeek Harness	Hangzhou DeepSeek Artificial Intelligence Co., Ltd.|DeepSeek Harness
@@ -239,7 +239,7 @@ grafana|grafana	Grafana Labs|GrafanaOSS
 redhat|gstreamer	GStreamer Project|GStreamer	GStreamer Project|GStreamer version
 gurayyarar|snipcommand	Güray Yarar|SnipCommand
 haivision|srt	Haivision Systems Inc.|libsrt
-!goharbor|harbor !linuxfoundation|harbor	harbor|Harbor	Tavric|Harbor
+!goharbor|harbor !harbor|harbor !linuxfoundation|harbor	harbor|Harbor	Tavric|Harbor
 haystack|arqbackup	Haystack Software LLC|Arq
 zettlr|zettlr	Hendrik Erz|Zettlr	Hendrik Erz|Zettlr Beta
 hexrays|ida	Hex-Rays SA|IDA Freeware	Hex-Rays SA|IDA Freeware and Hex-Rays Decompilers
@@ -344,7 +344,7 @@ winscp|winscp	Martin Prikryl|WinSCP	Martin Prikryl|WinSCP RC
 python|cpython python|python redhat|python talos|python thepythonproject|python vuldb|python	Martin v. Löwis|Python 2
 mar10|wsgidav	Martin Wendt|WsgiDAV
 devolutions|unigetui	Martí Climent|UniGetUI
-mattermost|mattermostdesktop !mattermost|mattermost	Mattermost, Inc.|Mattermost
+mattermost|mattermostdesktop	Mattermost, Inc.|Mattermost
 maxthon|browser	Maxthon International Limited|MX5	Maxthon International Limited|Maxthon Cloud Browser
 !heartbeat|heartbeat	Mayhul Arora|Heartbeat
 mcafee|totalprotectionmtp	McAfee, Inc.|McAfee Total Protection
@@ -559,7 +559,7 @@ smallstep|certificates	Smallstep|step-ca
 legcord|legcord	smartfrigde|Legcord
 smartftp|client smartftp|smartftp	SmartSoft Ltd.|SmartFTP Client
 snowflake|cortexcodecli	Snowflake Inc.|Cortex Code
-filehippo|freedownloadmanager	Softdeluxe|Free Download Manager
+freedownloadmanager|freedownloadmanager filehippo|freedownloadmanager	Softdeluxe|Free Download Manager
 softros|logonexpert	Softros Systems|LogonExpert Server
 sogou|inputmethod	Sogou.com|Sogou Input	Sogou.com|搜狗输入法
 solarwinds|servumanagedfiletransferserverandservusecuredftp	SolarWinds Worldwide LLC|Serv-U
@@ -719,7 +719,7 @@ anysphere|cursor cursor|cursor	cursor	cursor-nightly
 !datadog|agent	datadog-agent
 datadog|agent	datadog-apm-inject
 docker|buildx	docker-buildx-plugin	moby-buildx
-docker|engine moby|moby mobyproject|moby !docker|docker	docker-ce	moby-engine
+docker|engine docker|docker docker|daemon docker|moby moby|moby moby|dockerengine mobyproject|moby	docker-ce	moby-engine
 docker|cli	docker-ce-cli	moby-cli
 docker|compose	docker-compose-plugin	moby-compose
 docker|desktop docker|dockerdesktop !docker|docker	docker-desktop

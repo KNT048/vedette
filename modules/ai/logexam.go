@@ -499,11 +499,11 @@ type tooSlow struct {
 
 func (s *Service) slowness(ctx context.Context, p Profile, job Job) (tooSlow, error) {
 	var t tooSlow
-	a, b := jobKinds(job)
+	a, b, c := jobKinds(job)
 	var last string
 	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT reason = 'too_slow', finished_at FROM ai_log_run
-		WHERE (kind = 'test' AND subject = ? OR kind IN (?, ?) AND kind <> 'test' AND profile = ? AND model = ?) AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little'))
-		ORDER BY finished_at DESC, rowid DESC LIMIT 1`, testSubject(p), a, b, p.ID, p.Model).Scan(&t.now, &last)
+		WHERE (kind = 'test' AND subject = ? OR kind IN (?, ?, ?) AND kind <> 'test' AND profile = ? AND model = ?) AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little'))
+		ORDER BY finished_at DESC, rowid DESC LIMIT 1`, testSubject(p), a, b, c, p.ID, p.Model).Scan(&t.now, &last)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && !t.now {
 		return tooSlow{}, nil
 	}

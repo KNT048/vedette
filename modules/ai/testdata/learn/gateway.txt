@@ -1,0 +1,10 @@
+1	<134>TSL5;2026-12-10;06:56:28;SESS;pass;out;tcp;dst=198.51.100.91:443;src=192.168.7.26:14879;rx=345017;tx=37990
+2	<135>TSL5;2026-12-10;06:56:39;SYS;uptime ok load=0.29 temp=55
+3	<132>TSL5;2026-12-10;06:57:48;MGMT;login-bad;by=admin;from=203.0.113.129
+4	<135>TSL5;2026-12-10;06:58:32;NAME;192.168.7.25;files.example.com
+5	<134>TSL5;2026-12-10;07:44:03;DHCP;lease;00:1a:2b:1a:2c:9e;192.168.7.26;PC-XRAY
+6	<134>TSL5;2026-12-10;12:15:44;MGMT;login-ok;by=admin;from=192.168.7.28
+7	<134>TSL5;2026-12-10;12:17:04;MGMT;change;by=admin;from=192.168.7.28;what=static lease for label printer added
+8	<134>TSL5;2026-12-10;12:18:54;MGMT;logout;by=admin;from=192.168.7.28
+9	<132>TSL5;2026-12-10;16:02:24;MGMT;login-bad;by=admin;from=203.0.113.188
+10	<132>TSL5;2026-12-11;09:17:47;MGMT;login-bad;by=root;from=198.51.100.252

@@ -38,11 +38,13 @@ type FakeLogBox struct {
 	Moments   [][]LogMoment // by Around
 	Abouts    []LogWho
 	// What LearnDue and LabelPack (by source) answer, what Learn was handed, by source, and what it answers.
-	Due    []string
-	Packs  map[string]LogPack
-	Labels map[string][]LogLabel
-	Learnt LogLearnt
-	NotFor map[string]error // by source: what Learnable refuses it with
+	Due      []string
+	Packs    map[string]LogPack
+	Labels   map[string][]LogLabel
+	Learnt   LogLearnt
+	NotFor   map[string]error // by source: what Learnable refuses it with
+	LearnErr error            // what Learn fails with
+	learned  int              // how often Learn was called
 	// OnActivity and OnNotice run inside those calls: a test cuts a run, or waits for one.
 	OnActivity, OnNotice func()
 }
@@ -223,6 +225,10 @@ func (f *FakeLogBox) Learn(_ context.Context, source string, labels []LogLabel) 
 	defer f.mu.Unlock()
 	if f.Labels == nil {
 		f.Labels = map[string][]LogLabel{}
+	}
+	f.learned++
+	if f.LearnErr != nil {
+		return LogLearnt{}, f.LearnErr
 	}
 	f.Labels[source] = labels
 	return f.Learnt, f.Err

@@ -162,12 +162,12 @@ const failingTries = 3
 
 // modelFailing says the job's newest run that was tried gave up, or has failed several times and waits for another try.
 func (s *Service) modelFailing(ctx context.Context, job Job) (bool, error) {
-	a, b := jobKinds(job)
+	a, b, c := jobKinds(job)
 	var state, reason string
 	var tries int
 	m := s.modelNow(job)
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT state, reason, tries FROM ai_log_run WHERE kind IN (?, ?) AND (state = 'done' OR (state = 'failed' OR state = 'waiting' AND tries > 0) AND profile = ? AND model = ?) ORDER BY rowid DESC LIMIT 1`,
-		a, b, m.profile, m.model).Scan(&state, &reason, &tries)
+	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT state, reason, tries FROM ai_log_run WHERE kind IN (?, ?, ?) AND (state = 'done' AND (kind <> 'learn' OR model <> '') OR (state = 'failed' OR state = 'waiting' AND tries > 0) AND profile = ? AND model = ?) ORDER BY rowid DESC LIMIT 1`,
+		a, b, c, m.profile, m.model).Scan(&state, &reason, &tries)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

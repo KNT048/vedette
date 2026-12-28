@@ -488,8 +488,11 @@ type pairState struct {
 // the pass's write left them (rows), with what the possible CVEs of those questions are read from (in: the same as the lists) and what
 // the installations nothing can judge and the distribution's missed pairs are read from (in.judge). It returns the pair states it
 // counted too, by lineKey (stored as the device's verdict rows, verdict.go).
-func coverOf(dm *devMatch, rows deviceRows, in causeInputs) (deviceCover, map[string]pairState) {
-	state, linked := pairStates(dm, rows, in)
+func coverOf(ctx context.Context, dm *devMatch, rows deviceRows, in causeInputs) (deviceCover, map[string]pairState, error) {
+	state, linked, err := pairStates(ctx, dm, rows, in)
+	if err != nil {
+		return deviceCover{}, nil, err
+	}
 	d := deviceCover{decided: map[string][2]int{}, possible: map[causeDetail]int{}, identity: map[string]int{}}
 	for _, st := range state {
 		d.countPair(st)
@@ -522,7 +525,7 @@ func coverOf(dm *devMatch, rows deviceRows, in causeInputs) (deviceCover, map[st
 	}
 	d.gate = gateCounts(state)
 	d.firsts = silentLines(dm, rows)
-	return d, state
+	return d, state, nil
 }
 
 // countPair counts pair state st in d's decided, possible, no-fix and outside-the-window counts.
@@ -580,7 +583,7 @@ func unproved(st pairState) string {
 // pairStates is the state of every pair of device dm.a, by lineKey, and the lines (stored id) with a related pair. It marks the rows
 // that reached a related pair of an entry whose key or record names the row itself (dm.relatedRow): a line's other installation, or a
 // row only the distribution's data reaches, is not tied to a product by them.
-func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairState, map[string]bool) {
+func pairStates(ctx context.Context, dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairState, map[string]bool, error) {
 	dm.relatedRow = make([]bool, len(dm.sws))
 	related := map[string]string{}   // lineKey of every pair a row of the line reached -> its unnamed class, if nothing else decides it
 	proofs := map[string]string{}    // lineKey -> the source of the proof of "not affected"
@@ -602,6 +605,9 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 	seen := make(map[string]bool, len(dm.vulns))
 	visited := make([]bool, len(dm.sws)) // the rows of the entry being counted its reading read (entryRead.visited)
 	for vi, v := range dm.vulns {
+		if err := ctx.Err(); err != nil {
+			return nil, nil, err
+		}
 		if !ValidCVE(v.CVE) || seen[v.CVE] {
 			continue
 		}
@@ -775,6 +781,9 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 		if _, ok := state[key]; ok {
 			continue
 		}
+		if err := ctx.Err(); err != nil { // the closing gate's answers below take most of the time
+			return nil, nil, err
+		}
 		switch {
 		case class == DistroNoFixYet: // the distribution says affected and has no fix: decided, raised once a fix or an exploitation signal comes;
 			// another installation's proof does not close it
@@ -791,7 +800,7 @@ func pairStates(dm *devMatch, rows deviceRows, in causeInputs) (map[string]pairS
 			state[key] = pairState{cause: class, exploited: hot[key]}
 		}
 	}
-	return state, linked
+	return state, linked, nil
 }
 
 // pairShadow is the steps that decided one pair "not affected" or "ruled out" (their Match.gate), with the first row that reached it

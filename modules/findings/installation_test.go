@@ -115,7 +115,7 @@ func TestInstallations_DistroAffectedNoFixYetIsNotClosedByASibling(t *testing.T)
 			t.Errorf("%s: not affected %d, unchecked %+v, findings %d: want the line decided affected, no fix yet", tc.name, len(res.NotAffected), res.Unchecked,
 				len(res.New)+len(res.Existing))
 		}
-		st, _ := pairStates(newDevMatch(a, []Vuln{v}, uncNow), deviceRows{}, causeInputs{})
+		st, _, _ := pairStates(t.Context(), newDevMatch(a, []Vuln{v}, uncNow), deviceRows{}, causeInputs{})
 		if s := st[lineKey(v.CVE, "s-gw")]; s.by != CoverageDistroNoFix || !s.affected {
 			t.Errorf("%s: coverage %+v, want decided affected (%s)", tc.name, s, CoverageDistroNoFix)
 		}

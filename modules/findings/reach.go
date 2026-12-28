@@ -46,7 +46,7 @@ type ReachReport struct {
 // (names and content/catalog/products aliases), keyedTo (CISA's key), entryFor (the entries decide reads for a keyed row: the row's own names
 // and CISA's key) and versionEvidence, nvdCandidates and nvdReaches (viaNVD's gate, for every row the key does not reach, as
 // matchOne). Pure: no clock, no DB.
-func Reachability(vulns []Vuln, rows []Software) ReachReport {
+func Reachability(ctx context.Context, vulns []Vuln, rows []Software) (ReachReport, error) {
 	sws := slices.Concat(rows, networkOSRows())
 	infos := make([]swInfo, len(sws))
 	for i, s := range sws {
@@ -55,6 +55,9 @@ func Reachability(vulns []Vuln, rows []Software) ReachReport {
 	named := nvdCandidates(sws, infos, vulns)
 	r := ReachReport{Counts: map[ReachClass]int{}, CVEs: map[ReachClass][]string{}, Class: make(map[string]ReachClass, len(vulns))}
 	for vi, v := range vulns {
+		if err := ctx.Err(); err != nil {
+			return ReachReport{}, err
+		}
 		if !ValidCVE(v.CVE) || r.Class[v.CVE] != "" {
 			continue
 		}
@@ -69,7 +72,7 @@ func Reachability(vulns []Vuln, rows []Software) ReachReport {
 	for _, l := range r.CVEs {
 		slices.Sort(l)
 	}
-	return r
+	return r, nil
 }
 
 // reachClass reads v for every row as matchOne does (a keyed row through judge, any other through viaNVD) and keeps the best
@@ -136,7 +139,11 @@ func (s *Service) ReachAudit(ctx context.Context, stamp string, rows []Software)
 	if err != nil || len(vulns) == 0 {
 		return false, err
 	}
-	return s.StoreReach(ctx, stamp, Reachability(vulns, rows))
+	r, err := Reachability(ctx, vulns, rows)
+	if err != nil {
+		return false, err
+	}
+	return s.StoreReach(ctx, stamp, r)
 }
 
 // reachKeep is how many runs fnd_reach_run keeps (the newest).

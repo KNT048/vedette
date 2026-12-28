@@ -102,7 +102,7 @@ func TestCoverage_EveryLoadedDistributionRowIsAPair(t *testing.T) {
 			t.Fatal(err)
 		}
 		dm := newDevMatch(a, set.forDevice(a), *e.clock)
-		state, _ := pairStates(dm, rows, in)
+		state, _, _ := pairStates(t.Context(), dm, rows, in)
 		if m, _ := distroMissedOf(dm, state, ji); len(m) != 0 {
 			t.Errorf("%s: missed %v as the pass reads it", a.ID, m)
 		}
@@ -113,7 +113,7 @@ func TestCoverage_EveryLoadedDistributionRowIsAPair(t *testing.T) {
 		// a device's part of the catalogue without the entries only the distribution's data brings: their pairs are missed
 		part := slices.DeleteFunc(slices.Clone(dm.vulns), func(v Vuln) bool { return len(v.Affected) == 0 && v.Vendor == "" })
 		short := newDevMatch(a, part, *e.clock)
-		st, _ := pairStates(short, deviceRows{}, causeInputs{}) // what this reading relates, without the pass's findings and questions
+		st, _, _ := pairStates(t.Context(), short, deviceRows{}, causeInputs{}) // what this reading relates, without the pass's findings and questions
 		m, exploited := distroMissedOf(short, st, ji)
 		if wantShort := want[a.ID] - min(want[a.ID], 1); sum(m) != wantShort || exploited != 0 {
 			t.Errorf("%s: %d missed (%d exploited) when the part leaves them out, want %d (%v)", a.ID, sum(m), exploited, wantShort, m)

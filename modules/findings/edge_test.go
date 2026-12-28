@@ -48,7 +48,7 @@ func TestMatchAsset_EdgeLegacy(t *testing.T) {
 			t.Errorf("%s: gate %s (%s), want identity (%s)", v.CVE, would, cause, CauseIdentityRule)
 		}
 		dm := newDevMatch(a, []Vuln{v}, winNow)
-		if st, _ := pairStates(dm, deviceRows{}, causeInputs{}); len(st) != 0 {
+		if st, _, _ := pairStates(t.Context(), dm, deviceRows{}, causeInputs{}); len(st) != 0 {
 			t.Errorf("%s: coverage pairs %+v, want none: the entry is about another product", v.CVE, st)
 		}
 	}

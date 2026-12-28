@@ -188,6 +188,9 @@ type DistroWant struct {
 	// investigation" words are kept in every release (Unfixed): the VEX file is the only one that names a triage apart from "needed"
 	// and an Ubuntu Pro pocket's unfixed package, and findings never decides a later release while one of them stands. "" keeps none.
 	Since string
+	// Ended says why the file is to be read no further (the box stops), nil while it is; no function: it always is. An archive goes on
+	// unpacking for a minute and more after its last byte came, and then nothing it reads from fails.
+	Ended func() error
 }
 
 // Unfixed says whether a row stating the CVE affected with no fix yet, or being triaged, is kept: every row Row keeps, and with Since
@@ -690,13 +693,19 @@ func (b *bodyErr) or(err error) error {
 	return err
 }
 
-// unpackCap fails with errUnpackedTooLarge once more than left bytes were unpacked.
+// unpackCap fails with errUnpackedTooLarge once more than left bytes were unpacked, and with what ended says once the pull is over.
 type unpackCap struct {
-	r    io.Reader
-	left int64
+	r     io.Reader
+	left  int64
+	ended func() error
 }
 
 func (u *unpackCap) Read(p []byte) (int, error) {
+	if u.ended != nil {
+		if err := u.ended(); err != nil {
+			return 0, err
+		}
+	}
 	if u.left <= 0 {
 		return 0, errUnpackedTooLarge
 	}
@@ -767,7 +776,7 @@ func xzFirstDict(b []byte) (dict int64, ok bool) {
 
 // eachTarEntry unpacks an xz tar archive and calls fn for the regular files whose name matches re with a CVE want accepts
 // (submatch 1), with the CVE and the file (at most distroMaxEntry bytes; a bigger one is rejected with its CVE).
-func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *tally, fn func(cve string, body io.Reader) error, lister *tarLister) error {
+func eachTarEntry(r io.Reader, re *regexp.Regexp, want DistroWant, tl *tally, fn func(cve string, body io.Reader) error, lister *tarLister) error {
 	body := &bodyErr{r: r}
 	br := bufio.NewReaderSize(body, 1<<20)
 	head, _ := br.Peek(12 + 1024) // the stream header and the first block header (at most 1 024 bytes)
@@ -782,8 +791,11 @@ func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 	if err != nil {
 		return body.or(errNotDistroFile("an xz archive"))
 	}
-	unpacked := &unpackCap{r: zr, left: distroMaxUnpacked}
+	unpacked := &unpackCap{r: zr, left: distroMaxUnpacked, ended: want.Ended}
 	failed := func(err error, what string) error {
+		if want.Ended != nil && want.Ended() != nil { // the pull is over; the file is whole
+			return want.Ended()
+		}
 		if errors.Is(err, errUnpackedTooLarge) {
 			return fail(errUnpackedTooLarge, "The archive unpacks to more than %d GiB; Vedette would skip it.", distroMaxUnpacked>>30)
 		}
@@ -809,11 +821,11 @@ func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 			continue
 		}
 		m := re.FindStringSubmatch(h.Name)
-		if m == nil || lister == nil && !want(m[1]) {
+		if m == nil || lister == nil && !want.CVE(m[1]) {
 			continue
 		}
 		if h.Size > distroMaxEntry {
-			if want(m[1]) {
+			if want.CVE(m[1]) {
 				tl.reject(row, "%s: larger than 64 MiB", m[1])
 			}
 			if lister != nil {
@@ -823,7 +835,7 @@ func eachTarEntry(r io.Reader, re *regexp.Regexp, want func(string) bool, tl *ta
 		}
 		entry := io.Reader(io.LimitReader(tr, distroMaxEntry))
 		switch {
-		case lister != nil && !want(m[1]): // only what it lists: scanned as it streams
+		case lister != nil && !want.CVE(m[1]): // only what it lists: scanned as it streams
 			if h.Size == 0 { // an empty entry states nothing of its CVE, not that no release has it
 				lister.unread(m[1])
 				continue
@@ -1022,7 +1034,7 @@ func ParseUbuntuOSV(r io.Reader, want DistroWant) (DistroResult, error) {
 	listed := newDistroListed()
 	listed.dated = true
 	row := 0
-	err := eachTarEntry(r, osvEntryRE, want.CVE, tl, func(cve string, body io.Reader) error {
+	err := eachTarEntry(r, osvEntryRE, want, tl, func(cve string, body io.Reader) error {
 		row++
 		var rec osvRecord
 		if err := json.NewDecoder(body).Decode(&rec); err != nil {
@@ -1444,7 +1456,7 @@ func ParseUbuntuVEX(r io.Reader, want DistroWant) (DistroResult, error) {
 	listed := newDistroListed()
 	listed.dated = true
 	row := 0
-	err := eachTarEntry(r, vexEntryRE, want.CVE, tl, func(cve string, body io.Reader) error {
+	err := eachTarEntry(r, vexEntryRE, want, tl, func(cve string, body io.Reader) error {
 		row++
 		var doc vexDoc
 		if err := json.NewDecoder(body).Decode(&doc); err != nil {

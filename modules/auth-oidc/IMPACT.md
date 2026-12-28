@@ -20,6 +20,8 @@
 - INV-12: `clientFor(ca_pem)` for discovery, JWKS (the provider holds the client) and the token exchange (`idp.client`). Using `s.client` directly in a new place → an IdP behind an internal CA breaks in that place. `parseCA` is the only gate into `oidc_config.ca_pem`; loosening it → a security review.
 - **web/features/core (`OidcCaField.tsx`, the mock `caError`)**: the message `invalid_ca` and the "does not trust" sentence of `publicReason` are referred to in the GUI by the name of the field "Identity provider CA certificate".
 
+- The box's proxy (core INV-65): `Deps.Proxy` wraps the base transport (`Deps.IDPBase`), and `clientFor(ca_pem)` changes a copy of it (`Transport.With`), so the identity provider's own CA and the proxy's count together. A client built beside it does not reach a public provider in a network behind a proxy.
+
 ## Depends on core (interface)
 - `core/auth.SSOSignIn`, `RefuseSSO`, `CountSSOUsers`; `core/secrets` (purpose `oidc_config.client_secret`); `core/audit`; the columns `sso_issuer`/`sso_subject` of `core_user` (owned by core).
 

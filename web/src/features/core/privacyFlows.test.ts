@@ -128,6 +128,21 @@ describe('Settings → Privacy flows match PRIVACY.md', () => {
     expect(note.bodyInfo).toContain('Nothing is sent anywhere')
     expect(note.bodyInfo).toContain('is part of the data export: none of that changes')
   })
+  it('the paragraph on what the box keeps about people is word for word on the page', () => {
+    const md = readFileSync(resolve(__dirname, '../../../../PRIVACY.md'), 'utf8').split('\n').find((l) => l.startsWith('**What the box keeps about people from the logs stays on the box.**'))
+    const note = (core as { privacy: { peopleNote: { bodyInfo: string } } }).privacy.peopleNote
+    expect(note.bodyInfo).toBe(plain(md!))
+    expect(note.bodyInfo).toContain('for 90 days after it was last seen')
+    expect(note.bodyInfo).toContain('your AI model reading the logs, flow 3')
+  })
+  it('flow 3 says that log lines go to the model, what stays in them and how to stop it', () => {
+    const text = `${flows['3']!.items!.join(' ')} ${flows['3']!.control}`
+    expect(text).toContain('send lines of your devices\' logs by themselves')
+    expect(text).toContain('Names, email addresses, phone numbers and IP addresses in a line are not masked')
+    expect(text).toContain('turn on the rule Logs and device data go only to models inside your network')
+    expect(text).toContain('Let the AI read log lines')
+    expect(text).not.toContain('never a log line')
+  })
   it('PRIVACY.md has container-only rows only for the flows the page swaps', () => expect([...containerRows.keys()]).toEqual([6, 10]))
   it.each([...rows.keys()])('flow %i names every host of its "Where to" cell', (id) => {
     const ui = `${flows[String(id)]!.what} ${(flows[String(id)]!.items ?? []).join(' ')} ${flows[String(id)]!.to}`

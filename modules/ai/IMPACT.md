@@ -3,10 +3,10 @@
 > Go code in `modules/ai` and `modules/ai/provider`; the gates to other modules are in `cmd/vedette` (`ai.go`, `aipath.go`, `ai_plan.go`, `ailogs.go`, `reports.go`). The signatures below are the real signatures.
 
 ## Modifying: `RunJob(ctx, spec JobSpec) (JobResult, error)` — callers: `Brief`, `ExplainCVE`, `NewsCVE`, `Ask`, the AI watch and check (inside the module), `reportsAI.Summarize`, `responsePlanner` (`cmd/vedette`)
-- **`/ai/*` handlers** (`handlers.go`: `/ai/cve/{id}/explain|news`, `/ai/ask`, `/ai/logs/watch`, `/ai/logs/checks/{story}`): changing the `ai_unavailable` error → every AI button shows the wrong state.
+- **`/ai/*` handlers** (`handlers.go`: `/ai/cve/{id}/explain|news`, `/ai/ask`, `/ai/logs/*`): changing the `ai_unavailable` error → every AI button shows the wrong state.
 - **reports** (`weekly-report`, `pdpl-assessment`): changing `JobResult` → the AI comments in reports break.
 - **response** (`response-plan`, through the `Planner` gate of `response`): changing the plan structure → `/response/plans` and the action-proposal step break. Action proposals go through the Go gate `response.Service.Propose` with the actor `ai:response`, not through HTTP; the `plan` job of `response` calls it after storing the plan, so changing the `response_plan` schema (adding `confidence`, `evidence`) or the "reads the box made" block of `cmd/vedette/ai_plan.go` changes what `Propose` receives. **`ConfigRead`/`RecentReads`/`RecordProposals`**: `response.Config.Evidence.ConfigRead` reads `ai_read`; changing the 24-hour limit, the id format or the row writing in `connectionTools` (ask_tools.go) changes the `config_read` evidence that `Propose` receives (`TestWiringConfigReadIsTheAIRecordOfAReadThroughTheConnection`). The `ai_read` table has an export policy row (`modules/core/export_policy.go`).
-- **mitigation** (`mitigation-config`, "Ask my AI"), **logs** (`log-digest`, `log-investigate`): changing the "AI-generated" label → violates S-AI-6.
+- **mitigation** (`mitigation-config`, "Ask my AI"), **logs** (the AI watch and check): changing the "AI-generated" label → violates S-AI-6.
 - Adding a new job: add it to `AiJob`, the assignment table, write `data: internal|public` (the INV-3 decision), update the GUI.
 
 ## Modifying: the ask-once ledger (`asked.go`: `AskStates`, `AskHeld`, `AskAdopt`, `AskDone`, `AskDiscard`, `AskMark`, `AskForget`, the outcome table, `JobSpec.Ask`; INV-4c) — callers: findings (research and identification, through `possibleChecker` and `softwareIdentifier` in `cmd/vedette/aipossible.go`), inventory (device texts, `deviceReader` in `cmd/vedette/aidevices.go`), response (plans, `responsePlanner` in `cmd/vedette/ai_plan.go`), findings (first-match checks, `softwareIdentifier.CheckFirstMatch` in `cmd/vedette/aipossible.go`)
@@ -92,7 +92,7 @@
 - Every `RunJob`, `Ask`. Changing the order (block before mask) or adding a built-in hook → changes the data leaving the box (PRIVACY flow 3).
 
 ## Disabling this module
-- The AI buttons disappear (Findings/CVE, the AI watch and check of the logs, reports, Assistant); `response` loses the AI's plans and proposals but **keeps connections and actions on devices** (connections belong to `core`); `mitigation` only shows "No confirmed recommendation yet" + KEV requiredAction.
+- The AI buttons disappear (Findings/CVE, the AI watch and check, reports, Assistant); `response` loses the AI's plans and proposals but **keeps connections and actions on devices** (connections belong to `core`); `mitigation` only shows "No confirmed recommendation yet" + KEV requiredAction.
 - No call goes out to a provider. `ai_*` and the log chain stay as they are.
 
 ## Library — the real signatures

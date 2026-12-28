@@ -71,10 +71,10 @@
 ## Modifying: `IocHit(ctx, id) (IocHit, bool, error)` and `IocHits(ctx, since time.Time, minConf float64) ([]IocHit, error)` — callers
 - **response** (the event of the `ioc_connection` trigger; rules only act by themselves when confidence is high): renaming/changing the unit of `confidence` (0..1; the trigger field `confidence` of response is also 0..1) → rule thresholds (e.g. `gte 0.8`) become wrong. The value is the feeds' combined rating (Feodo Tracker 0.95, ET Open 0.85, IPsum level 3 0.78, hagezi TIF 0.75, a Tor exit relay 0.2, a custom feed what it says or 0.5): the templates `tpl-ioc-blocklist` (`gte 0.8`) and `tpl-ioc-pfsense` (`gte 0.9`), off by default, match an ET Open or Feodo hit and never a Tor exit relay alone. Changing `seen_via` → loses the SPAN/syslog context.
 - **notify** (the bad-connection alert): changing a field → wrong message content.
-- **ai** (`ask-my-data`, `log-investigate` through the read-only tool; `EventsAround` is the gate of `events_around`: changing `Around`/`AroundKind` → fix `aiLogAround` in `cmd/vedette/ailogdigest.go`; adding a field that carries the text of a line = violates INV-11).
+- **ai** (through `ai.LogBox`, adapter `cmd/vedette/ailogs.go`: the AI watch, the AI check, the log lookups of Ask): what a method returns is what may leave the box. A new field with the text of a line passes `MaskLine` first (INV-11) and is named in PRIVACY.md flow 3 and `privacy.flow.3.*`.
 
 ## Modifying: `Digest(ctx) (Digest, error)` — 2 callers
-- **GUI logs** and **ai** (`log-digest` summarises the digest). `history_days` is only read by the GUI (the learning state); `ai` can ignore it. Changing the structure `new/spikes/bad_connections` → regenerate OpenAPI, fix the mock, fix the skill prompt. `new` and `spikes` are real (`NewItem`, `SpikeItem` match `contract.ts`; `TestDigestWithItemsOverHTTP` goes through the generated API types); `bad_connections` is real (`IocHit` matches `contract.ts`, read from `logs_ioc_hits` on every call, not through a snapshot). Changing the constants (`WarmUp`, `SpikeFloor`, `SpikeFactor`, `BaselineDays`) changes what the user sees as "unusual": record a decision.
+- **GUI logs** and **ai** (Ask's `read_box` area `logs` reads the digest). `history_days` is only read by the GUI (the learning state); `ai` can ignore it. Changing the structure `new/spikes/bad_connections` → regenerate OpenAPI, fix the mock. `new` and `spikes` are real (`NewItem`, `SpikeItem` match `contract.ts`; `TestDigestWithItemsOverHTTP` goes through the generated API types); `bad_connections` is real (`IocHit` matches `contract.ts`, read from `logs_ioc_hits` on every call, not through a snapshot). Changing the constants (`WarmUp`, `SpikeFloor`, `SpikeFactor`, `BaselineDays`) changes what the user sees as "unusual": record a decision.
 
 ## Modifying: signature profiles (`modules/logs/data/profiles/*.json`) and `modules/logs/signature`
 - **Connection matching**: profiles additionally have `local_field`/`dest_ip_field`/`dest_host_fields` (kv) and `conn_pattern` (template), `Result.Conn`; changing a destination field changes what is looked up in feeds: a field is only read when it appears exactly once outside double quotes (`strictFields`); do **not** add a free-text reader and do not loosen the "exactly once" rule (against planting an address to frame a device). A profile's samples declare `local`/`dests`; `FuzzConn` and `TestConn*` keep the rule.
@@ -124,8 +124,8 @@
 - **core/logs export** (`/core/logs/export?categories=device_logs,known_bad`): the exported data range shrinks with retention. **core/data purge** must delete `logs_*`.
 
 ## Disabling this module
-- The Logs page, the Settings → SIEM section, the AI digest panel in `logs.panels` are empty/"off".
-- `response`: the `ioc_connection`, `log_threshold` triggers; the templates `tpl-ioc-*`, `tpl-vpn-ban`, `tpl-ssh-acl`, `tpl-iot-shut` have no events. `notify`: loses the bad-connection alert. `ai`: loses `log-digest`/`log-investigate`.
+- The Logs page, the Settings → SIEM section, the AI watch in `logs.panels` are empty/"off".
+- `response`: the `ioc_connection`, `log_threshold` triggers; the templates `tpl-ioc-*`, `tpl-vpn-ban`, `tpl-ssh-acl`, `tpl-iot-shut` have no events. `notify`: loses the bad-connection alert. `ai`: loses the AI watch, the AI check and the log lookups of Ask (`ai.LogBox`).
 - Port 514/6514 (inside the container 5514/5515) is closed; devices that are sending syslog have their connections refused. `logs_*` is kept.
 
 ## Modifying: `modules/logs/listen` — a package with no database, will run in `vedette-sensor` at L6

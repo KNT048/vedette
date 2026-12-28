@@ -2,8 +2,8 @@
 
 The `ai` module (optional, off by default, labelled Preview in v1) lets a box use an AI provider the customer chooses, with the
 customer's own key, for specific jobs: researching the CVEs the box's own data cannot decide, identifying software, explaining a
-finding, drafting a mitigation configuration, summarising CVE news, reading the logs, answering questions about the box's own data. Vedette sells no AI and runs no AI service; the customer pays their provider for
-the tokens. The rules the code holds to are in [`modules/ai/CONTRACT.md`](../modules/ai/CONTRACT.md); what is sent to the provider,
+finding, drafting a mitigation configuration, summarising CVE news, watching the logs and checking incidents from them, answering
+questions about the box's own data. Vedette sells no AI and runs no AI service; the customer pays their provider for the tokens. The rules the code holds to are in [`modules/ai/CONTRACT.md`](../modules/ai/CONTRACT.md); what is sent to the provider,
 job by job, is flow 3 of [PRIVACY.md](../PRIVACY.md).
 
 ## 1. Providers and profiles
@@ -42,9 +42,9 @@ offered. Customers cannot add skills in v1. The `skills/` folder of the reposito
 | `explain-finding` | Says whether a vulnerability affects your devices, why, and how to patch or work around it | the CVE record the box holds, the exploited-list entry, the matched devices and their stored fix |
 | `mitigation-config` | Drafts firewall configuration to block an attack until you can patch ("Ask my AI" on a finding without a confirmed pack) | the CVE, the device, and the firewalls and routers on its path as far as the box knows them |
 | `cve-news` | Summarises the advisories, public exploit code and blog posts the box fetched for a CVE | text the box fetched (NVD, one vendor advisory, a GitHub search, six security blogs), cleaned and capped; the provider never browses the web |
-| `log-digest` | Turns grouped log events into a short list of what to look at | kinds of log line with counts, spikes and connections to listed bad addresses; never a log line |
-| `log-investigate` | Checks points of the digest with read-only tools (maximum level only) | as above, plus read-only lookups |
-| `ask-my-data` | Answers questions about devices, findings, incidents, scans, External exposure, the honeypot and the logs, and gives commands to run by hand, as conversations: a follow-up can refer to earlier answers | the question and a few counts of the box (for a follow-up, the earlier questions, answers and commands of the conversation as fenced data), then the results of read-only tools the model asks for |
+| `log-digest` (**AI watch**, §2.2) | Reads what is new in the logs and says whether something needs a person | what is new, masked log lines around it, sign-ins and changes, incidents, then read-only lookups (the logs, devices, threat feeds, the exploited list) |
+| `log-investigate` (**AI check**, §2.2) | Reads the lines around an incident and says what the evidence is | the incident's steps with their lines, lines around them, then read-only lookups |
+| `ask-my-data` | Answers questions about devices, findings, incidents, scans, External exposure, the honeypot and the logs (log lines included, §2.2), and gives commands to run by hand, as conversations: a follow-up can refer to earlier answers | the question and a few counts of the box (for a follow-up, the earlier questions, answers and commands of the conversation as fenced data), then the results of read-only tools the model asks for |
 | `weekly-report` | Writes the one-page weekly summary | the week's figures |
 | `pdpl-assessment` | Fills the data protection self-assessment | inventory and scan figures |
 | `translate-advisory` | Translates a vendor advisory, keeping numbers and versions exact | the advisory text |
@@ -60,7 +60,7 @@ is always shown as confirmed; an AI answer never is.
   box's own data (the CVE record's rows, NVD, the distributions' data and the reference pages the box fetched and read itself)
   cannot decide it. It runs when an operator presses Check with AI and, unless an administrator turns off **Check by itself after
   each match** in Settings → AI → Check with AI, by itself after each hourly match, within a daily number of calls (300 by default) and a
-  share of the monthly token budget (50 % by default). The primary profile is the quick layer and the fallback the strong one: the
+  share of the monthly token budget (25 % by default). The primary profile is the quick layer and the fallback the strong one: the
   balanced mode (the default) asks the strong layer again when the quick answer is unsure or rests on a quote the box cannot find,
   the economy mode asks only the quick layer and the thorough mode only the strong one. With an Anthropic profile the model may use
   the provider's own web search and fetch, capped per layer; with any other profile the box fetches the pages the model names
@@ -90,6 +90,38 @@ is always shown as confirmed; an AI answer never is.
 - Every automatic question (research, identification, first-match) is asked once per input: a ledger in the database (`ai_asked`)
   keeps what was asked, so a restart, a new match pass or a feed update asks nothing again; a changed input is a new question.
 
+### 2.2 Reading the logs
+
+With a model assigned to them, the AI watch, the AI check and Ask AI read the lines the box keeps (**Let the AI read log lines** in
+Settings → AI → Models; on by default, also on a box that had a model before, which says so once). What the fixed rules of the
+`logs` module find needs no AI; the AI looks for what they cannot. The guide for people who use it:
+[cookbook/11-ai-log-watch.md](cookbook/11-ai-log-watch.md). What is sent: [PRIVACY.md](../PRIVACY.md) flow 3.
+
+- **One door.** `ai` reads through `ai.LogBox`, which the `logs` module implements; the two modules do not import each other. Every
+  line is masked before it is cut, counted or searched (passwords, keys, tokens, the unknown name of a refused sign-in), and every
+  read is bounded in lines and time and says what it covered. Names and addresses are not masked. Masking is best effort.
+- **The AI watch** (job `log-digest`) looks when something is new (a kind of line never seen or far more frequent than usual, a first
+  sign-in or change), once a day when nothing is new but something happened, and on **Look now**; at most 8 times a day, fewer when
+  the budget is small, never none. Its answer is a call (now, today, nobody needed), what kind of thing, one sentence and the lines.
+  A "now" is checked by a second run before it is raised. Its notes are on the Logs page under **AI watch**.
+- **The AI check** (job `log-investigate`) runs when an incident from the logs turns high or critical or asks a question, and on
+  **Check now**: a verdict (attack, probably an attack, cannot tell), two sentences, points that each name their lines, and what was
+  not checked. No finding of an attack is never "it is fine": the page says that this proves nothing.
+- **Code decides.** A model gives its answer through one tool with a closed schema. A line it names must be one that run was shown;
+  who the finding is about and from where are read from the box's own reading of that line, never from the model's words. What the
+  watch raises becomes one more step of the `logs` diary: at most high, it teaches the rules nothing, and the incident, its words and
+  its question ("Is this expected?") are written by the box. The watch opens at most 3 incidents a day; the same thing about the same
+  person is not raised again for 7 days after a person resolved it, or for 90 days after they said it is expected.
+- **A test before a model counts.** Before it watches or checks, a model is run on made-up lines that ship with Vedette: break-ins it
+  must call and odd but ordinary days it must leave alone (about 60,000 tokens). A model that does not pass, is too slow or reads too
+  little at once (it needs a context of at least 32,000 tokens) does neither, and Settings names why. **Test again** repeats it.
+- **In Ask AI** the model has lookups of the logs: the sources, lines by time, source, words or a pattern, counts, sign-ins and
+  changes, the steps of an incident. After a lookup, in that conversation: no connection outside the network is called, no button to
+  approve, handle or resolve is offered, a command is labelled as the model's general knowledge, one that holds a longer text taken
+  from a line is marked so, and no memory is suggested.
+- **Never:** no job of the AI acts on a device, closes, lowers, merges or silences anything, and no text a model wrote goes into an
+  alert message, a title, a webhook or a ticket.
+
 ## 3. Context: rules, memories and documents
 
 - **Built-in rules** (scope, evidence, read-only, untrusted data) go with every call and cannot be edited or turned off. An
@@ -98,18 +130,22 @@ is always shown as confirmed; an AI answer never is.
   may suggest a memory; it is used only after an administrator accepts it.
 - **Knowledge base**: PDF, Markdown, text and DOCX documents (up to 10 MB each, 50 in all), read and indexed on the box with SQLite
   FTS5 (no embeddings). A call for a job a document is assigned to carries at most 4 matching passages (12,000 characters in all).
+  The AI watch and the AI check carry no documents, and at most 2,000 characters of memories.
 - Data the box can give exactly (a device by IP, the findings of a device) is not searched for: the model asks a read-only tool.
 
-## 4. Token level and budget
+## 4. Budget
 
-- The administrator picks a level, which is never changed automatically: **minimum** (about 10,000 tokens a day; a short log digest),
-  **medium** (the default, about 60,000; a full digest), **maximum** (depends on the alerts; the digest can call `log-investigate`).
-- A **monthly token budget** is shared by all profiles (default 6,000,000 tokens; any number you choose, or unlimited, and then only your
-  AI provider's own limits apply while Vedette still counts the tokens). A profile may also have
-  its own, lower limit (off by default), for example to keep a paid provider below the box's budget. Below the budgets every call goes
-  through; at 100 % of the box's budget calls are refused until the month renews; when only a profile's own limit is spent, its jobs move
-  to the fallback profile, or stop. Home names the limit that stops the AI and links to it: raising the box's budget does not lift a
-  profile's own limit. No money is shown; set a spending limit in the provider's console as well.
+- A **monthly token budget** is shared by all profiles: any number you choose, or unlimited (then only your AI provider's own limits
+  apply while Vedette still counts the tokens). The default is 12,000,000 tokens; a box that already had a model before the AI read
+  the logs keeps 6,000,000. A profile may also have its own, lower limit (off by default), for example to keep a paid provider below
+  the box's budget. Below the budgets every call goes through; at 100 % of the box's budget calls are refused until the month renews;
+  when only a profile's own limit is spent, its jobs move to the fallback profile, or stop. Home names the limit that stops the AI
+  and links to it: raising the box's budget does not lift a profile's own limit. No money is shown; set a spending limit in the
+  provider's console as well.
+- **Shares of the logs.** The AI watch takes at most 45 % of the month and the AI check 15 %; they run until their share or the budget
+  is used up. The other work the box does by itself stops at 80 % less what the two still have to come. A smaller share means fewer
+  looks, not silence. **Look now** and **Check now** are not taken from the shares, at most 6 an hour.
+- **Charged tokens.** Input the provider reads from its prompt cache counts one tenth, in every limit and on the Usage tab.
 
 ## 5. Guardrails
 
@@ -131,13 +167,20 @@ is always shown as confirmed; an AI answer never is.
   knowledge and is labelled so; an IP address that neither the question nor the inventory names is listed to check first.
 - **Hooks** run before the call, after the answer and before a tool call, and can block, mask or ask for approval. The built-in
   personal-data hook masks email addresses, phone numbers and device secrets (passwords, hashes, SNMP communities, keys) and stops a
-  call whose text holds an ID number, unless an administrator turns it off.
-- **Labels**: every AI answer names its model, profile and tokens and carries "AI-generated, needs a person to confirm"; there is no
-  action button on an AI answer. The model never writes a link: it cites numbered references the box offers.
+  call whose text holds an ID number, unless an administrator turns it off. Log lines are the exception: they are full of numbers and
+  names, so only their secrets are masked, the built-in checks do not read them, and the company's own rules read them line by line.
+- **Labels**: every AI answer names its model, profile and tokens and carries "AI-generated, needs a person to confirm". The model
+  never writes a link: it cites numbered references the box offers.
+- **Buttons under an answer of Ask AI.** An answer may end with up to 3 buttons for things Vedette does itself: scan a device again,
+  add a device that waits for review, mark a finding handled, resolve an incident. Nothing happens until a person presses one.
 - **AI log**: every call, including blocked and failed ones, writes one entry with hashes of what was sent and received (not the text)
-  into a hash chain that a daily job verifies; entries are kept 365 days by default (at least 90).
+  into a hash chain that a daily job verifies; entries are kept 365 days by default (at least 90). What the AI watch and check
+  concluded (line references and a few sentences, never lines) is kept 90 days.
 
 ## 6. MCP
 
 The separate `mcp-server` module (not offered in v1) lets an MCP client the customer runs read devices, findings and feed entries with
-a scoped read-only token, on `127.0.0.1:8765` only. Vedette does not call external MCP servers.
+a scoped read-only token, on `127.0.0.1:8765` only; it returns no log line.
+
+The other direction is Settings → Connections: Ask AI can call the read tools of the connections an administrator switched on, MCP
+servers over HTTP among them (§5: a connection outside the network only after it is allowed).

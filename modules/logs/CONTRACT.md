@@ -16,7 +16,7 @@
 - **INV-8** SIEM: on only when configured; `events` ≥ 1 of {findings, alerts, honeypot, bad_conn}; the signing key `secret` ≥ 16 characters, stored through `core/secrets` (SYS-4), the API only returns `secret_last4`; leaving it empty on edit = keep the old key. Default off, sends nothing (PRIVACY flow 7).
 - **INV-9** The SIEM destination is declared by the customer (`host:port` or a URL); every test send and real send goes only to that destination (SYS-7). Three formats: `syslog`, `cef`, `json` (a signed webhook). The destination is never Vedette itself (`siemOwn`, at save time and on the socket): loopback, core's container address and the honeypot decoy addresses (`Config.SelfAddrs`) on every port (`TestOwnAddress_SiemSelfOnEveryPort`); the machine's address (`Config.BoxAddrs` = `machineAddrs` of cmd/vedette) on ports 8443, 8444, 8765, 514, 6514 (the machine's 514/6514 would loop back to Vedette's own syslog listener); another SIEM on the machine at its own port is a normal destination. The sentence `ownText` is the same as feeds, notify, ai; link-local, cloud metadata, multicast, unspecified, broadcast are still refused (`siemForbidden`); `TestSiemForbiddenTable`, `TestSiemSaveValidation`.
 - **INV-10** `GET /logs/siem` is admin only (it has the configuration); every mutation writes `core_audit` (SYS-3).
-- **INV-11** Logs sent by a customer's devices do **not** go to the AI by themselves: only through the `ai` module with the hooks and the internal-data rule. What `ai` reads of them crosses one port, `ai.LogBox`, masked (INV-30).
+- **INV-11** This module sends nothing to an AI model. The `ai` module reads, through one port, `ai.LogBox` (wired in `cmd/vedette/ailogs.go`; `ai` does not import `logs`): when a person asks, and by itself for the AI watch and the AI check while reading log lines is switched on there. Every line that crosses the port is masked first (INV-30) and reaches a model only with the `ai` module's hooks and internal-data rule (ai INV-3, INV-26).
 
 ## Stored events and the diary (`secevents.go`, `secstore.go`, `seccount.go`, `activity.go`, `lines.go`, `known.go`, `coverage.go`)
 - **INV-20** A line that an events rule reads as something that happened is stored in `logs_sec_events` (`logs.db`) in the **same transaction** as its batch: `Ingest` reads and writes nothing of the main database for it. Also while storing lines is paused, and for a source that does not save its lines (then the row keeps the fields only, `line_first` = `line_last` = 0). An address that is the sender of the log is dropped. Every text is cut to its column (account 64, object 120 characters) so that a hostile line never loses a batch.
@@ -57,7 +57,7 @@
 - **FORBID-1** Storing SPAN packet payload (metadata only, INV-2).
 - **FORBID-2** Returning the SIEM signing key through the API/export; writing it to logs.
 - **FORBID-3** Sending events to a SIEM when `enabled=false`.
-- **FORBID-4** Giving raw logs to the AI other than through the `ai` module.
+- **FORBID-4** Giving stored log lines to an AI model other than through the `ai` module, or a line that did not pass `MaskLine`.
 - **FORBID-5** Accepting syslog from an IP that has not been declared as a source and storing it as a valid source. (A proposal; see open question 2.) Assigning a source over UDP/TCP is best-effort only (a UDP sender IP can be spoofed, and any machine on the LAN can receive another IP); the TLS listener (port 6514) also only identifies the source by the sender's IP (no client certificate by default, an optional per-source pin: the policy of RFC 5425 section 5.3 "Unauthenticated Transport Sender", which the RFC calls "generally NOT RECOMMENDED"; accepted because the sender IP is checked, the port is LAN-only, and it has the same level of trust as UDP/TCP 514; mutual authentication per section 4.2.1 can be turned on per source).
 
 ## Endpoints owned (from `contract.ts`)
@@ -137,7 +137,7 @@ No `/logs*` routes, no `anomaly` job so no `logs.anomaly.detected` event, no `st
 
 ## Dependencies
 - **DEPENDS ON**: `core`, `feeds` (IOC), `inventory` (device lookup). Soft: `sensor-passive` (SPAN metadata through `MatchMirror`), `notify`, `ai`, `response` (receives events and reads through the gate).
-- **DEPENDED ON BY**: `ids` (receives stored lines through `Config.Received`), `response` (the `ioc_connection`, `log_threshold` triggers), `ai` (the AI digest, `log-digest`/`log-investigate`, the `logs.panels` panel), `notify` (bad-connection alert), `reports` (not used yet).
+- **DEPENDED ON BY**: `ids` (receives stored lines through `Config.Received`), `response` (the `ioc_connection`, `log_threshold` triggers), `ai` (through `ai.LogBox`: the AI watch `log-digest`, the AI check `log-investigate`, the log lookups of Ask; the `logs.panels` panel), `notify` (bad-connection alert), `reports` (not used yet).
 
 ## Open questions
 1. Container: does the syslog listener live in `sensor` or `core`? **Answer**: `core` for now (the `listen` package is independent, so it can move to `sensor` later); a port <1024 needs `NET_BIND_SERVICE` or `ip_unprivileged_port_start` for the `core` container (a Quadlet written by `host`), until then use 5514.

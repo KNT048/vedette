@@ -53,7 +53,7 @@ signed releases.
 | Devices that hide their version (some NAS, firewall and router firmware) give a wrong "Do you have it?" | Confidence levels with "suspected" shown clearly, confirmation by a safe check or an agent, and a version a person can declare |
 | A free public source changes or disappears | Each feed is pulled directly from its source and can be turned off (the NVD and CVE records start from the project's signed daily copy, and the box reads the sources itself when it cannot use that copy); a failing source shows its error in Settings → Threat data and the user can point it at a mirror |
 | An indicator false positive | Vedette does not block traffic; it only alerts |
-| Prompt injection through logs or web pages | Feed, log and web text goes to the AI only as fenced data the model is told never to obey, and the AI has no write tools ([AI_ASSISTANT.md](AI_ASSISTANT.md) §5) |
+| Prompt injection through logs or web pages | Feed, log and web text goes to the AI only as fenced data the model is told never to obey, the AI has no write tools, and what it says about log lines is checked by code and can never close or lower anything ([AI_ASSISTANT.md](AI_ASSISTANT.md) §2.2, §5) |
 | Your AI provider answers wrongly about a CVE | The AI never closes anything: an affected answer opens a finding only when the box found the quoted sentence on the page, and a not affected answer waits for a person to confirm it |
 | Another box shares wrong research | The shared feed is reviewed and signed by the project before boxes use it; shared research never closes a finding, and a version past a shared fix is only a proposal for a person |
 | A commercial fork | Accepted (Apache-2.0) |

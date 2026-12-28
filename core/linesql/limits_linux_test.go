@@ -31,7 +31,7 @@ func TestLimitsAreSetBeforeTheInputIsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	proc := func(file string) string {
-		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/%s", cmd.Process.Pid, file)) //nolint:gosec // the test child's own files
+		b, err := os.ReadFile(fmt.Sprintf("/proc/%d/%s", cmd.Process.Pid, file))
 		if err != nil {
 			t.Fatal(err)
 		}

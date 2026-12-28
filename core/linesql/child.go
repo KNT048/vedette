@@ -50,7 +50,7 @@ func ChildMain(stdin io.Reader, stdout, stderr io.Writer) int {
 		say("engine not set up")
 		return ExitSetup
 	}
-	defer c.close()
+	defer func() { _ = c.close() }()
 	// The runtime opens its poller with the first timer; it must exist before no file can be opened.
 	time.AfterFunc(time.Hour, func() {}).Stop()
 	if err := lockFiles(); err != nil {

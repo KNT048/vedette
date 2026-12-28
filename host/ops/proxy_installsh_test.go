@@ -5,6 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/knt048/vedette/host/api"
+	"github.com/knt048/vedette/host/ops"
 )
 
 // install.sh tries the way out before it changes anything and names what is wrong with the proxy; without a proxy it only says so.
@@ -64,5 +67,25 @@ func TestInstallSh_AptsWordsLeadToTheProxy(t *testing.T) {
 		if err != nil || !strings.Contains(out, tc.want) || tc.want == "" && out != "" {
 			t.Errorf("%s: %q, %v; want %q", tc.said, out, err, tc.want)
 		}
+	}
+}
+
+// A box that has a proxy uses it when install.sh runs again without --proxy; vedette-host keeps what it has.
+func TestInstallSh_UsesTheProxyTheBoxHas(t *testing.T) {
+	state := t.TempDir()
+	if err := ops.WriteProxy(state, t.TempDir(), api.ProxySettings{Host: "10.0.0.5", Port: 3128, Username: `ACME\svc`, Password: "a@b c"}); err != nil { //nolint:gosec // G101: test data
+		t.Fatal(err)
+	}
+	const show = `read_proxy; store_proxy; echo "$PROXY|$PROXY_URL|$PROXY_USER"`
+	fns := []string{"kept_proxy", "read_proxy", "store_proxy"}
+	env := func(dir string) []string {
+		return []string{"HOST_STATE=" + dir, "PROXY=", "PROXY_URL=", "PROXY_USER=", "PROXY_CA=", "PROXY_PASSWORD_FILE=", "proxy_kept=", "HOST_BIN=false"}
+	}
+	out, err := runInstallShFns(t, t.TempDir(), env(state), fns, show)
+	if err != nil || !strings.Contains(out, "using the proxy this box has, 10.0.0.5:3128,") || !strings.HasSuffix(out, "\n10.0.0.5:3128|http://ACME%5Csvc:a%40b%20c@10.0.0.5:3128|kept\n") {
+		t.Errorf("%v: %s", err, out)
+	}
+	if out, err := runInstallShFns(t, t.TempDir(), env(t.TempDir()), fns, show); err != nil || out != "||\n" {
+		t.Errorf("no proxy: %v: %s", err, out)
 	}
 }

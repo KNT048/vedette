@@ -110,6 +110,7 @@ PROXY_PASSWORD=
 PROXY_CA=
 PROXY_URL=
 proxy_proved=
+proxy_kept=
 tty_state=
 
 say() { printf 'vedette-install: %s\n' "$*"; }
@@ -558,9 +559,20 @@ check_proxy() {
 # urlencode: standard input, byte by byte
 urlencode() { od -An -v -tx1 | tr -d ' \n' | sed 's/../%&/g'; }
 
+# kept_proxy: a box that has a proxy already (a repair, an update, a reinstall over kept data) uses it for this run too
+kept_proxy() {
+	PROXY_URL=$(sed -n 's/^https_proxy="\(http:[^"]*\)"$/\1/p' "$HOST_STATE/proxy.env" 2>/dev/null | head -n 1)
+	[ -n "$PROXY_URL" ] || return 0
+	proxy_kept=1
+	PROXY=${PROXY_URL#http://}
+	case $PROXY in *@*) PROXY_USER=kept PROXY=${PROXY##*@} ;; esac
+	[ ! -s "$HOST_STATE/proxy-ca/proxy.pem" ] || PROXY_CA=$HOST_STATE/proxy-ca/proxy.pem
+	say "using the proxy this box has, $PROXY, for the downloads (another one: --proxy HOST:PORT; none: --proxy none)"
+}
+
 # read_proxy: checks what --proxy gave and asks for the password
 read_proxy() {
-	[ -n "$PROXY" ] || return 0
+	[ -n "$PROXY" ] || { kept_proxy; return 0; }
 	[ "$PROXY" != none ] || { [ -z "$PROXY_USER$PROXY_PASSWORD_FILE$PROXY_CA" ] || die "--proxy none takes no other proxy option"; return 0; }
 	PROXY=${PROXY#http://}
 	PROXY=${PROXY%/}
@@ -599,7 +611,7 @@ read_proxy() {
 
 # store_proxy: vedette-host keeps the proxy for the images, the updates and Vedette's own data (Settings > Internet access)
 store_proxy() {
-	[ -n "$PROXY" ] || return 0
+	[ -n "$PROXY" ] && [ -z "$proxy_kept" ] || return 0
 	{
 		printf '%s\n%s\n%s\n' "$PROXY" "$PROXY_USER" "$PROXY_PASSWORD"
 		[ -z "$PROXY_CA" ] || cat "$PROXY_CA"

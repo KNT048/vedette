@@ -72,7 +72,7 @@ function seed(): Row[] {
   })
 }
 
-const rows = collection<Row[]>('logs_activity', seed, () => [])
+export const rows = collection<Row[]>('logs_activity', seed, () => [])
 /** The steps of the sample incidents, as rows: both pages tell the same stories, and a step's line is found here. */
 const storyRows = (): Row[] => accessStories().flatMap(({ story, steps }) => steps.flatMap((t) => {
   const [n, src] = t.line?.split('.') ?? []

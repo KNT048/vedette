@@ -15,7 +15,7 @@ import { canStart } from '@/features/ai/logReads'
 import { errorText } from '@/lib/errorText'
 import { activityUrl, useLearnedWaiting, useSources } from './api'
 import { shortName } from './catalog'
-import { LEARNED_ID, LearnedSection, learns, useLearning } from './Learned'
+import { LEARNED_ID, LearnedSection, learns, underWay, useLearning } from './Learned'
 import type { ActivityItem, ActivityResponse, LogSource } from './types'
 
 /** The one line of the source list: a button, because the details are one press away. */
@@ -93,7 +93,8 @@ function TestIt({ source, learn }: { source: LogSource; learn: boolean }) {
   const asked = learnNow.variables === since
   const offer = learn && !!run && over && !ok.length && (linesCame || got.length > 0) && !(asked && learnNow.isSuccess)
   // the part above says what happens next
-  const learnFrom = () => learnNow.mutate(since, { onSuccess: () => document.getElementById(LEARNED_ID)?.focus() })
+  // (not a callback of mutate: this part is gone by the time the box answers, as the run is under way)
+  const learnFrom = () => void learnNow.mutateAsync(since).then(() => document.getElementById(LEARNED_ID)?.focus(), () => {})
   const list = (items: ActivityItem[]) => <ul className="grid gap-1">{items.slice(0, 3).map((x) => <li key={x.id} className="[overflow-wrap:anywhere]">{x.text}</li>)}</ul>
   return (
     <div className="grid justify-items-start gap-2 text-sm">
@@ -123,6 +124,8 @@ function Details({ source, onClose }: { source: LogSource; onClose: () => void }
   const learnable = !!view?.learnable
   // a device without a reader is read once the box learned its lines
   const reads = c.reads !== 'none' || !!view?.used
+  // while the lines are looked at, only the part above speaks
+  const looking = !!view && !view.like && !view.ready && underWay(run, view) && !(run?.state === 'waiting' && run.reason)
   // "Learn from these lines" only where it can be pressed with effect
   const offer = learnable && aiOn === true && !!run && canStart(run.stopped) && !view?.like && !view?.ready && run.state !== 'running' && run.state !== 'waiting'
   const when = (at: string | null) => (at ? <span className="tabular-nums">{fmtDateTime(at)}</span> : <span className="text-muted">{t('reads.never')}</span>)
@@ -146,7 +149,7 @@ function Details({ source, onClose }: { source: LogSource; onClose: () => void }
           {c.over_24h > 0 ? <p className="mt-2 text-meta text-muted">{t('reads.overHint')}</p> : null}
         </DrawerSection>
       </> : null}
-      {reads || learnable ? <DrawerSection title={t('reads.test.title')}><TestIt source={source} learn={offer} /></DrawerSection>
+      {looking ? null : reads || learnable ? <DrawerSection title={t('reads.test.title')}><TestIt source={source} learn={offer} /></DrawerSection>
         // not before the box has said whether it can learn this device
         : !q.isPending && !learns(view) ? <DrawerSection title={t(`reads.${c.reads}`)}><p className="text-sm text-muted">{t('reads.noneBody')}</p></DrawerSection> : null}
     </Drawer>

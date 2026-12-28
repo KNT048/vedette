@@ -1,4 +1,5 @@
-// What the box learned about reading a device it has no reader for, as the first part of "What Vedette reads": one state at a time.
+// What the box learned about reading a device it has no reader for, as the first part of "What Vedette reads": one state at a time,
+// with what is already in use always under it.
 // The person sees a real line of their own device with who and from where marked in it, and says whether that is right. Lines,
 // names and addresses are written by strangers: they are drawn as text only.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -7,19 +8,22 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { BusyNote } from '@/components/common/BusyNote'
 import { DrawerFacts, DrawerSection } from '@/components/common/Drawer'
+import { ExpandToggle } from '@/components/common/ListParts'
 import { ErrorState } from '@/components/common/States'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Collapse } from '@/components/ui/collapse'
 import { errorText } from '@/lib/errorText'
 import { fmtDate, fmtDateTime, fmtNumber } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
+import { cn } from '@/lib/utils'
 import { useLearnNow, useLogLearn } from '@/features/ai/api'
 import { StopNote } from '@/features/ai/logParts'
 import { canStart, when } from '@/features/ai/logReads'
 import type { LogLearn } from '@/features/ai/types'
 import { useDecideLearned, useEditSource, useLearned } from './api'
-import { shortName } from './catalog'
+import { CATALOG, shortName } from './catalog'
 import type { LearnedRule, LearnedView, LogSource, SourceKind } from './types'
 
 /** The element "Learn from these lines" moves to: the part that says what happens next. */
@@ -44,6 +48,9 @@ export function useLearning(source: LogSource) {
 }
 type Learning = ReturnType<typeof useLearning>
 
+/** A run that runs or waits for its turn; one that waits only for another try does not count beside what is in use. */
+export const underWay = (run: LogLearn | undefined, view: LearnedView) => run?.state === 'running' || (run?.state === 'waiting' && !view.used)
+
 /** Whether this source has anything to show about learning. */
 export const learns = (v: LearnedView | undefined) => !!v && (v.learnable || !!v.like || !!v.ready || !!v.used)
 
@@ -52,16 +59,17 @@ export function LearnedSection({ source, learning }: { source: LogSource; learni
   const { q, view, run } = learning
   if (q.isError && !view) return <DrawerSection title={t('learned.title')}><ErrorState error={q.error} onRetry={() => void q.refetch()} /></DrawerSection>
   if (!view || !learns(view)) return null
-  // a run that only waits for its turn does not hide what is in use
-  const busy = run?.state === 'running' || (run?.state === 'waiting' && !view.used)
+  const busy = underWay(run, view)
+  const main = view.like ? <Like source={source} kind={view.like} />
+    : view.ready ? <Ready key={view.ready.at} source={source} rules={view.ready.rules} />
+      : busy ? <Running source={source} run={run!} />
+        : null
   return (
     <DrawerSection title={t('learned.title')}>
       <div id={LEARNED_ID} tabIndex={-1} className="grid gap-3 text-sm outline-none">
-        {view.like ? <Like source={source} kind={view.like} />
-          : view.ready ? <Ready key={view.ready.at} source={source} rules={view.ready.rules} />
-            : busy ? <Running source={source} run={run} />
-              : view.used ? <Used source={source} used={view.used} />
-                : <NotYet source={source} view={view} learning={learning} />}
+        {main}
+        {view.used ? <Used source={source} view={view} run={run} brief={!!main} />
+          : main ? null : <NotYet source={source} view={view} learning={learning} />}
       </div>
     </DrawerSection>
   )
@@ -82,13 +90,18 @@ function Like({ source, kind }: { source: LogSource; kind: SourceKind }) {
   const edit = useEditSource()
   const decide = useDecideLearned(source.id)
   const name = shortName(kind)
-  const { id, name: sourceName, sender_ip, proto, port, client_cert_sha256 } = source
+  const { id, name: sourceName, sender_ip, proto: now, port, client_cert_sha256 } = source
+  // a type that does not take TCP is saved as UDP, which also takes TCP from the address; TLS is never weakened by itself
+  const takes = CATALOG[kind].protos
+  const proto = takes.includes(now) ? now : now === 'tcp' && takes.includes('udp') ? 'udp' : null
   return (
     <>
       <p className="[overflow-wrap:anywhere]"><span className="font-medium">{t('learned.like.title', { kind: name })}</span> {t('learned.like.why')}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={!admin || decide.isPending} title={need} busy={edit.isPending} busyLabel={t('common:busy.saving')}
-          onClick={() => edit.mutate({ id, kind, name: sourceName, sender_ip, proto, port, client_cert_sha256 })}>{t('learned.like.use', { kind: name })}</Button>
+        {proto ? (
+          <Button variant="primary" disabled={!admin || decide.isPending} title={need} busy={edit.isPending} busyLabel={t('common:busy.saving')}
+            onClick={() => edit.mutate({ id, kind, name: sourceName, sender_ip, proto, port, client_cert_sha256 })}>{t('learned.like.use', { kind: name })}</Button>
+        ) : null}
         <Button disabled={!admin || edit.isPending} title={need} busy={decide.isPending} busyLabel={t('common:busy.saving')}
           onClick={() => decide.mutate({ do: 'not_like' })}>{t('learned.like.other')}</Button>
       </div>
@@ -119,18 +132,39 @@ function Ready({ source, rules }: { source: LogSource; rules: LearnedRule[] }) {
   )
 }
 
-function Used({ source, used }: { source: LogSource; used: NonNullable<LearnedView['used']> }) {
+/** What the lines are read by now, with the way to stop. brief: under something that waits, so the lines are behind a click. */
+function Used({ source, view, run, brief }: { source: LogSource; view: LearnedView; run: LogLearn | undefined; brief: boolean }) {
   const { t } = useTranslation('logs')
   const { admin, need } = useAdminOnly()
   const decide = useDecideLearned(source.id)
+  const [open, setOpen] = useState(false)
+  const used = view.used!
+  // a later try that brought nothing is said; one that found something shows it above
+  const later = view.tried && view.tried.outcome !== 'ready' && Date.parse(view.tried.at) > Date.parse(used.at) ? view.tried : null
+  const cards = used.rules.map((r) => <Card key={r.id} rule={r} />)
   return (
-    <>
+    <div className={cn('grid gap-3', brief && 'border-t border-rule pt-3')}>
       <p className="font-medium [overflow-wrap:anywhere]">{t('learned.used.since', { date: fmtDate(used.at), by: used.by })}</p>
-      {used.rules.map((r) => <Card key={r.id} rule={r} />)}
+      {run?.state === 'failed' ? <p className="[overflow-wrap:anywhere]">{t('learned.failed', { reason: run.reason })}</p>
+        : later ? <p className="[overflow-wrap:anywhere]"><Tried source={source} view={view} tried={later} /></p> : null}
+      {brief ? (
+        <div>
+          <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} controls="learned-used">{t('learned.used.what')}</ExpandToggle>
+          <Collapse id="learned-used" open={open} className="grid gap-3 pt-2">{cards}</Collapse>
+        </div>
+      ) : cards}
       <Button className="justify-self-start" disabled={!admin} title={need} busy={decide.isPending} busyLabel={t('common:busy.saving')} onClick={() => decide.mutate({ do: 'stop' })}>{t('learned.used.stop')}</Button>
       <Failed error={decide.error} />
-    </>
+    </div>
   )
+}
+
+/** What the last look ended with. "No sign-in" is "no other" where sign-ins of this source are read already. */
+function Tried({ source, view, tried }: { source: LogSource; view: LearnedView; tried: NonNullable<LearnedView['tried']> }) {
+  const { t } = useTranslation('logs')
+  const read = !!source.coverage.signin_at || !!source.coverage.refused_at || !!view.used?.rules.some((r) => r.type !== 'account_added')
+  const outcome = tried.outcome === 'nothing' && read ? 'nothingMore' : tried.outcome
+  return <>{t(`learned.tried.${outcome}`, { name: source.name, count: tried.lines, n: fmtNumber(tried.lines), date: fmtDate(tried.at) })}</>
 }
 
 /** One kind of line: what it is, how often, one real line with who and from where marked in it. With onTick it can be left out. */
@@ -209,10 +243,9 @@ function NotYet({ source, view, learning: { run, runError, aiOn } }: { source: L
   const can = aiOn === true && !!run && canStart(stopped)
   return (
     <>
-      <p className="[overflow-wrap:anywhere]">
-        {tried ? t(`learned.tried.${tried.outcome}`, { name: source.name, count: tried.lines, n: fmtNumber(tried.lines), date: fmtDate(tried.at) })
-          : t('learned.notYet', { name: source.name })}
-      </p>
+      {/* with no AI module nothing is promised: the line below says what is missing */}
+      {tried ? <p className="[overflow-wrap:anywhere]"><Tried source={source} view={view} tried={tried} /></p>
+        : aiOn === false ? null : <p className="[overflow-wrap:anywhere]">{t('learned.notYet', { name: source.name })}</p>}
       {run?.state === 'failed' ? <p className="[overflow-wrap:anywhere]">{t('learned.failed', { reason: run.reason })}</p> : null}
       {aiOn === false ? <p>{t('learned.noAi')} <Link to="/settings/modules#module-ai" className="link">{t('learned.modules')}</Link></p> : null}
       {stopped ? <div className="text-muted"><StopNote stopped={stopped} /></div> : null}

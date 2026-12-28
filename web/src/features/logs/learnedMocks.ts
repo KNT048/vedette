@@ -1,6 +1,6 @@
-// Mock of what the box learned about devices it has no reader for. Five sample devices beside the usual sources, one per state:
+// Mock of what the box learned about devices it has no reader for. Six sample devices beside the usual sources, one per state:
 // GATE has rules to check, EDGE looks like a FortiGate, AP-CTRL is read by learned rules, NAS has not been looked at yet and
-// PRINTER was looked at without result. Made-up names and documentation addresses.
+// PRINTER was looked at without result, VPN is read by learned rules and has one more waiting. Made-up names and documentation addresses.
 import { http, HttpResponse } from 'msw'
 import { API, audit, body, currentUser, fail, guard } from '@/mocks/http'
 import { collection, daysAgo, nowIso } from '@/mocks/db'
@@ -13,6 +13,7 @@ export const LEARN_SOURCES: Sample[] = [
   { id: 'ls-ap', kind: 'syslog-generic', name: 'AP-CTRL', sender_ip: '192.168.10.42' },
   { id: 'ls-nas', kind: 'syslog-generic', name: 'NAS', sender_ip: '192.168.10.43' },
   { id: 'ls-print', kind: 'syslog-generic', name: 'PRINTER', sender_ip: '192.168.10.44' },
+  { id: 'ls-vpn', kind: 'syslog-generic', name: 'VPN', sender_ip: '192.168.10.45' },
 ]
 /** The device types the box has no reader for. */
 const NO_READER = new Set<SourceKind>(['syslog-generic', 'cef-leef'])
@@ -33,6 +34,7 @@ const seed = (): Record<string, LearnedView> => ({
   'ls-gate': { ...empty, ready: { at: daysAgo(0, 2), rules: sampleRules() }, tried: { at: daysAgo(0, 2), outcome: 'ready', lines: 118 } },
   'ls-edge': { ...empty, like: 'fortigate' },
   'ls-ap': { ...empty, used: { at: daysAgo(5), by: 'admin@acme.example', rules: sampleRules().slice(0, 2) } },
+  'ls-vpn': { ...empty, used: { at: daysAgo(8), by: 'admin@acme.example', rules: sampleRules().slice(0, 2) }, ready: { at: daysAgo(0, 3), rules: sampleRules().slice(2) }, tried: { at: daysAgo(0, 3), outcome: 'ready', lines: 74 } },
   'ls-print': { ...empty, tried: { at: daysAgo(1), outcome: 'nothing', lines: 96 } },
 })
 export const learnedStore = collection<Record<string, LearnedView>>('logs_learned', seed, () => ({}))

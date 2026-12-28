@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -446,5 +447,40 @@ func TestAStartPurgesTheOldRuns(t *testing.T) {
 	}
 	if _, ok, err := b.latestLogRun(context.Background(), runWatch, ""); ok || err != nil {
 		t.Fatalf("%v %v", ok, err)
+	}
+}
+
+// What a model's test said holds as long as the model is as it was: the purge keeps the newest result of each, so that a quarter
+// later the box does not pay for the test again and the watch does not stop for it.
+func TestThePurgeKeepsTheNewestResultOfEachTest(t *testing.T) {
+	b := newRunBox(t)
+	ctx := context.Background()
+	for _, x := range []struct{ subject, state, reason string }{
+		{"c1@a", runDone, ""}, {"c1@a", runDone, ""}, {"c2@b", runFailed, "too_slow"}, {"c3@c", runFailed, "transient"},
+	} {
+		b.queue(logRun{Kind: runTest, Subject: x.subject})
+		r, _ := b.claim()
+		b.finish(r, x.state, x.reason)
+		b.now = b.now.Add(time.Minute)
+	}
+	b.now = b.now.Add(logRunsKept + time.Hour)
+	if err := b.recoverLogRuns(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	rows, err := b.cfg.DB.Reader().QueryContext(ctx, `SELECT subject || ' ' || state FROM ai_log_run ORDER BY subject`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	for rows.Next() {
+		var s string
+		if err := rows.Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		left = append(left, s)
+	}
+	if got := strings.Join(left, ", "); got != "c1@a done, c2@b failed" {
+		t.Fatalf("left: %q", got)
 	}
 }

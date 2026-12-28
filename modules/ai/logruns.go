@@ -405,7 +405,9 @@ func (s *Service) logRunPage(ctx context.Context, kind string, offset, limit int
 
 // purgeLogRuns removes the ended runs that are older than 90 days or past the newest 2,000 rows. A row that waits or runs stays.
 func (s *Service) purgeLogRuns(ctx context.Context, tx *sql.Tx) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM ai_log_run WHERE state IN ('done', 'failed', 'dropped') AND (created_at < ? OR id IN (SELECT id FROM ai_log_run ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?))`,
+	// The newest result of each test stays past its age: it holds as long as the model is as it was (logexam.go).
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ai_log_run WHERE state IN ('done', 'failed', 'dropped') AND (created_at < ? OR id IN (SELECT id FROM ai_log_run ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?))
+		AND rowid NOT IN (SELECT max(rowid) FROM ai_log_run WHERE kind = 'test' AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little')) GROUP BY subject)`,
 		FormatTS(s.cfg.Clock().Add(-logRunsKept)), maxLogRuns); err != nil {
 		return fmt.Errorf("ai: purge the runs of the logs: %w", err)
 	}

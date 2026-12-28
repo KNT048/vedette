@@ -5,13 +5,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/logs/learn"
 	"github.com/knt048/vedette/modules/logs/signature"
 	"github.com/knt048/vedette/modules/logs/story"
@@ -286,41 +286,116 @@ func TestLearned_AnAttackOnATaughtSourceIsHighAndCriticalOnceAPersonSaysNotUs(t 
 	}
 }
 
-// With "use" the source learns what is usual of it again: a new place is only remembered until that time is over.
-func TestLearned_TheLearningTimeStartsAnew(t *testing.T) {
+// What the learned rules read is news to the box though others read the source before: for them the time in which it only learns what is usual
+// starts with "use", and with "stop" everything is as it was.
+func TestLearned_WhatIsUsualIsLearnedAnewForWhatIsLearned(t *testing.T) {
 	t.Parallel()
 	g := newGate(t)
 	g.svc.learn = 48 * time.Hour
-	g.feedAll(g.src, []string{"<38>Dec 10 08:00:01 host sshd[812]: Accepted password for carla from 192.168.10.30 port 51000 ssh2"})
+	carla := "<38>Dec 10 08:00:01 host sshd[812]: Accepted password for carla from 192.168.10.30 port 51000 ssh2"
+	g.feedAll(g.src, []string{carla})
 	g.storyStep()
-	g.advance(49 * time.Hour)
-	g.storyStep()
-	if n := count(t, g.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'learned'`); n != 1 {
-		t.Fatalf("%d learned rows", n)
-	}
-	g.use()
-	used := g.svc.ts()
-	g.storyStep()
-	since := func() (string, int) {
-		var first string
-		var flags int
-		if err := g.vol.Reader().QueryRowContext(t.Context(), `SELECT first_at, flags FROM logs_habit WHERE kind = ? AND who = ?`, habitSince, g.src.ID).Scan(&first, &flags); err != nil {
+	learned := func() int { return count(t, g.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'learned'`) }
+	since := func(taught bool) time.Time {
+		w := g.svc.newWorld(t.Context(), g.svc.now())
+		if err := w.learnSources(); err != nil {
 			t.Fatal(err)
 		}
-		return first, flags
+		return w.Source(g.src.ID).SinceFor(&story.Row{Event: signature.Event{Taught: taught}})
 	}
-	if first, flags := since(); first != store.FormatTS(used) || flags&flagAsked != 0 {
-		t.Fatalf("since %s flags %d, want %s", first, flags, store.FormatTS(used))
+	before := since(false)
+	g.advance(49 * time.Hour)
+	g.storyStep()
+	if learned() != 1 || !since(true).Equal(before) {
+		t.Fatalf("%d learned rows, since %s, before %s", learned(), since(true), before)
+	}
+	rules := g.learnIt().Ready.Rules
+	accepted := slices.IndexFunc(rules, func(r LearnedRule) bool { return r.OK })
+	g.decide(LearnedDoUse, rules[accepted:accepted+1])
+	used := g.svc.now()
+	g.storyStep()
+	if at := since(true); at.Before(used) || at.Sub(used) > time.Minute || !since(false).Equal(before) {
+		t.Fatalf("since %s and %s, want %s and %s", at, since(false), used, before)
+	}
+	// Another kind of line, chosen later, does not start it once more.
+	g.advance(time.Hour)
+	pack, err := g.svc.LabelPack(t.Context(), g.src.ID, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := g.svc.Learn(t.Context(), g.src.ID, pointAt(pack)); err != nil || got.Rules != 2 {
+		t.Fatalf("learnt %+v %v", got, err)
+	}
+	v, err := g.svc.Learned(t.Context(), g.src.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g.decide(LearnedDoUse, v.Ready.Rules)
+	if at := since(true); at.Sub(used) > time.Minute {
+		t.Fatalf("since %s, want %s", at, used)
 	}
 	g.advance(49 * time.Hour)
 	g.storyStep()
 	g.storyStep()
-	if first, flags := since(); first != store.FormatTS(used) || flags&flagAsked == 0 {
-		t.Fatalf("since %s flags %d", first, flags)
+	if learned() != 2 {
+		t.Fatalf("%d learned rows", learned())
 	}
-	if n := count(t, g.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'learned'`); n != 2 {
-		t.Fatalf("%d learned rows", n)
+	g.decide(LearnedDoStop, nil)
+	if !since(true).Equal(before) {
+		t.Fatalf("after stop since %s, before %s", since(true), before)
 	}
+}
+
+// A card says which other lines of the kind it leaves out, but not those that another card reads.
+func TestLearned_WhatAnotherCardReadsIsNotSaidToBeLeftOut(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	rules := g.learnIt().Ready.Rules
+	for _, r := range rules {
+		if len(r.Others) != 0 {
+			t.Errorf("accepted %v: left out %v, though a card reads it", r.OK, r.Others)
+		}
+	}
+	accepted := slices.IndexFunc(rules, func(r LearnedRule) bool { return r.OK })
+	v := g.decide(LearnedDoUse, rules[accepted:accepted+1])
+	if got := v.Used.Rules[0].Others; !slices.Equal(got, []string{"act=shut"}) {
+		t.Errorf("left out %v", got)
+	}
+}
+
+// A try is due a week after the last one or after a decision while no sign-in is read, and, once they are, when the device writes about them in
+// words it never used before.
+func TestLearned_WhenATryIsDueAfterADecision(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	g.keepDays(90)
+	due := func(want bool, when string) {
+		t.Helper()
+		if got := len(g.due()) == 1; got != want {
+			t.Fatalf("%s: due %v", when, got)
+		}
+	}
+	v := g.learnIt()
+	g.advance(9 * 24 * time.Hour)
+	g.decide(LearnedDoUse, v.Ready.Rules)
+	due(false, "right after use")
+	g.advance(6 * 24 * time.Hour)
+	due(false, "six days after use")
+	g.advance(25 * time.Hour)
+	due(true, "a week after use, and nobody signed in")
+	g.feedAll(g.src, []string{gateOpen("anna", "192.168.10.40"), gateFan(1), gateHead + "cat=net user=anna up=1"})
+	due(true, "a line with a user in it that nothing reads")
+	if _, err := g.svc.Learn(t.Context(), g.src.ID, nil); err != nil {
+		t.Fatal(err)
+	}
+	g.feedAll(g.src, []string{gateOpen("anna", "192.168.10.40"), gateHead + "cat=net user=ben up=1"})
+	g.advance(5 * 24 * time.Hour)
+	g.feedAll(g.src, []string{gateOpen("anna", "192.168.10.40"), gateHead + "cat=net user=ben up=1"})
+	due(false, "nothing new")
+	g.feedAll(g.src, []string{gateHead + "portal: visitor kim logged in, seat 4"})
+	due(true, "new words about a sign-in")
+	g.decide(LearnedDoStop, nil)
+	due(false, "right after stop")
 }
 
 func TestLearned_NoLineAndNoNameIsKeptInTheMainDatabase(t *testing.T) {
@@ -338,18 +413,39 @@ func TestLearned_NoLineAndNoNameIsKeptInTheMainDatabase(t *testing.T) {
 	}
 }
 
-func TestLearned_ALabelWithAHiddenNameNeedsExactlyOneInItsLine(t *testing.T) {
+// Nobody knows yet which lines of the device refuse somebody: a name goes to a model as "name1", and comes back as what stands in the line.
+func TestLearned_NamesAreHiddenInAPackAndPutBack(t *testing.T) {
 	t.Parallel()
 	g := newGate(t)
 	r, err := g.svc.newReader(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
+	r.known["maria"] = true
+	for line, want := range map[string]string{
+		gateHead + "cat=door act=shut who=Tr0ub4dor&3 peer=45.9.1.1":        gateHead + "cat=door act=shut who=name1 peer=45.9.1.1",
+		gateHead + "cat=door act=shut who=maria peer=45.9.1.1":              gateHead + "cat=door act=shut who=maria peer=45.9.1.1",
+		gateHead + "cat=member act=new user_name=eve operator=eve!zoe":      gateHead + "cat=member act=new user_name=name2 operator=name1",
+		`<134>{"event":"login","user":"S3cret!","ip":"45.9.1.1","ok":true}`: `<134>{"event":"login","user":"name1","ip":"45.9.1.1","ok":true}`,
+		gateHead + "login: <hess@lol.fr> from 45.9.1.1, user: [zoe]":        gateHead + "login: <name1> from 45.9.1.1, user: [name2]",
+		gateHead + "users=3 user=45.9.1.1 username=admin":                   gateHead + "users=3 user=45.9.1.1 username=admin",
+	} {
+		names := r.packNames(g.src.ID, line)
+		got := standFor(MaskLine(line), names)
+		if got != want {
+			t.Errorf("a model would read\n%s, want\n%s", got, want)
+		}
+		if back := nameOf(got, names); back != line {
+			t.Errorf("put back: %s, want %s", back, line)
+		}
+	}
 	ref := lineRef(7, g.src.ID, t0)
-	line := storedLine{id: 7, source: g.src.ID, at: t0, text: gateHead + "failed login user=mallory peer=45.9.1.1"}
-	label := LineLabel{Ref: ref, Type: "signin", Account: unnamed, Address: "45.9.1.1", Says: "failed login"}
-	got := labelled(r, g.src.ID, []storedLine{line}, []LineLabel{label, {Ref: ref, Type: "signin", Account: "nobody", Says: "failed"}})
-	if len(got) != 1 || got[0].Account != "mallory" {
+	line := storedLine{id: 7, source: g.src.ID, at: t0, text: gateHead + "cat=member act=new user_name=eve operator=zoe peer=45.9.1.1"}
+	got := labelled(r, g.src.ID, []storedLine{line}, []LineLabel{
+		{Ref: ref, Type: "account_added", Account: "name2", Object: "name1", Address: "45.9.1.1", Says: "act=new"},
+		{Ref: ref, Type: "signin", Account: "nobody", Says: "act=new"},
+	})
+	if len(got) != 1 || got[0].Account != "zoe" || got[0].Object != "eve" {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -386,10 +482,25 @@ func TestStoredRulesReadTheSameLines(t *testing.T) {
 	t.Parallel()
 	const stored = `{"v":1,"rules":[{"id":"a","lines":1,"ref":"","rule":{"type":"signin","ok":true,"app":"gated","form":"text",` +
 		`"where":[{"key":"act","value":"open"},{"key":"cat","value":"door"}],"account":["who"],"address":["peer"],"have":["act","cat","peer","via","who"],` +
-		`"known":["act","cat","peer","via","who"],"example":""}}]}`
-	e, rule := readingOf(decodeRules(stored)).Read(gateOpen("anna", "45.9.1.1"))
-	if rule == nil || e.Account != "anna" || e.From.String() != "45.9.1.1" || !e.OK || !e.Taught {
-		t.Fatalf("%+v: stored rules read otherwise now; raise learnedVersion", e)
+		`"known":["act","cat","peer","via","who"],"seen":[{"key":"via","marks":["4b5e57f6eb2f42b9"]}],"others":["act=shut"],"example":""}},` +
+		`{"id":"b","lines":1,"ref":"","rule":{"type":"account_added","app":"gated","form":"text","where":[{"key":"act","value":"new"},{"key":"cat","value":"member"}],` +
+		`"account":["who"],"address":["peer"],"object":["target"],"have":["act","cat","peer","target","who"],"known":["act","cat","peer","target","who"],` +
+		`"plain":true,"example":""}}],"since":"2026-11-10T11:00:00.000Z"}`
+	rules := readingOf(decodeRules(stored).Rules)
+	for line, want := range map[string]signature.Event{
+		gateOpen("anna", "45.9.1.1"):                      {Type: signature.EventSignin, OK: true, Class: "other", Account: "anna", Taught: true},
+		gateOpen("anna", "45.9.1.1") + "x":                {}, // it came another way than any line the rule was made from
+		gateShut("anna", "45.9.1.1"):                      {},
+		gateNew("anna", "45.9.1.1", "bruno"):              {Type: signature.EventAccountAdded, Account: "anna", Object: "bruno", Taught: true},
+		gateNew("anna", "45.9.1.1", "bruno") + " via=web": {Type: signature.EventAccountAdded, Account: "anna", Object: "bruno", Taught: true},
+	} {
+		e, rule := rules.Read(line)
+		if rule != nil {
+			want.From = netip.MustParseAddr("45.9.1.1")
+		}
+		if e != want {
+			t.Errorf("%s\nreads %+v, want %+v: when stored rules read otherwise, raise learnedVersion", line, e, want)
+		}
 	}
 }
 
@@ -496,10 +607,13 @@ func TestLearned_ATestIsFoundInAFloodAndLongAfter(t *testing.T) {
 		t.Fatal(err)
 	}
 	tried := pack.Lines[:pack.Since]
-	if len(tried) > 3 || !slices.ContainsFunc(tried, func(l ReadLine) bool { return strings.Contains(l.Text, "act=shut who=probe") }) {
+	from := func(address string) bool {
+		return slices.ContainsFunc(tried, func(l ReadLine) bool { return strings.Contains(l.Text, "act=shut who=name1 peer="+address) })
+	}
+	if len(tried) > 3 || !from("192.168.10.50") {
 		t.Fatalf("%d lines of the test: %+v", len(tried), tried)
 	}
-	if slices.ContainsFunc(tried, func(l ReadLine) bool { return strings.Contains(l.Text, "who=late") }) || len(pointAt(pack)) < 4 {
+	if from("192.168.10.51") || len(pointAt(pack)) < 4 {
 		t.Fatalf("the rest of the pack: %+v", pack.Lines[pack.Since:])
 	}
 }

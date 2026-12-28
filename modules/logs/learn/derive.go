@@ -2,6 +2,8 @@ package learn
 
 import (
 	"context"
+	"net/netip"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -13,10 +15,48 @@ const maxLines = 20000
 
 // example is one labelled line a rule was made from.
 type example struct {
-	label Label
-	p     *parsed
-	rule  Rule
-	spans []span // the pieces pointed at in the text of the template
+	label   Label
+	p       *parsed
+	rule    Rule
+	pointed []Condition // the fields the words of the label are
+	words   string      // the words, when they stand in a text
+	// contrast: what was pointed at is known to tell how it ended.
+	contrast bool
+	how      saying
+}
+
+// has says whether what was pointed at in an example is in a line too.
+func (e *example) has(p *parsed) bool {
+	if len(e.pointed) > 0 {
+		return satisfies(p, e.pointed)
+	}
+	text, _ := p.text(e.rule.On)
+	return strings.Contains(text, e.words)
+}
+
+// contrast says whether what was pointed at in a sign-in tells how it ended, as the labels of the source show: a sign-in of the same program
+// that ended the other way was labelled too, and none of those has it.
+func (s *source) contrast(l Label) bool {
+	if l.Type != signature.EventSignin {
+		return false
+	}
+	e, why := read(l, false, false)
+	if why != "" {
+		return false
+	}
+	other := false
+	for _, x := range s.labels {
+		if x.Type != l.Type || x.OK == l.OK {
+			continue
+		}
+		if p, ok := parse(x.Line); ok && p.app == e.p.app && p.form == e.p.form {
+			if e.has(p) {
+				return false
+			}
+			other = true
+		}
+	}
+	return other
 }
 
 // Derive makes rules from labels and proves them on lines, the newest lines of the same source. It takes a while on many lines: when
@@ -27,45 +67,59 @@ func Derive(ctx context.Context, labels []Label, lines []string) (Reading, []Ref
 	}
 	source := newSource(lines)
 	source.ctx = ctx
-	var refused []Refused
-	refuse := func(l Label, why Reason) {
-		refused = append(refused, Refused{Line: l.Line, Type: l.Type, OK: l.OK, Reason: why})
-	}
-
-	var groups [][]*example
-	for _, l := range labels {
-		e, why := read(l)
-		if why != "" {
-			refuse(l, why)
-			continue
-		}
-		k := slices.IndexFunc(groups, func(g []*example) bool { return join(g[0], e) })
-		if k < 0 {
-			groups = append(groups, []*example{e})
-			continue
-		}
-		groups[k] = append(groups[k], e)
-	}
-
+	source.labels = labels
 	var out Reading
-	for _, g := range groups {
-		if ctx.Err() != nil {
-			return Reading{}, nil
-		}
-		rule := g[0].rule
-		source.conditions(&rule, g)
-		source.alike(&rule, g)
-		why := source.prove(&rule, g, labels)
-		if why != "" {
-			for _, e := range g {
-				refuse(e.label, why)
+	// keep makes a rule of each group of labels that ask for the same one, and gives back those whose rule was not kept. exact: only lines
+	// in which nothing is new are read, whatever the words say.
+	keep := func(labels []Label, exact bool) (left []Refused) {
+		var groups [][]*example
+		for _, l := range labels {
+			e, why := read(l, exact, source.contrast(l))
+			if why != "" {
+				left = append(left, Refused{Line: l.Line, Type: l.Type, OK: l.OK, Reason: why, label: l})
+				continue
 			}
+			k := slices.IndexFunc(groups, func(g []*example) bool { return join(g[0], e) })
+			if k < 0 {
+				groups = append(groups, []*example{e})
+				continue
+			}
+			groups[k] = append(groups[k], e)
+		}
+		for _, g := range groups {
+			if ctx.Err() != nil {
+				return nil
+			}
+			rule := g[0].rule
+			source.conditions(&rule, g)
+			rule.despite(g)
+			source.asks(&rule, g, g[0].how)
+			source.alike(&rule, g)
+			if why := source.prove(&rule, g); why != "" {
+				for _, e := range g {
+					left = append(left, Refused{Line: e.label.Line, Type: e.label.Type, OK: e.label.OK, Reason: why, label: e.label})
+				}
+				continue
+			}
+			rule.Others = source.others(&rule, g[0].label.Says)
+			if !slices.ContainsFunc(out.Rules, func(r Rule) bool { return same(r, rule) }) {
+				out.Rules = append(out.Rules, rule)
+			}
+		}
+		return left
+	}
+	// A plain rule that a stranger could deceive, or that reads too much, may still do when nothing in a line may be new.
+	var refused []Refused
+	var again []Label
+	for _, r := range keep(labels, false) {
+		if r.Reason == ReasonHostile || r.Reason == ReasonOther || r.Reason == ReasonFailure || r.Reason == ReasonUnread {
+			again = append(again, r.label)
 			continue
 		}
-		rule.Others = source.others(&rule, g[0].label.Says)
-		if !slices.ContainsFunc(out.Rules, func(r Rule) bool { return same(r, rule) }) {
-			out.Rules = append(out.Rules, rule)
-		}
+		refused = append(refused, r)
+	}
+	if len(again) > 0 && ctx.Err() == nil {
+		refused = append(refused, keep(again, true)...)
 	}
 	if ctx.Err() != nil { // a proof that was broken off proves nothing
 		return Reading{}, nil
@@ -75,13 +129,13 @@ func Derive(ctx context.Context, labels []Label, lines []string) (Reading, []Ref
 
 // same says whether two rules read the same lines the same way.
 func same(a, b Rule) bool {
-	return a.Type == b.Type && a.OK == b.OK && a.App == b.App && a.Form == b.Form && a.On == b.On && a.First == b.First && a.Columns == b.Columns &&
-		slices.Equal(a.Where, b.Where) && slices.Equal(a.Text, b.Text) && slices.Equal(a.Account, b.Account) &&
-		slices.Equal(a.Address, b.Address) && slices.Equal(a.Object, b.Object)
+	a.Others, a.Example, b.Others, b.Example = nil, "", nil, ""
+	return reflect.DeepEqual(a, b)
 }
 
-// read finds in a labelled line where each value stands, and makes a rule for this one line.
-func read(l Label) (*example, Reason) {
+// read finds in a labelled line where each value stands, and makes a rule for this one line. With exact the rule is not plain; contrast:
+// what was pointed at is known to tell how a sign-in ended.
+func read(l Label, exact, contrast bool) (*example, Reason) {
 	switch l.Type {
 	case signature.EventSignin, signature.EventSignout, signature.EventAccountAdded:
 	default:
@@ -146,19 +200,21 @@ func read(l Label) (*example, Reason) {
 	if why != "" {
 		return nil, why
 	}
-	e.rule.Where = says.where
+	e.rule.Where, e.pointed, e.words, e.contrast = says.where, says.where, says.words, contrast
 	if says.inText {
 		on, haveOn = says.on, true
 	}
 	if haveOn {
 		text, _ := p.text(on)
 		var spans []span
-		for _, w := range inText {
+		for _, w := range inText { // a value that stands there several times is the same each time
 			at := occurrences(text, w.value)
-			if len(at) != 1 {
+			if len(at) == 0 || len(at) > maxSlots {
 				return nil, ReasonUnclear
 			}
-			spans = append(spans, span{at[0], at[0] + len(w.value), w.slot})
+			for _, i := range at {
+				spans = append(spans, span{i, i + len(w.value), w.slot})
+			}
 		}
 		if says.inText {
 			at := -1
@@ -179,10 +235,29 @@ func read(l Label) (*example, Reason) {
 			spans = append(spans, span{at, at + len(says.words), ""})
 		}
 		// A sign-out has no outcome a number could tell: a number in its words is a session's.
-		if e.rule.Text, ok = template(text, spans, l.Type == signature.EventSignout); !ok {
+		anyNumber := l.Type == signature.EventSignout
+		if e.rule.Text, ok = template(text, spans, anyNumber, false); !ok {
 			return nil, ReasonUnclear
 		}
-		e.rule.On, e.spans = on, spans
+		e.rule.On = on
+		if (exact || !e.says(&e.rule).plain) && (on != "" || len(p.fields) == 0) {
+			if e.rule.Text, ok = template(text, spans, anyNumber, true); !ok {
+				return nil, ReasonUnclear
+			}
+		}
+	}
+	if haveOn {
+		text, _ := p.text(on)
+		got, _, ok := match(e.rule.Text, text)
+		if !ok {
+			return nil, ReasonUnread
+		}
+		e.rule.More = got.more
+	}
+	e.how = e.says(&e.rule)
+	e.rule.Plain = e.how.plain && !exact
+	if !e.rule.Plain && p.columns > 0 {
+		e.rule.Columns = p.columns
 	}
 	for _, keys := range [][]string{e.rule.Account, e.rule.Address, e.rule.Object} {
 		if slices.ContainsFunc(keys, position) {
@@ -192,7 +267,29 @@ func read(l Label) (*example, Reason) {
 	return e, ""
 }
 
+// maxSlots is how often one value may stand in a sentence.
+const maxSlots = 3
+
 func position(key string) bool { return strings.HasPrefix(key, "#") }
+
+// bare is a value without brackets around it: "<maria>", "[maria]". What masking hid stays hidden.
+func bare(v string) string {
+	if n := len(v); n >= 2 && !masked(v) && (v[0] == '<' && v[n-1] == '>' || v[0] == '[' && v[n-1] == ']' || v[0] == '(' && v[n-1] == ')') {
+		return v[1 : n-1]
+	}
+	return v
+}
+
+// addressIn is the address a value of a field is: alone, with a port, a method, or a port and an interface ("192.0.2.7:51123:X0").
+func addressIn(v string) (netip.Addr, bool) {
+	if a, ok := signature.ParseAddr(v); ok {
+		return a, true
+	}
+	if toks := tokens(v); len(toks) > 1 && toks[0].kind == tokAddr && v[toks[1].start] == ':' && !strings.ContainsAny(v, " \t") {
+		return signature.ParseAddr(v[:toks[0].end])
+	}
+	return netip.Addr{}, false
+}
 
 // The names fields of accounts and of addresses tend to have. They only choose between fields that hold the same value.
 var (
@@ -218,10 +315,10 @@ func holding(p *parsed, value, slot string) []string {
 		if !ok || slices.Contains(all, f.key) || position(f.key) && strings.Contains(f.val, "=") {
 			continue
 		}
-		if v == value {
+		if v == value || bare(v) == value {
 			all = append(all, f.key)
 		} else if addr {
-			if a, ok := signature.ParseAddr(v); ok && a == want {
+			if a, ok := addressIn(v); ok && a == want {
 				all = append(all, f.key)
 			}
 		}
@@ -239,12 +336,12 @@ func holding(p *parsed, value, slot string) []string {
 // textOf is the text a value stands in as a piece of it: a field that holds more than the value, else the message.
 func textOf(p *parsed, value string, used []string) (string, bool) {
 	for _, f := range p.fields {
-		if v, ok := p.get(f.key); ok && !position(f.key) && !slices.Contains(used, f.key) && len(occurrences(v, value)) == 1 {
+		if v, ok := p.get(f.key); ok && !position(f.key) && !slices.Contains(used, f.key) && len(occurrences(v, value)) > 0 {
 			return f.key, true
 		}
 	}
 	for _, f := range p.fields {
-		if v, ok := p.get(f.key); ok && !slices.Contains(used, f.key) && len(occurrences(v, value)) == 1 {
+		if v, ok := p.get(f.key); ok && !slices.Contains(used, f.key) && len(occurrences(v, value)) > 0 {
 			return f.key, true
 		}
 	}
@@ -387,7 +484,7 @@ func saidBy(p *parsed, words string, used []string, on string, haveOn bool) (sai
 func join(first, e *example) bool {
 	a, b := &first.rule, &e.rule
 	if a.Type != b.Type || a.OK != b.OK || a.App != b.App || a.Form != b.Form || a.On != b.On || a.First != b.First || a.Columns != b.Columns ||
-		!slices.Equal(a.Where, b.Where) {
+		a.More != b.More || a.Plain != b.Plain || first.how != e.how || !slices.Equal(a.Where, b.Where) {
 		return false
 	}
 	// The keys of two lines that name different fields for one value are not the same place.
@@ -395,8 +492,13 @@ func join(first, e *example) bool {
 		!slices.Equal(a.Object, b.Object) && !overlap(a.Object, b.Object) {
 		return false
 	}
-	text, ok := merge(a.Text, b.Text, []string{first.label.Says, e.label.Says})
+	text, ok := merge(a.Text, b.Text, []string{first.label.Says, e.label.Says}, !a.Plain)
 	if !ok && len(a.Text)+len(b.Text) > 0 {
+		return false
+	}
+	joined := *a
+	joined.Text = text
+	if a.Plain && first.says(&joined) != first.how { // the word that says it is not the same in both
 		return false
 	}
 	a.Text = text
@@ -419,9 +521,10 @@ func both(a, b []string) []string {
 
 // source is what the newest lines of a source show about its fields.
 type source struct {
-	ctx   context.Context // of the Derive: nil for Pack
-	lines []string
-	all   []*parsed // nil for a line that is never read
+	ctx    context.Context // of the Derive: nil for Pack
+	labels []Label         // all of the Derive
+	lines  []string
+	all    []*parsed // nil for a line that is never read
 }
 
 func newSource(lines []string) *source {
@@ -435,10 +538,10 @@ func newSource(lines []string) *source {
 }
 
 // values counts, for one program and form, the lines that have each key and the different values it has.
-func (s *source) values(c *Rule, keep func(*parsed) bool) (n int, has map[string]int, distinct map[string]map[string]bool) {
+func (s *source) values(c *Rule) (n int, has map[string]int, distinct map[string]map[string]bool) {
 	has, distinct = map[string]int{}, map[string]map[string]bool{}
 	for _, p := range s.all {
-		if p == nil || p.app != c.App || p.form != c.Form || !keep(p) {
+		if p == nil || p.app != c.App || p.form != c.Form {
 			continue
 		}
 		n++
@@ -468,15 +571,11 @@ func satisfies(p *parsed, where []Condition) bool {
 	return true
 }
 
-// Bounds of a field that tells the kind of a line, and of one that tells how it ended.
-const (
-	maxKinds    = 32
-	maxOutcomes = 8
-)
+// maxKinds is how many values a field has that tells the kind of a line.
+const maxKinds = 32
 
-// conditions adds to a rule the fields that tell its kind of line from others: a field nearly every line of the source has, with
-// few values (a category), and for sign-ins and sign-outs a field that tells how something ended among the lines the rule would
-// read, so that "result=3" is not read like "result=0".
+// conditions adds to a rule the fields that tell its kind of line from others: a field nearly every line of the source has, with few
+// values (a category).
 func (s *source) conditions(c *Rule, g []*example) {
 	taken := slices.Concat(c.Account, c.Address, c.Object, []string{c.On})
 	for _, w := range c.Where {
@@ -492,51 +591,24 @@ func (s *source) conditions(c *Rule, g []*example) {
 		return v, ok && v != "" && len(v) <= 40 && !strings.ContainsAny(v, " \t") && !masked(v)
 	}
 	names := slices.Concat(accountNames, addressNames)
-	add := func(n int, has map[string]int, distinct map[string]map[string]bool, outcome bool) {
-		for _, f := range g[0].p.fields {
-			d := len(distinct[f.key])
-			v, ok := constant(f.key)
-			if !ok || d < 2 || slices.Contains(taken, f.key) || position(f.key) && strings.Contains(v, "=") {
-				continue
-			}
-			digits := strings.ContainsAny(v, "0123456789")
-			if outcome {
-				if d > maxOutcomes || !statusKey(f.key) && (!position(f.key) || digits) {
-					continue
-				}
-			} else if d > maxKinds || digits || has[f.key]*5 < n*4 ||
-				slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(f.key, name) }) {
-				continue
-			}
-			c.Where = append(c.Where, Condition{f.key, v})
-			taken = append(taken, f.key)
+	n, has, distinct := s.values(c)
+	for _, f := range g[0].p.fields {
+		d := len(distinct[f.key])
+		v, ok := constant(f.key)
+		if !ok || d < 2 || d > maxKinds || slices.Contains(taken, f.key) || position(f.key) && strings.Contains(v, "=") ||
+			strings.ContainsAny(v, "0123456789") || has[f.key]*5 < n*4 ||
+			slices.ContainsFunc(names, func(name string) bool { return strings.EqualFold(f.key, name) }) {
+			continue
 		}
+		c.Where = append(c.Where, Condition{f.key, v})
+		taken = append(taken, f.key)
 	}
-	n, has, distinct := s.values(c, func(*parsed) bool { return true })
-	add(n, has, distinct, false)
-	if c.Type == signature.EventAccountAdded {
-		return
-	}
-	n, has, distinct = s.values(c, func(p *parsed) bool {
-		if !satisfies(p, c.Where) {
-			return false
-		}
-		if len(c.Text) == 0 {
-			return true
-		}
-		text, ok := p.text(c.On)
-		if ok {
-			_, _, ok = match(c.Text, text)
-		}
-		return ok
-	})
-	add(n, has, distinct, true)
 }
 
-// alike notes what the lines of a rule's kind look like: the names all examples have, those of any line the rule reads that is
-// near enough to them, and the examples' words outside fields.
+// alike notes what the lines of a rule's kind look like: the names all examples have, and those of the examples; for a plain rule also
+// those of any line the rule reads that is near enough to them.
 func (s *source) alike(c *Rule, g []*example) {
-	if c.Form != formText && c.Form != formColon && c.Form != formJSON && c.Form != formCEF {
+	if c.Plain && strings.HasPrefix(c.Form, formList) {
 		return
 	}
 	have := g[0].p.names()
@@ -549,46 +621,97 @@ func (s *source) alike(c *Rule, g []*example) {
 				known = append(known, n)
 			}
 		}
-		c.Stray = max(c.Stray, e.p.stray)
 	}
 	if len(have) == 0 {
 		return
 	}
 	c.Have, c.Known = have, known
-	all := slices.Clone(known)
-	for _, p := range s.all {
-		if p == nil {
-			continue
-		}
-		if _, ok := c.read(p); ok {
-			for _, n := range p.names() {
-				if !slices.Contains(all, n) {
-					all = append(all, n)
+	if c.Plain {
+		all := slices.Clone(known)
+		for _, p := range s.all {
+			if p == nil {
+				continue
+			}
+			if _, ok := c.read(p); ok {
+				for _, n := range p.names() {
+					if !slices.Contains(all, n) {
+						all = append(all, n)
+					}
 				}
 			}
 		}
+		c.Known = all
 	}
-	slices.Sort(all)
-	c.Known = all
+	slices.Sort(c.Known)
 	slices.Sort(c.Have)
 }
 
-// others are the values the field of the words has in other lines of the same kind: what a person is asked about.
+// maxOthers is how many values a person is told about.
+const maxOthers = 10
+
+// others are the values that other lines of the same kind have at a place that tells what a line is about or how it ended: the rule does
+// not read those lines, and a person is told so.
 func (s *source) others(c *Rule, says string) []string {
 	var out []string
+	add := func(name, sep, v string) {
+		if name == "" || position(name) {
+			name, sep = "", ""
+		}
+		if v != "" && shortValue(v) && len(out) < maxOthers && !slices.Contains(out, name+sep+v) {
+			out = append(out, name+sep+v)
+		}
+	}
 	for i, w := range c.Where {
-		if !strings.Contains(says, w.Value) && !statusKey(w.Key) {
+		if !strings.Contains(says, w.Value) && !tellsResult(w.Key) {
 			continue
 		}
 		rest := slices.Delete(slices.Clone(c.Where), i, i+1)
 		for _, p := range s.all {
-			if p == nil || p.app != c.App || p.form != c.Form || !satisfies(p, rest) || len(out) >= 10 {
+			if p == nil || p.app != c.App || p.form != c.Form || !satisfies(p, rest) || len(out) >= maxOthers {
 				continue
 			}
-			if v, ok := p.get(w.Key); ok && v != w.Value && v != "" && shortValue(v) {
-				if pair := w.Key + "=" + v; !slices.Contains(out, pair) {
-					out = append(out, pair)
+			if v, ok := p.get(w.Key); ok && v != w.Value {
+				add(w.Key, "=", v)
+			}
+		}
+	}
+	// The lines the rule would read if every number and every value were right.
+	open := *c
+	open.Text = slices.Clone(c.Text)
+	for i, part := range open.Text {
+		if part.Is == partNum {
+			open.Text[i].Text = ""
+		}
+	}
+	for i, p := range s.all {
+		if p == nil || len(out) >= maxOthers || s.stopped(i) {
+			continue
+		}
+		x, ok := open.near(p)
+		if !ok || !c.looksAlike(p) {
+			continue
+		}
+		for _, at := range c.Seen {
+			v, _ := p.place(at.Key, x.behind)
+			name := placeName(at.Key, x.behind)
+			t, nums := told(name, v, x.event.Account, x.event.Object)
+			number := t == "#" && len(nums) == 1
+			if at.Num == 1 && number && !slices.Contains(at.Marks, mark(nums[0].text)) ||
+				at.Num == 0 && !number && (tellsResult(name) || tellsKind(name)) && !slices.Contains(at.Marks, mark(t)) {
+				if name == at.Key {
+					add(name, "=", v)
+				} else {
+					add(name, " ", v)
 				}
+			}
+		}
+		n := -1
+		for i, part := range c.Text {
+			if part.Is != partNum {
+				continue
+			}
+			if n++; part.Text != "" && !slices.Contains(strings.Fields(part.Text), x.num(c, n)) {
+				add(wordBefore(c.Text, i), " ", x.num(c, n))
 			}
 		}
 	}

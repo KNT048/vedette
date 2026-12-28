@@ -310,6 +310,28 @@ func TestAroundReadsOneLineOfEachShapeNearEachMoment(t *testing.T) {
 	}
 }
 
+// A password is often typed where the name goes: a name that was only refused is hidden, however the device writes its fields.
+func TestANameThatWasOnlyRefusedIsHiddenHoweverItIsWritten(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	src := e.addKind("syslog-generic", "GATE", "192.168.10.9")
+	r, err := e.svc.newReader(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{
+		`<134>gate gated: login failed user=%s from=45.9.1.1`,
+		`<134>gate gated: login failed user="%s" from=45.9.1.1`,
+		`<134>gate gated: login failed, user: '%s' from 45.9.1.1`,
+		`<134>{"event":"login","result":"failed","user":"%s","ip":"45.9.1.1"}`,
+		`<134>{"event": "login", "result": "failed", "ip": "45.9.1.1", "username": "%s"}`,
+	} {
+		if got, want := r.masked(src.ID, fmt.Sprintf(line, "S3cret!pw")), fmt.Sprintf(line, unnamed); got != want {
+			t.Errorf("a model would read\n%s, want\n%s", got, want)
+		}
+	}
+}
+
 func TestAboutReadsWhatWasStoredThenTheLinesThatNameThem(t *testing.T) {
 	e := newEnv(t)
 	a := e.add("FW-HQ", "192.168.10.1")

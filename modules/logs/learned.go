@@ -134,11 +134,13 @@ const (
 // raises it: rules of another version are not used, and the source is learned again (TestStoredRulesReadTheSameLines holds the reading).
 const learnedVersion = 1
 
-// storedRules is the JSON of logs_learned.used and ready. It holds field names and words of the device and a reference to a stored
-// line, never a line (the example a rule was made from is left out).
+// storedRules is the JSON of logs_learned.used and ready. It holds field names and words of the device's sentences and a reference to a
+// stored line, never a line (the example a rule was made from is left out) and never the name or the address of an event.
 type storedRules struct {
 	Version int          `json:"v"`
 	Rules   []storedRule `json:"rules"`
+	// Since is when the accepted sign-ins of the source were first read by rules in use, "" while none are.
+	Since string `json:"since,omitempty"`
 }
 
 // storedRule is one rule with how many lines it read when it was derived and a reference to the newest of them.
@@ -149,9 +151,9 @@ type storedRule struct {
 	Rule  learn.Rule `json:"rule"`
 }
 
-// ruleID names a rule by what it reads, not by what a later derivation notes beside it.
+// ruleID names a rule by what it reads: one that reads a little more or less is another, and stands beside it.
 func ruleID(r learn.Rule) string {
-	r.Example, r.Others, r.Known, r.Have, r.Stray = "", nil, nil, nil, 0
+	r.Example, r.Others = "", nil
 	raw, err := json.Marshal(r)
 	if err != nil { // strings, numbers and booleans always encode
 		return ""
@@ -161,9 +163,9 @@ func ruleID(r learn.Rule) string {
 }
 
 // encodeRules is the column for rules, "" for none; the oldest go until it fits.
-func encodeRules(rules []storedRule) (string, error) {
+func encodeRules(rules []storedRule, since string) (string, error) {
 	for len(rules) > 0 {
-		raw, err := json.Marshal(storedRules{Version: learnedVersion, Rules: rules})
+		raw, err := json.Marshal(storedRules{Version: learnedVersion, Rules: rules, Since: since})
 		if err != nil {
 			return "", fmt.Errorf("logs: encoding learned rules: %w", err)
 		}
@@ -176,12 +178,17 @@ func encodeRules(rules []storedRule) (string, error) {
 }
 
 // decodeRules is what a column holds; none for rules of a version this build does not know.
-func decodeRules(column string) []storedRule {
+func decodeRules(column string) storedRules {
 	var out storedRules
 	if column == "" || json.Unmarshal([]byte(column), &out) != nil || out.Version != learnedVersion {
-		return nil
+		return storedRules{}
 	}
-	return out.Rules
+	return out
+}
+
+// readsAccepted says whether one of the rules reads accepted sign-ins.
+func readsAccepted(rules []storedRule) bool {
+	return slices.ContainsFunc(rules, func(r storedRule) bool { return r.Rule.OK })
 }
 
 // readingOf is the reading of stored rules.
@@ -196,10 +203,11 @@ func readingOf(rules []storedRule) *learn.Reading {
 // learnedRow is one row of logs_learned.
 type learnedRow struct {
 	used, ready                     []storedRule
-	stale                           bool // used rules of another version are stored: not used
+	stale                           bool   // used rules of another version are stored: not used
+	taught                          string // storedRules.Since of used
 	usedAt, usedBy, readyAt         string
 	triedAt, outcome, like, notLike string
-	lookedAt                        string
+	decidedAt, lookedAt             string
 	tries, lines                    int
 }
 
@@ -214,8 +222,8 @@ func (r learnedRow) waits() string {
 	return ""
 }
 
-const learnedColumns = `source_id, used, COALESCE(used_at, ''), used_by, ready, COALESCE(ready_at, ''), COALESCE(tried_at, ''), tries, outcome, lines,
-	like_kind, not_like, COALESCE(looked_at, '')`
+const learnedColumns = `source_id, used, COALESCE(used_at, ''), used_by, ready, COALESCE(ready_at, ''), COALESCE(tried_at, ''), COALESCE(decided_at, ''), tries,
+	outcome, lines, like_kind, not_like, COALESCE(looked_at, '')`
 
 func scanLearned(rows *sql.Rows) (map[string]learnedRow, error) {
 	defer func() { _ = rows.Close() }()
@@ -223,10 +231,12 @@ func scanLearned(rows *sql.Rows) (map[string]learnedRow, error) {
 	for rows.Next() {
 		var id, used, ready string
 		var r learnedRow
-		if err := rows.Scan(&id, &used, &r.usedAt, &r.usedBy, &ready, &r.readyAt, &r.triedAt, &r.tries, &r.outcome, &r.lines, &r.like, &r.notLike, &r.lookedAt); err != nil {
+		if err := rows.Scan(&id, &used, &r.usedAt, &r.usedBy, &ready, &r.readyAt, &r.triedAt, &r.decidedAt, &r.tries, &r.outcome, &r.lines, &r.like, &r.notLike,
+			&r.lookedAt); err != nil {
 			return nil, fmt.Errorf("logs: reading what was learned: %w", err)
 		}
-		r.used, r.ready = decodeRules(used), decodeRules(ready)
+		inUse := decodeRules(used)
+		r.used, r.taught, r.ready = inUse.Rules, inUse.Since, decodeRules(ready).Rules
 		r.stale = used != "" && r.used == nil
 		out[id] = r
 	}
@@ -329,13 +339,13 @@ func (s *Service) Learned(ctx context.Context, source string) (LearnedView, erro
 	}
 	if len(row.ready) > 0 {
 		v.Ready = &LearnedRules{At: row.readyAt}
-		if v.Ready.Rules, err = s.shownRules(ctx, row.ready); err != nil {
+		if v.Ready.Rules, err = s.shownRules(ctx, row.ready, slices.Concat(row.ready, row.used)); err != nil {
 			return LearnedView{}, err
 		}
 	}
 	if len(row.used) > 0 {
 		v.Used = &UsedRules{At: row.usedAt, By: row.usedBy}
-		if v.Used.Rules, err = s.shownRules(ctx, row.used); err != nil {
+		if v.Used.Rules, err = s.shownRules(ctx, row.used, row.used); err != nil {
 			return LearnedView{}, err
 		}
 	}
@@ -345,11 +355,15 @@ func (s *Service) Learned(ctx context.Context, source string) (LearnedView, erro
 	return v, nil
 }
 
-// shownRules are stored rules as a person sees them, each with the line it names while that is kept.
-func (s *Service) shownRules(ctx context.Context, rules []storedRule) ([]LearnedRule, error) {
+// shownRules are stored rules as a person sees them, each with the line it names while that is kept. What one of all reads is not said to be
+// left out by another.
+func (s *Service) shownRules(ctx context.Context, rules, all []storedRule) ([]LearnedRule, error) {
 	out := make([]LearnedRule, len(rules))
 	for i, r := range rules {
-		out[i] = LearnedRule{ID: r.ID, Type: r.Rule.Type, OK: r.Rule.OK, Lines: r.Lines, Others: append([]string{}, r.Rule.Others...)}
+		others := slices.DeleteFunc(append([]string{}, r.Rule.Others...), func(pair string) bool {
+			return slices.ContainsFunc(all, func(o storedRule) bool { return o.Rule.Asks(pair) })
+		})
+		out[i] = LearnedRule{ID: r.ID, Type: r.Rule.Type, OK: r.Rule.OK, Lines: r.Lines, Others: others}
 		lines, err := s.storedLines(ctx, []string{r.Ref})
 		if err != nil {
 			return nil, err
@@ -387,11 +401,15 @@ func (s *Service) DecideLearned(ctx context.Context, by, source, do string, rule
 			if err != nil {
 				return err
 			}
-			column, err := encodeRules(used)
+			since := row.taught
+			if since == "" && readsAccepted(used) {
+				since = now
+			}
+			column, err := encodeRules(used, since)
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET used = ?, used_at = ?, used_by = ?, ready = '', ready_at = NULL, tries = 0 WHERE source_id = ?`,
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET used = ?1, used_at = ?2, used_by = ?3, ready = '', ready_at = NULL, tries = 1, decided_at = ?2 WHERE source_id = ?4`,
 				column, now, by, source); err != nil {
 				return fmt.Errorf("logs: using learned rules: %w", err)
 			}
@@ -400,7 +418,7 @@ func (s *Service) DecideLearned(ctx context.Context, by, source, do string, rule
 			if len(row.ready) == 0 {
 				return nothingReady()
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET ready = '', ready_at = NULL WHERE source_id = ?`, source); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET ready = '', ready_at = NULL, decided_at = ? WHERE source_id = ?`, now, source); err != nil {
 				return fmt.Errorf("logs: dropping learned rules: %w", err)
 			}
 			action = "logs.learned_not_now"
@@ -408,7 +426,7 @@ func (s *Service) DecideLearned(ctx context.Context, by, source, do string, rule
 			if len(row.used) == 0 && !row.stale {
 				return nil // it is not in use: nothing changes
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET used = '', used_at = NULL, used_by = '' WHERE source_id = ?`, source); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE logs_learned SET used = '', used_at = NULL, used_by = '', decided_at = ? WHERE source_id = ?`, now, source); err != nil {
 				return fmt.Errorf("logs: stopping learned rules: %w", err)
 			}
 			action = "logs.learned_stop"

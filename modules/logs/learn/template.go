@@ -5,8 +5,13 @@ import (
 	"strings"
 )
 
-// slots are what the slots of a template held.
-type slots struct{ account, address, object *string }
+// slots are what the slots of a template held, and the numbers it met, in their order.
+type slots struct {
+	account, address, object *string
+	nums                     []token
+	// more is how many other addresses stand behind the template, when a name stands in it: the genuine one could be among them.
+	more int
+}
 
 // match reads a text with a template from its first character on. end is where the template stopped in the text.
 //
@@ -65,11 +70,14 @@ func match(parts []Part, text string) (got slots, end int, ok bool) {
 			if strings.ContainsAny(v, " \t") && !quoted(text, held[0].start, held[len(held)-1].end) {
 				return got, 0, false
 			}
-			if part.Is == slotAccount {
-				got.account = &v
-			} else {
-				got.object = &v
+			slot := &got.account
+			if part.Is == slotObject {
+				slot = &got.object
 			}
+			if *slot != nil && **slot != v {
+				return got, 0, false
+			}
+			*slot = &v
 			free = free || n+1+len(after) < len(parts)
 			at = to
 			continue
@@ -89,15 +97,16 @@ func match(parts []Part, text string) (got slots, end int, ok bool) {
 				return got, 0, false
 			}
 		case partNum:
-			if t.kind != tokNum {
+			if t.kind != tokNum || part.Text != "" && !slices.Contains(strings.Fields(part.Text), v) {
 				return got, 0, false
 			}
+			got.nums = append(got.nums, t)
 		case partAddr:
 			if t.kind != tokAddr {
 				return got, 0, false
 			}
 		case slotAddress:
-			if t.kind != tokAddr {
+			if t.kind != tokAddr || got.address != nil && *got.address != v {
 				return got, 0, false
 			}
 			got.address = &v
@@ -115,7 +124,7 @@ func match(parts []Part, text string) (got slots, end int, ok bool) {
 	if free {
 		for i := at; i < len(toks); i++ {
 			if toks[i].kind == tokAddr && (got.address == nil || text[toks[i].start:toks[i].end] != *got.address) {
-				return got, 0, false
+				got.more++
 			}
 			for _, d := range delimiters {
 				if matchesAt(lit, i, d) {
@@ -151,20 +160,24 @@ type span struct {
 // maxTail is how many tokens behind a name at the end of a template are kept to show where the name ends.
 const maxTail = 6
 
-// template makes the template of a text from the pieces pointed at: from the first token up to the last piece, numbers and addresses
-// free, everything else as written; with anyNumber also the numbers in the words that say what happened. ok is false when a piece does not begin and end with a token, or where a name ends is not said.
-func template(text string, spans []span, anyNumber bool) ([]Part, bool) {
+// template makes the template of a text from the pieces pointed at: from the first token up to the last piece, or with whole up to the
+// end of the text; numbers and addresses free, everything else as written; with anyNumber also the numbers in the words that say what
+// happened. ok is false when a piece does not begin and end with a token, or where a name ends is not said.
+func template(text string, spans []span, anyNumber, whole bool) ([]Part, bool) {
 	toks := tokens(text)
 	last := 0
 	for _, s := range spans {
 		last = max(last, s.end)
 	}
+	if whole {
+		last = len(text)
+	}
 	var out []Part
-	open := -1 // the part of a name that still needs words behind it
+	open := -1 // the part of the last name: words must stand behind it, or it ends the text
 	i := 0
 	for i < len(toks) {
 		t := toks[i]
-		if t.start >= last && (open < 0 || len(out)-open > 1) {
+		if t.start >= last && (open < 0 || slices.ContainsFunc(out[open+1:], func(p Part) bool { return p.Is != partLit || strings.TrimSpace(p.Text) != "" })) {
 			break
 		}
 		if k := slices.IndexFunc(spans, func(s span) bool { return s.is != "" && s.start == t.start }); k >= 0 {
@@ -221,9 +234,9 @@ func template(text string, spans []span, anyNumber bool) ([]Part, bool) {
 }
 
 // merge makes one template of two that differ only in words or numbers outside the pointed pieces. keep are the words no merge
-// frees: those that say what happened.
-func merge(a, b []Part, keep []string) ([]Part, bool) {
-	if len(a) != len(b) {
+// frees: those that say what happened. With exact no word is free.
+func merge(a, b []Part, keep []string, exact bool) ([]Part, bool) {
+	if len(a) != len(b) || exact && !slices.Equal(a, b) {
 		return nil, false
 	}
 	out := slices.Clone(a)

@@ -9,7 +9,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,9 +25,12 @@ const (
 	learnMinLines = 50             // a source with fewer stored lines is not looked at
 	learnMinAge   = 24 * time.Hour // nor one heard from for less than this
 	learnWindow   = 7 * 24 * time.Hour
-	// learnRetry is how long after a try that changed nothing the next one is due; it doubles with each, up to learnRetryMost.
+	// learnRetry is how long after a try, or a person's decision, the next try is due while no sign-in is read; learnAfresh the same when
+	// sign-ins are read and the device writes about them in new words. Both double with each try, up to learnRetryMost.
 	learnRetry     = 7 * 24 * time.Hour
+	learnAfresh    = 24 * time.Hour
 	learnRetryMost = 8 * learnRetry
+	newWordsMost   = 200 // kinds of message looked at for that
 	packBytes      = 64 << 10
 	packKinds      = 600              // kinds of message a stored line is looked for
 	sinceSpan      = 10 * time.Minute // how long after a person began to try their line is looked for
@@ -49,7 +54,6 @@ func (s *Service) LearnDue(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	now := s.now()
 	type due struct{ id, tried, first string }
 	var found []due
 	for _, src := range sources {
@@ -58,35 +62,13 @@ func (s *Service) LearnDue(ctx context.Context) ([]string, error) {
 		if !s.sigs.Unwritten(src.Kind) || !pol[src.ID].SaveLines || row.waits() != "" || row.lookedAt == "" {
 			continue
 		}
-		if row.tries > 0 {
-			at, err := time.Parse(time.RFC3339Nano, row.triedAt)
-			if err != nil {
-				return nil, fmt.Errorf("logs: reading what was learned: %w", err)
-			}
-			wait := learnRetry
-			for i := 1; i < row.tries && wait < learnRetryMost; i++ {
-				wait *= 2
-			}
-			if now.Sub(at) < wait {
-				continue
-			}
-		}
-		first, enough, err := s.heard(ctx, src.ID)
+		first, is, err := s.isDue(ctx, src, row)
 		if err != nil {
 			return nil, err
 		}
-		if !enough || first == "" || first > store.FormatTS(now.Add(-learnMinAge)) {
-			continue
+		if is {
+			found = append(found, due{src.ID, row.triedAt, first})
 		}
-		var reads bool
-		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_sec_events WHERE source_id = ? AND type = 'signin' AND ok = 1 AND at >= ?)`,
-			src.ID, store.FormatTS(now.Add(-learnWindow))).Scan(&reads); err != nil {
-			return nil, fmt.Errorf("logs: reading events: %w", err)
-		}
-		if reads && !row.stale { // sign-ins are read: nothing is missed. Rules of an older build no longer read them.
-			continue
-		}
-		found = append(found, due{src.ID, row.triedAt, first})
 	}
 	slices.SortFunc(found, func(a, b due) int {
 		return cmp.Or(strings.Compare(a.tried, b.tried), strings.Compare(a.first, b.first))
@@ -96,6 +78,63 @@ func (s *Service) LearnDue(ctx context.Context) ([]string, error) {
 		out[i] = d.id
 	}
 	return out, nil
+}
+
+// isDue says whether a try is due for a source of which nothing waits for a person, and since when it is heard.
+func (s *Service) isDue(ctx context.Context, src sourceRow, row learnedRow) (first string, due bool, err error) {
+	now := s.now()
+	var last time.Time // when it was last tried, or a person last decided about it
+	for _, at := range []string{row.triedAt, row.decidedAt} {
+		if at == "" {
+			continue
+		}
+		t, err := time.Parse(time.RFC3339Nano, at)
+		if err != nil {
+			return "", false, fmt.Errorf("logs: reading what was learned: %w", err)
+		}
+		if t.After(last) {
+			last = t
+		}
+	}
+	waited := func(wait time.Duration) bool {
+		for i := 1; i < row.tries && wait < learnRetryMost; i++ {
+			wait *= 2
+		}
+		return last.IsZero() || now.Sub(last) >= min(wait, learnRetryMost)
+	}
+	if !waited(learnAfresh) {
+		return "", false, nil
+	}
+	first, enough, err := s.heard(ctx, src.ID)
+	if err != nil || !enough || first == "" || first > store.FormatTS(now.Add(-learnMinAge)) {
+		return first, false, err
+	}
+	var reads bool
+	if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_sec_events WHERE source_id = ? AND type = 'signin' AND ok = 1 AND at >= ?)`,
+		src.ID, store.FormatTS(now.Add(-learnWindow))).Scan(&reads); err != nil {
+		return first, false, fmt.Errorf("logs: reading events: %w", err)
+	}
+	if !reads || row.stale { // no sign-in is read, or it was by rules this build does not know
+		return first, waited(learnRetry), nil
+	}
+	if len(row.used) == 0 || last.IsZero() { // others read them: nothing is missed
+		return first, false, nil
+	}
+	due, err = s.newWords(ctx, src, last)
+	return first, due, err
+}
+
+// newWords says whether a source has sent a kind of message since a moment that it never sent before, that speaks of signing in and that
+// nothing reads: after an update the device may write its sign-ins in another way, or somebody is refused for the first time.
+func (s *Service) newWords(ctx context.Context, src sourceRow, since time.Time) (bool, error) {
+	rows, err := texts(ctx, s.cfg.Volume.Reader(), `SELECT sample FROM logs_signature_daily d WHERE source_id = ?1 AND first_seen > ?2 AND signature <> ?3 AND NOT EXISTS
+		(SELECT 1 FROM logs_signature_daily o WHERE o.source_id = ?1 AND o.signature = d.signature AND o.first_seen <= ?2) ORDER BY first_seen DESC LIMIT ?4`,
+		src.ID, store.FormatTS(since), OtherSignature, newWordsMost)
+	if err != nil {
+		return false, err
+	}
+	use := s.inUse(ctx)
+	return slices.ContainsFunc(rows, func(line string) bool { return learn.SpeaksOfSignin(line) && !toAI(line) && s.unread(use, src, line) }), nil
 }
 
 // heard is when the oldest counted line of a source came ("" for none) and whether enough of its lines are stored.
@@ -304,6 +343,7 @@ func (s *Service) LabelPack(ctx context.Context, source string, since time.Time)
 	size := 0
 	for _, l := range append(first, rest...) {
 		line := r.line(l.id, l.at, l.source, l.text)
+		line.Text = standFor(MaskLine(l.text), r.packNames(source, l.text))
 		out.Lines = append(out.Lines, line)
 		size += len(line.Text)
 	}
@@ -323,8 +363,38 @@ func (s *Service) LabelPack(ctx context.Context, source string, since time.Time)
 	return out, nil
 }
 
-// labelled turns what a model said about masked lines into labels of the stored ones. A label whose texts do not stand in its stored
-// line is dropped; a hidden name is put back when the line has exactly one.
+// nameFieldRE is a field that holds an account, by its name.
+var nameFieldRE = regexp.MustCompile(`(?i)(?:^|[^a-z0-9])(?:[a-z]+[_.-])?(?:user|username|login|logon|logname|account|acct|operator|admin|usr|who|uid|suser|duser|member|principal)` +
+	`(?:[_.-]?(?:name|id))?["']?[ \t]*[=:][ \t]*["'<\[]?([^\s"',;<>\[\]{}]{1,64})`)
+
+// packNames are the names to hide in a line of a pack, in one order: nobody knows yet which of the device's lines refuse somebody, and a
+// password is often typed where the name goes. So every name in a field for one is hidden, unless it is an account known here.
+func (r *reader) packNames(source, raw string) []string {
+	_, names := r.maskedNames(source, raw)
+	for _, m := range nameFieldRE.FindAllStringSubmatch(raw, 8) {
+		if _, isAddress := signature.ParseAddr(m[1]); !isAddress && !r.knownName(m[1]) {
+			names = append(names, m[1])
+		}
+	}
+	slices.SortFunc(names, longestFirst)
+	return slices.Compact(names)
+}
+
+// standFor puts "name1", "name2" in the place of names, and nameOf puts them back.
+func standFor(text string, names []string) string {
+	i := 0
+	return hideAs(text, names, func(string) string { i++; return "name" + strconv.Itoa(i) })
+}
+
+func nameOf(text string, names []string) string {
+	for i := len(names) - 1; i >= 0; i-- {
+		text = replaceWord(text, "name"+strconv.Itoa(i+1), names[i])
+	}
+	return text
+}
+
+// labelled turns what a model said about masked lines into labels of the stored ones: hidden names are put back, and a label whose texts do
+// not stand in its stored line is dropped.
 func labelled(r *reader, source string, lines []storedLine, labels []LineLabel) []learn.Label {
 	byID := map[int64]storedLine{}
 	for _, l := range lines {
@@ -337,16 +407,9 @@ func labelled(r *reader, source string, lines []storedLine, labels []LineLabel) 
 		if !ok || !found || from != source {
 			continue
 		}
-		_, tried := r.maskedNames(source, l.text)
-		slices.Sort(tried)
-		tried = slices.Compact(tried)
+		names := r.packNames(source, l.text)
 		stands := func(value *string) bool {
-			if strings.Contains(*value, unnamed) {
-				if len(tried) != 1 {
-					return false
-				}
-				*value = strings.ReplaceAll(*value, unnamed, tried[0])
-			}
+			*value = nameOf(*value, names)
 			return strings.Contains(l.text, *value)
 		}
 		if stands(&x.Account) && stands(&x.Address) && stands(&x.Object) && stands(&x.Says) {
@@ -467,7 +530,7 @@ func (s *Service) Learn(ctx context.Context, source string, labels []LineLabel) 
 
 // keepLearnt notes a try, and the rules that now wait for a person. Rules that waited stay when the try found none.
 func (s *Service) keepLearnt(ctx context.Context, src sourceRow, outcome string, lines int, rules []storedRule) error {
-	column, err := encodeRules(rules)
+	column, err := encodeRules(rules, "")
 	if err != nil {
 		return err
 	}

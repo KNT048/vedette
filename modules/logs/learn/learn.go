@@ -41,8 +41,10 @@ type Rule struct {
 	Where []Condition `json:"where,omitempty"`
 	// On is the field the template runs on, "" for the message.
 	On string `json:"on,omitempty"`
-	// Text is the template, read from the first character on.
+	// Text is the template, read from the first character on. More is how many other addresses the examples have behind it: with one more,
+	// what was read may be a name that holds an address.
 	Text []Part `json:"text,omitempty"`
+	More int    `json:"more,omitempty"`
 	// Account, Address and Object are the keys of the fields that hold the values; of several, every one the line has must agree.
 	// A value without keys comes from a slot of the template, or the rule has none.
 	Account []string `json:"account,omitempty"`
@@ -52,15 +54,30 @@ type Rule struct {
 	First string `json:"first,omitempty"`
 	// Columns is how many values a line of a list must have, when one is taken by its position.
 	Columns int `json:"columns,omitempty"`
-	// Have, Known and Stray say what a line with named fields looks like (key=value, "key: value", JSON, CEF): the names all
-	// examples have, the names any line of the kind has, and how many words of the examples belong to no field.
-	Have  []string `json:"have,omitempty"`
-	Known []string `json:"known,omitempty"`
-	Stray int      `json:"stray,omitempty"`
+	// Have and Known say what a line with named fields looks like (key=value, "key: value", JSON, CEF): the names all examples have, and
+	// the names any line of the kind has. Behind is how many words of the examples belong to no field, behind the template.
+	Have   []string `json:"have,omitempty"`
+	Known  []string `json:"known,omitempty"`
+	Behind int      `json:"behind,omitempty"`
+	// Plain: what the rule asks for says by itself how it ended (sure.go). If not, a line has nothing that no example had: Seen are the
+	// places that could tell how it ended, Filled fields that must have a value. Despite are words of the examples that could speak
+	// against what the rule says, and there did not ("2fa=disabled" of an accepted sign-in).
+	Plain   bool     `json:"plain,omitempty"`
+	Seen    []Place  `json:"seen,omitempty"`
+	Filled  []string `json:"filled,omitempty"`
+	Despite []string `json:"despite,omitempty"`
 	// Others are other values the field of Says has in the source's lines, for the person who looks at the rule.
 	Others []string `json:"others,omitempty"`
 	// Example is one stored (masked) line the rule was made from: it must still read it after an update of the box.
 	Example string `json:"example"`
+}
+
+// Asks says whether a rule reads lines with a pair of Others ("result=3").
+func (c *Rule) Asks(pair string) bool {
+	key, value, _ := strings.Cut(pair, "=")
+	return slices.Contains(c.Where, Condition{Key: key, Value: value}) || slices.ContainsFunc(c.Seen, func(at Place) bool {
+		return at.Key == key && slices.Contains(at.Marks, mark(value))
+	})
 }
 
 // Condition is one field that must have one value.
@@ -72,7 +89,7 @@ type Condition struct {
 // Part is one piece of a template.
 type Part struct {
 	Is   string `json:"is"`             // lit, word, num, addr, or the slot of account, address or object
-	Text string `json:"text,omitempty"` // of lit
+	Text string `json:"text,omitempty"` // of lit; of num the only numbers read, with spaces between them, "" for any
 }
 
 // The kinds of Part.
@@ -109,6 +126,7 @@ type Refused struct {
 	Type   string
 	OK     bool
 	Reason Reason
+	label  Label
 }
 
 // Read says what a line says happened, and by which rule. No event (Type "") when no rule reads it, or two read it differently.
@@ -134,73 +152,68 @@ func (r *Reading) Read(line string) (signature.Event, *Rule) {
 
 // read applies one rule to a parsed line.
 func (c *Rule) read(p *parsed) (signature.Event, bool) {
+	e, _, end, ok := c.loose(p)
+	if !ok || !c.looksAlike(p) || !c.asSeen(p, e, end) || c.contradicted(p, e, end) {
+		return signature.Event{}, false
+	}
+	return e, true
+}
+
+// loose reads a line of the rule's kind, whatever else the line says. end is where the template stopped.
+func (c *Rule) loose(p *parsed) (e signature.Event, got slots, end int, ok bool) {
 	none := signature.Event{}
 	if p.app != c.App || p.form != c.Form || c.Columns > 0 && p.columns != c.Columns {
-		return none, false
+		return none, got, 0, false
 	}
-	if first, _ := p.get("#0"); c.First != shape(first) {
-		return none, false
-	}
-	for _, w := range c.Where {
-		if v, ok := p.get(w.Key); !ok || v != w.Value {
-			return none, false
-		}
+	if first, _ := p.get("#0"); c.First != shape(first) || !satisfies(p, c.Where) {
+		return none, got, 0, false
 	}
 	// A sentence that a device may have cut says nothing for sure: what it lost may be that it failed (signature.DeviceCut).
 	if p.long && p.form == formText && (len(p.fields) == 0 || len(c.Text) > 0) {
-		return none, false
+		return none, got, 0, false
 	}
-	if !c.looksAlike(p) {
-		return none, false
-	}
-	var got slots
-	tail := ""
 	if len(c.Text) > 0 {
 		text, ok := p.text(c.On)
 		if !ok {
-			return none, false
+			return none, got, 0, false
 		}
-		var end int
-		if got, end, ok = match(c.Text, text); !ok {
-			return none, false
+		if got, end, ok = match(c.Text, text); !ok || got.more != c.More {
+			return none, got, 0, false
 		}
-		tail = text[end:]
 	}
-	account, ok1 := c.value(p, c.Account, got.account)
-	address, ok2 := c.value(p, c.Address, got.address)
-	object, ok3 := c.value(p, c.Object, got.object)
+	account, ok1 := c.value(p, c.Account, got.account, false)
+	address, ok2 := c.value(p, c.Address, got.address, true)
+	object, ok3 := c.value(p, c.Object, got.object, false)
 	if !ok1 || !ok2 || !ok3 {
-		return none, false
+		return none, got, 0, false
 	}
-	e := signature.Event{Type: c.Type, OK: c.OK, Taught: true}
+	e = signature.Event{Type: c.Type, OK: c.OK, Taught: true}
 	if c.Type == signature.EventSignin {
 		e.Class = signature.ClassOther
 	}
 	if account != "" {
 		if e.Account = clean(account, 64); e.Account == "" {
-			return none, false
+			return none, got, 0, false
 		}
 	}
 	if object != "" {
 		if e.Object = clean(object, 120); e.Object == "" {
-			return none, false
+			return none, got, 0, false
 		}
 	}
 	if address != "" {
 		a, ok := signature.ParseAddr(address)
 		if !ok || !signature.Countable(a) {
-			return none, false
+			return none, got, 0, false
 		}
 		e.From = a
 	}
-	if c.OK && failureSaid(c, p, got, tail) {
-		return none, false
-	}
-	return e, true
+	return e, got, end, true
 }
 
-// How far a line may be from the examples of a rule, so that an update of the device that moves, drops or adds fields is still
-// read, and a line of another program or module that merely holds the rule's sentence is not.
+// How far a line may be from the examples of a plain rule, so that an update of the device that moves, drops or adds fields is still
+// read, and a line of another program or module that merely holds the rule's sentence is not. Of any other rule it has exactly the
+// fields the examples had.
 const (
 	maxMissing = 1 // of the names all examples have
 	maxNew     = 2 // names no line of the kind had
@@ -225,18 +238,22 @@ func (c *Rule) looksAlike(p *parsed) bool {
 		}
 	}
 	for _, n := range names {
-		if !slices.Contains(c.Known, n) {
-			added++
+		if slices.Contains(c.Known, n) {
+			continue
+		}
+		if added++; c.done() && (tellsResult(n) || named(n, failureNames)) {
+			return false
 		}
 	}
-	// A device that writes fields writes no new words between them; a line that does is some other sentence. A template says
-	// itself which words a line has.
-	return missing <= maxMissing && added <= maxNew && (len(c.Text) > 0 || p.stray <= c.Stray)
+	if !c.Plain {
+		return missing+added == 0
+	}
+	return missing <= maxMissing && added <= maxNew
 }
 
 // value takes a value from its fields, or from the slot of the template. ok is false when the rule wants one and the line does not
 // give exactly one.
-func (c *Rule) value(p *parsed, keys []string, slot *string) (string, bool) {
+func (c *Rule) value(p *parsed, keys []string, slot *string, address bool) (string, bool) {
 	if len(keys) == 0 {
 		if slot == nil {
 			return "", true
@@ -251,6 +268,13 @@ func (c *Rule) value(p *parsed, keys []string, slot *string) (string, bool) {
 				return "", false // written twice differently, or not sure where it ends
 			}
 			continue
+		}
+		if v = bare(v); address {
+			a, ok := addressIn(v)
+			if !ok {
+				return "", false
+			}
+			v = a.String()
 		}
 		if found != "" && v != found {
 			return "", false
@@ -279,64 +303,3 @@ func clean(s string, most int) string {
 }
 
 func masked(s string) bool { return strings.Contains(s, "[masked") || strings.Contains(s, "***") }
-
-// failureWords are what a line that reports an accepted sign-in does not say.
-var failureWords = []string{"invalid", "illegal", "fail", "denied", "deny", "refused", "refuse", "reject", "wrong", "incorrect",
-	"unsuccessful", "bad password", "bad user", "unknown user", "no such", "not found", "mismatch", "error", "locked", "blocked"}
-
-func speaksOfFailure(s string) bool {
-	s = strings.ToLower(s)
-	return slices.ContainsFunc(failureWords, func(w string) bool { return strings.Contains(s, w) })
-}
-
-// statusKey says whether a field of this name tells how something ended.
-func statusKey(key string) bool {
-	if i := strings.LastIndexByte(key, '.'); i >= 0 {
-		key = key[i+1:]
-	}
-	switch strings.ToLower(key) {
-	case "status", "result", "outcome", "success", "ok", "res", "rc", "code", "error", "err", "state", "verdict":
-		return true
-	}
-	return false
-}
-
-// failureSaid looks for a failure where the device speaks: the words of the template, what follows it outside quotes, the fields of
-// the conditions and the fields that tell how something ended. Values a stranger chooses (the account, quoted texts) are not looked
-// at, so that no name or browser hides a sign-in.
-func failureSaid(c *Rule, p *parsed, got slots, tail string) bool {
-	for _, part := range c.Text {
-		if part.Is == partLit && speaksOfFailure(part.Text) {
-			return true
-		}
-	}
-	for _, w := range c.Where {
-		if speaksOfFailure(w.Value) {
-			return true
-		}
-	}
-	if p.form == formText && speaksOfFailure(withoutPairs(unquotedText(tail))) {
-		return true
-	}
-	for _, f := range p.fields {
-		if !statusKey(f.key) {
-			continue
-		}
-		if speaksOfFailure(f.val) {
-			return true
-		}
-		switch strings.ToLower(f.val) {
-		case "false", "no":
-			if strings.HasSuffix(strings.ToLower(f.key), "success") || strings.HasSuffix(strings.ToLower(f.key), "ok") {
-				return true
-			}
-		}
-	}
-	return false
-}
-
-// withoutPairs drops the key=value words of a text: what is left is what the device says in words.
-func withoutPairs(s string) string {
-	words := strings.Fields(s)
-	return strings.Join(slices.DeleteFunc(words, func(w string) bool { return strings.Contains(w, "=") }), " ")
-}

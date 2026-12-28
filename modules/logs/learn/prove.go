@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/knt048/vedette/modules/logs/signature"
 )
@@ -28,7 +29,7 @@ var hostileNames = []string{
 const forged = "8.8.8.8"
 
 // prove runs a rule over the source's own lines before it is kept.
-func (s *source) prove(c *Rule, g []*example, labels []Label) Reason {
+func (s *source) prove(c *Rule, g []*example) Reason {
 	// It reads the lines it was made from as labelled.
 	for _, e := range g {
 		got, ok := c.read(e.p)
@@ -37,7 +38,7 @@ func (s *source) prove(c *Rule, g []*example, labels []Label) Reason {
 		}
 	}
 	// It reads no line somebody said something else about.
-	for _, l := range labels {
+	for _, l := range s.labels {
 		p, ok := parse(l.Line)
 		if !ok {
 			continue
@@ -46,10 +47,8 @@ func (s *source) prove(c *Rule, g []*example, labels []Label) Reason {
 			return ReasonOther
 		}
 	}
-	// The words of an accepted sign-in say it: no line of this kind speaks of a failure.
+	// The words that say a success do: no line of this kind speaks of a failure.
 	var same, other []int
-	without := *c
-	without.OK = false
 	for i, p := range s.all {
 		if s.stopped(i) {
 			return ReasonHostile
@@ -57,16 +56,16 @@ func (s *source) prove(c *Rule, g []*example, labels []Label) Reason {
 		if p == nil {
 			continue
 		}
-		if _, ok := without.read(p); ok {
-			if c.OK {
-				if _, ok := c.read(p); !ok {
-					return ReasonFailure
-				}
-			}
+		if _, ok := c.read(p); ok {
 			if len(same) < maxSame {
 				same = append(same, i)
 			}
 			continue
+		}
+		if c.Plain && c.done() && c.looksAlike(p) {
+			if e, _, end, ok := c.loose(p); ok && c.contradicted(p, e, end) {
+				return ReasonFailure
+			}
 		}
 		if !s.ofKind(c, p) {
 			other = append(other, i)
@@ -285,6 +284,14 @@ func (s *source) kinds(c *Rule, lines []int) []*lineKind {
 	return out
 }
 
+// likeName says whether a word looks like an account: letters, and nothing around them that a name does not have.
+func likeName(w string) bool {
+	return !calendar(w) && strings.IndexFunc(w, unicode.IsLetter) >= 0 &&
+		strings.IndexFunc(w, func(r rune) bool {
+			return !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune(`._-@\\`, r)
+		}) < 0
+}
+
 // othersHold puts the rule's own sentence into every part that varies of lines of other kinds: nothing may be read from them.
 func (s *source) othersHold(c *Rule, first *example, other []int) bool {
 	msg := first.p.msg
@@ -321,7 +328,8 @@ func (s *source) othersHold(c *Rule, first *example, other []int) bool {
 		}
 		if len(p.fields) == 0 {
 			for k, w := range strings.Fields(p.msg) {
-				if l.at[k] {
+				// What a message begins with is the device's own, a date or a tag, unless it looks like a name.
+				if l.at[k] && (k > 0 || likeName(w)) {
 					parts = append(parts, w)
 				}
 			}

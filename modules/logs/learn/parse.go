@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,9 +41,25 @@ type parsed struct {
 	app, form, msg string
 	fields         []field
 	columns        int // of a list
-	stray          int // words of a message with named fields that belong to none
+	outside        []piece
 	// long: the line is so long that its device may have cut it.
 	long bool
+}
+
+// piece is something a line with named fields says outside them: a word, a quoted text, or a member of an array ("groups[]=staff").
+type piece struct {
+	at     int // where it stands in the message
+	text   string
+	member bool
+}
+
+// words are the pieces outside fields behind a place of the message.
+func (p *parsed) words(from int) []piece {
+	i := 0
+	for i < len(p.outside) && p.outside[i].at < from {
+		i++
+	}
+	return p.outside[i:]
 }
 
 // get returns the value of a key the line writes once, or several times the same. An empty, masked or unsure value is none.
@@ -64,7 +81,7 @@ func (p *parsed) get(key string) (string, bool) {
 func (p *parsed) names() []string {
 	var out []string
 	for _, f := range p.fields {
-		if !slices.Contains(out, f.key) {
+		if !position(f.key) && !slices.Contains(out, f.key) {
 			out = append(out, f.key)
 		}
 	}
@@ -91,7 +108,7 @@ func parse(line string) (*parsed, bool) {
 		p.msg = line
 	}
 	p.msg = strings.TrimRight(p.msg, " \r\n\t")
-	if echo(p.app) || strings.Contains(unquotedText(p.msg), "HTTP/") {
+	if echo(p.app) || webRequest.MatchString(unquotedText(p.msg)) {
 		return nil, false
 	}
 	trimmed := strings.TrimLeft(p.msg, " ")
@@ -101,7 +118,7 @@ func parse(line string) (*parsed, bool) {
 			return nil, false
 		}
 		p.form, p.app, p.msg = formCEF, "", line[i:]
-		p.fields = []field{{key: "cef:name", val: c.Name}, {key: "cef:id", val: c.SigID}, {key: "cef:product", val: c.Product}}
+		p.fields = []field{{key: "cef:name", val: c.Name}, {key: "cef:id", val: c.SigID}, {key: "cef:product", val: c.Product}, {key: "cef:severity", val: c.Severity}}
 		p.extension(c.Ext)
 		return p, true
 	}
@@ -117,6 +134,9 @@ func parse(line string) (*parsed, bool) {
 	}
 	return p, p.pairs()
 }
+
+// webRequest is a line of a web server or a proxy, which repeats what its clients ask for.
+var webRequest = regexp.MustCompile(`HTTP/[0-9]`)
 
 // cefStart is where a CEF or LEEF header begins, -1 when the line has none. It is the message itself, never a text inside it: a
 // stranger who writes "CEF:0|..." as a name must not have it read as the device's header.
@@ -207,8 +227,8 @@ func keyByte(c byte) bool {
 	return c == '_' || c == '-' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
-// object flattens one JSON object: members of members as "a.b". Arrays are left out. Anything behind the object, a broken object or
-// too many members make the line unreadable.
+// object flattens one JSON object: members of members as "a.b"; what stands in an array belongs to no field. Anything behind the object,
+// a broken object or too many members make the line unreadable.
 func (p *parsed) object(s string) bool {
 	dec := json.NewDecoder(strings.NewReader(s))
 	dec.UseNumber()
@@ -252,10 +272,12 @@ func (p *parsed) object(s string) bool {
 		case bool:
 			val = strconv.FormatBool(t)
 		}
-		if len(p.fields) >= maxFields {
+		if len(p.fields)+len(p.outside) >= maxFields {
 			return false
 		}
-		if !strings.Contains(prefix, "[]") {
+		if strings.Contains(prefix, "[]") {
+			p.outside = append(p.outside, piece{text: prefix + "=" + val, member: true})
+		} else {
 			p.fields = append(p.fields, field{key: prefix, val: val})
 		}
 		return true
@@ -364,22 +386,23 @@ func (p *parsed) pairs() bool {
 		key, j := keyAt(s, i, colons)
 		if key == "" {
 			// A word that belongs to no field: the unquoted value before it may go on.
-			p.stray++
 			if last >= 0 {
 				p.fields[last].open = true
 				last = -1
 			}
+			start := i
 			if s[i] == '"' {
 				end := closing(s, i)
 				if !ends(s, end) {
 					return false
 				}
 				i = end + 1
-				continue
+			} else {
+				for i < len(s) && s[i] != ' ' && s[i] != '\t' && s[i] != '"' {
+					i++
+				}
 			}
-			for i < len(s) && s[i] != ' ' && s[i] != '\t' && s[i] != '"' {
-				i++
-			}
+			p.outside = append(p.outside, piece{at: start, text: s[start:i]})
 			continue
 		}
 		f := field{key: key}
@@ -439,7 +462,7 @@ func colonForm(s string) bool {
 // The kinds of token a template is made of.
 const (
 	tokWord  = iota // letters and the like
-	tokNum          // a run that has a digit
+	tokNum          // a run that has a digit, or the name of a month or a day
 	tokAddr         // an address
 	tokPunct        // one other character
 	tokSpace        // a run of spaces
@@ -484,6 +507,9 @@ func tokens(s string) []token {
 				kind = tokNum
 			}
 			j += size
+		}
+		if kind == tokWord && calendar(s[i:j]) {
+			kind = tokNum
 		}
 		out = append(out, token{kind, i, j})
 		i = j

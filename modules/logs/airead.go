@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/netip"
@@ -98,14 +99,14 @@ func (r *reader) knownName(name string) bool {
 // What names an account in a line that refuses it, where no rule of the device reads the line.
 var (
 	invalidUserRE = regexp.MustCompile(`(?i)\b(?:invalid|illegal|authenticating|unknown) user[ :]+([^\s"']{1,64})`)
-	userFieldRE   = regexp.MustCompile(`(?i)\b(?:user|username|user_name|account|srcuser|usr|logname)[ \t]*[=:][ \t]*"?([^\s",;]{1,64})`)
+	userFieldRE   = regexp.MustCompile(`(?i)\b(?:user|username|user_name|account|srcuser|usr|logname)["']?[ \t]*[=:][ \t]*["']?([^\s"',;}]{1,64})`)
 	refusedLineRE = regexp.MustCompile(`(?i)(?:fail|invalid|denied|refused|reject|incorrect|wrong|bad password)`)
 	signinLineRE  = regexp.MustCompile(`(?i)(?:log[- ]?[io]n|sign[- ]?in|auth|password)`)
 )
 
 // refusedNames are the names a line shows as refused: what the reader of its kind, or a learned rule of its source, took as the account
-// of a refused sign-in, and, where no shipped rule read the line, what stands where a name stands in a line that refuses. A learned rule
-// only adds names to hide.
+// of a refused sign-in, and, where no rule of the device read the line, what stands where a name stands in a line that refuses. A learned
+// rule only adds names to hide.
 func (r *reader) refusedNames(source, raw string) []string {
 	var out []string
 	res := r.s.read(r.kinds[source], raw)
@@ -119,13 +120,18 @@ func (r *reader) refusedNames(source, raw string) []string {
 	if m := invalidUserRE.FindStringSubmatch(raw); m != nil {
 		out = append(out, m[1])
 	}
-	if !res.Read && refusedLineRE.MatchString(raw) && signinLineRE.MatchString(raw) {
+	// The general reader takes a name as far as letters go: the field holds all of it.
+	if (!res.Read || res.Event.General) && refusedLineRE.MatchString(raw) && signinLineRE.MatchString(raw) {
 		for _, m := range userFieldRE.FindAllStringSubmatch(raw, 4) {
 			out = append(out, m[1])
 		}
 	}
+	slices.SortStableFunc(out, longestFirst)
 	return slices.DeleteFunc(out, r.knownName)
 }
+
+// longestFirst is the order in which names are hidden: of one that is the beginning of another nothing must be left.
+func longestFirst(a, b string) int { return cmp.Or(cmp.Compare(len(b), len(a)), strings.Compare(a, b)) }
 
 // hide replaces each of names where it stands as a word, whatever its letters' case.
 func hide(text string, names []string) string {

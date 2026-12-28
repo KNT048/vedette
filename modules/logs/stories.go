@@ -41,6 +41,8 @@ const (
 	habitHeld  = "held"  // who: a medium story past the day's limit: not told unless it rises
 	// flagAsked is set on the since habit once the learned row of the source was written.
 	flagAsked = 1 << 8
+	// flagAskedTaught is the same of what learned rules read of a source that others read before.
+	flagAskedTaught = 1 << 9
 )
 
 // storyLoop is the state of the one loop that turns stored events into stories. It is used by one goroutine.

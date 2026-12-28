@@ -425,7 +425,7 @@ func (d *diary) read(r story.Row) {
 	who := r.Who
 	pair := who + "@" + r.SourceID
 	// A source in its first day shows everything for the first time: it is only remembered.
-	since := d.w.sinceOf[r.SourceID]
+	since := story.SourceInfo{Since: d.w.sinceOf[r.SourceID], Taught: d.w.taught[r.SourceID]}.SinceFor(&r)
 	fresh := !since.IsZero() && r.At.Sub(since) >= WarmUp && d.w.now.Sub(r.At) <= 24*time.Hour
 	add := func(kind string, parts ...string) {
 		if !fresh {

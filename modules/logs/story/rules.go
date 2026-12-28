@@ -322,6 +322,15 @@ func addKind(s *Story, kind string, rows ...*Row) (isNew bool) {
 	return isNew
 }
 
+// SinceFor is since when it is learned what is usual of a source, for a row of it: what learned rules read is news to the box though others
+// read the source before.
+func (i SourceInfo) SinceFor(r *Row) time.Time {
+	if r.Taught && i.Taught.After(i.Since) {
+		return i.Taught
+	}
+	return i.Since
+}
+
 // atMost is the highest level a row may give by itself. A line read by rules that the box learned from a few labelled lines of the
 // device is never critical by itself: at most high. What a person says about it (a report, an answer) counts as it always does.
 func atMost(r *Row, lv Level) Level {
@@ -557,7 +566,8 @@ func (e *Engine) strange(who string, from netip.Addr, at time.Time) string {
 func (e *Engine) accepted(a actor, r *Row) {
 	public := e.public(a.addr)
 	source := e.w.Source(r.SourceID)
-	learned := !source.Since.IsZero() && r.At.Sub(source.Since) >= e.set.Learn
+	since := source.SinceFor(r)
+	learned := !since.IsZero() && r.At.Sub(since) >= e.set.Learn
 	pair := a.who + "@" + r.SourceID
 
 	from := a.addr // of the person, also through a VPN
@@ -589,7 +599,7 @@ func (e *Engine) accepted(a actor, r *Row) {
 	case before >= gotInAfter && a.hidden:
 		lv, why, gotIn = LevelHigh, whyGuessed, true
 	case before >= gotInAfter:
-		old := !source.Since.IsZero() && r.At.Sub(source.Since) >= 7*24*time.Hour
+		old := !since.IsZero() && r.At.Sub(since) >= 7*24*time.Hour
 		if many || newAddress && old {
 			lv, why, gotIn = LevelHigh, whyGuessed, true
 		}

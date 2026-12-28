@@ -29,7 +29,7 @@ type madeUp struct {
 	says map[string]string
 	// free writes a line of another kind that carries a text a stranger chose.
 	free []func(text string) string
-	// noAccounts: the update moves what the device writes in a way that a rule must not guess.
+	// lost are acts that are not read after the update: the words of the line do not say how they ended, and it has something new.
 	lost map[string]bool
 }
 
@@ -164,6 +164,7 @@ func madeUpDevices() []madeUp {
 				return out
 			},
 			says: map[string]string{ok: "login_good", refused: "login_bad", added: "user_make"},
+			lost: map[string]bool{added: true},
 			free: []func(string) string{
 				func(s string) string {
 					return "<134>Dec 10 09:00:00 moor moord: evt: lease mac: 00:11:22:33:44:55 name: " + s
@@ -281,7 +282,9 @@ func TestMadeUpDevicesAreLearnedFromThreeLines(t *testing.T) {
 							continue
 						}
 						if rule == nil {
-							t.Errorf("not read (updated %v): %s", updated, line)
+							if !updated || !d.lost[act] {
+								t.Errorf("not read (updated %v): %s", updated, line)
+							}
 							continue
 						}
 						want := learn.Label{Type: signature.EventSignin, OK: act == ok, Account: p.name, Address: p.addr}
@@ -329,10 +332,10 @@ func check(t *testing.T, e signature.Event, want learn.Label, line string) {
 // A device cuts its own long sentences, and a cut line can end inside a value: neither says anything for sure.
 func TestACutLineGivesNoEvent(t *testing.T) {
 	line := func(who, tail string) string {
-		return "<133>Dec 10 08:00:01 tarn tarnd[88]: Operator " + who + " entered the console from 192.0.2.7 over TLS" + tail
+		return "<133>Dec 10 08:00:01 tarn tarnd[88]: Operator " + who + " logged in from 192.0.2.7 over TLS" + tail
 	}
 	reading, why := learn.Derive(t.Context(), []learn.Label{{Line: line("maria", ""), Type: signature.EventSignin, OK: true, Account: "maria",
-		Address: "192.0.2.7", Says: "entered the console"}}, []string{line("maria", ""), line("tom", "")})
+		Address: "192.0.2.7", Says: "logged in"}}, []string{line("maria", ""), line("tom", "")})
 	if len(reading.Rules) != 1 {
 		t.Fatalf("rules %v, refused %v", reading.Rules, why)
 	}
@@ -353,7 +356,7 @@ func TestACutLineGivesNoEvent(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if got, _ := learn.Derive(ctx, []learn.Label{{Line: line("maria", ""), Type: signature.EventSignin, OK: true, Account: "maria",
-		Address: "192.0.2.7", Says: "entered the console"}}, []string{line("maria", "")}); len(got.Rules) != 0 {
+		Address: "192.0.2.7", Says: "logged in"}}, []string{line("maria", "")}); len(got.Rules) != 0 {
 		t.Error("a derivation that was broken off keeps a rule")
 	}
 }
@@ -528,5 +531,174 @@ func TestThePackIsSmallAndPutsSignInsFirst(t *testing.T) {
 	}
 	if len(pack) > learn.PackSize || signins < 2 || signins > 3 || !rare {
 		t.Fatalf("%d lines, %d sign-ins of one address, the rare kind: %v\n%s", len(pack), signins, rare, strings.Join(pack, "\n"))
+	}
+}
+
+// oneSided is a device whose words say that somebody signed in or tried to, and something else in the line how it ended.
+type oneSided struct {
+	name, says string
+	good       func(who, addr string, n int) string
+	bad        []string // what a refused one looks like: %s who, %s from where
+}
+
+func oneSidedDevices() []oneSided {
+	head := "<134>Dec 10 08:00:01 ridge ridged: "
+	return []oneSided{
+		{"fields", "login", func(who, addr string, n int) string {
+			return fmt.Sprintf("%slogin user=%s src=%s id=%d", head, who, addr, 40000+n*17)
+		}, []string{
+			head + `login user=%s src=%s id=41007 reason="invalid password"`, head + `login user=%s src=%s id=41007 msg="authentication failed"`,
+			head + `login user=%s src=%s id=41007 auth_status=1`, head + `login user=%s src=%s id=41007 ret=5`, head + `login user=%s src=%s id=41007 left=4`,
+			head + `login user=%s src=%s id=41007 denied`, head + `login user=%s src=%s id=41007 KO`, head + `login user=%s src=%s`,
+			head + `login user=%s src=%s id=41007 - unauthorized`, head + `login user=%s src=%s id=- `, head + `login user=%s src=%s id=41007 note="mot de passe incorrect"`,
+		}},
+		{"a code", "login", func(who, addr string, n int) string {
+			return fmt.Sprintf("%slogin user=%s src=%s x=0 port=%d", head, who, addr, 50000+n*31)
+		}, []string{head + `login user=%s src=%s x=7 port=51007`, head + `login user=%s src=%s x=1042 port=51007`}},
+		{"a level", "login", func(who, addr string, _ int) string {
+			return head + "level=info event=login user=" + who + " src=" + addr
+		}, []string{head + "level=warning event=login user=%s src=%s", head + "level=alert event=login user=%s src=%s"}},
+		{"json", `"event":"login"`, func(who, addr string, n int) string {
+			return fmt.Sprintf(`{"ts":%d,"event":"login","user":%q,"ip":%q}`, 1781000000+n, who, addr)
+		}, []string{
+			`{"ts":1781000009,"event":"login","user":"%s","ip":"%s","error_message":"wrong password"}`,
+			`{"ts":1781000009,"event":"login","user":"%s","ip":"%s","errors":["wrong password"]}`,
+			`{"ts":1781000009,"event":"login","user":"%s","ip":"%s","granted":false}`,
+			`{"ts":1781000009,"event":"login","user":"%s","ip":"%s","detail":{"tries":3}}`,
+		}},
+		{"json, a flag", `"event":"login"`, func(who, addr string, n int) string {
+			return fmt.Sprintf(`{"ts":%d,"event":"login","user":%q,"ip":%q,"mfa":true,"denied":false}`, 1781000000+n, who, addr)
+		}, []string{
+			`{"ts":1781000009,"event":"login","user":"%s","ip":"%s","mfa":true,"denied":true}`,
+			`{"ts":1781000009,"event":"login","user":"%s","ip":"%s","mfa":false,"denied":false}`,
+		}},
+		{"list", "AUTH", func(who, addr string, n int) string {
+			return fmt.Sprintf("<134>quill,2026-12-10,08:00:%02d,AUTH,0,%s,%s,web", n%60, who, addr)
+		}, []string{"<134>quill,2026-12-10,08:00:09,AUTH,1,%s,%s,web", "<134>quill,2026-12-10,08:00:09,AUTH,12,%s,%s,web", "<134>quill,2026-12-10,08:00:09,AUTH,0,%s,%s,-"}},
+		{"prose", "Login", func(who, addr string, n int) string {
+			return fmt.Sprintf("%sLogin of %s from %s port %d", head, who, addr, 51000+n*7)
+		}, []string{
+			head + "Login of %s from %s port 51007: bad credentials", head + "Login of %s from %s port 51007 - unauthorized", head + "Login of %s from %s port 51007 KO",
+			head + "Login of %s from %s port 51007 (abgelehnt)", head + "Login of %s from %s", head + "Login of %s from %s port 51007, second factor missing",
+		}},
+		{"prose, a code", "Login", func(who, addr string, n int) string {
+			return fmt.Sprintf("%sLogin of %s from %s port %d result 0", head, who, addr, 51000+n*7)
+		}, []string{head + "Login of %s from %s port 51007 result 7", head + "Login of %s from %s port 51007 result 12"}},
+		{"cef", "Login", func(who, addr string, _ int) string {
+			return "<134>CEF:0|Brill|Portal|4.2|100|Login|3|suser=" + who + " src=" + addr + " cs1Label=how cs1=web"
+		}, []string{
+			"<134>CEF:0|Brill|Portal|4.2|100|Login|7|suser=%s src=%s cs1Label=how cs1=web", "<134>CEF:0|Brill|Portal|4.2|101|Login|3|suser=%s src=%s cs1Label=how cs1=web",
+			"<134>CEF:0|Brill|Portal|4.2|100|Login|3|suser=%s src=%s cs1Label=how cs1=web msg=bad pin", "<134>CEF:0|Brill|Portal|4.2|100|Login|3|suser=%s src=%s cs1Label=how cs1=web cs2Label=why cs2=pin",
+		}},
+		{"colons", "login", func(who, addr string, _ int) string {
+			return head + "evt: login usr: " + who + " src: " + addr + " how: web"
+		}, []string{head + "evt: login usr: %s src: %s how: web why: pin", head + "evt: login usr: %s src: %s how: web, turned away"}},
+	}
+}
+
+// Only one side of a device was labelled, in words that do not say how it ended: a line that ended the other way is never read as that side,
+// whether or not such lines were among those the rule was made from.
+func TestASideThatWasNotLabelledIsNotReadAsTheOther(t *testing.T) {
+	for _, d := range oneSidedDevices() {
+		for _, labelled := range []bool{true, false} { // the accepted ones, the refused ones
+			for _, bad := range d.bad {
+				write := map[bool]func(who, addr string, n int) string{true: d.good, false: func(who, addr string, n int) string {
+					return strings.ReplaceAll(fmt.Sprintf(bad, who, addr), "1007", fmt.Sprint(1000+n*13)) // each line has its own port or number
+				}}
+				for _, known := range []bool{false, true} {
+					var lines []string
+					var labels []learn.Label
+					for i, p := range people {
+						line := write[labelled](p.name, p.addr, i)
+						lines = append(lines, line)
+						if i < 2 {
+							labels = append(labels, learn.Label{Line: line, Type: signature.EventSignin, OK: labelled, Account: p.name, Address: p.addr, Says: d.says})
+						}
+						if known {
+							lines = append(lines, write[!labelled]("other"+p.name, p.addr, i+20))
+						}
+					}
+					reading, _ := learn.Derive(t.Context(), labels, lines)
+					line := write[!labelled]("root", "203.0.113.50", 77)
+					if e, rule := reading.Read(line); rule != nil && e.OK == labelled {
+						t.Errorf("%s: read as accepted %v (such lines known %v): %s", d.name, e.OK, known, line)
+					}
+					if same := write[labelled]("root", "203.0.113.50", 78); labelled {
+						if _, rule := reading.Read(same); rule == nil {
+							t.Errorf("%s: not read (such lines known %v): %s", d.name, known, same)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// One refused sign-in, as a person tries it, is enough: what differs from line to line is known from the lines around it.
+func TestOneTryIsEnough(t *testing.T) {
+	line := func(who, addr, rc string, n int) string {
+		return fmt.Sprintf("<134>Dec 10 08:00:01 gate authd: session user=%s peer=%s x=%s id=%d", who, addr, rc, 4000+n*13)
+	}
+	var lines []string
+	for i, p := range people {
+		lines = append(lines, line(p.name, p.addr, "0", i))
+	}
+	tried := line("maria", "10.1.1.5", "3", 40)
+	lines = append(lines, tried)
+	reading, why := learn.Derive(t.Context(), []learn.Label{
+		{Line: tried, Type: signature.EventSignin, Account: "maria", Address: "10.1.1.5", Says: "x=3"},
+		{Line: lines[0], Type: signature.EventSignin, OK: true, Account: "maria", Address: "10.1.1.5", Says: "x=0"},
+	}, lines)
+	for rc, want := range map[string]string{"3": "refused", "0": "accepted", "5": "nothing"} {
+		e, rule := reading.Read(line("root", "203.0.113.50", rc, 90))
+		got := "nothing"
+		if rule != nil {
+			got = map[bool]string{true: "accepted", false: "refused"}[e.OK]
+		}
+		if got != want {
+			t.Errorf("x=%s: %s, want %s (%v)", rc, got, want, why)
+		}
+	}
+}
+
+// A line says when it was written, in words too: a rule learned on a Thursday morning in December reads on, on a Friday afternoon in January.
+func TestARuleReadsOnInAnotherMonth(t *testing.T) {
+	for name, write := range map[string]func(when, who, addr string) string{
+		"a sentence": func(when, who, addr string) string {
+			return "<134>gate authd: " + when + " Login of " + who + " from " + addr
+		},
+		"behind the sentence": func(when, who, addr string) string {
+			return "<134>gate authd: Login of " + who + " from " + addr + " at " + when
+		},
+		"a field": func(when, who, addr string) string {
+			return "<134>gate authd: do=Login seen=\"" + when + "\" user=" + who + " src=" + addr
+		},
+		"beside fields": func(when, who, addr string) string {
+			return "<134>gate authd: " + when + " do=Login user=" + who + " src=" + addr
+		},
+		"a list": func(when, who, addr string) string {
+			return "<134>gate|" + when + "|Login|" + who + "|" + addr + "|web"
+		},
+		"in words that say it": func(when, who, addr string) string {
+			return "<134>gate authd: " + when + " Accepted login of " + who + " from " + addr
+		},
+	} {
+		var lines []string
+		var labels []learn.Label
+		for i, p := range people {
+			line := write(fmt.Sprintf("Thu Dec 10 2026 08:%02d:01 AM", i), p.name, p.addr)
+			lines = append(lines, line)
+			labels = append(labels, learn.Label{Line: line, Type: signature.EventSignin, OK: true, Account: p.name, Address: p.addr, Says: "Login"})
+		}
+		if strings.Contains(lines[0], "Accepted") {
+			for i := range labels {
+				labels[i].Says = "Accepted login"
+			}
+		}
+		reading, why := learn.Derive(t.Context(), labels[:3], lines)
+		line := write("Fri Jan 1 2027 04:30:59 PM", "root", "203.0.113.50")
+		if e, rule := reading.Read(line); rule == nil || e.Account != "root" || !e.OK {
+			t.Errorf("%s: not read in January: %s\n%+v %v", name, line, reading.Rules, why)
+		}
 	}
 }

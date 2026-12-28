@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/knt048/vedette/core/store"
@@ -50,7 +51,8 @@ func (s *Service) lookLike(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if like == row.notLike {
+		// A UDP source takes lines over TCP as well; a type that cannot send as this source does is no help.
+		if like == row.notLike || src.Proto == "tls" && !slices.Contains(kinds[like].Protos, "tls") {
 			like = ""
 		}
 		if err := s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {

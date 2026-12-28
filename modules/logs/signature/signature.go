@@ -38,10 +38,14 @@ const (
 	MaxSamples        = 8
 	// GenericProfile is the Result.Profile of a line read by the template miner.
 	GenericProfile = "generic"
+	// CutMark ends a line that is not all there.
+	CutMark = " ...[cut]"
 
-	maxScan  = 4096 // bytes of a line that a rule looks at (lines are stored at 2 KiB; this is the bound for a caller that passes more)
-	maxValue = 48   // bytes of a plain key=value value in a signature
-	maxPairs = 256  // key=value pairs looked at in one line
+	maxScan      = 4096                 // bytes of a line that a rule looks at (lines are stored at 2 KiB; this is the bound for a caller that passes more)
+	maxEventScan = 8<<10 + len(CutMark) // of the whole line, as far as the listener takes it
+
+	maxValue = 48  // bytes of a plain key=value value in a signature
+	maxPairs = 256 // key=value pairs looked at in one line
 
 	maxRemoteMatches = 8 // matches of one remote pattern that are looked at
 )
@@ -550,6 +554,16 @@ func (s *Set) Kinds() []string {
 // Of returns the signature of a line from a device of the given kind, and what the line says happened. It never fails.
 func (s *Set) Of(kind, line string) Result {
 	r, _ := s.of(kind, line)
+	return r
+}
+
+// OfCut is Of for a line of which only the start is kept: the signature and the addresses come from kept, which is what is stored, and
+// what happened from full, the same line as far as it was received (it ends in CutMark when even that is not all of it).
+func (s *Set) OfCut(kind, kept, full string) Result {
+	r := s.signatureOf(kind, newLine(strings.ToValidUTF8(clip(kept, maxScan), "?")))
+	if s.events != nil {
+		s.readEvent(kind, newLine(strings.ToValidUTF8(clip(full, maxEventScan), "?")), &r)
+	}
 	return r
 }
 

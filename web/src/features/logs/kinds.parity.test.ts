@@ -63,3 +63,26 @@ describe('the setup of a kind lets through what the box reads from it', () => {
     })
   }
 })
+
+// An event the block asks for never comes when the audit policy does not record it: each is recorded by default, or its subcategory is
+// in the notes. The defaults are those of a Windows server or domain controller that nobody changed.
+describe('the Windows setup names the audit policy of every event it asks for', () => {
+  const BY_DEFAULT = null
+  const SUBCATEGORY: Record<number, string | null> = {
+    104: BY_DEFAULT, 1102: BY_DEFAULT, 7045: BY_DEFAULT, // written whatever the policy says
+    4719: BY_DEFAULT, 4720: BY_DEFAULT, 4722: BY_DEFAULT, 4724: BY_DEFAULT, 4726: BY_DEFAULT,
+    4728: BY_DEFAULT, 4732: BY_DEFAULT, 4740: BY_DEFAULT, 4756: BY_DEFAULT,
+    4624: 'Audit Logon', 4625: 'Audit Logon', 4776: 'Audit Credential Validation', 4771: 'Audit Kerberos Authentication Service',
+    4697: 'Audit Security System Extension', 4698: 'Audit Other Object Access Events', 4688: 'Audit Process Creation',
+  }
+  const asked = [...setupOf('windows').matchAll(/EventID=(\d+)/g)].map((m) => Number(m[1]))
+  const notes = (CATALOG.windows.notes ?? []).join(' ')
+  it('the query asks for events', () => expect(asked.length).toBeGreaterThan(10))
+  for (const id of new Set(asked)) {
+    it(`event ${id}`, () => {
+      expect(Object.keys(SUBCATEGORY)).toContain(String(id))
+      const name = SUBCATEGORY[id]
+      if (name) expect(notes).toContain(name)
+    })
+  }
+})

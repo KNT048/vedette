@@ -27,6 +27,7 @@ const (
 	refApp
 	refMsgID
 	refSD
+	refCut
 )
 
 type fieldRef struct {
@@ -47,6 +48,8 @@ func parseRef(s string) (fieldRef, error) {
 		return fieldRef{kind: refApp}, nil
 	case "msgid":
 		return fieldRef{kind: refMsgID}, nil
+	case "cut":
+		return fieldRef{kind: refCut}, nil
 	}
 	if prefix, rest, ok := strings.Cut(s, ":"); ok {
 		if rest == "" || len(rest) > 100 {
@@ -108,10 +111,11 @@ type line struct {
 	low          string
 	cut          bool // the JSON object was cut or broken
 	usedData     bool // an event was read from it
+	beyond       bool // the line goes on past what was received
 }
 
 func newLine(raw string) *line {
-	l := &line{full: raw, env: listen.ParseSyslog(raw)}
+	l := &line{full: raw, env: listen.ParseSyslog(raw), beyond: strings.HasSuffix(raw, CutMark)}
 	if l.text = l.env.Msg; l.text == "" {
 		l.text = raw
 	}
@@ -293,6 +297,8 @@ func (l *line) value(rd *eventReader, r fieldRef) (v string, ok, dup bool) {
 		return l.env.MsgID, l.env.MsgID != "", false
 	case refSD:
 		return find(l.structured(), r.name)
+	case refCut:
+		return "yes", l.beyond, false
 	}
 	return "", false, false
 }
@@ -617,9 +623,13 @@ const maxWindowsValue = 256
 // so a label is taken by its place in the event's own order (labelPlace): what he writes into those two cannot move it.
 func (l *line) windows(section, label string) (string, bool, bool) {
 	s := l.text
-	if m, has := l.members()["Message"]; has {
+	if m, has := l.members()["Message"]; has { // a member is whole, or it is not there
 		l.usedData = true
 		s = m
+	} else if t := strings.TrimLeft(s, " \t"); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "<") {
+		return "", false, false // JSON or XML: its fields are named, and a label here is what a value says
+	} else if l.beyond && afterNames[label] {
+		return "", false, false
 	}
 	from := 0
 	if section != "" {
@@ -652,6 +662,10 @@ func (l *line) windows(section, label string) (string, bool, bool) {
 	}
 	return strings.TrimRight(v, " "), true, false
 }
+
+// afterNames are the labels that stand behind a name the client writes. A line that goes on past what was received may show one that
+// the name wrote and not the device's own, so none of them counts.
+var afterNames = map[string]bool{"Source Network Address": true, "Source Port": true, "Client Address": true, "Client Port": true, "Error Code": true}
 
 // windowsLabels are what may follow a value that the rules of data/events/windows.json take from the text of an event.
 var windowsLabels = []string{"Security ID:", "Account Name:", "Account Domain:", "Domain Name:", "Logon ID:", "Logon GUID:", "Linked Logon ID:", "Network Account Name:",
@@ -722,7 +736,8 @@ func (l *line) structured() []kvPair {
 		return l.sd
 	}
 	l.sdRead = true
-	if l.env.Format != listen.FormatRFC5424 {
+	// A line that goes on past what was received may end inside its structured data: it is then no header the parser knows.
+	if l.env.Format != listen.FormatRFC5424 && (!l.beyond || !starts5424(l.full)) {
 		return nil
 	}
 	s := l.full
@@ -748,6 +763,9 @@ func (l *line) structured() []kvPair {
 				break
 			}
 			k := closingQuote(s, j+1)
+			if l.beyond && k >= len(s) { // half a value
+				break
+			}
 			v := s[j+2 : k]
 			if strings.IndexByte(v, '\\') >= 0 {
 				v = strings.NewReplacer(`\"`, `"`, `\]`, `]`, `\\`, `\`).Replace(v)
@@ -761,6 +779,12 @@ func (l *line) structured() []kvPair {
 		s = s[i+1:]
 	}
 	return l.sd
+}
+
+// starts5424 says whether a line starts as RFC 5424 does: "<pri>1 ".
+func starts5424(s string) bool {
+	i := strings.IndexByte(s, '>')
+	return i > 1 && i <= 4 && s[0] == '<' && strings.HasPrefix(s[i+1:], "1 ")
 }
 
 // eventID finds the number of the event: the ids of the file in order, then the opening sentence.

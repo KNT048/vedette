@@ -285,6 +285,8 @@ type Line struct {
 	SourceID string    // a declared source (the listener resolves the sender address to it)
 	At       time.Time // receive time; zero or in the future means now
 	Text     string
+	// full is the sanitized line before the cut of Text, for reading what it says happened; "" when Text is all of it.
+	full string
 }
 
 // StoredLine is a line Ingest stored, as Config.Received is handed it: the sanitized text and the receive time, with the source's kind

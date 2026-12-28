@@ -167,16 +167,16 @@ func generalRead(l *line, e *Event) {
 	if !ok {
 		return
 	}
+	from, ok := onlyAddress(text) // before the patterns: they cost far more, and a long line without one address is no sign-in
+	if !ok || !Countable(from) {
+		return
+	}
 	accepted := false
 	if !generalFail.MatchString(text) {
 		if !generalOK.MatchString(namedValue.ReplaceAllString(text, "$1")) || containsAny(strings.ToLower(text), notAccepted) {
 			return
 		}
 		accepted = true
-	}
-	from, ok := onlyAddress(text)
-	if !ok || !Countable(from) {
-		return
 	}
 	*e = Event{Type: EventSignin, OK: accepted, Class: ClassOther, From: from, General: true}
 	if m := generalAccount.FindAllStringSubmatch(text, 2); len(m) == 1 {

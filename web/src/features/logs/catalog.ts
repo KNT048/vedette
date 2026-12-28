@@ -294,7 +294,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: TP-Link Omada SDN Controller User Guide, "Log Settings / Remote Logging" (omadanetworks.com).
-    id: 'omada', group: 'firewall', name: 'TP-Link Omada', keywords: 'tp-link omada tplink er605 oc200', protos: ['udp'], reads: 'stored', events: 'signins',
+    id: 'omada', group: 'firewall', name: 'TP-Link Omada', keywords: 'tp-link omada tplink er605 oc200', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'Omada is set up in the Omada controller; there is no command to paste.',
     steps: (c) => [
       'Open the Omada controller and go to Settings, then the Log Settings page (under Controller Settings, Maintenance in newer versions).',
@@ -307,7 +307,7 @@ const E: CatalogEntry[] = [
   // ───────── VPN and remote access ─────────
   {
     // Source: Ivanti Connect Secure Administration Guide, "Configuring Syslog Servers" (System > Log/Monitoring).
-    id: 'ivanti', group: 'vpn', name: 'Ivanti Connect Secure', keywords: 'ivanti pulse secure connect secure ics vpn', protos: ['udp'], reads: 'stored', events: 'signins',
+    id: 'ivanti', group: 'vpn', name: 'Ivanti Connect Secure', keywords: 'ivanti pulse secure connect secure ics vpn', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'Ivanti Connect Secure is set up in the admin console; there is no command to paste.',
     steps: (c) => [
       'Go to System, Log/Monitoring. Do the next two steps on each of Events, User Access and Admin Access, tab Settings, with the login and logout events ticked.',
@@ -603,7 +603,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: Aruba AOS-CX Command-Line Interface Guide, "logging" (arubanetworks.com).
-    id: 'aruba-cx', group: 'switch', name: 'Aruba switch (AOS-CX)', keywords: 'aruba aos-cx cx 6000 6100 6300', protos: ['udp', 'tcp'], reads: 'stored', events: 'signins',
+    id: 'aruba-cx', group: 'switch', name: 'Aruba switch (AOS-CX)', keywords: 'aruba aos-cx cx 6000 6100 6300', protos: ['udp', 'tcp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the AOS-CX CLI in configuration mode.',
     steps: () => ['Open the CLI and enter configure.', 'Paste the line, then save with write memory.'],
     snippets: (c) => [{ label: 'AOS-CX CLI', code: `logging ${c.ip} ${c.proto === 'tcp' ? 'tcp' : 'udp'} ${c.port} severity info` }],
@@ -611,7 +611,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: HPE ArubaOS-Switch Management and Configuration Guide, "Event Log / Debug and Syslog".
-    id: 'hpe-procurve', group: 'switch', name: 'HPE / Aruba switch (ArubaOS-Switch, ProCurve)', keywords: 'hpe procurve aruba 2530 2930 arubaos-switch', protos: ['udp'], reads: 'stored', events: 'signins',
+    id: 'hpe-procurve', group: 'switch', name: 'HPE / Aruba switch (ArubaOS-Switch, ProCurve)', keywords: 'hpe procurve aruba 2530 2930 arubaos-switch', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the switch CLI in configuration mode.',
     steps: () => ['Open the CLI and enter configure.', 'Paste the block, then save with write memory.'],
     snippets: (c) => [{ label: 'ArubaOS-Switch CLI', code: [`logging ${c.ip}`, 'logging facility local5', 'logging severity info'].join('\n') }],
@@ -619,7 +619,7 @@ const E: CatalogEntry[] = [
   },
   {
     // Source: HPE FlexNetwork Comware 7 Network Management and Monitoring Configuration Guide, "Information center".
-    id: 'hpe-comware', group: 'switch', name: 'HPE Comware / H3C switch', keywords: 'hpe comware h3c 1910 1950 5130 5140', protos: ['udp'], reads: 'stored', events: 'signins',
+    id: 'hpe-comware', group: 'switch', name: 'HPE Comware / H3C switch', keywords: 'hpe comware h3c 1910 1950 5130 5140', protos: ['udp'], reads: 'stored', events: 'changes',
     intro: 'Paste into the switch CLI in system view.',
     steps: () => ['Open the CLI and enter system-view.', 'Paste the block, then save.'],
     snippets: (c) => [{ label: 'Comware CLI', code: ['info-center enable', `info-center loghost ${c.ip} port ${c.port} facility local5`].join('\n') }],

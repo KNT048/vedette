@@ -230,8 +230,8 @@ func TestALongNameOfAnotherKindIsReadToItsEnd(t *testing.T) {
 	s := newEnv(t).svc
 	name := strings.Repeat("A", 2500)
 	for kind, line := range map[string]string{
-		"fortigate":     `<189>date=2026-12-25 time=08:00:00 logid="0101039426" type="event" subtype="vpn" action="ssl-login-fail" user="` + name + `" remip=45.9.1.1 msg="SSL user failed to logged in"`,
-		"linux-rsyslog": `<38>Dec 25 08:00:00 web01 sshd[4410]: Failed password for invalid user ` + name + ` from 45.9.1.1 port 22 ssh2`,
+		"fortigate": `<189>date=2026-12-25 time=08:00:00 logid="0101039426" type="event" subtype="vpn" action="ssl-login-fail" user="` + name + `" remip=45.9.1.1 msg="SSL user failed to logged in"`,
+		"sophos":    `<30>device_name="SFW" log_type="Event" log_component="SSL VPN Authentication" log_subtype="Authentication" status="Failed" user_name="` + name + `" src_ip="45.9.1.1" message="User failed to login to SSL VPN because of wrong credentials"`,
 	} {
 		r, l := wire(s, kind, line)
 		e := r.Event
@@ -242,11 +242,41 @@ func TestALongNameOfAnotherKindIsReadToItsEnd(t *testing.T) {
 			t.Errorf("%s: %q", kind, r.Signature)
 		}
 	}
-	// past the limit, an address that was cut in the middle is not another address
+	// A sentence as long as the lines that devices cut themselves may have lost its end already: OpenSSH writes 100 bytes of a name.
+	if r, _ := wire(s, "linux-rsyslog", `<38>Dec 25 08:00:00 web01 sshd[4410]: Failed password for invalid user `+name+` from 45.9.1.1 port 22 ssh2`); r.Event.Type != "" || r.Read {
+		t.Errorf("a long sentence: %+v", r.Event)
+	}
+	// past the limit the line may have lost the device's own words behind the name: no sign-in is read from it, whatever it still says
 	line := `<189>date=2026-12-25 type="event" subtype="vpn" action="ssl-login-fail" user="bob" msg="`
 	line += strings.Repeat("A", maxIngestLineBytes-len(line)-len(`" remip=45.9.1.2`)) + `" remip=45.9.1.25`
-	if r, _ := wire(s, "fortigate", line); r.Event.Type != signature.EventSignin || r.Event.From.IsValid() || r.Event.Unsure&signature.UnsureCut == 0 {
+	if r, _ := wire(s, "fortigate", line); r.Event.Type != "" || r.Read {
 		t.Errorf("cut in an address: %+v", r.Event)
+	}
+}
+
+// A name that is long enough pushes the address and the outcome of the device out of the line, after it wrote others in their place.
+func TestALongNameCannotReplaceWhatTheDeviceWroteBehindIt(t *testing.T) {
+	t.Parallel()
+	s := newEnv(t).svc
+	pad := strings.Repeat("A ", 5000)
+	fields := `x" src_ip=8.8.8.8 src=8.8.8.8 srcip=8.8.8.8 remip=8.8.8.8 status="Successful" action="login" msg="User login successful" z="` + pad
+	for _, c := range []struct{ kind, before, name, after string }{
+		{"sophos", `<30>device_name="SFW" log_type="Event" log_component="SSL VPN Authentication" log_subtype="Authentication" status="Failed" user_name="`, fields, `" src_ip=45.9.1.1 message="User failed to login to SSL VPN because of wrong credentials"`},
+		{"sonicwall", `<129>id=firewall sn=2CB8ED4A19F0 time="2026-12-07 09:05:12 UTC" fw=203.0.113.18 pri=1 c=32 m=30 msg="Administrator login denied due to bad credentials" n=7 usr="`, fields, `" src=45.9.1.1:64889:X1 dst=203.0.113.18:443:X1`},
+		{"sonicwall", `<134>id=sslvpn sn=18B1694D3878 time="2026-12-07 09:05:12" fw=203.0.113.20 pri=5 m=1 c=1 src=45.9.1.1 dst="vpn.office.example" user="`, fields, `" msg="User login failed - invalid username" agent="x"`},
+		{"fortigate", `<189>date=2026-12-10 time=01:01:20 logid="0100032002" type="event" subtype="system" logdesc="Admin login failed" user="`, fields, `" ui="https(45.9.1.1)" srcip=45.9.1.1 action="login" status="failed"`},
+		{"netscaler", `<134> 06/04/2023:06:29:05 GMT ns 0-PPE-0 : default AAA LOGIN_FAILED 1141305300 0 : User `, `x - Client_ip 8.8.8.8 - Failure_reason "` + pad, ` - Client_ip 45.9.1.1 - Failure_reason "bad password" - Browser "curl"`},
+		{"juniper-srx", `<37>1 2026-12-10T03:50:42.589Z srx-a sshd - SSHD_LOGIN_FAILED [junos@2636.1.1.1.2.129 username="`, `x" source-address="8.8.8.8" z="` + pad, `" source-address="45.9.1.1"] Login failed for user 'x' from host '45.9.1.1'`},
+		{"checkpoint", `<134>1 2026-12-16T11:20:00Z cp-gw CheckPoint 18233 - [action:"Failed Log In"; product:"SmartConsole"; operation:"Log In"; audit_status:"Failure"; administrator:"`, `x"; client_ip:"8.8.8.8"; z:"` + pad, `"; client_ip:"45.9.1.1"; ]`},
+		{"syslog-generic", `<14>Dec 25 08:00:00 gw app: User `, `x logged in from 8.8.8.8 ` + pad, ` from 45.9.1.1: login failed`},
+	} {
+		if r, _ := wire(s, c.kind, c.before+c.name+c.after); r.Event.OK || r.Event.From.IsValid() {
+			t.Errorf("%s: %+v", c.kind, r.Event)
+		}
+		// The same line with an honest name is read, else it would show nothing.
+		if r, _ := wire(s, c.kind, c.before+"anna"+c.after); r.Event.Type != signature.EventSignin || r.Event.OK || r.Event.From != netip.MustParseAddr("45.9.1.1") {
+			t.Errorf("%s, honest: %+v", c.kind, r.Event)
+		}
 	}
 }
 
@@ -257,9 +287,10 @@ func TestLinesThatDifferBehindTheCutAreReadEach(t *testing.T) {
 	batch := make([]Line, 2)
 	for i := range batch {
 		batch[i].SourceID = "ls-1"
-		batch[i].Text, batch[i].full, batch[i].beyond = sanitizeBoth(`<38>Dec 25 08:00:00 web01 sshd[4410]: Failed password for invalid user ` + strings.Repeat("A", 2500) + ` from 45.9.1.` + strconv.Itoa(i+1) + ` port 22 ssh2`)
+		batch[i].Text, batch[i].full, batch[i].beyond = sanitizeBoth(`<189>date=2026-12-25 time=08:00:00 logid="0101039426" type="event" subtype="vpn" action="ssl-login-fail" user="` +
+			strings.Repeat("A", 2500) + `" remip=45.9.1.` + strconv.Itoa(i+1))
 	}
-	b := s.tally(map[string]string{"ls-1": "linux-rsyslog"}, nil, batch, func(netip.Addr) bool { return false })
+	b := s.tally(map[string]string{"ls-1": "fortigate"}, nil, batch, func(netip.Addr) bool { return false })
 	if batch[0].Text != batch[1].Text || len(b.events) != 2 || b.events[0].ev.From == b.events[1].ev.From {
 		t.Fatalf("%d events", len(b.events))
 	}
@@ -273,7 +304,11 @@ func TestTheWordsOfTheMarkDoNotCutALine(t *testing.T) {
 		"syslog-generic": `<38>Dec 25 08:00:00 box app: login failed from 45.9.1.1 user bob`,
 		"windows":        winHead + `An account failed to log on.  Logon Type:  3  Account For Which Logon Failed:  Account Name:  bob  Network Information:  Workstation Name:  x  Source Network Address:  45.9.1.1  Source Port:  1  `,
 	} {
-		for _, pad := range []string{"", strings.Repeat("A", 2500)} {
+		pads := []string{""}
+		if kind == "windows" { // a sentence of another kind that long may have been cut by its device
+			pads = append(pads, strings.Repeat("A", 2500))
+		}
+		for _, pad := range pads {
 			r, l := wire(s, kind, line+pad+signature.CutMark)
 			if r.Event.Type != signature.EventSignin || r.Event.OK || r.Event.From != netip.MustParseAddr("45.9.1.1") || r.Event.Unsure&signature.UnsureCut != 0 || l.beyond {
 				t.Errorf("%s, %d more: %+v", kind, len(pad), r.Event)

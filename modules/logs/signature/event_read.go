@@ -2,6 +2,7 @@ package signature
 
 import (
 	"net/netip"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +19,13 @@ const (
 // kind without rules of its own gets the general reader and the session reader instead.
 func (s *Set) readEvent(kind string, l *line, r *Result) []*eventRule {
 	var used []*eventRule
+	if l.spokenOver() {
+		return nil
+	}
 	rd := s.events[kind]
+	if l.env.App == "" && (rd == nil || !rd.file.NameFirst) {
+		l = s.unwrapped(rd, l)
+	}
 	if rd != nil {
 		if rd.skips(l) {
 			r.Read = true
@@ -37,25 +44,59 @@ func (s *Set) readEvent(kind string, l *line, r *Result) []*eventRule {
 			sessionRead(l, &r.Event)
 		}
 	}
-	if l.beyond && r.Event.Type != "" {
-		if r.Event.General { // read by no format: which address is the device's is not known
+	if r.Event.Type != "" && (l.openEnd() || r.Event.General && l.cutText()) {
+		if r.Event.General { // read by no format: which address is the device's is not known, nor what it said last
 			r.Event.From = netip.Addr{}
+			if r.Event.OK {
+				r.Event = Event{}
+				return used
+			}
 		}
 		r.Event.Unsure |= UnsureCut
 	}
 	return used
 }
 
+// session says whether an event is about somebody who signs in or out: a line that a stranger can cause.
+func session(typ string) bool {
+	return typ == EventSignin || typ == EventSignout || typ == EventSession
+}
+
+// innerHeader is a header the syslog parser does not take as one, so that the line has no program: an ISO 8601 time (journald and
+// current rsyslog), a BSD time with no priority or behind a relay's own header, and the tag GDM writes, which ends in "]".
+var innerHeader = regexp.MustCompile(`^(?:(?:<\d{1,3}>)?(?:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?(?:Z|[+-]\d\d:?\d\d)|[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d) \S+ ` +
+	`([A-Za-z][\w.\-]{0,47})\]?(?:\[\d{1,10}\])?: |(gdm-[a-z-]{1,40})\](?:\[\d{1,10}\])?: )`)
+
+// unwrapped reads the program of such a header, only when the rules of programs or of the kind name it: every other line stays as it is.
+func (s *Set) unwrapped(rd *eventReader, l *line) *line {
+	m := innerHeader.FindStringSubmatch(l.text)
+	if m == nil {
+		return l
+	}
+	app := m[1] + m[2]
+	known := s.programs != nil && s.programs.programs[strings.ToLower(app)]
+	if !known && rd != nil {
+		known = slices.ContainsFunc(rd.rules, func(c *eventRule) bool { return slices.Contains(c.apps, strings.ToLower(app)) })
+	}
+	if !known {
+		return l
+	}
+	n := &line{full: l.full, env: l.env, text: l.text[len(m[0]):], beyond: l.beyond}
+	n.env.App = app
+	return n
+}
+
 func (rd *eventReader) skips(l *line) bool {
 	for _, c := range rd.skip {
-		if v, ok, _ := l.value(rd, c.ref); ok && slices.Contains(c.values, v) {
+		if v, ok, dup := l.value(rd, c.ref); ok && !dup && slices.Contains(c.values, v) {
 			return true
 		}
 	}
 	return false
 }
 
-// read applies the first rule that fits, and returns it after the rules that marked the line.
+// read applies the first rule that fits, and returns it after the rules that marked the line. A line that a rule was passed over for,
+// because a field stands in it twice, is not looked away from: it may be the refusal whose name wrote the second one.
 func (rd *eventReader) read(l *line, r *Result) []*eventRule {
 	var used []*eventRule
 	isCopy := false
@@ -63,6 +104,9 @@ func (rd *eventReader) read(l *line, r *Result) []*eventRule {
 		m, ok := c.fits(rd, l)
 		if !ok {
 			continue
+		}
+		if (c.Type == ruleSkip || c.Type == ruleConn) && l.passed {
+			return used
 		}
 		used = append(used, c)
 		if c.Type == "" {
@@ -77,8 +121,12 @@ func (rd *eventReader) read(l *line, r *Result) []*eventRule {
 				r.Inside = c.inside(rd, l, m)
 			}
 		default:
-			r.Event = c.event(rd, l, m)
+			r.Event, r.Partial = c.event(rd, l, m), c.Partial
 			r.Event.Copy = r.Event.Copy || isCopy
+			// Only of an event with a number (Windows) is it known which of its fields stand before a name (labelPlace, afterNames).
+			if session(r.Event.Type) && len(rd.ids) == 0 && (l.openEnd() || c.inText && len(l.full) >= deviceCut) {
+				r.Event, r.Partial, r.Read = Event{}, false, false
+			}
 		}
 		return used
 	}
@@ -93,18 +141,19 @@ func (c *eventRule) fits(rd *eventReader, l *line) ([]string, bool) {
 	if c.Has != "" && !strings.Contains(l.full, c.Has) {
 		return nil, false
 	}
+	// A field that the line writes twice, differently, decides nothing: a name that closes its quote can write one of them.
 	for _, w := range c.when {
-		if v, ok, _ := l.value(rd, w.ref); !ok || !slices.Contains(w.values, v) {
+		if v, ok, dup := l.value(rd, w.ref); !ok || l.unclear(dup) || !slices.Contains(w.values, v) {
 			return nil, false
 		}
 	}
 	for _, n := range c.not {
-		if v, ok, _ := l.value(rd, n.ref); ok && slices.Contains(n.values, v) {
+		if v, ok, dup := l.value(rd, n.ref); ok && (l.unclear(dup) || slices.Contains(n.values, v)) {
 			return nil, false
 		}
 	}
 	for _, k := range c.like {
-		if v, ok, _ := l.value(rd, k.ref); !ok || !k.re.MatchString(v) {
+		if v, ok, dup := l.value(rd, k.ref); !ok || l.unclear(dup) || !k.re.MatchString(v) {
 			return nil, false
 		}
 	}
@@ -114,13 +163,19 @@ func (c *eventRule) fits(rd *eventReader, l *line) ([]string, bool) {
 	text := l.text
 	if c.on != nil {
 		v, ok, dup := l.value(rd, *c.on)
-		if !ok || dup {
+		if !ok || l.unclear(dup) {
 			return nil, false
 		}
 		text = v
 	}
 	m := c.pattern.FindStringSubmatch(text)
 	return m, m != nil
+}
+
+// unclear notes that a rule is passed over because of dup.
+func (l *line) unclear(dup bool) bool {
+	l.passed = l.passed || dup
+	return dup
 }
 
 // taken is the value of one field of a rule: the group of the pattern, else the first reference of take that has one. dup: the line writes
@@ -170,6 +225,9 @@ func (c *eventRule) event(rd *eventReader, l *line, m []string) Event {
 	account, dup := c.taken(rd, l, m, "account")
 	if dup {
 		e.Unsure |= UnsureAccount
+	}
+	for strings.Contains(account, `\\`) { // CORP\\anna in a text that escapes a backslash: no name has two of them
+		account = strings.ReplaceAll(account, `\\`, `\`)
 	}
 	e.Account = plain(account, maxAccountRunes)
 	from, dup := c.taken(rd, l, m, "from")

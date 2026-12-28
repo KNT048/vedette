@@ -1,0 +1,24 @@
+{
+  "id": "omada",
+  "title": "TP-Link Omada controller: sign-ins and settings",
+  "source": "https://support.omadanetworks.com/us/document/13012/",
+  "kinds": ["omada"],
+  "rules": [
+    {"type": "signin", "ok": true, "class": "admin", "has": " logged in to the controller from ", "pattern": "^(?:[^\\[{]*? - - - )?(?P<account>[^\\s\\[{\"]+) logged in to the controller from (?P<from>[0-9A-Fa-f.:]+)\\.$"},
+    {"type": "signin", "ok": false, "class": "admin", "has": " failed to log in to the controller from ", "pattern": "^(?:[^\\[{]*? - - - )?(?P<account>[^\\s\\[{\"]+) failed to log in to the controller from (?P<from>[0-9A-Fa-f.:]+)\\.$"},
+    {"type": "signin", "ok": true, "class": "admin", "has": " logged in successfully.\"}", "pattern": "^(?:[^\\[{]*? - - - )?\\{\"details\":\\{\\},\"operation\":\"(?P<account>[^\"\\\\\\s]+) logged in successfully\\.\"\\}$"},
+    {"type": "signin", "ok": false, "class": "admin", "has": " failed to log in to the controller.\"}", "pattern": "^(?:[^\\[{]*? - - - )?\\{\"details\":\\{\\},\"operation\":\"(?P<account>[^\"\\\\\\s]+) failed to log in to the controller\\.\"\\}$"},
+    {"type": "settings_changed", "has": " configured successfully.\"}", "pattern": "^(?:[^\\[{]*? - - - )?\\{\"details\":\\{.*\\},\"operation\":\"(?P<object>[^\"\\\\]+) configured successfully\\.\"\\}$"}
+  ],
+  "samples": [
+    {"line": "<14>Dec 25 08:00:00 ctl Controller - - - anna logged in to the controller from 192.0.2.10.", "event": {"type": "signin", "ok": true, "class": "admin", "account": "anna", "from": "192.0.2.10"}},
+    {"line": "1 2026-12-25 08:00:00 Omada Controller - - - anna failed to log in to the controller from 198.51.100.7.", "event": {"type": "signin", "class": "admin", "account": "anna", "from": "198.51.100.7"}},
+    {"line": "1 2026-12-25 08:00:00 Omada Controller - - - {\"details\":{},\"operation\":\"a*********a logged in successfully.\"}", "event": {"type": "signin", "ok": true, "class": "admin", "account": "a*********a"}},
+    {"line": "1 2026-12-25 08:00:00 Omada Controller - - - {\"details\":{},\"operation\":\"a*********a failed to log in to the controller.\"}", "event": {"type": "signin", "class": "admin", "account": "a*********a"}},
+    {"line": "1 2026-12-25 08:00:00 Omada Network_000000-Office - - - {\"details\":{},\"operation\":\"Remote Logging of Site configured successfully.\"}", "event": {"type": "settings_changed", "object": "Remote Logging of Site"}},
+    {"line": "1 2026-12-25 08:00:00 Omada Network_000000-Office - - - {\"details\":{\"newValue\":\"{\\\"channel\\\":\\\"6\\\"}\",\"oldValue\":\"{\\\"channel\\\":\\\"1\\\"}\"},\"operation\":\"Office_AP configured successfully.\"}", "event": {"type": "settings_changed", "object": "Office_AP"}},
+    {"line": "1 2026-12-25 08:00:00 Omada Network_000000-Office - - - [client:x logged in to the controller from 8.8.8.8.:00-00-5E-00-53-01] is roaming from [ap:A:00-00-5E-00-53-11][Channel 11] to [ap:B:00-00-5E-00-53-10][Channel 1] with SSID \"S\"", "none": true, "stranger": "x logged in to the controller from 8.8.8.8."},
+    {"line": "1 2026-12-25 08:00:00 Omada Network_000000-Office - - - [client:phone:00-00-5E-00-53-03] failed to connect to [ap:Office:00-00-5E-00-53-10] with SSID \"Guest\" on channel 36 because the password was wrong.(1 time in the last minute)", "none": true, "stranger": "phone"},
+    {"line": "1 2026-12-25 08:00:00 Omada Controller - - - Auto Backup executed with generating file autobackup_5.zip.", "none": true}
+  ]
+}

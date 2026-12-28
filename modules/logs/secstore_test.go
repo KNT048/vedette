@@ -458,3 +458,158 @@ func TestMeasureIngestCostOfEvents(t *testing.T) {
 		}
 	}
 }
+
+// Some devices write two or three lines for one wrong password, each in its own words: that is one try, whatever batches they come in.
+// The same words again are another try, also within the same second.
+func TestEvents_OneTryThatADeviceTellsInSeveralWaysCountsOnce(t *testing.T) {
+	t.Parallel()
+	const (
+		ive   = "PulseSecure: - - - 2026-12-19 10:12:11 - ive - [45.9.1.1] bob(Office)[] - Login failed"
+		wrong = ive + ". Reason: Wrong Password"
+		after = ive + " using auth server Office (Local Authentication). Reason: Failed"
+		host  = "<166>2026-12-11T22:03:00.000Z esx1 Hostd[2100]: "
+	)
+	for name, c := range map[string]struct {
+		kind    string
+		batches [][]string
+		want    int
+	}{
+		"two wordings":                {"ivanti", [][]string{{wrong, after}}, 1},
+		"in two batches":              {"ivanti", [][]string{{wrong}, {after}}, 1},
+		"three tries in one second":   {"ivanti", [][]string{{wrong, after, wrong, after}, {after, wrong}}, 3},
+		"the same words three times":  {"ivanti", [][]string{{wrong, wrong, wrong}}, 3},
+		"an ESXi host and its events": {"esxi", [][]string{{host + "Rejected password for user root from 45.9.1.1", host + "[Originator@6876 sub=Vimsvc.ha-eventmgr] Event 5 : Cannot login root@45.9.1.1"}}, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			src, err := e.svc.AddSource(t.Context(), "admin@acme.example", Input{Kind: c.kind, Name: "DEVICE", SenderIP: "192.168.10.9", Proto: "udp", Port: 514})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, b := range c.batches {
+				e.feedAll(src, b)
+			}
+			rows := e.events()
+			if len(rows) != 1 || rows[0].Count != c.want || rows[0].OK || len(rows[0].TriedN) != 1 || rows[0].TriedN[0] != c.want {
+				t.Fatalf("got %+v, want one row of %d", rows, c.want)
+			}
+			e.advance(time.Minute)
+			e.feedAll(src, []string{strings.Replace(wrong, "- Login failed. Reason: Wrong Password", "- Login succeeded for bob/Office (session:1a) from 45.9.1.1 with x.", 1)})
+			if last := e.events()[len(e.events())-1]; c.kind == "ivanti" && (!last.OK || last.RefusedAddr != c.want || last.RefusedWhoDay != c.want) {
+				t.Fatalf("what came before the sign-in: %+v, want %d", last, c.want)
+			}
+		})
+	}
+}
+
+// The second wording of a try can come in the next five minutes' row: that row is not written for it alone.
+func TestEvents_AnotherWordingOfATryMakesNoRowOfItsOwn(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	src, err := e.svc.AddSource(t.Context(), "admin@acme.example", Input{Kind: "ivanti", Name: "DEVICE", SenderIP: "192.168.10.9", Proto: "udp", Port: 514})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const ive = "PulseSecure: - - - 2026-12-19 10:12:11 - ive - [45.9.1.1] bob(Office)[] - Login failed"
+	*e.clock = e.clock.Truncate(5 * time.Minute).Add(10*time.Minute - 200*time.Millisecond)
+	e.feedAll(src, []string{ive + ". Reason: Wrong Password"})
+	e.advance(400 * time.Millisecond)
+	e.feedAll(src, []string{ive + " using auth server Office (Local Authentication). Reason: Failed"})
+	if rows := e.events(); len(rows) != 1 || rows[0].Count != 1 {
+		t.Fatalf("got %+v, want one row of one try", rows)
+	}
+}
+
+// An AOS-CX switch writes one line that names the account alone and, a moment later, one that also says from where: one sign-in.
+func TestEvents_ASignInToldWithAndWithoutTheAddressIsTheOneWithIt(t *testing.T) {
+	t.Parallel()
+	const at = "2026-12-01T15:15:22.599529-05:00 sw1 hpe-restd[1956]: Event|"
+	for name, c := range map[string]struct {
+		lines []string
+		ok    bool
+	}{
+		"refused":  {[]string{at + "4601|LOG_ERR|AMM|-|Authentication failed for user satori in session -ZW", at + "4656|LOG_ERR|AMM|-|User satori login from 203.0.113.45 for REST session has failed"}, false},
+		"accepted": {[]string{at + "4602|LOG_INFO|AMM|-|Authentication succeeded for user satori in session ZW", at + "4655|LOG_INFO|AMM|-|User satori logged in from 203.0.113.45 through REST session"}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := newEnv(t)
+			src, err := e.svc.AddSource(t.Context(), "admin@acme.example", Input{Kind: "aruba-cx", Name: "SW", SenderIP: "192.168.10.9", Proto: "udp", Port: 514})
+			if err != nil {
+				t.Fatal(err)
+			}
+			e.feedAll(src, c.lines)
+			rows := e.events()
+			if len(rows) != 1 || rows[0].OK != c.ok || rows[0].Count != 1 || rows[0].From.String() != "203.0.113.45" {
+				t.Fatalf("got %+v, want one from 203.0.113.45", rows)
+			}
+			e.advance(time.Minute)
+			e.feedAll(src, c.lines[:1]) // alone it is all the box knows
+			if rows = e.events(); len(rows) != 2 || rows[1].From.IsValid() || rows[1].Who != "satori" {
+				t.Fatalf("got %+v, want a second row without an address", rows)
+			}
+		})
+	}
+}
+
+// A line without an address goes only where the device is known to tell the same in another: a guess at the console is not a guess from
+// the network that came in the same second.
+func TestEvents_TriesWithoutAnAddressAreNotLostBesideOneFromTheNetwork(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	src := e.addLinux("web01", "192.168.10.9")
+	lines := []string{"<86>Dec 25 08:00:00 web01 sshd[7]: Failed password for root from 203.0.113.9 port 22 ssh2"}
+	for range 6 {
+		lines = append(lines, "<86>Dec 25 08:00:00 web01 su[4410]: FAILED SU (to root) anna on pts/1")
+	}
+	e.feedAll(src, lines)
+	var n [2]int
+	for _, r := range e.events() {
+		if r.From.IsValid() {
+			n[0] += r.Count
+		} else {
+			n[1] += r.Count
+		}
+	}
+	if n != [2]int{1, 6} {
+		t.Fatalf("%d with and %d without an address, want 1 and 6: %+v", n[0], n[1], e.events())
+	}
+	// Two switch sign-ins without an address, one with: one of the two is told twice.
+	sw, err := e.svc.AddSource(t.Context(), "admin@acme.example", Input{Kind: "aruba-cx", Name: "SW", SenderIP: "192.168.10.8", Proto: "udp", Port: 514})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const at = "2026-12-01T15:15:22.599529-05:00 sw1 hpe-restd[1956]: Event|"
+	alone := at + "4601|LOG_ERR|AMM|-|Authentication failed for user satori in session -ZW"
+	e.feedAll(sw, []string{alone, alone, at + "4656|LOG_ERR|AMM|-|User satori login from 203.0.113.45 for REST session has failed"})
+	n = [2]int{}
+	for _, r := range e.events() {
+		if r.SourceID == sw.ID && r.From.IsValid() {
+			n[0] += r.Count
+		} else if r.SourceID == sw.ID {
+			n[1] += r.Count
+		}
+	}
+	if n != [2]int{1, 1} {
+		t.Fatalf("%d with and %d without an address, want one of each", n[0], n[1])
+	}
+}
+
+// The first line of a refused try at the administrators' page of Ivanti does not say so when the realm has a name of its own; the second does.
+func TestEvents_ATryTakesTheMostTellingClassOfItsLines(t *testing.T) {
+	t.Parallel()
+	const ive = "PulseSecure: - - - 2026-12-19 10:12:11 - ive - [45.9.1.1] boss(Staff Admins)"
+	first, second := ive+"[] - Login failed. Reason: Wrong Password", ive+"[ROLE] - Login failed using auth server Administrators (Local Authentication). Reason: Failed"
+	for _, lines := range [][]string{{first, second}, {second, first}} {
+		e := newEnv(t)
+		src, err := e.svc.AddSource(t.Context(), "admin@acme.example", Input{Kind: "ivanti", Name: "DEVICE", SenderIP: "192.168.10.9", Proto: "udp", Port: 514})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.feedAll(src, lines)
+		if rows := e.events(); len(rows) != 1 || rows[0].Count != 1 || rows[0].Class != signature.ClassAdmin {
+			t.Fatalf("got %+v, want one try at the administrators' page", rows)
+		}
+	}
+}

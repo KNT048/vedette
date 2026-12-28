@@ -192,10 +192,12 @@ type Result struct {
 	// counted in the quota of the miner.
 	Bounded bool
 	// Event is what the line says happened (event.go); Read says that a rule of the device's own format knew the line, whether or not
-	// anything happened in it; Inside is the connection between two addresses of the office network it is about.
-	Event  Event
-	Read   bool
-	Inside InsideConn
+	// anything happened in it; Inside is the connection between two addresses of the office network it is about. Partial: the device
+	// tells the same sign-in in another line, which also says from where.
+	Event   Event
+	Read    bool
+	Partial bool
+	Inside  InsideConn
 }
 
 var idRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)

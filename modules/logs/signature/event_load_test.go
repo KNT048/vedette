@@ -292,13 +292,54 @@ func TestAQuotedColonValueHoldsNoKeyValuePairs(t *testing.T) {
 	}
 }
 
-// Nor may a name that closes its quote early: in a key:"value" line the device's field is read, and the two writings make it unsure.
+// Nor may a name that closes its quote early: a line is read in the one form it starts in, and a field written twice in it is unsure.
 func TestANameThatClosesItsColonQuoteDoesNotStandInForTheDevicesField(t *testing.T) {
 	set := mustEvents(t, map[string]string{"r.json": `{"id":"r","title":"R","source":"https://example.test","kinds":["zyxel"],"rules":[
 {"type":"signin","ok":false,"class":"vpn","has":"Failed","take":{"account":["user"],"from":["src"]}}],
 "samples":[{"line":"[action:\"Failed\"; user:\"a\"; src:\"10.0.0.1\";]","event":{"type":"signin","class":"vpn","account":"a","from":"10.0.0.1"}}]}`})
 	got := set.Of("zyxel", `[action:"Failed"; user:"a" src=198.51.100.66 x="y"; src:"10.0.0.1";]`).Event
+	if got.From != netip.MustParseAddr("10.0.0.1") || got.Unsure != 0 {
+		t.Fatalf("the other form: got %+v", got)
+	}
+	got = set.Of("zyxel", `[action:"Failed"; user:"a"; src:"198.51.100.66"; x:"y"; src:"10.0.0.1";]`).Event
 	if got.From.IsValid() || got.Unsure&UnsureFrom == 0 {
-		t.Fatalf("got %+v", got)
+		t.Fatalf("the same form: got %+v", got)
+	}
+}
+
+// What a condition reads decides nothing when the line writes it twice, differently: a name that closes its quote can write one of them.
+func TestAConditionThatIsWrittenTwiceDoesNotHold(t *testing.T) {
+	set := mustEvents(t, map[string]string{"r.json": `{"id":"r","title":"R","source":"https://example.test","kinds":["zyxel"],"rules":[
+{"type":"signin","ok":true,"class":"vpn","when":{"result":["ok"]},"take":{"account":["user"],"from":["src"]}},
+{"type":"signin","ok":false,"class":"vpn","when":{"result":["bad"]},"take":{"account":["user"],"from":["src"]}}],
+"samples":[{"line":"user=\"a\" src=10.0.0.1 result=ok","event":{"type":"signin","ok":true,"class":"vpn","account":"a","from":"10.0.0.1"}},
+{"line":"user=\"a\" src=10.0.0.1 result=bad","event":{"type":"signin","class":"vpn","account":"a","from":"10.0.0.1"}}]}`})
+	if got := set.Of("zyxel", `user="a" result=ok x="" src=10.0.0.1 result=bad`); got.Event.Type != "" {
+		t.Fatalf("got %+v", got.Event)
+	}
+}
+
+// A CEF header counts where the message starts, behind nothing but syslog headers: in any other text a stranger wrote it.
+func TestACEFHeaderStandsBehindASyslogHeaderOnly(t *testing.T) {
+	const cef = `CEF:0|Ubiquiti|UniFi Network|10.6.106|544|Network Accessed|4|UNIFIadmin=admin src=198.51.100.66 msg=x`
+	for before, want := range map[string]bool{
+		"":                           true,
+		"<14>":                       true,
+		"<14>Dec  7 10:36:20 UniFi ": true,
+		"<14>Dec 11 11:49:35 relay Dec 11 11:49:35 gw ":                        true,
+		"<14>Dec  7 10:36:20 2026-12-07T10:36:20.068Z UDM-Pro ":                true,
+		"<134>1 2026-12-16T11:20:00Z gw UniFi 18233 - - ":                      true,
+		"2026-12-16T11:20:00+01:00 gw ":                                        true,
+		"<38>Dec  9 01:18:04 gw sshd[7]: Invalid user ":                        false,
+		"<38>Dec  9 01:18:04 gw gw sshd[7]: Failed password for invalid user ": false,
+		"<14>Nov 29 16:01:09 192.168.1.1 unifi: ":                              true,
+		"<14>Nov 29 16:01:09 gw unifi[12]: ":                                   true,
+		"<14>Nov 29 16:01:09 gw unifi: user ":                                  false,
+		"Failed password for invalid user x ":                                  false,
+		"<14>Dec  7 10:36:20 gw user=":                                         false,
+	} {
+		if got := newLine(before+cef).header() != nil; got != want {
+			t.Errorf("behind %q: %v, want %v", before, got, want)
+		}
 	}
 }

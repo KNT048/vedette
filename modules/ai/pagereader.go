@@ -5,8 +5,9 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"net"
-	"net/http"
 	"net/netip"
+
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 // PageReader is the box's reader of public pages (refFetcher: HTTPS on port 443 to public addresses only, checked when the name is
@@ -33,9 +34,9 @@ func NewPageReader(n PageNetwork) *PageReader {
 	if n.Connect != nil {
 		connect = n.Connect
 	}
-	f := newRefFetcher(resolve, connect)
+	f := newRefFetcher(resolve, connect, nil)
 	if n.RootCAs != nil {
-		f.client.Transport.(*http.Transport).TLSClientConfig = &tls.Config{RootCAs: n.RootCAs, MinVersion: tls.VersionTLS12}
+		f.client.Transport.(*outproxy.Transport).Direct().TLSClientConfig = &tls.Config{RootCAs: n.RootCAs, MinVersion: tls.VersionTLS12}
 	}
 	return &PageReader{f: f}
 }

@@ -17,6 +17,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 const (
@@ -107,7 +109,7 @@ func New(c Config) (Provider, error) {
 	h := &httpClient{
 		base: base, key: c.APIKey, timeout: c.Timeout, maxBody: c.MaxResponseBytes,
 		// Never follow redirects: a custom header such as x-api-key would travel to the new host.
-		c: &http.Client{Transport: newTransport(c.InternalOnly, base, c.Own), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		c: &http.Client{Transport: newTransport(c.InternalOnly, c.Own), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 	if c.Style == StyleGemini {
 		h.base.Path = geminiRoot(h.base.Path)
@@ -217,6 +219,9 @@ func (h *httpClient) transportErr(ctx context.Context, err error) error {
 	var ne net.Error
 	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
 		return newErr(ErrTimeout, 0, "", h.key)
+	}
+	if e := outproxy.Reason(err); e != nil {
+		return newErr(ErrNetwork, 0, e.Msg, h.key)
 	}
 	if errors.Is(err, errOwnDestination) {
 		return newErr(ErrOwnAddress, 0, "", h.key)
@@ -422,6 +427,8 @@ type OwnSources struct {
 	Machine func() (addrs []netip.Addr, known bool)
 	// Self lists more addresses that are Vedette itself (the honeypot's decoys): refused on every port. nil: none.
 	Self func() []netip.Addr
+	// Via is the box's proxy (nil: none): a cloud profile goes through it, an internal one never.
+	Via *outproxy.Router
 }
 
 // Own reports whether ip at port is Vedette itself: loopback (in the shipped container, core: a local Ollama is reached at
@@ -569,8 +576,14 @@ func cloudOnlyControl(_, address string, _ syscall.RawConn) error {
 	return nil
 }
 
-// forbiddenOnlyControl refuses only the addresses nobody may use. It is the Control of a cloud profile behind a proxy: the dial
-// goes to the proxy, which may well be on a private address, so the destination is the proxy's to check.
+func cloudControl() func(network, address string, c syscall.RawConn) error {
+	if cloudMayDialPrivate {
+		return forbiddenOnlyControl
+	}
+	return cloudOnlyControl
+}
+
+// forbiddenOnlyControl refuses only the addresses nobody may use (cloudMayDialPrivate, tests).
 func forbiddenOnlyControl(_, address string, _ syscall.RawConn) error {
 	if ip, ok := resolved(address); !ok || Forbidden(ip) {
 		return errForbiddenDestination
@@ -578,36 +591,28 @@ func forbiddenOnlyControl(_, address string, _ syscall.RawConn) error {
 	return nil
 }
 
-func cloudControlFor(proxied bool) func(network, address string, c syscall.RawConn) error {
-	if proxied || cloudMayDialPrivate {
-		return forbiddenOnlyControl
-	}
-	return cloudOnlyControl
-}
-
 // newTransport returns the HTTP transport of one provider. An internal profile gets no proxy and a dialer that refuses public
-// addresses; a cloud profile keeps the environment proxy and a dialer that refuses private ones (unless a proxy is in the way).
-// Both refuse the Forbidden addresses and Vedette itself (Own; behind a proxy the dial goes to the proxy, the operator's).
-func newTransport(internal bool, base *url.URL, own OwnSources) *http.Transport {
+// addresses; a cloud profile goes through the box's proxy when one is set (own.Via; the environment's is never read) and otherwise has a
+// dialer that refuses private ones. Both refuse the Forbidden addresses and Vedette itself (Own).
+func newTransport(internal bool, own OwnSources) http.RoundTripper {
 	if !internal {
 		t := http.DefaultTransport.(*http.Transport).Clone() //nolint:forcetypeassert // the default transport is an *http.Transport
-		proxied := false
-		if base != nil {
-			if u, err := http.ProxyFromEnvironment(&http.Request{URL: base}); err == nil && u != nil {
-				proxied = true
-			}
-		}
-		ctl := cloudControlFor(proxied)
-		if !proxied {
-			ctl = ownControl(own, ctl)
-		}
-		t.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Control: ctl}).DialContext
-		return t
+		t.DialContext = (&net.Dialer{Timeout: 30 * time.Second, KeepAlive: 30 * time.Second, Control: ownControl(own, cloudControl())}).DialContext
+		return own.Via.Wrap(t, trustOf)
 	}
 	d := &net.Dialer{Timeout: 10 * time.Second, Control: ownControl(own, internalOnlyControl)}
 	return &http.Transport{
 		Proxy: nil, DialContext: d.DialContext, MaxIdleConns: 4, IdleConnTimeout: 30 * time.Second, TLSHandshakeTimeout: 10 * time.Second,
 	}
+}
+
+// trustOf: the providers' own addresses are written in the product, any other base URL was typed.
+func trustOf(host string) outproxy.Trust {
+	switch host {
+	case "api.anthropic.com", "api.openai.com", "generativelanguage.googleapis.com":
+		return outproxy.Written
+	}
+	return outproxy.Typed
 }
 
 // embeddedV4 are the IPv6 forms that carry an IPv4 address: NAT64 (64:ff9b::/96 and the local-use 64:ff9b:1::/48), 6to4, the

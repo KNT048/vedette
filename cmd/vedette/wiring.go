@@ -361,7 +361,7 @@ func findingsJobs(d deps) []jobs.Job {
 // communityJobs share the research readings with the relay an administrator set and receive the signed feed (core community.go,
 // PRIVACY.md flow 17). They run while findings is on: the readings are findings', and so is what the feed is applied to.
 func communityJobs(d deps) []jobs.Job {
-	m, err := core.NewCommunity(core.CommunityConfig{DB: d.DB, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Version: version, Source: d.Findings,
+	m, err := core.NewCommunity(core.CommunityConfig{Proxy: d.Proxy, DB: d.DB, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Version: version, Source: d.Findings,
 		Trust: d.PackTrust, Alert: systemAlert(d)}) // a held feed release (core/feedguard) is told to the administrators
 	if err != nil {
 		d.Log.Error("core: the shared research feed is not wired", "error", err)
@@ -1781,6 +1781,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	// exists and no setter is needed. Without the notify module on, the mailer says it is not available and email
 	// two-step accounts get 503 twofa_email_unavailable (INV-8, never password-only).
 	var err error
+	d.Proxy = newRouter(d)                    // before the modules: every client of theirs that reaches the Internet is made with it
 	if d.Runs, err = newRuns(d); err != nil { // before the modules: each registers its kinds of run on it
 		return fmt.Errorf("runs: %w", err)
 	}
@@ -1800,7 +1801,7 @@ func buildServices(ctx context.Context, d *deps) error {
 	if d.ConnReader, err = read.New(read.Config{Conns: d.Conn, Log: d.Log}); err != nil {
 		return fmt.Errorf("connection reader: %w", err)
 	}
-	if d.OIDC, err = authoidc.New(authoidc.Deps{DB: d.DB, Secrets: d.Secrets, Auth: d.Auth, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d)}); err != nil {
+	if d.OIDC, err = authoidc.New(authoidc.Deps{Proxy: d.Proxy, DB: d.DB, Secrets: d.Secrets, Auth: d.Auth, Audit: d.Audit, Log: d.Log, Clock: d.Clock, Zone: orgTimeZone(d)}); err != nil {
 		return fmt.Errorf("auth-oidc: %w", err)
 	}
 	intakeCfg := agentintake.Config{Zone: orgTimeZone(d), DB: d.DB, Audit: d.Audit, Sink: d.Inventory, Software: d.Inventory, Services: d.Inventory, Approver: d.Inventory, Secrets: d.Secrets, Conn: d.Conn, Clock: d.Clock, Log: d.Log,
@@ -2016,6 +2017,9 @@ func buildServices(ctx context.Context, d *deps) error {
 	registerLogSources(d)
 	registerLifecycle(d, notifySvc, fs)
 	subscribe(*d)
+	if d.Internet, err = newInternet(ctx, d); err != nil { // after feeds: a change of the proxy asks its sources to try again
+		return fmt.Errorf("internet access: %w", err)
+	}
 	return nil
 }
 
@@ -2572,7 +2576,7 @@ func newOSHandlers(d deps) (*core.OSHandlers, error) {
 	if d.Reg != nil {
 		moduleOn = d.Reg.Enabled
 	}
-	return core.NewOSHandlers(core.OSConfig{
+	return core.NewOSHandlers(core.OSConfig{Proxy: d.Proxy,
 		DB: d.DB, Auth: d.Auth, Audit: d.Audit, Log: d.Log, Host: h, DataDir: d.DataDir, KeyPath: d.KeyPath,
 		Zone: d.Core.OrgTimeZone, Setup: d.Core, Clock: d.Clock, Gate: d.PurgeGate, ModuleOn: moduleOn,
 		Runs:    d.Runs,

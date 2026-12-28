@@ -15,6 +15,7 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/events"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/notify/channel"
@@ -78,6 +79,9 @@ type Config struct {
 	// Telegram listener long-polls longer than any usual total timeout, so it clears Timeout on its own copy and gives every call a
 	// deadline of its own; the senders keep the client's Timeout.
 	HTTPClient *http.Client
+	// Proxy is the box's proxy (nil: none): the messaging and token services and a webhook on the Internet go through it, mail (SMTP) and
+	// a webhook inside the network do not. HTTPClient, when set, is used as it is.
+	Proxy *outproxy.Router
 	// SMTPLoopback is for tests only (the fake SMTP servers of the notify and cmd/vedette tests, and the e2e box, listen on
 	// 127.0.0.1): the email channel may then use a loopback server, and the box's own addresses are not checked. main never sets
 	// it: core never runs on the host network, so loopback is core itself.
@@ -102,8 +106,8 @@ type Service struct {
 	zaloGrant secrets.Value
 	// zaloSaveFault makes rotateZaloSecret fail before writing; only export_test.go sets it (a busy database cannot be staged cheaply).
 	zaloSaveFault func() error
-	// webhookClient replaces the webhook adapter's own guarded client. Only export_test.go sets it: a client from Config
-	// would skip the connect-time address check, so no configuration can reach a webhook.
+	// webhookClient replaces the webhook adapter's own guarded client: New sets the same guarded client behind the box's proxy, and
+	// export_test.go its own. A client from Config would skip the connect-time address check, so no configuration can reach a webhook.
 	webhookClient *http.Client
 	// zaloTo makes the direct Zalo sender of one approver (channel.ZaloPersonalTo); only export_test.go replaces it.
 	zaloTo func(channel.Sender, string) (channel.Sender, error)
@@ -156,6 +160,12 @@ func New(c Config) (*Service, error) {
 		c.Clock = time.Now
 	}
 	s := &Service{cfg: c, senders: map[channel.Type]cachedSender{}, tokens: channel.NewTokenCache(), zaloTo: channel.ZaloPersonalTo, zaloListen: openZaloInbox, zaloStartQR: startZaloQR, zaloSelf: channel.ZaloSelf}
+	if c.Proxy != nil {
+		if c.HTTPClient == nil {
+			s.cfg.HTTPClient = channel.OutboundClient(c.Proxy)
+		}
+		s.webhookClient = channel.OutboundWebhookClient(c.Proxy, s.boxAddrs, c.SelfAddrs)
+	}
 	if cn, ok := c.Modules.(changeNotifier); ok { // the callback only sets a flag: it runs on the publisher's goroutine and must not block
 		cn.OnChange(func(id string, enabled bool) {
 			if id == ModuleID && enabled {

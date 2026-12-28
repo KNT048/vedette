@@ -53,6 +53,9 @@ func runReleaseNetwork(ctx context.Context, confPath, stateDir, auditLog string,
 		defer func() { _ = notes.Close() }()
 		sys.AuditTo(notes)
 	}
+	if err := sys.ReleaseProxy(); err != nil {
+		say("the proxy of the system's own downloads: " + err.Error())
+	}
 	if err := sys.ReleaseNetwork(ctx); err != nil {
 		say("done with errors: " + err.Error())
 		return nil

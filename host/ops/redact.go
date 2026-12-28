@@ -20,6 +20,8 @@ var redactRules = []redactRule{
 	{regexp.MustCompile(`(?i)(authorization\W{1,4}(?:bearer|basic)\s+)[^\s"\\]{4,}`), "${1}" + redactedText},
 	// A bare bearer token.
 	{regexp.MustCompile(`(?i)(bearer\s+)[A-Za-z0-9._~+/=-]{8,}`), "${1}" + redactedText},
+	// The user and password of an address (a proxy's: http://user:password@host).
+	{regexp.MustCompile(`(?i)(\bhttps?://)[^\s/"\\@]{1,}@`), "${1}" + redactedText + "@"},
 	// Vedette's own token shapes: vdt_osquery_..., the secret path of a blocklist URL.
 	{regexp.MustCompile(`vdt_[A-Za-z0-9_-]{6,}`), "vdt_" + redactedText},
 	{regexp.MustCompile(`(?i)(/blocklist/)[A-Za-z0-9._~%-]{6,}`), "${1}" + redactedText},

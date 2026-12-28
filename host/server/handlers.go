@@ -35,6 +35,7 @@ const (
 	routeCommand
 	routeStateOS
 	routeStateTime
+	routeStateProxy
 	routeStateBackups
 	routeStateNet
 	routeStateContainers
@@ -60,6 +61,8 @@ func route(method, path string) (kind routeKind, arg string) {
 		return routeStateOS, ""
 	case method == http.MethodGet && path == "/v1/state/time":
 		return routeStateTime, ""
+	case method == http.MethodGet && path == "/v1/state/proxy":
+		return routeStateProxy, ""
 	case method == http.MethodGet && path == "/v1/state/backups":
 		return routeStateBackups, ""
 	case method == http.MethodGet && path == "/v1/state/net":
@@ -185,7 +188,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleEvents(w, r, arg)
 	case routeAudit:
 		s.handleAudit(w, r)
-	case routeStateOS, routeStateTime, routeStateBackups, routeStateNet, routeStateContainers, routeStateHost, routeStatePackages, routeStatePorts, routeStateHPTouches, routeBackupContent, routeExportContent, routeZapReport:
+	case routeStateOS, routeStateTime, routeStateProxy, routeStateBackups, routeStateNet, routeStateContainers, routeStateHost, routeStatePackages, routeStatePorts, routeStateHPTouches, routeBackupContent, routeExportContent, routeZapReport:
 		s.serveRead(w, r, kind, arg)
 	case routeNone, routeCommand:
 		// handled above
@@ -200,6 +203,8 @@ func (s *Server) readerAvailable(kind routeKind) bool {
 		return rd.OS != nil
 	case routeStateTime:
 		return rd.Time != nil
+	case routeStateProxy:
+		return rd.Proxy != nil
 	case routeStateBackups:
 		return rd.Backups != nil
 	case routeStateNet:

@@ -3,6 +3,8 @@
 #
 #   curl -fsSL https://github.com/KNT048/vedette/releases/download/v<version>/install.sh | sudo sh
 #   sh install.sh [--network-handover] [--uninstall --yes [--keep-data]] [--test-artifacts DIR]
+#   sh install.sh --proxy HOST:PORT [--proxy-user NAME [--proxy-password-file FILE]] [--proxy-ca FILE]
+#      (a network that reaches the Internet only through a proxy; later it is changed in Settings > Internet access)
 #
 # What it does, in this order, and stops at the first thing it cannot do (a refusal in step 1 changes nothing):
 #   1. preflight: OS, architecture, root, systemd, disk, ports 8443/8444/8765 and the syslog ports 514 and 6514, no other Vedette, a sane clock
@@ -99,6 +101,16 @@ TEST_DIR=
 ART=
 TMP=
 WANT=customer
+# the proxy of --proxy; PROXY_URL (with the user and password, percent-encoded) goes to curl and apt in their environment only, never in
+# an argument other users of the machine could read
+PROXY=
+PROXY_USER=
+PROXY_PASSWORD_FILE=
+PROXY_PASSWORD=
+PROXY_CA=
+PROXY_URL=
+proxy_proved=
+tty_state=
 
 say() { printf 'vedette-install: %s\n' "$*"; }
 warn() { printf 'vedette-install: WARNING: %s\n' "$*" >&2; }
@@ -115,6 +127,11 @@ usage: install.sh [options]
   --network-handover     no longer needed: Vedette manages the box's network from the install (accepted, does nothing)
   --uninstall --yes      remove Vedette and put the box back as it was; without --yes it only says what it would remove
   --keep-data            with --uninstall: keep /var/lib/vedette*, /etc/vedette and the users (the key and the database), podman, the SPAN card's settings and Vedette's network file
+  --proxy HOST:PORT      the network reaches the Internet only through this HTTP proxy: used by the install and by Vedette from then on
+                         (Settings > Internet access changes it); "none" removes it
+  --proxy-user NAME      the proxy's user name; its password is asked for here, or read from the first line of --proxy-password-file
+  --proxy-password-file FILE
+  --proxy-ca FILE        the company's certificate authority (PEM), for a proxy that opens encrypted connections
   --test-artifacts DIR   TEST INSTALL from a folder made by `make install-artifacts`: not for customers
 EOF
 }
@@ -130,6 +147,7 @@ banner() {
 
 cleanup() {
 	rc=$?
+	[ -z "$tty_state" ] || stty "$tty_state" </dev/tty 2>/dev/null || true
 	if [ -n "$TEST_DIR" ]; then
 		systemctl stop "$REGISTRY_UNIT.service" >/dev/null 2>&1 || true
 		rm -f "$MIRROR_FILE"
@@ -160,6 +178,16 @@ while [ $# -gt 0 ]; do
 	--yes) YES=1 ;;
 	--keep-data) KEEP_DATA=1 ;;
 	--network-handover) HANDOVER=1 ;;
+	--proxy | --proxy-user | --proxy-password-file | --proxy-ca)
+		[ $# -ge 2 ] && [ -n "$2" ] || die "$1 needs a value"
+		case $1 in
+		--proxy) PROXY=$2 ;;
+		--proxy-user) PROXY_USER=$2 ;;
+		--proxy-password-file) PROXY_PASSWORD_FILE=$2 ;;
+		--proxy-ca) PROXY_CA=$2 ;;
+		esac
+		shift
+		;;
 	--test-artifacts)
 		[ $# -ge 2 ] || die "--test-artifacts needs a folder"
 		TEST_DIR=$2
@@ -178,6 +206,8 @@ while [ $# -gt 0 ]; do
 	shift
 done
 [ "$MODE" = uninstall ] || [ -z "$KEEP_DATA$YES" ] || die "--yes and --keep-data belong to --uninstall"
+[ "$MODE" = install ] || [ -z "$PROXY$PROXY_USER$PROXY_PASSWORD_FILE$PROXY_CA" ] || die "--proxy belongs to the install"
+[ -n "$PROXY" ] || [ -z "$PROXY_USER$PROXY_PASSWORD_FILE$PROXY_CA" ] || die "--proxy-user, --proxy-password-file and --proxy-ca belong to --proxy HOST:PORT"
 [ "$MODE" = install ] || [ -z "$HANDOVER" ] || die "--network-handover belongs to the install"
 [ -z "$TEST_DIR" ] || case $TEST_DIR in /*) ;; *) die "--test-artifacts needs an absolute path" ;; esac
 [ -z "$TEST_DIR" ] || [ -z "$VEDETTE_VERSION" ] || die "this install.sh belongs to release $VEDETTE_VERSION and never installs test artifacts"
@@ -229,7 +259,13 @@ host_version_ok() {
 
 # needrestart (Ubuntu) must only list, never restart a service behind the administrator's back
 apt_run() {
-	DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1 apt-get -o DPkg::Lock::Timeout=180 -o Dpkg::Options::=--force-confold -y -q "$@"
+	( # the proxy's variables end with the command: Vedette's own checks on this machine never use it
+		if [ -n "${PROXY_URL:-}" ]; then # apt's own Acquire::http::Proxy, when there is one, wins over these
+			http_proxy=$PROXY_URL https_proxy=$PROXY_URL no_proxy=localhost,127.0.0.1
+			export http_proxy https_proxy no_proxy
+		fi
+		DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1 apt-get -o DPkg::Lock::Timeout=180 -o Dpkg::Options::=--force-confold -y -q "$@"
+	)
 }
 
 # apt_sim <apt-get arguments>: the names apt would REMOVE for them, one per line
@@ -391,7 +427,11 @@ record_accounts() {
 
 install_packages() {
 	say "installing the missing packages (apt)"
-	apt_run update >/dev/null || die "apt-get update failed: is the box online and are its apt sources reachable?"
+	# apt-get update succeeds with a warning when no mirror answers; the packages are then missing and that is what is said
+	rc=0
+	apt_run update >/dev/null 2>"$TMP/apt.err" || rc=$?
+	cat "$TMP/apt.err" >&2
+	[ "$rc" -eq 0 ] || die "apt-get update failed: is the box online and are its apt sources reachable? $(apt_hint "$TMP/apt.err")"
 	pkgs=$PACKAGES
 	for p in $OPTIONAL_PACKAGES; do
 		if apt-cache policy "$p" 2>/dev/null | grep -q 'Candidate: [^(]'; then pkgs="$pkgs $p"; else warn "package $p is not available here; skipped"; fi
@@ -412,11 +452,12 @@ install_packages() {
 		record_new_packages install --no-upgrade --no-install-recommends $missing
 		snapshot_accounts
 		# shellcheck disable=SC2086 # package names, one word each
-		apt_run install --no-upgrade --no-install-recommends $missing >/dev/null || die "apt-get install failed (apt output above); run again after fixing it"
+		apt_run install --no-upgrade --no-install-recommends $missing >/dev/null || die "apt-get install failed (apt output above); run again after fixing it. $(apt_hint "$TMP/apt.err")"
 		record_accounts
 	else
 		say "every package it needs is already installed; nothing was installed or upgraded"
 	fi
+	check_proxy
 	touch "$STATE/asked-packages" "$STATE/removed-packages"
 	podman_ver=$(podman --version | awk '{print $3}')
 	[ "$(printf '4.8\n%s\n' "${podman_ver%%-*}" | sort -V | head -n 1)" = 4.8 ] || die "podman $podman_ver is older than 4.8 (Quadlet ContainersConfModule=)"
@@ -436,8 +477,142 @@ save_runtime_state() {
 
 # ---- 3. the package --------------------------------------------------------------------------------------------------
 
+# web <curl arguments>: curl over https, through the proxy when there is one
+web() (
+	set -- --proto '=https' --tlsv1.2 "$@"
+	if [ -n "$PROXY_URL" ]; then
+		https_proxy=$PROXY_URL
+		export https_proxy
+		if [ -n "$PROXY_CA" ]; then # beside the system's authorities, not instead of them
+			cat /etc/ssl/certs/ca-certificates.crt "$PROXY_CA" >"$TMP/ca.pem" || exit 77
+			set -- --cacert "$TMP/ca.pem" "$@"
+		fi
+	fi
+	curl "$@"
+)
+
+# proxy_hint <curl exit code> <curl's messages> [<the proxy's answer>]: what to do about a download that failed
+proxy_hint() {
+	if [ -n "$PROXY_URL" ]; then
+		if grep -q ' 407' "$2"; then
+			schemes=$(sed -n 's/^[Pp]roxy-[Aa]uthenticate: *\([A-Za-z]*\).*/\1/p' "${3:-/dev/null}" | sort -u)
+			if [ -n "$schemes" ] && ! printf '%s\n' "$schemes" | grep -qix basic; then
+				# shellcheck disable=SC2086,SC2116 # one word each, on one line
+				echo "The proxy accepts only $(echo $schemes) sign-in, and Vedette signs in with a user name and password (Basic): ask its administrator to let this box through without signing in."
+			elif [ -z "$PROXY_USER" ]; then
+				echo "The proxy asks for a user name and password: add --proxy-user NAME."
+			else
+				echo "The proxy did not accept the user name and password: check --proxy-user and its password."
+			fi
+		elif grep -q ' 403' "$2"; then
+			echo "The proxy does not let this box reach that site: ask its administrator to allow it."
+		elif grep -Eq 'response (404|5[0-9][0-9])' "$2"; then
+			echo "The proxy could not reach that site."
+		else
+			case $1 in
+			5) echo "The proxy's name in --proxy $PROXY could not be resolved: check it, or give the proxy's IP address." ;;
+			7 | 28) echo "The proxy $PROXY does not answer: check its address and port." ;;
+			60) if [ -n "$PROXY_CA" ]; then
+				echo "The proxy opens encrypted connections, and the certificate authority in $PROXY_CA did not sign what it shows: check the file."
+			else
+				echo "The proxy opens encrypted connections with a certificate this box does not trust: give the company's certificate authority with --proxy-ca FILE."
+			fi ;;
+			1 | 52 | 56 | 97) echo "$PROXY answers, but not as an HTTP proxy: check its address and port." ;;
+			esac
+		fi
+		return 0
+	fi
+	case $1 in 5 | 6 | 7 | 28 | 35) ;; *) return 0 ;; esac
+	printf 'If this network reaches the Internet only through a proxy, run again with --proxy HOST:PORT.'
+	# the proxy the administrator gave apt, without its password, is the likely one
+	p=$(apt-config dump --format '%v%n' Acquire::https::Proxy Acquire::http::Proxy 2>/dev/null | sed -n 's|^http://||p' | sed 's|^.*@||; s|/.*$||' | head -n 1)
+	case $p in '' | *[!A-Za-z0-9.:-]*) ;; *) printf ' apt on this box uses the proxy %s.' "$p" ;; esac
+	echo
+}
+
+# apt_hint <apt's messages>: the same for apt, which reports a mirror it cannot reach in words of its own
+apt_hint() {
+	if grep -Eq ' 40[37] ' "$1"; then
+		proxy_hint 56 "$1"
+	elif grep -Eqi 'certificate' "$1" && [ -n "$PROXY_CA" ]; then
+		echo "This box's apt sources use https and the proxy opens it: add the company's certificate authority to the system (a .crt file in /usr/local/share/ca-certificates, then update-ca-certificates) and run again."
+	elif grep -Eqi 'could not connect|unable to connect|cannot initiate the connection|could not resolve|temporary failure resolving|timed out' "$1"; then
+		proxy_hint 7 /dev/null
+	fi
+}
+
+# check_proxy: the way to the Internet is tried once, before anything is changed, because apt waits for minutes before it gives up. A
+# proxy that does not work stops the install; without a proxy it is only said (apt may have a mirror inside the network). A box without
+# curl gets here again when apt has installed it.
+check_proxy() {
+	[ -z "$proxy_proved" ] && have curl || return 0
+	proxy_proved=1
+	rc=0
+	web -sS -o /dev/null -D "$TMP/proxy.head" --connect-timeout 15 --max-time 45 https://github.com/ 2>"$TMP/proxy.err" || rc=$?
+	[ "$rc" -ne 0 ] || return 0
+	sed 1q "$TMP/proxy.err" >&2
+	if [ -n "$PROXY_URL" ]; then die "cannot reach https://github.com through the proxy. $(proxy_hint "$rc" "$TMP/proxy.err" "$TMP/proxy.head")"; fi
+	warn "https://github.com does not answer this machine. $(proxy_hint "$rc" "$TMP/proxy.err")"
+}
+
+# urlencode: standard input, byte by byte
+urlencode() { od -An -v -tx1 | tr -d ' \n' | sed 's/../%&/g'; }
+
+# read_proxy: checks what --proxy gave and asks for the password
+read_proxy() {
+	[ -n "$PROXY" ] || return 0
+	[ "$PROXY" != none ] || { [ -z "$PROXY_USER$PROXY_PASSWORD_FILE$PROXY_CA" ] || die "--proxy none takes no other proxy option"; return 0; }
+	PROXY=${PROXY#http://}
+	PROXY=${PROXY%/}
+	case $PROXY in
+	*@*) die "leave the user name and password out of --proxy (they would stay in the shell's history and in sudo's log): use --proxy-user NAME" ;;
+	https://* | socks*://*) die "--proxy takes an HTTP proxy as HOST:PORT" ;;
+	*[!A-Za-z0-9.:_\[\]-]* | *: | :*) die "--proxy is the proxy's name or address with its port, for example proxy.example.com:3128" ;;
+	*:*) ;;
+	*) die "--proxy needs the port too, for example $PROXY:3128" ;;
+	esac
+	if [ -n "$PROXY_CA" ]; then
+		grep -qs 'BEGIN CERTIFICATE' "$PROXY_CA" || die "--proxy-ca: $PROXY_CA is not a certificate in PEM form"
+	fi
+	if [ -n "$PROXY_USER" ]; then
+		if [ -n "$PROXY_PASSWORD_FILE" ]; then
+			[ -r "$PROXY_PASSWORD_FILE" ] || die "--proxy-password-file: cannot read $PROXY_PASSWORD_FILE"
+			IFS= read -r PROXY_PASSWORD <"$PROXY_PASSWORD_FILE" || [ -n "$PROXY_PASSWORD" ] || die "--proxy-password-file: the file is empty"
+		elif (: </dev/tty) 2>/dev/null; then # not standard input: that is this script under curl | sh
+			printf 'vedette-install: password of %s at the proxy: ' "$PROXY_USER" >/dev/tty
+			tty_state=$(stty -g </dev/tty) # cleanup puts it back when the question is interrupted
+			stty -echo </dev/tty
+			IFS= read -r PROXY_PASSWORD </dev/tty || PROXY_PASSWORD=
+			stty "$tty_state" </dev/tty
+			tty_state=
+			printf '\n' >/dev/tty
+		else
+			die "there is no terminal to ask for the proxy password: put it in a file only root reads and add --proxy-password-file FILE"
+		fi
+		PROXY_URL="http://$(printf '%s' "$PROXY_USER" | urlencode):$(printf '%s' "$PROXY_PASSWORD" | urlencode)@$PROXY"
+	else
+		[ -z "$PROXY_PASSWORD_FILE" ] || die "--proxy-password-file belongs to --proxy-user NAME"
+		PROXY_URL="http://$PROXY"
+	fi
+	say "using the proxy $PROXY for the downloads"
+}
+
+# store_proxy: vedette-host keeps the proxy for the images, the updates and Vedette's own data (Settings > Internet access)
+store_proxy() {
+	[ -n "$PROXY" ] || return 0
+	{
+		printf '%s\n%s\n%s\n' "$PROXY" "$PROXY_USER" "$PROXY_PASSWORD"
+		[ -z "$PROXY_CA" ] || cat "$PROXY_CA"
+	} | "$HOST_BIN" -set-proxy || die "vedette-host did not take the proxy (its message is above)"
+	systemctl daemon-reload
+}
+
 fetch() { # fetch <url> <file> <max bytes>
-	curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --connect-timeout 20 --max-time 900 --max-filesize "$3" -o "$2" "$1" || die "download failed: $1"
+	rc=0
+	web -fsSL --retry 3 --connect-timeout 20 --max-time 900 --max-filesize "$3" -o "$2" "$1" 2>"$TMP/fetch.err" || rc=$?
+	[ "$rc" -ne 0 ] || return 0
+	cat "$TMP/fetch.err" >&2
+	die "download failed: $1. $(proxy_hint "$rc" "$TMP/fetch.err")"
 }
 
 install_deb() {
@@ -1216,8 +1391,10 @@ summary() {
 
 do_install() {
 	preflight
+	read_proxy
 	network_consent
 	TMP=$(mktemp -d "$STATE/tmp.XXXXXX")
+	check_proxy
 	install_packages
 	save_runtime_state
 	install_deb
@@ -1225,6 +1402,7 @@ do_install() {
 	check_chrony
 	pick_subnet
 	network_note
+	store_proxy
 	start_registry
 	bootstrap
 	start_and_wait
@@ -1876,6 +2054,11 @@ do_uninstall() {
 	fi
 	ip netns delete vedette-hp >/dev/null 2>&1 || true
 	rm -f /etc/containers/systemd/vedette-* "$MIRROR_FILE"
+	# the box's proxy given to the system's own downloads (Settings > Internet access); with --keep-data vedette-host puts it back
+	for u in podman apt-daily apt-daily-upgrade; do
+		rm -f "/etc/systemd/system/$u.service.d/50-vedette-proxy.conf"
+		rmdir "/etc/systemd/system/$u.service.d" 2>/dev/null || true
+	done
 	# a unit write of vedette-host cut short leaves .tmp-<16 lowercase hex> beside the units (host/ops writeAtomicIn); a regular file only
 	for f in /etc/containers/systemd/.tmp-*; do
 		n=${f##*/.tmp-}

@@ -48,6 +48,7 @@ type File struct {
 type Readers struct {
 	OS            func(ctx context.Context) (any, error) // GET /v1/state/os
 	Time          func(ctx context.Context) (any, error) // GET /v1/state/time (the operating system's time zone)
+	Proxy         func(ctx context.Context) (any, error) // GET /v1/state/proxy (the box's proxy, its password included: core and root only)
 	Backups       func(ctx context.Context) (any, error) // GET /v1/state/backups
 	Net           func(ctx context.Context) (any, error) // GET /v1/state/net
 	Containers    func(ctx context.Context) (any, error) // GET /v1/state/containers (slice 3-6)
@@ -71,6 +72,8 @@ func (s *Server) serveRead(w http.ResponseWriter, r *http.Request, kind routeKin
 		s.serveState(w, r, rd.OS)
 	case routeStateTime:
 		s.serveState(w, r, rd.Time)
+	case routeStateProxy:
+		s.serveState(w, r, rd.Proxy)
 	case routeStateBackups:
 		s.serveState(w, r, rd.Backups)
 	case routeStateNet:

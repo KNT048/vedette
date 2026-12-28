@@ -13,7 +13,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 // Fetch limits.
@@ -141,9 +144,45 @@ func (f Fetcher) UserAgent() string {
 // whose connections go through the address guard: link-local and metadata
 // addresses are refused for every feed, plain http only reaches private or
 // loopback addresses, and the host is resolved once per connection (no DNS
-// rebinding). Environment proxies are not used. A Client supplied to Fetcher
+// rebinding). The box's proxy (via; nil: none) carries https pulls when an administrator set one (INV-71);
+// environment proxies are not used. A Client supplied to Fetcher
 // instead of this one is the caller's responsibility (tests only).
-func NewClient(timeout time.Duration) *http.Client { return newClient(timeout, systemResolver) }
+func NewClient(timeout time.Duration, via *outproxy.Router) *http.Client {
+	c := newClient(timeout, systemResolver)
+	c.Transport = via.Wrap(c.Transport.(*http.Transport), trustOf) //nolint:forcetypeassert // newClient's own transport
+	return c
+}
+
+// builtinHosts are the hosts of the built-in sources' own addresses and of the files they redirect to: public sites, never the customer's.
+var builtinHosts = sync.OnceValue(func() map[string]bool {
+	out := map[string]bool{}
+	for _, h := range recordHosts {
+		out[h] = true
+	}
+	for _, raw := range []string{packBaseURL, recordsRepo, mirrorBaseURL} {
+		out[hostOfURL(raw)] = true
+	}
+	for _, b := range builtinSources {
+		out[hostOfURL(b.URL)] = true
+	}
+	return out
+})
+
+// trustOf: a mirror an administrator set and a custom feed are typed addresses.
+func trustOf(host string) outproxy.Trust {
+	if builtinHosts()[host] {
+		return outproxy.Written
+	}
+	return outproxy.Typed
+}
+
+func hostOfURL(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
+}
 
 func newClient(timeout time.Duration, res resolver) *http.Client {
 	if timeout <= 0 {
@@ -165,8 +204,16 @@ func newClient(timeout time.Duration, res resolver) *http.Client {
 // slowHeaders lets the client wait up to d for the answer's headers: a transport with a shorter
 // ResponseHeaderTimeout is replaced by a clone (same guarded dialer) the caller closes after the request, and the
 // client's own whole-request timeout is lifted (Fetch always has a context deadline). It returns that clone, or nil.
-func slowHeaders(c *http.Client, d time.Duration) *http.Transport {
+func slowHeaders(c *http.Client, d time.Duration) interface{ CloseIdleConnections() } {
 	c.Timeout = 0
+	if t, ok := c.Transport.(*outproxy.Transport); ok {
+		if h := t.Direct().ResponseHeaderTimeout; h == 0 || h >= d {
+			return nil
+		}
+		t = t.With(func(h *http.Transport) { h.ResponseHeaderTimeout = d })
+		c.Transport = t
+		return t
+	}
 	t, ok := c.Transport.(*http.Transport)
 	if !ok || t.ResponseHeaderTimeout == 0 || t.ResponseHeaderTimeout >= d {
 		return nil
@@ -310,7 +357,7 @@ func (f Fetcher) Fetch(ctx context.Context, req Request) (*Response, error) {
 	if f.Client != nil {
 		client = *f.Client // a copy: the redirect policy below must always apply
 	} else {
-		client = *NewClient(DefaultFetchTimeout)
+		client = *NewClient(DefaultFetchTimeout, nil)
 	}
 	client.CheckRedirect = checkRedirect
 	if len(req.RedirectHosts) > 0 {

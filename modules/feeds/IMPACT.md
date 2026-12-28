@@ -83,3 +83,10 @@ Logs stops getting new indicators. Nothing else fails.
 ## Modifying: the module's events (core/events, the event log)
 
 - `Publisher` is `Publish(ctx, ...events.Event)` (the event log). `TxSettler` is gone: the inventory writes the event of a declared device in feeds' transaction. The feeds events are read as hints (`inventory.rematch`, reconciled by `findings/reconcile`).
+
+## Adding: the box's proxy and "cannot reach the Internet" (INV-71: `fetch.go`, `internet.go`, `health.go`, `readiness.go`)
+
+- `noConnection` reads the stored sentences of `userError` ("Could not reach", "Could not resolve", "The source did not answer in
+  time.") and of `core/outproxy` ("The proxy…"): rewording one changes when a box counts as cut off.
+- `Deps.Via` is the router; `Service.Hosts` lists the hosts of the switched-on feeds for the connection test; `Service.TryAgain` is
+  called after the proxy changed. `Readiness.Internet` is read by Home, Settings, Threat data and the system log.

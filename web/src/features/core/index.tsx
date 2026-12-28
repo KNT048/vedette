@@ -34,6 +34,7 @@ export const feature: Feature = {
     { id: 'system', label: 'core:settings.system', group: 'system', module: 'core', minRole: 'viewer', order: 10, load: () => import('./SystemSection') },
     { id: 'log', label: 'core:settings.log', group: 'system', module: 'core', minRole: 'viewer', order: 15, load: () => import('./SystemLogSection') },
     { id: 'network', label: 'core:settings.network', group: 'system', module: 'core', minRole: 'viewer', order: 20, load: () => import('./NetworkSection') },
+    { id: 'internet', label: 'core:settings.internet', group: 'system', module: 'core', minRole: 'admin', order: 25, load: () => import('./InternetSection') },
     { id: 'updates', label: 'core:settings.updates', group: 'system', module: 'core', minRole: 'viewer', order: 30, load: () => import('./UpdatesSection') },
     { id: 'data', label: 'core:settings.data', group: 'system', module: 'core', minRole: 'admin', order: 40, load: () => import('./DataSection') },
     { id: 'privacy', label: 'core:settings.privacy', group: 'system', module: 'core', minRole: 'viewer', order: 50, load: () => import('./PrivacySection') },

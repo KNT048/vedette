@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 // The box reads a possible CVE's reference pages itself, guarded: https only, a public address only (checked after the name is
@@ -43,11 +45,11 @@ func TestRefFetcher_Limits(t *testing.T) {
 	connect := func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
 	}
-	f := newRefFetcher(resolve, connect)
+	f := newRefFetcher(resolve, connect, nil)
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
-	f.client.Transport.(*http.Transport).TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
-	f.client.Transport.(*http.Transport).TLSClientConfig.RootCAs = pool
+	f.client.Transport.(*outproxy.Transport).Direct().TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	f.client.Transport.(*outproxy.Transport).Direct().TLSClientConfig.RootCAs = pool
 	pages := f.fetch(t.Context(), []string{
 		"http://example.com/advisory",           // skipped: not https
 		"https://internal.example.com/advisory", // refused: a private address
@@ -101,11 +103,11 @@ func TestRefFetcher_AScriptShellIsNotRead(t *testing.T) {
 	connect := func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
 	}
-	f := newRefFetcher(resolve, connect)
+	f := newRefFetcher(resolve, connect, nil)
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
-	f.client.Transport.(*http.Transport).TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
-	f.client.Transport.(*http.Transport).TLSClientConfig.RootCAs = pool
+	f.client.Transport.(*outproxy.Transport).Direct().TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	f.client.Transport.(*outproxy.Transport).Direct().TLSClientConfig.RootCAs = pool
 	pages := f.fetch(t.Context(), []string{"https://example.com/shell", "https://example.com/a1", "https://example.com/a22", "https://example.com/a333"})
 	if len(pages) != 4 || pages[0].Status != "failed" || !pages[0].Empty || pages[0].Text != "" {
 		t.Fatalf("the shell page: %+v, want failed, empty, no text", pages)
@@ -146,11 +148,11 @@ func TestRefFetcher_DuplicatesDownloadsAndTheCache(t *testing.T) {
 	connect := func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, network, srv.Listener.Addr().String())
 	}
-	f := newRefFetcher(resolve, connect)
+	f := newRefFetcher(resolve, connect, nil)
 	pool := x509.NewCertPool()
 	pool.AddCert(srv.Certificate())
-	f.client.Transport.(*http.Transport).TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
-	f.client.Transport.(*http.Transport).TLSClientConfig.RootCAs = pool
+	f.client.Transport.(*outproxy.Transport).Direct().TLSClientConfig = srv.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
+	f.client.Transport.(*outproxy.Transport).Direct().TLSClientConfig.RootCAs = pool
 	pages := f.fetch(t.Context(), []string{"https://example.com/alert", "https://example.com/old-alert", "https://example.com/mirror",
 		"https://example.com/portable.zip", "https://example.com/notes"})
 	want := []struct{ status, note string }{{"ok", ""}, {"skipped", "same page"}, {"skipped", "same page"}, {"failed", "not a text page (application/zip)"}, {"ok", ""}}

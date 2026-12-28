@@ -453,6 +453,12 @@ type Handler interface {
 	//
 	// GET /core/health/problems/export
 	CoreGetCoreHealthProblemsExport(ctx context.Context, params CoreGetCoreHealthProblemsExportParams) (CoreGetCoreHealthProblemsExportOK, error)
+	// CoreGetCoreInternet implements core_get_core_internet operation.
+	//
+	// How the box reaches the Internet: directly or through a proxy (the password is never returned).
+	//
+	// GET /core/internet
+	CoreGetCoreInternet(ctx context.Context) (*CoreGetCoreInternetOK, error)
 	// CoreGetCoreLogsExport implements core_get_core_logs_export operation.
 	//
 	// Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad
@@ -806,6 +812,12 @@ type Handler interface {
 	//
 	// POST /core/data/restore/upload
 	CorePostCoreDataRestoreUpload(ctx context.Context, req CorePostCoreDataRestoreUploadReq, params CorePostCoreDataRestoreUploadParams) (*CorePostCoreDataRestoreUploadOK, error)
+	// CorePostCoreInternetTest implements core_post_core_internet_test operation.
+	//
+	// Try to reach the sites the box needs with these settings, without saving them.
+	//
+	// POST /core/internet/test
+	CorePostCoreInternetTest(ctx context.Context, req *CorePostCoreInternetTestReq) (*CorePostCoreInternetTestOK, error)
 	// CorePostCoreMcpTokens implements core_post_core_mcp_tokens operation.
 	//
 	// Create a read-only token by scope; returns the full token once. At most 10 tokens (400 too_many).
@@ -1028,6 +1040,13 @@ type Handler interface {
 	//
 	// PUT /core/general
 	CorePutCoreGeneral(ctx context.Context, req *CorePutCoreGeneralReq) (*CorePutCoreGeneralOK, error)
+	// CorePutCoreInternet implements core_put_core_internet operation.
+	//
+	// Set or remove the proxy; it applies at once to every download of the box, and the data sources that
+	// could not connect are tried again now.
+	//
+	// PUT /core/internet
+	CorePutCoreInternet(ctx context.Context, req *CorePutCoreInternetReq) (*CorePutCoreInternetOK, error)
 	// CorePutCoreNetworkBoxAddress implements core_put_core_network_box_address operation.
 	//
 	// Box address: the host name or IPv4 address the LAN reaches the box at, used by every link the box

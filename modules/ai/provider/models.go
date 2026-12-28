@@ -73,7 +73,7 @@ func ListModels(ctx context.Context, c ModelsConfig) ([]string, error) {
 	}
 	h := &httpClient{
 		base: base, key: c.APIKey, timeout: modelsTimeout, maxBody: modelsMaxBody,
-		c: &http.Client{Transport: newTransport(c.InternalOnly, base, c.Own), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		c: &http.Client{Transport: newTransport(c.InternalOnly, c.Own), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 	}
 	u, hdr := modelsURL(base, c.Style)
 	ctx, cancel := context.WithTimeout(ctx, h.timeout)

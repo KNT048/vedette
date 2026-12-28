@@ -18681,6 +18681,163 @@ func (s *CoreGetCoreHealthProblemsState) UnmarshalText(data []byte) error {
 	}
 }
 
+type CoreGetCoreInternetOK struct {
+	// False: this install has no system helper that keeps the proxy (or an older one), so it cannot be set
+	// here.
+	Available bool `json:"available"`
+	// Hosts reached without the proxy: a name (its sub-names too), an IP address or a network in CIDR form.
+	Bypass  []string                           `json:"bypass"`
+	CaCerts []CoreGetCoreInternetOKCaCertsItem `json:"ca_certs"`
+	// PEM of the company's certificate authorities, for a proxy that opens encrypted connections; they
+	// count on connections through the proxy only. Empty: none.
+	CaPem     string      `json:"ca_pem"`
+	ChangedAt NilDateTime `json:"changed_at"`
+	ChangedBy NilString   `json:"changed_by"`
+	// The proxy's name or IP address, without http:// and without the port.
+	Host string `json:"host"`
+	// False: the box connects directly; the other fields are then ignored.
+	On            bool `json:"on"`
+	PasswordSaved bool `json:"password_saved"`
+	Port          int  `json:"port"`
+	// Empty: the proxy asks for no sign-in.
+	Username string `json:"username"`
+}
+
+// GetAvailable returns the value of Available.
+func (s *CoreGetCoreInternetOK) GetAvailable() bool {
+	return s.Available
+}
+
+// GetBypass returns the value of Bypass.
+func (s *CoreGetCoreInternetOK) GetBypass() []string {
+	return s.Bypass
+}
+
+// GetCaCerts returns the value of CaCerts.
+func (s *CoreGetCoreInternetOK) GetCaCerts() []CoreGetCoreInternetOKCaCertsItem {
+	return s.CaCerts
+}
+
+// GetCaPem returns the value of CaPem.
+func (s *CoreGetCoreInternetOK) GetCaPem() string {
+	return s.CaPem
+}
+
+// GetChangedAt returns the value of ChangedAt.
+func (s *CoreGetCoreInternetOK) GetChangedAt() NilDateTime {
+	return s.ChangedAt
+}
+
+// GetChangedBy returns the value of ChangedBy.
+func (s *CoreGetCoreInternetOK) GetChangedBy() NilString {
+	return s.ChangedBy
+}
+
+// GetHost returns the value of Host.
+func (s *CoreGetCoreInternetOK) GetHost() string {
+	return s.Host
+}
+
+// GetOn returns the value of On.
+func (s *CoreGetCoreInternetOK) GetOn() bool {
+	return s.On
+}
+
+// GetPasswordSaved returns the value of PasswordSaved.
+func (s *CoreGetCoreInternetOK) GetPasswordSaved() bool {
+	return s.PasswordSaved
+}
+
+// GetPort returns the value of Port.
+func (s *CoreGetCoreInternetOK) GetPort() int {
+	return s.Port
+}
+
+// GetUsername returns the value of Username.
+func (s *CoreGetCoreInternetOK) GetUsername() string {
+	return s.Username
+}
+
+// SetAvailable sets the value of Available.
+func (s *CoreGetCoreInternetOK) SetAvailable(val bool) {
+	s.Available = val
+}
+
+// SetBypass sets the value of Bypass.
+func (s *CoreGetCoreInternetOK) SetBypass(val []string) {
+	s.Bypass = val
+}
+
+// SetCaCerts sets the value of CaCerts.
+func (s *CoreGetCoreInternetOK) SetCaCerts(val []CoreGetCoreInternetOKCaCertsItem) {
+	s.CaCerts = val
+}
+
+// SetCaPem sets the value of CaPem.
+func (s *CoreGetCoreInternetOK) SetCaPem(val string) {
+	s.CaPem = val
+}
+
+// SetChangedAt sets the value of ChangedAt.
+func (s *CoreGetCoreInternetOK) SetChangedAt(val NilDateTime) {
+	s.ChangedAt = val
+}
+
+// SetChangedBy sets the value of ChangedBy.
+func (s *CoreGetCoreInternetOK) SetChangedBy(val NilString) {
+	s.ChangedBy = val
+}
+
+// SetHost sets the value of Host.
+func (s *CoreGetCoreInternetOK) SetHost(val string) {
+	s.Host = val
+}
+
+// SetOn sets the value of On.
+func (s *CoreGetCoreInternetOK) SetOn(val bool) {
+	s.On = val
+}
+
+// SetPasswordSaved sets the value of PasswordSaved.
+func (s *CoreGetCoreInternetOK) SetPasswordSaved(val bool) {
+	s.PasswordSaved = val
+}
+
+// SetPort sets the value of Port.
+func (s *CoreGetCoreInternetOK) SetPort(val int) {
+	s.Port = val
+}
+
+// SetUsername sets the value of Username.
+func (s *CoreGetCoreInternetOK) SetUsername(val string) {
+	s.Username = val
+}
+
+type CoreGetCoreInternetOKCaCertsItem struct {
+	ExpiresAt time.Time `json:"expires_at"`
+	Subject   string    `json:"subject"`
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CoreGetCoreInternetOKCaCertsItem) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetSubject returns the value of Subject.
+func (s *CoreGetCoreInternetOKCaCertsItem) GetSubject() string {
+	return s.Subject
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CoreGetCoreInternetOKCaCertsItem) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *CoreGetCoreInternetOKCaCertsItem) SetSubject(val string) {
+	s.Subject = val
+}
+
 type CoreGetCoreLogsExportOK struct {
 	Data io.Reader
 }
@@ -33696,6 +33853,466 @@ func (s CorePostCoreDataRestoreUploadReq) Read(p []byte) (n int, err error) {
 		return 0, io.EOF
 	}
 	return s.Data.Read(p)
+}
+
+type CorePostCoreInternetTestOK struct {
+	// The one reason nothing works, when every site failed for the same one; null when sites differ or all
+	// answered.
+	Cause NilCorePostCoreInternetTestOKCause `json:"cause"`
+	// Every site answered.
+	Ok bool `json:"ok"`
+	// Who issued the certificates seen through the proxy, when the proxy opens encrypted connections; null
+	// when TLS runs end to end.
+	OpensEncrypted NilString                             `json:"opens_encrypted"`
+	Sites          []CorePostCoreInternetTestOKSitesItem `json:"sites"`
+}
+
+// GetCause returns the value of Cause.
+func (s *CorePostCoreInternetTestOK) GetCause() NilCorePostCoreInternetTestOKCause {
+	return s.Cause
+}
+
+// GetOk returns the value of Ok.
+func (s *CorePostCoreInternetTestOK) GetOk() bool {
+	return s.Ok
+}
+
+// GetOpensEncrypted returns the value of OpensEncrypted.
+func (s *CorePostCoreInternetTestOK) GetOpensEncrypted() NilString {
+	return s.OpensEncrypted
+}
+
+// GetSites returns the value of Sites.
+func (s *CorePostCoreInternetTestOK) GetSites() []CorePostCoreInternetTestOKSitesItem {
+	return s.Sites
+}
+
+// SetCause sets the value of Cause.
+func (s *CorePostCoreInternetTestOK) SetCause(val NilCorePostCoreInternetTestOKCause) {
+	s.Cause = val
+}
+
+// SetOk sets the value of Ok.
+func (s *CorePostCoreInternetTestOK) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetOpensEncrypted sets the value of OpensEncrypted.
+func (s *CorePostCoreInternetTestOK) SetOpensEncrypted(val NilString) {
+	s.OpensEncrypted = val
+}
+
+// SetSites sets the value of Sites.
+func (s *CorePostCoreInternetTestOK) SetSites(val []CorePostCoreInternetTestOKSitesItem) {
+	s.Sites = val
+}
+
+type CorePostCoreInternetTestOKCause struct {
+	Code    CorePostCoreInternetTestOKCauseCode `json:"code"`
+	Message string                              `json:"message"`
+}
+
+// GetCode returns the value of Code.
+func (s *CorePostCoreInternetTestOKCause) GetCode() CorePostCoreInternetTestOKCauseCode {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *CorePostCoreInternetTestOKCause) GetMessage() string {
+	return s.Message
+}
+
+// SetCode sets the value of Code.
+func (s *CorePostCoreInternetTestOKCause) SetCode(val CorePostCoreInternetTestOKCauseCode) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CorePostCoreInternetTestOKCause) SetMessage(val string) {
+	s.Message = val
+}
+
+type CorePostCoreInternetTestOKCauseCode string
+
+const (
+	CorePostCoreInternetTestOKCauseCodeProxyNotFound    CorePostCoreInternetTestOKCauseCode = "proxy_not_found"
+	CorePostCoreInternetTestOKCauseCodeProxyUnreachable CorePostCoreInternetTestOKCauseCode = "proxy_unreachable"
+	CorePostCoreInternetTestOKCauseCodeProxyAddress     CorePostCoreInternetTestOKCauseCode = "proxy_address"
+	CorePostCoreInternetTestOKCauseCodeNotAProxy        CorePostCoreInternetTestOKCauseCode = "not_a_proxy"
+	CorePostCoreInternetTestOKCauseCodeProxyAuthNeeded  CorePostCoreInternetTestOKCauseCode = "proxy_auth_needed"
+	CorePostCoreInternetTestOKCauseCodeProxyAuthRefused CorePostCoreInternetTestOKCauseCode = "proxy_auth_refused"
+	CorePostCoreInternetTestOKCauseCodeProxyAuthKind    CorePostCoreInternetTestOKCauseCode = "proxy_auth_kind"
+	CorePostCoreInternetTestOKCauseCodeCertificate      CorePostCoreInternetTestOKCauseCode = "certificate"
+	CorePostCoreInternetTestOKCauseCodeSiteBlocked      CorePostCoreInternetTestOKCauseCode = "site_blocked"
+	CorePostCoreInternetTestOKCauseCodeSiteUnreachable  CorePostCoreInternetTestOKCauseCode = "site_unreachable"
+	CorePostCoreInternetTestOKCauseCodeNoName           CorePostCoreInternetTestOKCauseCode = "no_name"
+	CorePostCoreInternetTestOKCauseCodeNoAnswer         CorePostCoreInternetTestOKCauseCode = "no_answer"
+)
+
+// AllValues returns all CorePostCoreInternetTestOKCauseCode values.
+func (CorePostCoreInternetTestOKCauseCode) AllValues() []CorePostCoreInternetTestOKCauseCode {
+	return []CorePostCoreInternetTestOKCauseCode{
+		CorePostCoreInternetTestOKCauseCodeProxyNotFound,
+		CorePostCoreInternetTestOKCauseCodeProxyUnreachable,
+		CorePostCoreInternetTestOKCauseCodeProxyAddress,
+		CorePostCoreInternetTestOKCauseCodeNotAProxy,
+		CorePostCoreInternetTestOKCauseCodeProxyAuthNeeded,
+		CorePostCoreInternetTestOKCauseCodeProxyAuthRefused,
+		CorePostCoreInternetTestOKCauseCodeProxyAuthKind,
+		CorePostCoreInternetTestOKCauseCodeCertificate,
+		CorePostCoreInternetTestOKCauseCodeSiteBlocked,
+		CorePostCoreInternetTestOKCauseCodeSiteUnreachable,
+		CorePostCoreInternetTestOKCauseCodeNoName,
+		CorePostCoreInternetTestOKCauseCodeNoAnswer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreInternetTestOKCauseCode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreInternetTestOKCauseCodeProxyNotFound:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeProxyUnreachable:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeProxyAddress:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeNotAProxy:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeProxyAuthNeeded:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeProxyAuthRefused:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeProxyAuthKind:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeCertificate:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeSiteBlocked:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeSiteUnreachable:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeNoName:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKCauseCodeNoAnswer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreInternetTestOKCauseCode) UnmarshalText(data []byte) error {
+	switch CorePostCoreInternetTestOKCauseCode(data) {
+	case CorePostCoreInternetTestOKCauseCodeProxyNotFound:
+		*s = CorePostCoreInternetTestOKCauseCodeProxyNotFound
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeProxyUnreachable:
+		*s = CorePostCoreInternetTestOKCauseCodeProxyUnreachable
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeProxyAddress:
+		*s = CorePostCoreInternetTestOKCauseCodeProxyAddress
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeNotAProxy:
+		*s = CorePostCoreInternetTestOKCauseCodeNotAProxy
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeProxyAuthNeeded:
+		*s = CorePostCoreInternetTestOKCauseCodeProxyAuthNeeded
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeProxyAuthRefused:
+		*s = CorePostCoreInternetTestOKCauseCodeProxyAuthRefused
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeProxyAuthKind:
+		*s = CorePostCoreInternetTestOKCauseCodeProxyAuthKind
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeCertificate:
+		*s = CorePostCoreInternetTestOKCauseCodeCertificate
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeSiteBlocked:
+		*s = CorePostCoreInternetTestOKCauseCodeSiteBlocked
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeSiteUnreachable:
+		*s = CorePostCoreInternetTestOKCauseCodeSiteUnreachable
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeNoName:
+		*s = CorePostCoreInternetTestOKCauseCodeNoName
+		return nil
+	case CorePostCoreInternetTestOKCauseCodeNoAnswer:
+		*s = CorePostCoreInternetTestOKCauseCodeNoAnswer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreInternetTestOKSitesItem struct {
+	Error NilCorePostCoreInternetTestOKSitesItemError `json:"error"`
+	Host  string                                      `json:"host"`
+	Ok    bool                                        `json:"ok"`
+	// What Vedette needs the site for.
+	Use string `json:"use"`
+}
+
+// GetError returns the value of Error.
+func (s *CorePostCoreInternetTestOKSitesItem) GetError() NilCorePostCoreInternetTestOKSitesItemError {
+	return s.Error
+}
+
+// GetHost returns the value of Host.
+func (s *CorePostCoreInternetTestOKSitesItem) GetHost() string {
+	return s.Host
+}
+
+// GetOk returns the value of Ok.
+func (s *CorePostCoreInternetTestOKSitesItem) GetOk() bool {
+	return s.Ok
+}
+
+// GetUse returns the value of Use.
+func (s *CorePostCoreInternetTestOKSitesItem) GetUse() string {
+	return s.Use
+}
+
+// SetError sets the value of Error.
+func (s *CorePostCoreInternetTestOKSitesItem) SetError(val NilCorePostCoreInternetTestOKSitesItemError) {
+	s.Error = val
+}
+
+// SetHost sets the value of Host.
+func (s *CorePostCoreInternetTestOKSitesItem) SetHost(val string) {
+	s.Host = val
+}
+
+// SetOk sets the value of Ok.
+func (s *CorePostCoreInternetTestOKSitesItem) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetUse sets the value of Use.
+func (s *CorePostCoreInternetTestOKSitesItem) SetUse(val string) {
+	s.Use = val
+}
+
+type CorePostCoreInternetTestOKSitesItemError struct {
+	Code    CorePostCoreInternetTestOKSitesItemErrorCode `json:"code"`
+	Message string                                       `json:"message"`
+}
+
+// GetCode returns the value of Code.
+func (s *CorePostCoreInternetTestOKSitesItemError) GetCode() CorePostCoreInternetTestOKSitesItemErrorCode {
+	return s.Code
+}
+
+// GetMessage returns the value of Message.
+func (s *CorePostCoreInternetTestOKSitesItemError) GetMessage() string {
+	return s.Message
+}
+
+// SetCode sets the value of Code.
+func (s *CorePostCoreInternetTestOKSitesItemError) SetCode(val CorePostCoreInternetTestOKSitesItemErrorCode) {
+	s.Code = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CorePostCoreInternetTestOKSitesItemError) SetMessage(val string) {
+	s.Message = val
+}
+
+type CorePostCoreInternetTestOKSitesItemErrorCode string
+
+const (
+	CorePostCoreInternetTestOKSitesItemErrorCodeProxyNotFound    CorePostCoreInternetTestOKSitesItemErrorCode = "proxy_not_found"
+	CorePostCoreInternetTestOKSitesItemErrorCodeProxyUnreachable CorePostCoreInternetTestOKSitesItemErrorCode = "proxy_unreachable"
+	CorePostCoreInternetTestOKSitesItemErrorCodeProxyAddress     CorePostCoreInternetTestOKSitesItemErrorCode = "proxy_address"
+	CorePostCoreInternetTestOKSitesItemErrorCodeNotAProxy        CorePostCoreInternetTestOKSitesItemErrorCode = "not_a_proxy"
+	CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthNeeded  CorePostCoreInternetTestOKSitesItemErrorCode = "proxy_auth_needed"
+	CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthRefused CorePostCoreInternetTestOKSitesItemErrorCode = "proxy_auth_refused"
+	CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthKind    CorePostCoreInternetTestOKSitesItemErrorCode = "proxy_auth_kind"
+	CorePostCoreInternetTestOKSitesItemErrorCodeCertificate      CorePostCoreInternetTestOKSitesItemErrorCode = "certificate"
+	CorePostCoreInternetTestOKSitesItemErrorCodeSiteBlocked      CorePostCoreInternetTestOKSitesItemErrorCode = "site_blocked"
+	CorePostCoreInternetTestOKSitesItemErrorCodeSiteUnreachable  CorePostCoreInternetTestOKSitesItemErrorCode = "site_unreachable"
+	CorePostCoreInternetTestOKSitesItemErrorCodeNoName           CorePostCoreInternetTestOKSitesItemErrorCode = "no_name"
+	CorePostCoreInternetTestOKSitesItemErrorCodeNoAnswer         CorePostCoreInternetTestOKSitesItemErrorCode = "no_answer"
+)
+
+// AllValues returns all CorePostCoreInternetTestOKSitesItemErrorCode values.
+func (CorePostCoreInternetTestOKSitesItemErrorCode) AllValues() []CorePostCoreInternetTestOKSitesItemErrorCode {
+	return []CorePostCoreInternetTestOKSitesItemErrorCode{
+		CorePostCoreInternetTestOKSitesItemErrorCodeProxyNotFound,
+		CorePostCoreInternetTestOKSitesItemErrorCodeProxyUnreachable,
+		CorePostCoreInternetTestOKSitesItemErrorCodeProxyAddress,
+		CorePostCoreInternetTestOKSitesItemErrorCodeNotAProxy,
+		CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthNeeded,
+		CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthRefused,
+		CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthKind,
+		CorePostCoreInternetTestOKSitesItemErrorCodeCertificate,
+		CorePostCoreInternetTestOKSitesItemErrorCodeSiteBlocked,
+		CorePostCoreInternetTestOKSitesItemErrorCodeSiteUnreachable,
+		CorePostCoreInternetTestOKSitesItemErrorCodeNoName,
+		CorePostCoreInternetTestOKSitesItemErrorCodeNoAnswer,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePostCoreInternetTestOKSitesItemErrorCode) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyNotFound:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyUnreachable:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyAddress:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeNotAProxy:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthNeeded:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthRefused:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthKind:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeCertificate:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeSiteBlocked:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeSiteUnreachable:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeNoName:
+		return []byte(s), nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeNoAnswer:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePostCoreInternetTestOKSitesItemErrorCode) UnmarshalText(data []byte) error {
+	switch CorePostCoreInternetTestOKSitesItemErrorCode(data) {
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyNotFound:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeProxyNotFound
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyUnreachable:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeProxyUnreachable
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyAddress:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeProxyAddress
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeNotAProxy:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeNotAProxy
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthNeeded:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthNeeded
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthRefused:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthRefused
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthKind:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeProxyAuthKind
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeCertificate:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeCertificate
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeSiteBlocked:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeSiteBlocked
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeSiteUnreachable:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeSiteUnreachable
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeNoName:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeNoName
+		return nil
+	case CorePostCoreInternetTestOKSitesItemErrorCodeNoAnswer:
+		*s = CorePostCoreInternetTestOKSitesItemErrorCodeNoAnswer
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type CorePostCoreInternetTestReq struct {
+	// Hosts reached without the proxy: a name (its sub-names too), an IP address or a network in CIDR form.
+	Bypass []string `json:"bypass"`
+	// PEM of the company's certificate authorities, for a proxy that opens encrypted connections; they
+	// count on connections through the proxy only. Empty: none.
+	CaPem string `json:"ca_pem"`
+	// The proxy's name or IP address, without http:// and without the port.
+	Host string `json:"host"`
+	// False: the box connects directly; the other fields are then ignored.
+	On bool `json:"on"`
+	// Write-only. Absent keeps the saved one, only while host, port and username stay the same (400
+	// password_required otherwise); empty removes it.
+	Password OptString `json:"password"`
+	Port     int       `json:"port"`
+	// Empty: the proxy asks for no sign-in.
+	Username string `json:"username"`
+}
+
+// GetBypass returns the value of Bypass.
+func (s *CorePostCoreInternetTestReq) GetBypass() []string {
+	return s.Bypass
+}
+
+// GetCaPem returns the value of CaPem.
+func (s *CorePostCoreInternetTestReq) GetCaPem() string {
+	return s.CaPem
+}
+
+// GetHost returns the value of Host.
+func (s *CorePostCoreInternetTestReq) GetHost() string {
+	return s.Host
+}
+
+// GetOn returns the value of On.
+func (s *CorePostCoreInternetTestReq) GetOn() bool {
+	return s.On
+}
+
+// GetPassword returns the value of Password.
+func (s *CorePostCoreInternetTestReq) GetPassword() OptString {
+	return s.Password
+}
+
+// GetPort returns the value of Port.
+func (s *CorePostCoreInternetTestReq) GetPort() int {
+	return s.Port
+}
+
+// GetUsername returns the value of Username.
+func (s *CorePostCoreInternetTestReq) GetUsername() string {
+	return s.Username
+}
+
+// SetBypass sets the value of Bypass.
+func (s *CorePostCoreInternetTestReq) SetBypass(val []string) {
+	s.Bypass = val
+}
+
+// SetCaPem sets the value of CaPem.
+func (s *CorePostCoreInternetTestReq) SetCaPem(val string) {
+	s.CaPem = val
+}
+
+// SetHost sets the value of Host.
+func (s *CorePostCoreInternetTestReq) SetHost(val string) {
+	s.Host = val
+}
+
+// SetOn sets the value of On.
+func (s *CorePostCoreInternetTestReq) SetOn(val bool) {
+	s.On = val
+}
+
+// SetPassword sets the value of Password.
+func (s *CorePostCoreInternetTestReq) SetPassword(val OptString) {
+	s.Password = val
+}
+
+// SetPort sets the value of Port.
+func (s *CorePostCoreInternetTestReq) SetPort(val int) {
+	s.Port = val
+}
+
+// SetUsername sets the value of Username.
+func (s *CorePostCoreInternetTestReq) SetUsername(val string) {
+	s.Username = val
 }
 
 type CorePostCoreMcpTokensCreated struct {
@@ -59370,6 +59987,251 @@ func (s *CorePutCoreGeneralReq) SetName(val string) {
 // SetTimezone sets the value of Timezone.
 func (s *CorePutCoreGeneralReq) SetTimezone(val string) {
 	s.Timezone = val
+}
+
+type CorePutCoreInternetOK struct {
+	// False: this install has no system helper that keeps the proxy (or an older one), so it cannot be set
+	// here.
+	Available bool `json:"available"`
+	// Hosts reached without the proxy: a name (its sub-names too), an IP address or a network in CIDR form.
+	Bypass  []string                           `json:"bypass"`
+	CaCerts []CorePutCoreInternetOKCaCertsItem `json:"ca_certs"`
+	// PEM of the company's certificate authorities, for a proxy that opens encrypted connections; they
+	// count on connections through the proxy only. Empty: none.
+	CaPem     string      `json:"ca_pem"`
+	ChangedAt NilDateTime `json:"changed_at"`
+	ChangedBy NilString   `json:"changed_by"`
+	// The proxy's name or IP address, without http:// and without the port.
+	Host string `json:"host"`
+	// False: the box connects directly; the other fields are then ignored.
+	On            bool `json:"on"`
+	PasswordSaved bool `json:"password_saved"`
+	Port          int  `json:"port"`
+	// Empty: the proxy asks for no sign-in.
+	Username string `json:"username"`
+}
+
+// GetAvailable returns the value of Available.
+func (s *CorePutCoreInternetOK) GetAvailable() bool {
+	return s.Available
+}
+
+// GetBypass returns the value of Bypass.
+func (s *CorePutCoreInternetOK) GetBypass() []string {
+	return s.Bypass
+}
+
+// GetCaCerts returns the value of CaCerts.
+func (s *CorePutCoreInternetOK) GetCaCerts() []CorePutCoreInternetOKCaCertsItem {
+	return s.CaCerts
+}
+
+// GetCaPem returns the value of CaPem.
+func (s *CorePutCoreInternetOK) GetCaPem() string {
+	return s.CaPem
+}
+
+// GetChangedAt returns the value of ChangedAt.
+func (s *CorePutCoreInternetOK) GetChangedAt() NilDateTime {
+	return s.ChangedAt
+}
+
+// GetChangedBy returns the value of ChangedBy.
+func (s *CorePutCoreInternetOK) GetChangedBy() NilString {
+	return s.ChangedBy
+}
+
+// GetHost returns the value of Host.
+func (s *CorePutCoreInternetOK) GetHost() string {
+	return s.Host
+}
+
+// GetOn returns the value of On.
+func (s *CorePutCoreInternetOK) GetOn() bool {
+	return s.On
+}
+
+// GetPasswordSaved returns the value of PasswordSaved.
+func (s *CorePutCoreInternetOK) GetPasswordSaved() bool {
+	return s.PasswordSaved
+}
+
+// GetPort returns the value of Port.
+func (s *CorePutCoreInternetOK) GetPort() int {
+	return s.Port
+}
+
+// GetUsername returns the value of Username.
+func (s *CorePutCoreInternetOK) GetUsername() string {
+	return s.Username
+}
+
+// SetAvailable sets the value of Available.
+func (s *CorePutCoreInternetOK) SetAvailable(val bool) {
+	s.Available = val
+}
+
+// SetBypass sets the value of Bypass.
+func (s *CorePutCoreInternetOK) SetBypass(val []string) {
+	s.Bypass = val
+}
+
+// SetCaCerts sets the value of CaCerts.
+func (s *CorePutCoreInternetOK) SetCaCerts(val []CorePutCoreInternetOKCaCertsItem) {
+	s.CaCerts = val
+}
+
+// SetCaPem sets the value of CaPem.
+func (s *CorePutCoreInternetOK) SetCaPem(val string) {
+	s.CaPem = val
+}
+
+// SetChangedAt sets the value of ChangedAt.
+func (s *CorePutCoreInternetOK) SetChangedAt(val NilDateTime) {
+	s.ChangedAt = val
+}
+
+// SetChangedBy sets the value of ChangedBy.
+func (s *CorePutCoreInternetOK) SetChangedBy(val NilString) {
+	s.ChangedBy = val
+}
+
+// SetHost sets the value of Host.
+func (s *CorePutCoreInternetOK) SetHost(val string) {
+	s.Host = val
+}
+
+// SetOn sets the value of On.
+func (s *CorePutCoreInternetOK) SetOn(val bool) {
+	s.On = val
+}
+
+// SetPasswordSaved sets the value of PasswordSaved.
+func (s *CorePutCoreInternetOK) SetPasswordSaved(val bool) {
+	s.PasswordSaved = val
+}
+
+// SetPort sets the value of Port.
+func (s *CorePutCoreInternetOK) SetPort(val int) {
+	s.Port = val
+}
+
+// SetUsername sets the value of Username.
+func (s *CorePutCoreInternetOK) SetUsername(val string) {
+	s.Username = val
+}
+
+type CorePutCoreInternetOKCaCertsItem struct {
+	ExpiresAt time.Time `json:"expires_at"`
+	Subject   string    `json:"subject"`
+}
+
+// GetExpiresAt returns the value of ExpiresAt.
+func (s *CorePutCoreInternetOKCaCertsItem) GetExpiresAt() time.Time {
+	return s.ExpiresAt
+}
+
+// GetSubject returns the value of Subject.
+func (s *CorePutCoreInternetOKCaCertsItem) GetSubject() string {
+	return s.Subject
+}
+
+// SetExpiresAt sets the value of ExpiresAt.
+func (s *CorePutCoreInternetOKCaCertsItem) SetExpiresAt(val time.Time) {
+	s.ExpiresAt = val
+}
+
+// SetSubject sets the value of Subject.
+func (s *CorePutCoreInternetOKCaCertsItem) SetSubject(val string) {
+	s.Subject = val
+}
+
+type CorePutCoreInternetReq struct {
+	// Hosts reached without the proxy: a name (its sub-names too), an IP address or a network in CIDR form.
+	Bypass []string `json:"bypass"`
+	// PEM of the company's certificate authorities, for a proxy that opens encrypted connections; they
+	// count on connections through the proxy only. Empty: none.
+	CaPem string `json:"ca_pem"`
+	// The proxy's name or IP address, without http:// and without the port.
+	Host string `json:"host"`
+	// False: the box connects directly; the other fields are then ignored.
+	On bool `json:"on"`
+	// Write-only. Absent keeps the saved one, only while host, port and username stay the same (400
+	// password_required otherwise); empty removes it.
+	Password OptString `json:"password"`
+	Port     int       `json:"port"`
+	// Empty: the proxy asks for no sign-in.
+	Username string `json:"username"`
+}
+
+// GetBypass returns the value of Bypass.
+func (s *CorePutCoreInternetReq) GetBypass() []string {
+	return s.Bypass
+}
+
+// GetCaPem returns the value of CaPem.
+func (s *CorePutCoreInternetReq) GetCaPem() string {
+	return s.CaPem
+}
+
+// GetHost returns the value of Host.
+func (s *CorePutCoreInternetReq) GetHost() string {
+	return s.Host
+}
+
+// GetOn returns the value of On.
+func (s *CorePutCoreInternetReq) GetOn() bool {
+	return s.On
+}
+
+// GetPassword returns the value of Password.
+func (s *CorePutCoreInternetReq) GetPassword() OptString {
+	return s.Password
+}
+
+// GetPort returns the value of Port.
+func (s *CorePutCoreInternetReq) GetPort() int {
+	return s.Port
+}
+
+// GetUsername returns the value of Username.
+func (s *CorePutCoreInternetReq) GetUsername() string {
+	return s.Username
+}
+
+// SetBypass sets the value of Bypass.
+func (s *CorePutCoreInternetReq) SetBypass(val []string) {
+	s.Bypass = val
+}
+
+// SetCaPem sets the value of CaPem.
+func (s *CorePutCoreInternetReq) SetCaPem(val string) {
+	s.CaPem = val
+}
+
+// SetHost sets the value of Host.
+func (s *CorePutCoreInternetReq) SetHost(val string) {
+	s.Host = val
+}
+
+// SetOn sets the value of On.
+func (s *CorePutCoreInternetReq) SetOn(val bool) {
+	s.On = val
+}
+
+// SetPassword sets the value of Password.
+func (s *CorePutCoreInternetReq) SetPassword(val OptString) {
+	s.Password = val
+}
+
+// SetPort sets the value of Port.
+func (s *CorePutCoreInternetReq) SetPort(val int) {
+	s.Port = val
+}
+
+// SetUsername sets the value of Username.
+func (s *CorePutCoreInternetReq) SetUsername(val string) {
+	s.Username = val
 }
 
 type CorePutCoreNetworkBoxAddressOK struct {
@@ -100145,6 +101007,9 @@ type FeedsGetFeedsReadinessOK struct {
 	// and a source the findings wait for no longer because the box gave up waiting for it or it was turned
 	// on after the first load, until it ends a good pull.
 	Background []FeedsGetFeedsReadinessOKBackgroundItem `json:"background"`
+	// The box cannot reach the Internet: the latest pulls of sources on two unrelated sites could not
+	// connect and nothing came through since; null otherwise.
+	Internet NilFeedsGetFeedsReadinessOKInternet `json:"internet"`
 	// The data findings need is on the box: the exploited lists, their NVD and CVE records and the
 	// security data of the distributions the devices run are loaded, and every other vulnerability feed
 	// was tried once. Stays true once reached.
@@ -100162,6 +101027,11 @@ type FeedsGetFeedsReadinessOK struct {
 // GetBackground returns the value of Background.
 func (s *FeedsGetFeedsReadinessOK) GetBackground() []FeedsGetFeedsReadinessOKBackgroundItem {
 	return s.Background
+}
+
+// GetInternet returns the value of Internet.
+func (s *FeedsGetFeedsReadinessOK) GetInternet() NilFeedsGetFeedsReadinessOKInternet {
+	return s.Internet
 }
 
 // GetReady returns the value of Ready.
@@ -100197,6 +101067,11 @@ func (s *FeedsGetFeedsReadinessOK) GetWaiting() []FeedsGetFeedsReadinessOKWaitin
 // SetBackground sets the value of Background.
 func (s *FeedsGetFeedsReadinessOK) SetBackground(val []FeedsGetFeedsReadinessOKBackgroundItem) {
 	s.Background = val
+}
+
+// SetInternet sets the value of Internet.
+func (s *FeedsGetFeedsReadinessOK) SetInternet(val NilFeedsGetFeedsReadinessOKInternet) {
+	s.Internet = val
 }
 
 // SetReady sets the value of Ready.
@@ -100384,6 +101259,46 @@ func (s *FeedsGetFeedsReadinessOKBackgroundItemState) UnmarshalText(data []byte)
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type FeedsGetFeedsReadinessOKInternet struct {
+	// The one reason, in a sentence: the proxy's when it stops every connection, else what the network
+	// said.
+	Cause string `json:"cause"`
+	// Ids of the feeds that wait for the connection: their own errors say the same thing.
+	Feeds []string `json:"feeds"`
+	// When the first of the failed connections was tried.
+	Since time.Time `json:"since"`
+}
+
+// GetCause returns the value of Cause.
+func (s *FeedsGetFeedsReadinessOKInternet) GetCause() string {
+	return s.Cause
+}
+
+// GetFeeds returns the value of Feeds.
+func (s *FeedsGetFeedsReadinessOKInternet) GetFeeds() []string {
+	return s.Feeds
+}
+
+// GetSince returns the value of Since.
+func (s *FeedsGetFeedsReadinessOKInternet) GetSince() time.Time {
+	return s.Since
+}
+
+// SetCause sets the value of Cause.
+func (s *FeedsGetFeedsReadinessOKInternet) SetCause(val string) {
+	s.Cause = val
+}
+
+// SetFeeds sets the value of Feeds.
+func (s *FeedsGetFeedsReadinessOKInternet) SetFeeds(val []string) {
+	s.Feeds = val
+}
+
+// SetSince sets the value of Since.
+func (s *FeedsGetFeedsReadinessOKInternet) SetSince(val time.Time) {
+	s.Since = val
 }
 
 type FeedsGetFeedsReadinessOKRecentItem struct {
@@ -231529,6 +232444,96 @@ func (o NilCorePostCoreConnectionsIDTestOKConnectorPin) Or(d CorePostCoreConnect
 	return d
 }
 
+// NewNilCorePostCoreInternetTestOKCause returns new NilCorePostCoreInternetTestOKCause with value set to v.
+func NewNilCorePostCoreInternetTestOKCause(v CorePostCoreInternetTestOKCause) NilCorePostCoreInternetTestOKCause {
+	return NilCorePostCoreInternetTestOKCause{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreInternetTestOKCause is nullable CorePostCoreInternetTestOKCause.
+type NilCorePostCoreInternetTestOKCause struct {
+	Value CorePostCoreInternetTestOKCause
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreInternetTestOKCause) SetTo(v CorePostCoreInternetTestOKCause) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreInternetTestOKCause) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreInternetTestOKCause) SetToNull() {
+	o.Null = true
+	var v CorePostCoreInternetTestOKCause
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreInternetTestOKCause) Get() (v CorePostCoreInternetTestOKCause, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreInternetTestOKCause) Or(d CorePostCoreInternetTestOKCause) CorePostCoreInternetTestOKCause {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePostCoreInternetTestOKSitesItemError returns new NilCorePostCoreInternetTestOKSitesItemError with value set to v.
+func NewNilCorePostCoreInternetTestOKSitesItemError(v CorePostCoreInternetTestOKSitesItemError) NilCorePostCoreInternetTestOKSitesItemError {
+	return NilCorePostCoreInternetTestOKSitesItemError{
+		Value: v,
+	}
+}
+
+// NilCorePostCoreInternetTestOKSitesItemError is nullable CorePostCoreInternetTestOKSitesItemError.
+type NilCorePostCoreInternetTestOKSitesItemError struct {
+	Value CorePostCoreInternetTestOKSitesItemError
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePostCoreInternetTestOKSitesItemError) SetTo(v CorePostCoreInternetTestOKSitesItemError) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePostCoreInternetTestOKSitesItemError) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePostCoreInternetTestOKSitesItemError) SetToNull() {
+	o.Null = true
+	var v CorePostCoreInternetTestOKSitesItemError
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePostCoreInternetTestOKSitesItemError) Get() (v CorePostCoreInternetTestOKSitesItemError, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePostCoreInternetTestOKSitesItemError) Or(d CorePostCoreInternetTestOKSitesItemError) CorePostCoreInternetTestOKSitesItemError {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCorePostCoreNetworkBoxAddressForgetOKManagementDrift returns new NilCorePostCoreNetworkBoxAddressForgetOKManagementDrift with value set to v.
 func NewNilCorePostCoreNetworkBoxAddressForgetOKManagementDrift(v CorePostCoreNetworkBoxAddressForgetOKManagementDrift) NilCorePostCoreNetworkBoxAddressForgetOKManagementDrift {
 	return NilCorePostCoreNetworkBoxAddressForgetOKManagementDrift{
@@ -245972,6 +246977,51 @@ func (o NilFeedsGetFeedsHotOKRowsItemYouHave) Get() (v FeedsGetFeedsHotOKRowsIte
 
 // Or returns value if set, or given parameter if does not.
 func (o NilFeedsGetFeedsHotOKRowsItemYouHave) Or(d FeedsGetFeedsHotOKRowsItemYouHave) FeedsGetFeedsHotOKRowsItemYouHave {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilFeedsGetFeedsReadinessOKInternet returns new NilFeedsGetFeedsReadinessOKInternet with value set to v.
+func NewNilFeedsGetFeedsReadinessOKInternet(v FeedsGetFeedsReadinessOKInternet) NilFeedsGetFeedsReadinessOKInternet {
+	return NilFeedsGetFeedsReadinessOKInternet{
+		Value: v,
+	}
+}
+
+// NilFeedsGetFeedsReadinessOKInternet is nullable FeedsGetFeedsReadinessOKInternet.
+type NilFeedsGetFeedsReadinessOKInternet struct {
+	Value FeedsGetFeedsReadinessOKInternet
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFeedsGetFeedsReadinessOKInternet) SetTo(v FeedsGetFeedsReadinessOKInternet) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFeedsGetFeedsReadinessOKInternet) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFeedsGetFeedsReadinessOKInternet) SetToNull() {
+	o.Null = true
+	var v FeedsGetFeedsReadinessOKInternet
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFeedsGetFeedsReadinessOKInternet) Get() (v FeedsGetFeedsReadinessOKInternet, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFeedsGetFeedsReadinessOKInternet) Or(d FeedsGetFeedsReadinessOKInternet) FeedsGetFeedsReadinessOKInternet {
 	if v, ok := o.Get(); ok {
 		return v
 	}

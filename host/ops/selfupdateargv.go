@@ -249,7 +249,7 @@ func pathOf(paths map[string]string, name string) string {
 // slice 2b); paths overrides the constant paths (tests).
 func applierBinaries(stateDir string, paths map[string]string) []vexec.Binary {
 	bins := []vexec.Binary{
-		{Name: binAptGet, Path: pathOf(paths, binAptGet), Validate: validateApplierApt(stateDir), MaxOutput: 16 << 20},
+		{Name: binAptGet, Path: pathOf(paths, binAptGet), Validate: validateApplierApt(stateDir), MaxOutput: 16 << 20, ProxyEnv: proxyEnvOf(stateDir, aptDownloads)},
 		{Name: binDpkg, Path: pathOf(paths, binDpkg), Validate: validateApplierDpkg(stateDir), MaxOutput: 4 << 20},
 		{Name: binDpkgQuery, Path: pathOf(paths, binDpkgQuery), Validate: validateDpkgQuery, MaxOutput: 1 << 12},
 		{Name: binSystemctl, Path: pathOf(paths, binSystemctl), Validate: validateApplierSystemctl, MaxOutput: 1 << 12},

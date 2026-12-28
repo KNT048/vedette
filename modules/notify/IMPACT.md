@@ -64,7 +64,7 @@ The only caller in every item is `response` (through the adapter in `cmd/vedette
 
 ## Modifying: email sign-in (`channel.EmailConfig.Provider`, `TenantID`, `ClientID`, `HTTPClient`, `Tokens`; `channel.EmailAuth`, `channel.SignInError`, `channel.TokenCache`)
 - **SPA** `emailProviders.ts` (presets: host, port, encryption, fixed username; `hidden` presets are left out of the list unless the saved channel uses one) must match the `emailProviders` list in `channel/smtpauth.go`; a new preset needs both places. `microsoft-graph` is fixed to `graph.microsoft.com:443` `ssl` (the dialog hides the server fields) and sends through `channel/graphmail.go`. The mock `validateEmail` (`mocks.ts`) follows the box's exact order of checks and sentences.
-- **core** (email 2FA, two-step approval code): the same send path, so if the Microsoft/Google token service does not answer the sign-in code does not go out either; the error sentence is `SignInError.Msg`. `notify.Config.HTTPClient` now also carries token requests (tests set a fake client; `cmd/vedette` leaves it nil so token requests use a client of their own: 30 s limit, no redirects, proxy from the environment).
+- **core** (email 2FA, two-step approval code): the same send path, so if the Microsoft/Google token service does not answer the sign-in code does not go out either; the error sentence is `SignInError.Msg`. `notify.Config.HTTPClient` now also carries token requests (tests set a fake client; `cmd/vedette` leaves it nil so token requests use a client of their own: 30 s limit, no redirects, the box's proxy, core INV-65).
 - **PRIVACY** flow 5 + Settings → Privacy (`core.json` `privacy.flow.5`): changing a token endpoint or what is sent = change both in the same commit (`privacyFlows.test.ts` requires every host in the "Where to" column to appear in the UI).
 - A channel saved by an older version (or a client that does not send `provider`) is custom: no migration is needed.
 
@@ -288,3 +288,6 @@ The only caller in every item is `response` (through the adapter in `cmd/vedette
 - Depends on `core/health` (`Sink`, `Alert`, `Check`, the catalogue). core/health calls it from one goroutine; `cmd/vedette` wires `HealthSink()` and `HealthChecks()`.
 - A system message may name several incidents: every read that goes from a send or a queued notice to an incident also reads `notify_system_notice` (`fillIncident`, `withNotSent`, `markUnsent`, `dropStale`).
 - `web/src/features/notify`: kind `system` (label, filter, case title, acknowledge words), the trigger row with its level list (`system_problems`).
+
+## Adding: the box's proxy (core INV-65: `channel/outbound.go`)
+- `OutboundClient` (Telegram, Slack, Zalo, sign-in tokens, Microsoft Graph) and `OutboundWebhookClient` (a generic webhook on a public name) go through the box's proxy; a webhook on a private address and every SMTP server are reached directly.

@@ -22,6 +22,7 @@
       "body": "Only the {{role}} role can open this section. Ask an admin if you need access."
     },
     "network": "Box network",
+    "internet": "Internet access",
     "connections": "Connections",
     "title": "Settings",
     "lead": "Your organization, what Vedette watches, where alerts go and the box itself.",
@@ -56,6 +57,7 @@
       "mcp": "Let your own AI tools read Vedette.",
       "system": "Updates, backups, threat data and the sensor at a glance.",
       "network": "The box’s ports, address, mirror port and clock.",
+      "internet": "Direct, or through your network's proxy.",
       "updates": "Vedette and operating system updates.",
       "data": "Backups, restore, export and deleting data.",
       "privacy": "Everything that leaves this box, and your switches for it.",
@@ -77,6 +79,7 @@
       "mcp": "model context protocol tokens claude tools",
       "system": "status health overview version uptime disk",
       "network": "interfaces ip dhcp static dns span mirror ntp time address hostname certificate traps",
+      "internet": "proxy internet offline connection http https firewall certificate squid zscaler outbound",
       "updates": "upgrade version release patch os apt reboot rollback bundle offline",
       "data": "backup restore export logs download delete purge decryption key sample",
       "privacy": "telemetry data flows community sharing leaves",
@@ -482,6 +485,8 @@
       "core": {
         "setup": "First-run setup",
         "general": "Change general settings",
+        "proxy_set": "Set the proxy of the Internet access",
+        "proxy_removed": "Remove the proxy: connect directly",
         "os_time_zone": "Set the operating system's time zone",
         "box_agent_removed": "Stop the box's own agent that trusted an earlier certificate",
         "terms_accept": "Accept the terms of use"
@@ -1564,6 +1569,11 @@
       "title": "Who built each package",
       "body": "What the package database says about who built each package stays on the box.",
       "bodyInfo": "Who built each package stays on the box. With a device's package list, its agent, the package reporter and the box's own read send what the package database records about who built each package: the archive the installed version comes from and that archive's host, an rpm's vendor, the version of the source package a deb was built from when it differs from the package's own, the host of the package's homepage, and the domain of its maintainer's address (only the domain: the name and the address are cut on the device). The box keeps it with the device's software and sends none of it anywhere, with one exception while an AI model can explain findings: for a package its distribution did not build whose maintainer, homepage or repository domain belongs to vendors in the CVE Program's list and whose product the box cannot tell alone, those vendors' names and those domains go with the package's name to your own AI model when it identifies software."
+    },
+    "proxyNote": {
+      "title": "A proxy sees where the box connects",
+      "body": "With a proxy set, the box's connections to the Internet go through it, and it sees the name of each site.",
+      "bodyInfo": "A proxy sees where the box connects. When you set a proxy (Settings → Internet access, or `install.sh --proxy`), the box sends the flows above through it instead of directly, except these, which never use it: scans and the check of the box's public address, your own devices and servers (connections, SIEM, Wazuh, internal AI models), email, the clock and name lookups. The proxy sees the name of each site and when, and the box's address; it cannot read the content, unless it opens encrypted connections, which needs its certificate on the box: with one saved, whoever runs the proxy can read everything sent through it, including AI requests, notifications and the keys and tokens they carry. The proxy's password is kept by the box's system helper in a file only root can read; it is sent to that proxy alone and is in no backup, export or log. A proxy adds no new recipient of its own: with none set, nothing changes."
     },
     "recordsNote": {"title": "What the box records about itself", "body": "The system log, the audit log and the box's warnings and errors stay on the box.", "bodyInfo": "For each action the audit log keeps the IP address it came from, how it reached the box (web, single sign-on, MCP, approval, command line, the box itself) and the session's identifier, never its token; refused requests are recorded too. These lines are kept 365 days, at most 200,000, and leave the box only when an administrator downloads the audit log CSV or the log export; they are not sent to a SIEM. The system log keeps what stopped working and when (365 days), downloadable by an administrator. Warnings and errors the box writes are kept 30 days, at most 2,000, with email addresses, URL queries and credentials removed, and are not part of any export."},
     "saysNote": {

@@ -52,6 +52,19 @@ func (c *Client) StateTime(ctx context.Context) (api.TimeState, error) {
 	return out, err
 }
 
+// ProxySet runs proxy.set: the box's downloads go through p, or directly when p is the zero value. A host older than the command answers
+// 404 unknown_command.
+func (c *Client) ProxySet(ctx context.Context, args api.ProxySetArgs, requestID, actor string) (api.Run, error) {
+	return c.Run(ctx, api.CmdProxySet, args, requestID, actor)
+}
+
+// StateProxy returns GET /v1/state/proxy, the password included. A host older than it answers 404 unknown_command.
+func (c *Client) StateProxy(ctx context.Context) (api.ProxySettings, error) {
+	var out api.ProxySettings
+	err := c.getJSON(ctx, "/v1/state/proxy", &out)
+	return out, err
+}
+
 // OSReboot runs os.reboot.
 func (c *Client) OSReboot(ctx context.Context, args api.OSRebootArgs, requestID, actor string) (api.Run, error) {
 	return c.Run(ctx, api.CmdOSReboot, args, requestID, actor)

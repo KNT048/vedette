@@ -415,6 +415,7 @@ func serve(ctx context.Context, log *slog.Logger, o options) error {
 	defer d.Response.Close()         // ends the approval requests still being sent before the database closes
 	defer exposureService(d).Close() // OpenVAS's start and feed update end with the box; the run manager ends the scan that runs
 	exposureAtStart(ctx, d)          // OpenVAS enabled before this start runs again
+	go d.Internet.Follow(ctx)        // a proxy that install.sh changed while core runs, or a system helper that answers late
 	startBoxAgentCheck(ctx, d)       // the osquery agent on the box itself: one that pins the CA of an earlier install is stopped
 	scanService(d)                   // builds the scan module's service, which registers its kind of run before the manager starts
 	if d.SensorDispatcher != nil {   // the same for active discovery: its sweeps, checks and reads are runs

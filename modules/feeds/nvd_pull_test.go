@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 // nvdBody is one ?hasKev answer: the records CVE-2024-<start>… of total.
@@ -267,13 +269,16 @@ func TestSlowHeaders(t *testing.T) {
 	if nvdHeaderTimeout < 90*time.Second || nvdPageTimeout <= nvdHeaderTimeout {
 		t.Fatalf("NVD header timeout %v, page timeout %v", nvdHeaderTimeout, nvdPageTimeout)
 	}
-	shared := NewClient(0)
+	shared := NewClient(0, nil)
 	c := *shared
-	tr := slowHeaders(&c, nvdHeaderTimeout)
-	if tr == nil || tr.ResponseHeaderTimeout != nvdHeaderTimeout || c.Timeout != 0 || tr.DialContext == nil {
+	if slowHeaders(&c, nvdHeaderTimeout) == nil {
+		t.Fatal("no transport with the longer wait")
+	}
+	tr := c.Transport.(*outproxy.Transport).Direct()
+	if tr.ResponseHeaderTimeout != nvdHeaderTimeout || c.Timeout != 0 || tr.DialContext == nil {
 		t.Fatalf("clone %+v, client timeout %v", tr, c.Timeout)
 	}
-	if shared.Transport.(*http.Transport).ResponseHeaderTimeout != 30*time.Second || shared.Timeout != DefaultFetchTimeout {
+	if shared.Transport.(*outproxy.Transport).Direct().ResponseHeaderTimeout != 30*time.Second || shared.Timeout != DefaultFetchTimeout {
 		t.Fatal("the shared client was changed")
 	}
 }

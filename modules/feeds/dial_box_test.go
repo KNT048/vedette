@@ -39,7 +39,7 @@ func TestDialGuard_LoopbackRefusedForHTTPAndHTTPS(t *testing.T) {
 	t.Parallel()
 	for _, tls := range []bool{false, true} {
 		srv, served := countingServer(t, tls)
-		f := Fetcher{Client: NewClient(5 * time.Second), BoxAddrs: boxOf("10.9.9.9")}
+		f := Fetcher{Client: NewClient(5*time.Second, nil), BoxAddrs: boxOf("10.9.9.9")}
 		if _, err := f.Fetch(context.Background(), Request{URL: srv.URL}); !errors.Is(err, ErrBlockedAddress) {
 			t.Errorf("tls=%v: %v", tls, err)
 		}
@@ -148,7 +148,7 @@ func TestDialGuard_UnknownBoxAddressesFailClosed(t *testing.T) {
 	srv, served := countingServer(t, false)
 	defer srv.Close()
 	unknown := func() ([]netip.Addr, bool) { return nil, false }
-	f := Fetcher{Client: NewClient(2 * time.Second), BoxAddrs: unknown, allowLoopback: true}
+	f := Fetcher{Client: NewClient(2*time.Second, nil), BoxAddrs: unknown, allowLoopback: true}
 	_, err := f.Fetch(context.Background(), Request{URL: srv.URL})
 	if !errors.Is(err, ErrBoxAddrsUnknown) || served.Load() != 0 {
 		t.Fatalf("%v (served %d)", err, served.Load())

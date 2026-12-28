@@ -385,3 +385,8 @@ Cannot (tier core). Removing `core` = no binary any more.
 - **The forecast** (`DiscoveryRefusal`) answers the same codes; `docs/API_CONVENTIONS.md` 3.3 catalogues them (`TestEveryErrorCodeOfCoreIsCatalogued`).
 - **Setup** (`parseLan`): zero networks is valid; the inventory's `SetupScope` then turns active scanning on with the commitment.
 
+## Adding: Internet access (INV-65: `core/outproxy`, `modules/core/internet.go`, `cmd/vedette/internet.go`, `host/{api,ops}/proxy.go`, `web/src/features/core/Internet*.tsx`)
+- **`outproxy.Router`**: `New(guard)`, `Set(Config)`, `Try(Config)` (the test of an unsaved proxy), `Wrap(transport, func(host) Trust)`, `Probe`; a `*Transport` is an `http.RoundTripper` with `With`, `Direct`, `CloseIdleConnections`. Used by feeds, the update check, the shared research, ai (cloud profiles, news, reference pages), auth-oidc, notify and the certificate-transparency search. A new outbound client that should work behind a proxy takes the router and picks its `Trust`; choosing `Typed` for an address that came from data opens a way into the customer's network.
+- **A new site** the box needs belongs in `internetSites`, so the test asks it.
+- **Every sentence of `outproxy.Error` starts with "The proxy"**: feeds reads that to say once that the box is cut off (feeds INV-71).
+- Changing what goes through the proxy changes PRIVACY.md ("A proxy sees where the box connects") and `privacy.proxyNote` in the same commit.

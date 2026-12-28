@@ -52,7 +52,7 @@ const (
 )
 
 // LineQuery asks for stored lines. From and To are required. A word is matched as the page's search matches it (A-Z and a-z alike),
-// an address or an account seen signing in as a whole word; the pattern is RE2 on the masked line.
+// an address or an account seen signing in as a whole word, a number as a whole number; the pattern is RE2 on the masked line.
 type LineQuery struct {
 	From, To       time.Time
 	Sources        []string // ids; empty: all
@@ -92,8 +92,8 @@ type LineCounts struct {
 func badSearch(why string) error { return apierr.New(400, "bad_search", why) }
 
 type term struct {
-	low   string
-	whole bool
+	low           string
+	whole, number bool
 }
 
 type matcher struct {
@@ -105,7 +105,28 @@ func (m *matcher) empty() bool {
 	return len(m.all) == 0 && len(m.any) == 0 && len(m.none) == 0 && m.re == nil
 }
 
+// hasNumber says whether text has the digits n as a number of their own: not inside a longer number, an address or a version.
+func hasNumber(text, n string) bool {
+	digit := func(i int) bool { return i >= 0 && i < len(text) && isDigit(text[i]) }
+	dot := func(i int) bool { return i >= 0 && i < len(text) && text[i] == '.' }
+	for from := 0; ; {
+		i := strings.Index(text[from:], n)
+		if i < 0 {
+			return false
+		}
+		i += from
+		j := i + len(n)
+		if !digit(i-1) && !(dot(i-1) && digit(i-2)) && !digit(j) && !(dot(j) && digit(j+1)) {
+			return true
+		}
+		from = i + 1
+	}
+}
+
 func (t term) in(low string) bool {
+	if t.number {
+		return hasNumber(low, t.low)
+	}
 	if t.whole {
 		return findWord(low, t.low, 0) >= 0
 	}
@@ -171,7 +192,8 @@ func (r *reader) matcher(q LineQuery) (*matcher, error) {
 			}
 			low := lowerBytes(w)
 			_, err := netip.ParseAddr(w)
-			out = append(out, term{low: low, whole: err == nil || r.known[signature.NormAccount(w)]})
+			number := strings.Trim(w, "0123456789") == ""
+			out = append(out, term{low: low, number: number, whole: err == nil || r.known[signature.NormAccount(w)]})
 		}
 		return out, nil
 	}
@@ -256,29 +278,61 @@ func (r *reader) notSaved(asked []string) []string {
 	return out
 }
 
-// sourceClause narrows a range of the index to sources: with one, the index of the source; with several, the index of time, kept in
-// its order.
-func sourceClause(sources []string) (string, []any) {
-	switch len(sources) {
-	case 0:
-		return "", nil
-	case 1:
-		return " AND source_id = ?", []any{sources[0]}
+// boundarySQL finds the row that ends a piece of the walk: the one after offset rows past the position, of one source by its own index
+// or, without one, of all by the index of time. Its arguments: the bounds of ts, the position, the source.
+func boundarySQL(oldest, source bool, offset int) string {
+	return `SELECT ts, id FROM logs_events WHERE ` + rangeSQL(oldest, source) + order(oldest) + ` LIMIT 1 OFFSET ` + strconv.Itoa(offset)
+}
+
+// pieceSQL reads the lines of a piece, in the order of the walk; end says that the piece has one. Its arguments: the bounds of ts, the
+// position, the end, the source, those of cond.
+func pieceSQL(oldest, source, end bool, cond string) string {
+	where := rangeSQL(oldest, false)
+	switch {
+	case end && oldest:
+		where += ` AND (ts, id) <= (?, ?)`
+	case end:
+		where += ` AND (ts, id) >= (?, ?)`
 	}
-	args := make([]any, len(sources))
-	for i, s := range sources {
-		args[i] = s
+	if source {
+		where += ` AND source_id = ?`
 	}
-	return " AND +source_id IN (?" + strings.Repeat(", ?", len(sources)-1) + ")", args
+	return `SELECT id, ts, source_id, line FROM logs_events WHERE ` + where + cond + order(oldest)
+}
+
+// rangeSQL is what lies past a position: one lower bound on ts, as tight as it can be: with two SQLite takes the first and reads the
+// whole window.
+func rangeSQL(oldest, source bool) string {
+	where := `ts >= ? AND ts <= ? AND (ts, id) < (?, ?)`
+	if oldest {
+		where = `ts >= ? AND ts <= ? AND (ts, id) > (?, ?)`
+	}
+	if source {
+		where += ` AND source_id = ?`
+	}
+	return where
+}
+
+// distinct is the sources asked, each once.
+func distinct(sources []string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(sources)))
 }
 
 var errEnough = errors.New("logs: enough lines")
 
-// walk steps over the stored lines of a range in pieces of scanRows rows of the index, newest or oldest first, and gives step the
-// condition of each piece. It answers the range that was searched, and cut when the time of ctx was up before the whole range was.
-func (s *Service) walk(ctx context.Context, q LineQuery, step func(where string, args []any) error) (from, to time.Time, cut bool, err error) {
+// pieceReader reads the lines of one piece of a walk that pass cond (SQL over the raw line) and keep, in the order of the walk, at most
+// limit of them (0: all).
+type pieceReader func(cond string, args []any, keep func(rawLine) bool, limit int) ([]rawLine, error)
+
+// walk steps over the stored lines of a range in pieces of about scanRows rows of an index, newest or oldest first, and gives step the
+// reader of each piece. Each source asked is read by its own index and merged, so that quiet sources never make the walk read the lines
+// of a busy one. It answers the range that was searched, and cut when the time of ctx was up before the whole range was.
+func (s *Service) walk(ctx context.Context, q LineQuery, step func(read pieceReader) error) (from, to time.Time, cut bool, err error) {
 	db := s.cfg.Volume.Reader()
-	src, srcArgs := sourceClause(q.Sources)
+	sources, one := distinct(q.Sources), len(q.Sources) > 0
+	if !one {
+		sources = []string{""} // all of them, by the index of time
+	}
 	low, high := store.FormatTS(q.From), store.FormatTS(q.To)
 	// The position reached: the lines before (newest first) or after it (oldest first) are still to search.
 	at := cursor{ts: high, id: math.MaxInt64}
@@ -296,6 +350,11 @@ func (s *Service) walk(ctx context.Context, q LineQuery, step func(where string,
 		return t, q.To
 	}
 	interrupted := func() bool { return ctx.Err() != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) }
+	before := func(a, b cursor) bool { // whether the walk meets a before b
+		c := cmp.Or(strings.Compare(a.ts, b.ts), cmp.Compare(a.id, b.id))
+		return q.Oldest && c < 0 || !q.Oldest && c > 0
+	}
+	offset := max(s.scanRows/len(sources), 1) - 1
 	for i := 0; ; i++ {
 		if i > 0 {
 			s.yield(ctx, q.Person)
@@ -307,39 +366,69 @@ func (s *Service) walk(ctx context.Context, q LineQuery, step func(where string,
 			from, to = reached()
 			return from, to, true, nil
 		}
-		// The end of this piece: the scanRows-th row past the position; none: the piece reaches the end of the range.
-		var end cursor
-		var row *sql.Row
-		args := []any{low, high, at.ts, at.id}
+		position := []any{low, at.ts, at.ts, at.id}
 		if q.Oldest {
-			row = db.QueryRowContext(ctx, `SELECT ts, id FROM logs_events WHERE ts >= ? AND ts <= ? AND (ts, id) > (?, ?)`+src+
-				` ORDER BY ts, id LIMIT 1 OFFSET `+strconv.Itoa(max(s.scanRows, 1)-1), append([]any{at.ts, high, at.ts, at.id}, srcArgs...)...) //nolint:gosec // constants and placeholders
-		} else {
-			row = db.QueryRowContext(ctx, `SELECT ts, id FROM logs_events WHERE ts >= ? AND ts <= ? AND (ts, id) < (?, ?)`+src+
-				` ORDER BY ts DESC, id DESC LIMIT 1 OFFSET `+strconv.Itoa(max(s.scanRows, 1)-1), append([]any{low, at.ts, at.ts, at.id}, srcArgs...)...) //nolint:gosec // as above
+			position = []any{at.ts, high, at.ts, at.id}
 		}
-		err := row.Scan(&end.ts, &end.id)
-		last := errors.Is(err, sql.ErrNoRows)
-		switch {
-		case err != nil && !last && interrupted():
-			from, to = reached()
-			return from, to, true, nil
-		case err != nil && !last:
-			return q.From, q.To, false, fmt.Errorf("logs: searching lines: %w", err)
+		// The end of this piece: the nearest of the sources' rows that are offset rows past the position; none: the piece reaches the end
+		// of the range.
+		var end cursor
+		last := true
+		for _, source := range sources {
+			args := slices.Clone(position)
+			if one {
+				args = append(args, source)
+			}
+			var c cursor
+			err := db.QueryRowContext(ctx, boundarySQL(q.Oldest, one, offset), args...).Scan(&c.ts, &c.id)
+			switch {
+			case errors.Is(err, sql.ErrNoRows):
+				continue
+			case err != nil && interrupted():
+				from, to = reached()
+				return from, to, true, nil
+			case err != nil:
+				return q.From, q.To, false, fmt.Errorf("logs: searching lines: %w", err)
+			}
+			if last || before(c, end) {
+				end, last = c, false
+			}
 		}
-		// One lower bound on ts, as tight as it can be: with two SQLite takes the first and reads the whole window.
-		var where string
-		switch {
-		case q.Oldest && last:
-			where, args = `ts >= ? AND ts <= ? AND (ts, id) > (?, ?)`, []any{at.ts, high, at.ts, at.id}
-		case q.Oldest:
-			where, args = `ts >= ? AND ts <= ? AND (ts, id) > (?, ?) AND (ts, id) <= (?, ?)`, []any{at.ts, end.ts, at.ts, at.id, end.ts, end.id}
-		case last:
-			where, args = `ts >= ? AND ts <= ? AND (ts, id) < (?, ?)`, []any{low, at.ts, at.ts, at.id}
-		default:
-			where, args = `ts >= ? AND ts <= ? AND (ts, id) < (?, ?) AND (ts, id) >= (?, ?)`, []any{end.ts, at.ts, at.ts, at.id, end.ts, end.id}
+		base := position
+		if !last {
+			base = []any{end.ts, at.ts, at.ts, at.id, end.ts, end.id}
+			if q.Oldest {
+				base = []any{at.ts, end.ts, at.ts, at.id, end.ts, end.id}
+			}
 		}
-		switch err := step(where+src, append(args, srcArgs...)); {
+		read := func(cond string, args []any, keep func(rawLine) bool, limit int) ([]rawLine, error) {
+			var out []rawLine
+			for _, source := range sources {
+				all := slices.Clone(base)
+				if one {
+					all = append(all, source)
+				}
+				lines, err := scanLines(ctx, db, pieceSQL(q.Oldest, one, !last, cond), append(all, args...), keep, limit)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, lines...)
+			}
+			if len(sources) > 1 {
+				slices.SortFunc(out, func(a, b rawLine) int {
+					c := cmp.Or(a.at.Compare(b.at), cmp.Compare(a.id, b.id))
+					if q.Oldest {
+						return c
+					}
+					return -c
+				})
+			}
+			if limit > 0 && len(out) > limit {
+				out = out[:limit]
+			}
+			return out, nil
+		}
+		switch err := step(read); {
 		case errors.Is(err, errEnough):
 			from, to = reached()
 			return from, to, false, nil
@@ -360,7 +449,7 @@ func (s *Service) walk(ctx context.Context, q LineQuery, step func(where string,
 // read, so millions take a second or two. With minutes it counts by minute (UTC, "2006-01-02T15:04") too. The days counted when the time
 // is up are the range searched.
 func (s *Service) countAll(ctx context.Context, r *reader, q LineQuery, minutes bool, add func(source, minute string, n int)) (from, to time.Time, cut bool, err error) {
-	sources := q.Sources
+	sources := distinct(q.Sources)
 	if len(sources) == 0 {
 		sources = slices.Sorted(maps.Keys(r.names))
 	}
@@ -463,13 +552,18 @@ type rawLine struct {
 }
 
 func rawLines(ctx context.Context, db querier, where string, args []any, order string) ([]rawLine, error) {
-	rows, err := db.QueryContext(ctx, `SELECT id, ts, source_id, line FROM logs_events WHERE `+where+order, args...) //nolint:gosec // where and order are constants and placeholders
+	return scanLines(ctx, db, `SELECT id, ts, source_id, line FROM logs_events WHERE `+where+order, args, nil, 0)
+}
+
+// scanLines reads the lines of a query of id, ts, source_id and line: those keep takes (nil: all), at most limit (0: all).
+func scanLines(ctx context.Context, db querier, query string, args []any, keep func(rawLine) bool, limit int) ([]rawLine, error) {
+	rows, err := db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("logs: reading lines: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []rawLine
-	for rows.Next() {
+	for (limit == 0 || len(out) < limit) && rows.Next() {
 		var l rawLine
 		var ts string
 		if err := rows.Scan(&l.id, &ts, &l.source, &l.text); err != nil {
@@ -478,7 +572,9 @@ func rawLines(ctx context.Context, db querier, where string, args []any, order s
 		if l.at, err = time.Parse(time.RFC3339Nano, ts); err != nil {
 			return nil, fmt.Errorf("logs: reading lines: %w", err)
 		}
-		out = append(out, l)
+		if keep == nil || keep(l) {
+			out = append(out, l)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("logs: reading lines: %w", err)
@@ -496,8 +592,8 @@ func order(oldest bool) string {
 // matching walks the range and hands each line that matches to take, masked.
 func (s *Service) matching(ctx context.Context, r *reader, m *matcher, q LineQuery, take func(l rawLine, masked string)) (time.Time, time.Time, bool, error) {
 	pre, preArgs := m.prefilter()
-	return s.walk(ctx, q, func(where string, args []any) error {
-		lines, err := rawLines(ctx, s.cfg.Volume.Reader(), where+pre, append(args, preArgs...), order(q.Oldest))
+	return s.walk(ctx, q, func(read pieceReader) error {
+		lines, err := read(pre, preArgs, nil, 0)
 		if err != nil {
 			return err
 		}
@@ -516,6 +612,7 @@ func (s *Service) matching(ctx context.Context, r *reader, m *matcher, q LineQue
 
 // LinesFor reads the stored lines of a range that match, newest or oldest first.
 func (s *Service) LinesFor(ctx context.Context, q LineQuery) (LinePage, error) {
+	request := ctx
 	ctx, cancel := context.WithTimeout(ctx, aiLineTime)
 	defer cancel()
 	r, m, notSaved, err := s.prepare(ctx, q)
@@ -538,7 +635,7 @@ func (s *Service) LinesFor(ctx context.Context, q LineQuery) (LinePage, error) {
 	if m.empty() { // every line of the range matches: counted by the index, and only those shown are read
 		out.From, out.To, out.Cut, err = s.countAll(ctx, r, q, false, func(_, _ string, n int) { out.Matched += n })
 		if err == nil && out.Matched > 0 {
-			err = s.firstLines(ctx, r, LineQuery{From: out.From, To: out.To, Sources: q.Sources, Oldest: q.Oldest, Person: q.Person}, limit, keep)
+			err = s.firstLines(request, r, LineQuery{From: out.From, To: out.To, Sources: q.Sources, Oldest: q.Oldest, Person: q.Person}, limit, keep)
 		}
 	} else {
 		out.From, out.To, out.Cut, err = s.matching(ctx, r, m, q, func(l rawLine, masked string) {
@@ -555,20 +652,20 @@ func (s *Service) LinesFor(ctx context.Context, q LineQuery) (LinePage, error) {
 	return out, nil
 }
 
-// firstLines hands take the first limit lines of a range that is already counted, so it is not bound by the time of the search.
+// firstLines hands take the first limit lines of a range that is already counted. The count may have used the time of the search, so
+// it has that long again, and it stops when the request is gone.
 func (s *Service) firstLines(ctx context.Context, r *reader, q LineQuery, limit int, take func(l rawLine, masked string)) error {
-	ctx = context.WithoutCancel(ctx)
+	ctx, cancel := context.WithTimeout(ctx, aiLineTime)
+	defer cancel()
 	n := 0
-	_, _, _, err := s.walk(ctx, q, func(where string, args []any) error {
-		lines, err := rawLines(ctx, s.cfg.Volume.Reader(), where, args, order(q.Oldest)+" LIMIT "+strconv.Itoa(limit-n))
+	_, _, _, err := s.walk(ctx, q, func(read pieceReader) error {
+		lines, err := read("", nil, func(l rawLine) bool { return !r.expired(l.source, l.at) }, limit-n)
 		if err != nil {
 			return err
 		}
 		for _, l := range lines {
-			if !r.expired(l.source, l.at) {
-				n++
-				take(l, r.masked(l.source, l.text))
-			}
+			n++
+			take(l, r.masked(l.source, l.text))
 		}
 		if n >= limit {
 			return errEnough
@@ -959,8 +1056,8 @@ func (s *Service) About(ctx context.Context, who Who, from, to time.Time, limit 
 	}
 	cond, args := anyOf(terms)
 	q := LineQuery{From: from, To: to}
-	out.From, out.To, out.Cut, err = s.walk(ctx, q, func(where string, a []any) error {
-		lines, err := rawLines(ctx, s.cfg.Volume.Reader(), where+" AND "+cond, append(a, args...), order(false))
+	out.From, out.To, out.Cut, err = s.walk(ctx, q, func(read pieceReader) error {
+		lines, err := read(" AND "+cond, args, nil, 0)
 		if err != nil {
 			return err
 		}

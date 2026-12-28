@@ -534,7 +534,7 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 			}
 		}
 		for _, n := range news {
-			if err := insertNews(ctx, tx, n); err != nil {
+			if err := addNews(ctx, tx, n, w.now); err != nil {
 				return err
 			}
 		}

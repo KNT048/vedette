@@ -192,7 +192,7 @@ func TestAFloodOfNewPairsIsBoundedAndKeepsWhatWaited(t *testing.T) {
 	e.ingest(src, lines...)
 	e.storyStep()
 	items, waiting := e.news()
-	if waiting > maxNewsPerSourceDay || items[0].ID != first[0].ID {
+	if waiting != maxWaitingSource+1 || items[0].ID != first[0].ID { // and the count of what is not listed
 		t.Errorf("%d waiting, first %+v", waiting, items[0])
 	}
 	if total := count(t, e.vol, `SELECT count(*) FROM logs_news`); total > maxNewsRows {

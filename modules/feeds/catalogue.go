@@ -431,6 +431,9 @@ type Range struct {
 	// party's lists the build it tested. Read with the rows (feeds_cve.assigner), never stored on them; false for an ADP row and while
 	// the record's assigner is not known.
 	VendorCNA bool
+	// wholeLine: the row ends with the line a wildcard names ("6.2.*", kept as "before 6.3"), which names no release that fixes it. Only while
+	// the reader closes release lines (cverecord_lines.go).
+	wholeLine bool
 }
 
 // AffectedRow is the range as the matcher's CPE entry.

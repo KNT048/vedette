@@ -214,7 +214,7 @@ func platformAnswersFor(a Asset, s Software, in swInfo, v Vuln, key []identity, 
 		s2 := s
 		s2.Platform = p
 		in2 := in
-		in2.install = installFor(s2, a, in.ver)
+		in2.install = installFor(s2, a, in)
 		m, out := judge(a, s2, in2, v, key, now)
 		switch {
 		case out == outMatch && (aged(v, now) && !confirmedMatch(m) || !versionBacked(m)) && !v.scanDecides():

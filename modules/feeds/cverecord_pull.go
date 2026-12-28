@@ -153,7 +153,13 @@ const (
 	// "ranges-27" reads an entry that names a product by the words of one of its own NVD CPE names ("Juniper Networks" "Junos":
 	// o:juniper:junos) as that product (core/productid ByRangeName), so its versions are read in the product's version scheme.
 	// "ranges-28" reads Junos OS Evolved's versions in Junos's version scheme (a product of the catalogue now): its records kept no version.
-	recordReader = "ranges-28"
+	// "ranges-29" reads a version a CNA wrote in words ("All versions prior to 591.59", "4.0 or later" after lessThan, "13.0.1 to 13.0.2",
+	// "6.1.x": cverecord_words.go), the stages of a release ("3.13.0a1" to "3.13.0rc2") and a "v" before a number; leaves out the one version it
+	// cannot read, not its whole product, and keeps it as the vendor states it; reads the ranges of a product, the hotfixes of a range and the
+	// unaffected releases inside one as each about its own release line (cverecord_lines.go); reads an entry that names only the releases a product is
+	// fixed from (complementEntry); knows the vendors of the CNAs that sign with another name (cnaVendors) or leave the vendor out (saysWhose); and
+	// takes the versions of a distribution's package for none of the distribution's.
+	recordReader = "ranges-29"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 	// recordCopiesMark marks a cursor of a whole list read with the current reader while stored records an older reader read are left

@@ -130,6 +130,10 @@ func TestRecordShape_PartialRecordPastItsFix(t *testing.T) {
 		{CPE: cpe, Range: VersionRange{StartIncl: "0", EndIncl: "6.49.18"}},
 		{CPE: cpe, Range: VersionRange{StartIncl: "7.0.0", EndIncl: "7.11.2"}, LineFix: "7.24.0"},
 	}
+	trainFixed := []Affected{
+		{CPE: cpe, Range: VersionRange{StartIncl: "10.2.0", EndIncl: "10.2.6"}, LineFix: "10.2.8"},
+		{CPE: cpe, Range: VersionRange{StartIncl: "11.3.0", EndIncl: "11.3.11"}, LineFix: "11.3.12"},
+	}
 	trains := []Affected{rng("", "2.49.1"), rng("2.50.0-rc0", "2.50.2"), rng("2.56.0-rc0", "2.56.1")}
 	const (
 		decided = iota // no finding, no question
@@ -147,6 +151,10 @@ func TestRecordShape_PartialRecordPastItsFix(t *testing.T) {
 		{"past the fix of its own train", "2.56.1", trains, decided},
 		{"past the fix of a listed older train", "2.50.5", trains, decided},
 		{"between listed trains", "2.53.0", trains, asked},
+		// a range from the first release of a longer line is about all of it
+		{"past the fix of its own major line", "44.13.3", []Affected{rng("45.0.0-alpha.1", "45.0.0-beta.6"), rng("44.0.0-alpha.1", "44.9.1"), rng("", "42.11.16")}, decided},
+		{"of a major line no row is about", "43.9.0", []Affected{rng("45.0.0-alpha.1", "45.0.0-beta.6"), rng("44.0.0-alpha.1", "44.9.1"), rng("", "42.11.16")}, asked},
+		{"past a fix on a line the range starts inside", "44.13.3", []Affected{rng("45.0.0-alpha.1", "45.0.0-beta.6"), rng("44.3.0", "44.9.1")}, asked},
 		// later than every release the record states affected, its fix stated: ruled out, no question (INV-14y)
 		{"on a train no row covers", "2.57.0", []Affected{rng("2.56.0", "2.56.1")}, decided},
 		{"an exact row above the version", "2.0.0", []Affected{rng("", "1.0.0"), exact}, asked},
@@ -164,6 +172,10 @@ func TestRecordShape_PartialRecordPastItsFix(t *testing.T) {
 		{"below the fix stated above its line's rows", "7.20.1", lineFixed, asked},
 		{"on a line the stated fix is not of: past every affected release and the fix", "8.0.1", lineFixed, decided},
 		{"inside a row beside a stated fix", "7.11.0", lineFixed, found},
+		{"past the fix stated for its own train", "10.2.9", trainFixed, decided},
+		{"between the last affected release of its train and the fix", "10.2.7", trainFixed, asked},
+		{"on a later train than the fix's", "10.3.1", trainFixed, asked},
+		{"past the fix stated for the last train", "11.3.15", trainFixed, decided},
 		{"past a pre-release fix stated above the rows", "7.25.2", []Affected{
 			{CPE: cpe, Range: VersionRange{StartIncl: "0", EndIncl: "7.24.2"}, LineFix: "7.25beta4"},
 		}, decided},

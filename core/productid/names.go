@@ -337,7 +337,7 @@ var tailNotes = map[string]bool{
 var editionWords = map[string]bool{
 	"enterprise": true, "professional": true, "community": true, "subscription": true, "datacenter": true, "ultimate": true, "premium": true,
 	"home": true, "pro": true, "standard": true, "free": true, "lite": true, "personal": true, "business": true, "plus": true, "basic": true,
-	"developer": true, "team": true, "educational": true, "academic": true, "ce": true, "ee": true,
+	"developer": true, "team": true, "educational": true, "academic": true, "ce": true, "ee": true, "esr": true,
 }
 
 // partWords, in what follows a program's version or a dash in its name, say the entry is a part of the program, not the program: "Acme

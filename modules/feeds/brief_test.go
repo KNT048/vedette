@@ -111,10 +111,15 @@ func TestBrief_CVE2025_22225(t *testing.T) {
 			esxi[0].Train != "8.0 U3" || esxi[0].Versions != "from 8.0 before 8.0 U3d (build 24585383)" || esxi[2].Versions != "from 7.0 before 7.0 U3s (build 24585291)" {
 			t.Errorf("nvd first %v: VMware's rows %+v", nvdFirst, esxi)
 		}
-		// the other products of the record, written as text ("5.x, 4.5.x"), are kept as written and read by no scheme
-		if i := slices.IndexFunc(b.Ranges, func(r BriefRange) bool { return r.Product == "cloudfoundation" && r.Origin == OriginCNA }); i < 0 ||
-			b.Ranges[i].Versions != "5.x, 4.5.x" || b.Ranges[i].Counts || b.Ranges[i].Train != "" {
-			t.Errorf("nvd first %v: Cloud Foundation %+v", nvdFirst, b.Ranges)
+		// the other products of the record, written as release lines ("5.x, 4.5.x"), are read as those lines, and do not count beside NVD's
+		var lines []string
+		for _, r := range b.Ranges {
+			if r.Product == "cloudfoundation" && r.Origin == OriginCNA && !r.Counts && r.Train == "" {
+				lines = append(lines, r.Versions)
+			}
+		}
+		if !slices.Equal(lines, []string{"from 5 before 6", "from 4.5 before 4.6"}) {
+			t.Errorf("nvd first %v: Cloud Foundation %q", nvdFirst, lines)
 		}
 		if got := []string{counting[0].Versions, counting[2].Versions, counting[43].Versions}; !slices.Equal(got, []string{"7.0", "7.0 update_1", "every version"}) {
 			t.Errorf("nvd first %v: versions %q", nvdFirst, got)
@@ -164,8 +169,8 @@ func TestBrief_SignalsAreReadGenerically(t *testing.T) {
 	}
 }
 
-// GET /feeds/cve/{id} answers the brief of any CVE the catalogue holds (NVD's 55 rows, then VMware's 3 fixed builds and its 3 text
-// rows; the fixed release of each train), 404 not_in_data for one it does not, and the generated
+// GET /feeds/cve/{id} answers the brief of any CVE the catalogue holds (NVD's 55 rows, then VMware's 3 fixed builds and the 8
+// release lines of its other products; the fixed release of each train), 404 not_in_data for one it does not, and the generated
 // server refuses an id that is not a CVE id before the handler runs.
 func TestBriefRoute(t *testing.T) {
 	t.Parallel()
@@ -177,7 +182,7 @@ func TestBriefRoute(t *testing.T) {
 	})
 	c, b := e.get("/feeds/cve/" + briefCVE)
 	if c != http.StatusOK || at(b, "cwe", 0, "name") != "Out-of-bounds Write" || at(b, "references", 0, "group") != "vendor-advisory" ||
-		len(at(b, "ranges").([]any)) != 61 || at(b, "ranges", 55, "train") != "8.0 U3" || at(b, "ranges", 55, "counts") != false ||
+		len(at(b, "ranges").([]any)) != 66 || at(b, "ranges", 55, "train") != "8.0 U3" || at(b, "ranges", 55, "counts") != false ||
 		at(b, "fixes", 2, "release") != "7.0 U3s (build 24585291)" || at(b, "fixes", 2, "train") != "7.0 U3" ||
 		at(b, "ranges_from") != "nvd" || at(b, "cvss", "severity") != "high" ||
 		at(b, "cvss", "reading", "attack_vector") != "local" || at(b, "cvss", "reading", "user_interaction") != "none" ||

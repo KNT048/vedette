@@ -81,9 +81,14 @@ func TestCVE5Status_EndToEnd(t *testing.T) {
 			vendor:   "Node.js", product: "Node.js", offList: true, version: "22.19.0", want: "question",
 		},
 		{
-			name: "no defaultStatus and past the listed range's fix: ruled out, never not affected", assigner: "VulnCheck",
+			name: "no defaultStatus and past the listed range's fix on another line: ruled out, never not affected", assigner: "VulnCheck",
 			affected: `{"vendor":"Acme","product":"Router","defaultStatus":"unknown","versions":[{"status":"affected","version":"7.0.0","versionType":"semver","lessThan":"7.23.4"}]}`,
-			vendor:   "Acme", product: "Router", version: "7.25.2", want: "ruled out",
+			vendor:   "Acme", product: "Router", version: "8.1.0", want: "ruled out",
+		},
+		{
+			name: "no defaultStatus and past the fix of the line the range is about from its first release: not affected", assigner: "VulnCheck",
+			affected: `{"vendor":"Acme","product":"Router","defaultStatus":"unknown","versions":[{"status":"affected","version":"7.0.0","versionType":"semver","lessThan":"7.23.4"}]}`,
+			vendor:   "Acme", product: "Router", version: "7.25.2", want: "none",
 		},
 		{
 			name: "no defaultStatus and below the listed range: unknown, never not affected", assigner: "VulnCheck",

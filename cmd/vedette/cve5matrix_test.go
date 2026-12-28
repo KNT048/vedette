@@ -227,10 +227,10 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 		{name: "default affected from a third-party CNA: its affected stretch opens, its unaffected decides nothing", assigner: "VulnCheck",
 			cna:    `{` + acme + `,"defaultStatus":"affected","versions":[{"version":"0","lessThan":"2.0","status":"unaffected","versionType":"semver"},{"version":"3.0","lessThanOrEqual":"*","status":"unaffected","versionType":"semver"}]}`,
 			probes: probes("1.5", "undecided", "2.5", "open", "3.5", "notopen")},
-		// the standard's letter: 1.5 and 2.5 affected, 2.0 not; vendors write their fixed release so (AMD, Ivanti): not read, as before
-		{name: "default affected, an unaffected version alone (the vendor's fix): as before", assigner: "acme",
+		// the standard's letter: 1.5 and 2.5 affected, 2.0 not; vendors write their fixed release so (AMD, Ivanti)
+		{name: "default affected, an unaffected version alone: the vendor's fix", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"affected","versions":[{"version":"2.0","status":"unaffected"}]}`,
-			probes: probes("1.5", "undecided", "2.0", "undecided", "2.5", "undecided")},
+			probes: probes("1.5", "open", "2.0", "na", "2.5", "na")},
 		// the standard: 1.5 not affected, 2.5 affected; the stretch after an included end starts after a version, which the rows of a
 		// CNA's versions cannot write: not read, as before (5 entries in the corpus)
 		{name: "default affected, an included end of one version: as before", assigner: "acme",
@@ -239,14 +239,14 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 		{name: "default affected, every version unaffected", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"affected","versions":[{"version":"0","lessThanOrEqual":"*","status":"unaffected"}]}`,
 			probes: probes("1.0", "na", "9.9", "na")},
-		// only unaffected statements: the versions they name are not affected, the rest unknown
+		// only the releases the maker's product is fixed from, up to every later one: affected before them
 		{name: "no defaultStatus, unaffected ranges only (Mozilla)", assigner: "acme",
 			cna:    `{` + acme + `,"versions":[{"version":"1.5","lessThanOrEqual":"*","status":"unaffected","versionType":"semver"},{"version":"1.2.3","lessThanOrEqual":"1.2.*","status":"unaffected","versionType":"semver"}]}`,
-			probes: probes("1.0", "undecided", "1.2.2", "undecided", "1.2.3", "na", "1.2.9", "na", "1.3.0", "undecided", "1.5", "na", "2.0", "na")},
+			probes: probes("1.0", "open", "1.2.2", "open", "1.2.3", "na", "1.2.9", "na", "1.3.0", "open", "1.5", "na", "2.0", "na")},
 		{name: "no defaultStatus, unaffected ranges only, NVD's range beside", assigner: "acme",
 			cna:    `{` + acme + `,"versions":[{"version":"1.5","lessThanOrEqual":"*","status":"unaffected","versionType":"semver"}]}`,
 			nvd:    []cve5NVD{{cpe: "cpe:2.3:a:acme:gateway:*:*:*:*:*:*:*:*", startIncl: "1.0", endExcl: "1.4"}},
-			probes: probes("1.2", "open", "1.4.5", "na", "1.6", "na")},
+			probes: probes("1.2", "open", "1.4.5", "open", "1.6", "na")}, // the maker's fix is 1.5
 		{name: "no defaultStatus, unaffected ranges only, from a third party: not read", assigner: "VulnCheck",
 			cna:    `{` + acme + `,"versions":[{"version":"1.5","lessThanOrEqual":"*","status":"unaffected","versionType":"semver"}]}`,
 			probes: probes("1.6", "undecided")},
@@ -388,17 +388,17 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"n/a","lessThanOrEqual":"6.5.5","status":"affected","changes":[{"at":"6.5.6","status":"unaffected"}]}]}`,
 			probes: probes("6.5.5", "undecided", "6.5.6", "undecided")},
 		// a fix inside the range the range does not leave: a fix per release line (EEF's, Hitachi's), where the schema's letter says
-		// every later version is unaffected; only the stretch before it is said, affected, and nothing is proved past it
-		{name: "a change at a hotfix build: affected below it, nothing proved above", assigner: "acme",
+		// every later version is unaffected; a hotfix closes the release it is of (Palo Alto's)
+		{name: "a change at a hotfix build: it closes its own release, and the range goes on to its end", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"10.2.0","lessThan":"10.2.9","status":"affected","changes":[{"at":"10.2.5-h6","status":"unaffected"}]}]}`,
-			probes: probes("10.2.1", "open", "10.2.5-h7", "undecided", "10.2.6", "undecided", "10.2.9", "undecided")},
-		{name: "a fix per line from version 0: past the first fix is not proved fixed", assigner: "acme",
+			probes: probes("10.2.1", "open", "10.2.5-h5", "open", "10.2.5-h7", "na", "10.2.6", "open", "10.2.9", "na")},
+		{name: "a fix per line from version 0: each closes its own line", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"0","lessThan":"1.15.5","status":"affected","changes":[{"at":"1.14.10","status":"unaffected"}]}]}`,
-			probes: probes("1.14.2", "open", "1.15.2", "undecided", "1.16.0", "undecided")},
-		{name: "fixes per line to every later version: none of them proves a later line fixed", assigner: "acme",
+			probes: probes("1.14.2", "open", "1.14.10", "na", "1.15.2", "open", "1.15.5", "na", "1.16.0", "na")},
+		{name: "fixes per line to every later version: each closes its own line, and none proves a later one fixed", assigner: "acme",
 			cna: `{` + acme + `,"versions":[{"version":"17.0","lessThan":"*","status":"affected","changes":[{"at":"25.3.2.20","status":"unaffected"},` +
 				`{"at":"26.2.5.11","status":"unaffected"},{"at":"27.3.3","status":"unaffected"}]}]}`,
-			probes: probes("25.3.2.10", "open", "26.2.5.10", "undecided", "27.3.3", "undecided", "28.0", "undecided")},
+			probes: probes("25.3.2.10", "open", "26.2.5.10", "open", "27.3.3", "na", "28.0", "undecided")},
 		// "through 3.8.14", unaffected from 3.8.15: the fix after the last affected version, read as an unaffected version alone
 		{name: "a fix after the last affected version", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"0","lessThanOrEqual":"3.8.14","status":"affected","changes":[{"at":"3.8.15","status":"unaffected"}]}]}`,
@@ -515,11 +515,11 @@ func TestCVE5Golden_RealRecords(t *testing.T) {
 		// Mozilla states Firefox from 140.12 on unaffected; NVD's rows name the ESR edition only
 		{"CVE-2026-12329", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:mozilla:firefox:*:*:*:*:esr:*:*:*", startIncl: "140.0", endExcl: "140.12.0"}},
 			vendor: "Mozilla", product: "Firefox", probes: pr("160.0", "na")}},
-		// Mozilla states only the unaffected releases of each train (115.34.1 on, 140.9.1 on, 149.0.2 on): 160.0 is not affected. NVD names
-		// the affected builds one by one (149.0.1 of the plain edition), which a line a person added is asked about
+		// Mozilla states only the releases it is fixed from (115.34.1 on, 140.9.1 on, 149.0.2 on) and NVD the last affected builds one by one
+		// (149.0.1 of the plain edition): each build is judged by the fix of its own edition and line
 		{"CVE-2026-5731", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:mozilla:firefox:115.34.0:*:*:*:esr:*:*:*"}, {cpe: "cpe:2.3:a:mozilla:firefox:140.9.0:*:*:*:esr:*:*:*"},
 			{cpe: "cpe:2.3:a:mozilla:firefox:149.0.1:*:*:*:-:*:*:*"}},
-			vendor: "Mozilla", product: "Firefox", probes: probes("149.0.1", "undecided", "149.0.2", "na", "160.0", "na")}},
+			vendor: "Mozilla", product: "Firefox", probes: probes("148.0", "open", "149.0.1", "open", "149.0.2", "na", "160.0", "na", "115.34.0", "open", "115.34.1", "na", "140.9.1", "na")}},
 		// Jenkins: affected except 2.568.3 to the end of the 2.568 LTS line and 2.580 on (complementEntry), beside NVD's rows
 		{"CVE-2026-84645", cve5Case{nvd: []cve5NVD{{cpe: "cpe:2.3:a:jenkins:jenkins:*:*:*:*:lts:*:*:*", endExcl: "2.568.3"}, {cpe: "cpe:2.3:a:jenkins:jenkins:*:*:*:*:-:*:*:*", endExcl: "2.580"}},
 			// 2.568.3 is the LTS line's own fix, as the vendor states too: NVD's row of the weekly line ("-": before 2.580) is not its

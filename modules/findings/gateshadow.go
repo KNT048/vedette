@@ -601,7 +601,7 @@ func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
 // an affected statement; a row's end is a fix (an excluded end) or a last affected release (an included end) on its line: the fix holds
 // up to the next row's start, and past the last row only when the rows are one line of releases (oneReleaseLine); a record that lists
 // every affected version (VendorList) states every other version not affected. A row of a product only the exploited list's key names
-// is a statement about that product, not about the line's. A row the reader lost blocks. A row of another release of the product than
+// is a statement about that product, not about the line's. A row the reader lost blocks, unless rows of NVD's own name the line. A row of another release of the product than
 // the version's (rowOfAnotherRelease: "sql_server_2019" for a SQL Server 2017 build) states nothing about the line.
 //
 // When every row of NVD's that names the line pins a platform the device's agent reports the line is not on (platformApart: a build
@@ -637,6 +637,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	starts := map[ProductRef][]string{} // the starts and exact versions of each product's rows
 	ranges := map[ProductRef][]VersionRange{}
 	sib := siblingsOf(&v)
+	byNVD := nvdSpeaks(in, v, key)
 	ar := newAsideReader(in, &v, key, sib)
 	// the rows the match reads, then the lists of the products whose own CNA states every unlisted version unaffected (VendorLists:
 	// on an exploited-list entry the match reads NVD's rows alone, and the vendor's word is in its record)
@@ -693,7 +694,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		if own {
 			g.products = append(g.products, ref)
 		}
-		if af.Lost {
+		if af.Lost && !byNVD {
 			g.blockers = append(g.blockers, Blocker{CVE: v.CVE, Cause: CauseLostRow, Producer: prodRanges})
 		}
 		aside := i < len(v.Affected) && ar.asideOf(af)

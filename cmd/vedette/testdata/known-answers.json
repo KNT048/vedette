@@ -308,7 +308,7 @@
    "truth": "not_affected",
    "fixed": "12.11.6",
    "source": "https://psirt.watchguard.com/CVE-2025-14733",
-   "vedette": "undecided",
+   "vedette": "not_affected",
    "pick": "watchguard-firebox"
   },
   {

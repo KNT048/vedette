@@ -106,8 +106,12 @@ func TestRecordReader_EndToEnd(t *testing.T) {
 			cna: lines, vendor: "Acme", product: "Gateway", version: "7.0.1", want: "ruled out",
 		},
 		{
-			name: "two lines before their fixes, no NVD rows: an older line", assigner: "VulnCheck",
+			name: "two lines before their fixes, no NVD rows: an older line, in the maker's record", assigner: "acme",
 			cna: lines, vendor: "Acme", product: "Gateway", version: "5.4.0", want: "open",
+		},
+		{
+			name: "two lines before their fixes, no NVD rows: an older line, in a third party's record", assigner: "VulnCheck",
+			cna: lines, vendor: "Acme", product: "Gateway", version: "5.4.0", want: "question",
 		},
 		{
 			name: "two lines before their fixes, no NVD rows: the lowest line's first release", assigner: "VulnCheck",
@@ -122,8 +126,12 @@ func TestRecordReader_EndToEnd(t *testing.T) {
 			cna: perLine, vendor: "Acme", product: "Gateway", version: "6.0.5", want: "none",
 		},
 		{
-			name: "one entry per line: an older line than both", assigner: "VulnCheck",
+			name: "one entry per line: an older line than both, in the maker's record", assigner: "acme",
 			cna: perLine, vendor: "Acme", product: "Gateway", version: "5.4.0", want: "open",
+		},
+		{
+			name: "one entry per line: an older line than both, in a third party's record", assigner: "VulnCheck",
+			cna: perLine, vendor: "Acme", product: "Gateway", version: "5.4.0", want: "question",
 		},
 		{
 			name: "Calico Enterprise CVE-2026-41185: a list from 0 and a later line, above every line, read as the list without the default", assigner: "tigera",

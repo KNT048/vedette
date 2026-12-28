@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/knt048/vedette/core/pkgrel"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/winrel"
 )
@@ -33,13 +34,19 @@ type unaffectedSpan struct {
 // stretches say it too: "2.6.12" affected, "6.9" lessThan "7.1" unaffected, "7.1" affected is affected from 2.6.12 to 6.9 and again
 // from 7.1, never from version 0 up to a later fix.
 //
+// An entry of the maker's own record (own) without a defaultStatus that lists nothing but such ranges, the last of them with no end ("115.47" to
+// "115.*", "153.9" to "153.*", "162" to "*": Mozilla's records since 2025), says the same: it names the releases the product is fixed from, up to every
+// later one, and what comes before them is what the record is about. With no such last range, or one that starts at the first version, it says nothing of
+// a fix; and a third party's word that a version is not affected is none (trustRow).
+//
 // ok is false, and the entry stays as written, unless every version it states other than a git commit (which names no release) reads:
 // an unaffected range ending with lessThan (a version, "*" for no end, or a wildcard of a line: the whole line) or lessThanOrEqual ("*"
 // or a wildcard of a line), starting at a version, at "0" or at a wildcard of a line; an affected version or range, outside every
 // unaffected range; bounds that order (cmpLead). An unaffected version alone, an included end that names one version, a status change,
 // a version of another status, or two bounds that do not order leave it as written (exceptRows reads it as before).
-func complementEntry(a cnaAffected) (cnaAffected, bool) {
-	if cnaDefault(a.DefaultStatus) != DefaultAffected || len(a.Versions) > recordMaxVersions {
+func complementEntry(a cnaAffected, own bool) (cnaAffected, bool) {
+	fixes := own && cnaDefault(a.DefaultStatus) == DefaultUnknown && onlyUnaffected(a)
+	if cnaDefault(a.DefaultStatus) != DefaultAffected && !fixes || len(a.Versions) > recordMaxVersions {
 		return a, false
 	}
 	var spans []unaffectedSpan
@@ -91,7 +98,7 @@ func complementEntry(a cnaAffected) (cnaAffected, bool) {
 		return a, false
 	}
 	merged, ok := mergeUnaffected(spans)
-	if !ok {
+	if !ok || fixes && (merged[0].start == "" || merged[len(merged)-1].end != "") {
 		return a, false
 	}
 	for _, p := range points { // an affected version inside an unaffected range: the entry says both, which is not read
@@ -186,12 +193,11 @@ func affectedRange(v cnaVersion) (cnaSpan, bool) {
 	return cnaSpan{start: start, end: end, incl: incl}, true
 }
 
-// rangeStart is the start of a range as complementEntry reads it: "" for the first version ("0", "*", "n/a", "unspecified", ""), the
+// rangeStart is the start of a range as complementEntry reads it: "" for the first version (fromFirst), the
 // line of a wildcard ("8.2.*" is "8.2"), else the version; ok is false for one that does not compare.
 func rangeStart(s string) (string, bool) {
 	s = strings.TrimSpace(s)
-	switch strings.ToLower(s) {
-	case "", "0", "*", "n/a", "unspecified":
+	if fromFirst(s) {
 		return "", true
 	}
 	if line, ok := wildcardLine(s); ok {
@@ -612,6 +618,13 @@ func packageIdentity(a cnaAffected) (part, vendor, product, cpe string, ok bool)
 		}
 	}
 	return "", "", "", "", false
+}
+
+// distributionPackage says entry a is about a package of a Linux distribution, which it names as the product ("SUSE Linux Enterprise Server 15
+// SP7", package "glib2"): its versions are the package's, and none is a release of the distribution.
+func distributionPackage(a cnaAffected) bool {
+	pkg, name := productid.NormProduct(a.PackageName, ""), productid.NormProduct(a.Product, "")
+	return pkg != "" && pkgrel.Distro(a.Product) != "" && !strings.Contains(name, pkg) && !strings.Contains(pkg, name)
 }
 
 // codeHosts are the sites that host source repositories as owner/repository ("https://github.com/util-linux/util-linux"); a host whose

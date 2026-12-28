@@ -65,7 +65,7 @@ func TestRecordRanges_ALostEntryMarksOnlyWhatItSpeaksOf(t *testing.T) {
 		{"CVE-2021-1675", OriginCNA, "microsoft", "windows_server_2019", false},            // one entry's CPEs name 1909 and 1809
 		{"CVE-2021-1675", OriginCNA, "microsoft", "windows_10_1809", true},                 // ... and those products' rows only
 		{"CVE-2023-23752", OriginCNA, "joomlaproject", "joomlacms", false},                 // CISA's entry with an escaped CPE ("joomla\!")
-		{"CVE-2022-46169", OriginCNA, "cacti", "cacti", true},                              // CISA's range of the same product the reader refuses
+		{"CVE-2022-46169", OriginCNA, "cacti", "cacti", false},                             // CISA's range of the same product, from "-" on
 		{"CVE-2017-20233", OriginCNA, "belden", "hirschmannhilcosbat867", true},            // the CNA's own "unspecified" version
 		{"CVE-2017-20233", OriginCNA, "belden", "hirschmannhilcosopenbatbat450wlc", false}, // ... of another product
 	} {
@@ -112,6 +112,9 @@ func TestRecordRanges_ALostEntryMarksOnlyWhatItSpeaksOf(t *testing.T) {
 		{"a CPE 2.2 name with an encoded character is no name: a third party's entry, its own rows", withADPs(ios,
 			`{"vendor":"Acme","product":"Suite","cpes":["cpe:/a:acme:meeting%5fapp:7"],"versions":[{"version":"7","status":"affected"}]},`+sdk),
 			map[string]bool{"meetingapp": false, "meetingsdk": true}},
+		{"a third party's range of the CNA's product in words the reader refuses", withADPs(ios,
+			`{"vendor":"Acme","product":"Meeting App","versions":[{"version":"the spring release","lessThan":"the fixed one","status":"affected"}]}`),
+			map[string]bool{"meetingapp": true}},
 	} {
 		rec, err := ParseCVERecord(c.rec, "CVE-2026-1000")
 		if err != nil {
@@ -190,8 +193,12 @@ func TestCVE5Status_DefaultAffectedBesideRangesThatEnd(t *testing.T) {
 		{"no NVD rows, before a fix", "CVE-2026-60105", "monstalimitedofnewzealand", "monstaftp", []span{{"", "", "2.14.5", DefaultUnknown}}},
 		{"no NVD rows, up to a last affected release", "CVE-2026-58455", "notifiarr", "dockwatch", []span{{"", "0.6.567", "", DefaultUnknown}}},
 		{"an end that names no version", "CVE-2026-127057", "danfoss", "aksm800", []span{{"", "", "", DefaultAffected}}},
-		{"a list that does not read whole as ranges (PAN-OS hotfix trains): every version, as before", "CVE-2026-0227", "palo_alto_networks", "pan-os",
-			[]span{{"", "", "", DefaultAffected}}},
+		{"PAN-OS: each release to the hotfix that fixes it, and the lines before", "CVE-2026-0227", "palo_alto_networks", "pan-os",
+			[]span{{"12.1.2", "", "12.1.3-h3", DefaultUnknown}, {"11.2.0", "", "11.2.4-h15", DefaultUnknown}, {"11.2.5", "", "11.2.7-h8", DefaultUnknown},
+				{"11.2.8", "", "11.2.10-h2", DefaultUnknown}, {"11.1.0", "", "11.1.4-h27", DefaultUnknown}, {"11.1.5", "", "11.1.6-h23", DefaultUnknown},
+				{"11.1.7", "", "11.1.10-h9", DefaultUnknown}, {"11.1.11", "", "11.1.13", DefaultUnknown}, {"10.2.0", "", "10.2.7-h32", DefaultUnknown},
+				{"10.2.8", "", "10.2.10-h30", DefaultUnknown}, {"10.2.11", "", "10.2.13-h18", DefaultUnknown}, {"10.2.14", "", "10.2.16-h6", DefaultUnknown},
+				{"10.2.17", "", "10.2.18-h1", DefaultUnknown}, {"10.1.0", "", "10.1.14-h20", DefaultUnknown}, {"", "10.1.0", "", DefaultUnknown}}},
 	} {
 		got := spans(productRows(recs[c.cve].Ranges, OriginCNA, c.vendor, c.product))
 		if !sameSpans(got, c.want) {
@@ -213,16 +220,20 @@ func TestCVE5Status_DefaultAffectedBesideRangesThatEnd(t *testing.T) {
 			t.Errorf("a row of the range reads as every version: %+v %v", row, ok)
 		}
 	}
-	for name, entry := range map[string]string{
-		"beside a git range": `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"4.0.1","status":"affected","versionType":"semver"},` +
-			`{"version":"5d1a2b3","lessThan":"9f8e7d6","status":"affected","versionType":"git"}]}`,
-		"beside a letter-release range it cannot read": `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"1.0.2zl","status":"affected","versionType":"custom"},` +
-			`{"version":"1.1.1","lessThan":"1.1.1zc","status":"affected","versionType":"custom"}]}`,
-		"beside all versions": `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"4.0.1","status":"affected","versionType":"semver"},` +
-			`{"version":"all versions","status":"affected"}]}`,
+	for _, c := range []struct {
+		name, beside string
+		want         []span
+	}{
+		{"a git range, which names no release", `{"version":"5d1a2b3","lessThan":"9f8e7d6","status":"affected","versionType":"git"}`, []span{{"", "", "4.0.1", DefaultUnknown}}},
+		{"a letter-release range", `{"version":"4.1.1","lessThan":"4.1.1zc","status":"affected","versionType":"custom"}`,
+			[]span{{"", "", "4.0.1", DefaultUnknown}, {"4.1.1", "", "4.1.1zc", DefaultUnknown}}},
+		{"the fixed release", `{"version":"4.0.1","status":"unaffected"}`, []span{{"", "", "4.0.1", DefaultUnknown}}},
+		{"all versions", `{"version":"all versions","status":"affected"}`, []span{{"", "", "", DefaultAffected}}},
+		{"a version in no notation", `{"version":"4.2 with the reporting bundle","status":"affected"}`, []span{{"", "", "", DefaultAffected}}},
 	} {
-		if rec, err := ParseCVERecord(record(entry), "CVE-2026-1000"); err != nil || !sameSpans(spans(genericRows(rec.Ranges)), []span{{"", "", "", DefaultAffected}}) {
-			t.Errorf("%s: %+v %v, want every version", name, rec.Ranges, err)
+		entry := `{"vendor":"Acme","product":"Box","defaultStatus":"affected","versions":[{"version":"0","lessThan":"4.0.1","status":"affected","versionType":"semver"},` + c.beside + `]}`
+		if rec, err := ParseCVERecord(record(entry), "CVE-2026-1000"); err != nil || !sameSpans(spans(genericRows(rec.Ranges)), c.want) {
+			t.Errorf("beside %s: %+v %v, want %+v", c.name, rec.Ranges, err, c.want)
 		}
 	}
 

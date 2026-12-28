@@ -38,8 +38,9 @@ func TestUnlistedUnaffected_OnlyTheProductsOwnCNA(t *testing.T) {
 
 // With the product's name, the store gives the rows of the vendor's list, so the closing gate can read every listed version as
 // affected and every other one as unaffected: only of the product's own CNA, and only when the list is the product's whole word in the
-// record. A second entry of the same product (under the same or another spelling) with another default or none, limited to one
-// operating system, or in the vendor's own notation, may list versions the list leaves out: then no rows at all.
+// record. A second entry of the same product (under the same or another spelling) with another default or none, or limited to one
+// operating system, may list versions the list leaves out: then no rows at all. A version of the list the reader cannot read may be any
+// version: then not even the name.
 func TestUnlistedUnaffected_GivesTheListOnlyWhenItIsTheProductsWholeWord(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 11, 28, 0, 0, 0, 0, time.UTC)
@@ -54,7 +55,7 @@ func TestUnlistedUnaffected_GivesTheListOnlyWhenItIsTheProductsWholeWord(t *test
 	}{
 		{"the vendor's CNA, one entry", "acme", list, 1, 2},
 		{"a third party", "testlab", list, 0, 0},
-		{"a row in the vendor's own notation", "acme", strings.Replace(list, `]}`, `,{"version":"10.0 build 7","status":"affected","versionType":"custom"}]}`, 1), 1, 0},
+		{"a version it cannot read", "acme", strings.Replace(list, `]}`, `,{"version":"10.0 rollup A7","status":"affected","versionType":"custom"}]}`, 1), 0, 0},
 		{"a second entry without a default", "acme", list + second(`"product":"Widget Server",`), 1, 0},
 		{"a second entry under another spelling", "acme", list + second(`"product":"Acme Widget Server",`), 1, 0},
 		{"a second entry on one system", "acme", list + second(`"product":"Widget Server","defaultStatus":"unaffected","platforms":["Windows"],`), 1, 0},

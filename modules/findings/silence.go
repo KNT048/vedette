@@ -16,14 +16,15 @@ import (
 	"github.com/knt048/vedette/core/rpmver"
 )
 
-// What the matcher no longer opens (INV-14 for a distribution's build, INV-14y, INV-14z). Three rules take a pair whose reading would
+// What the matcher no longer opens (INV-14 for a distribution's build, INV-14e, INV-14y, INV-14z). These rules take a pair whose reading would
 // open something (a finding, a version item, a question: opens) off the device's lists, as the top scanners report only what an
 // authoritative source places in the affected range:
 //   - a distribution's own build whose data, fresh and holding rows of the device's release, lists the CVE for no build of that
 //     release (distroUnlisted);
 //   - an upstream product whose version is later than every version the CVE's rows state affected, a fix of it known to exist
 //     (pastAffected);
-//   - an exploited CVE whose latest evidence of exploitation is older than EvidenceAge (evidenceAged).
+//   - an exploited CVE whose latest evidence of exploitation is older than EvidenceAge (evidenceAged);
+//   - an ESR build of Firefox or Thunderbird whose line the maker's own record names no fix of, though it still released it (esrUnnamed).
 // None of them is a proof. The pair is ruled out with a sentence (Evidence.Summary) and a gate step that states nothing (its stop
 // cause names the rule): no question and no finding opens, the coverage counts it undecided under unproved with that cause (M-14), and
 // an open finding of the pair is held open by the closing gate with that cause, never closed (M-3a: only gate.go closes on data). A
@@ -36,11 +37,12 @@ const (
 	prodPastAffected   = "past_affected"   // the version is later than every version the rows state affected, a fix known
 	prodLineCameLater  = "line_came_later" // the version is later than every one listed, its release line out long after the CVE
 	prodEvidenceAged   = "evidence_aged"   // the latest evidence of exploitation is older than EvidenceAge
+	prodESRUnnamed     = "esr_unnamed"     // the maker's record names no fix of an ESR line it still released
 )
 
 // silenceCauses are the gate causes of the rules, by producer.
 var silenceCauses = map[string]GateCause{prodDistroUnlisted: CauseDistroUnlisted, prodPastAffected: CauseLineAfterFix,
-	prodLineCameLater: CauseLineAfterFix, prodEvidenceAged: CauseEvidenceAged}
+	prodLineCameLater: CauseLineAfterFix, prodEvidenceAged: CauseEvidenceAged, prodESRUnnamed: CauseLineNotStated}
 
 // personCause says c is the cause of a rule no later data lifts (INV-14y, INV-14z): a finding held by it waits for a person. A
 // distribution's later statement is read by the gate and may close what INV-14's rule holds, so its words are those of any hold.
@@ -85,6 +87,8 @@ func quieted(a Asset, s Software, in swInfo, v Vuln, keyed, named, held bool, m 
 		producer, note = prodDistroUnlisted, n
 	} else if n, ok := rhelUnlisted(a, in, v); ok {
 		producer, note = prodDistroUnlisted, n
+	} else if n, ok := esrUnnamed(s, in, v); ok {
+		producer, note = prodESRUnnamed, n
 	} else if p, n, ok := pastAffected(a, s, in, v, keyed, m, out); ok {
 		producer, note = p, n
 	} else {
@@ -405,6 +409,9 @@ func builtRelease(in swInfo, v Vuln) (string, bool) {
 // listed one, to be ruled out with no fix named.
 const lineAfterPublication = 180 * 24 * time.Hour
 
+// mozillaMail takes its numbers from mozillaBrowser, a line of it no earlier than the browser's: the release-date source lists the browser's alone.
+var mozillaMail, mozillaBrowser = ProductRef{Vendor: "mozilla", Product: "thunderbird"}, ProductRef{Vendor: "mozilla", Product: "firefox"}
+
 // lineCameLater says the release line of ver was first released lineAfterPublication or more after v was published, and that no row
 // of the product, whatever its source (Vuln.Ends: the rows of every origin, the ones the match does not read included), may reach ver:
 // none open-ended, for every version, unread, lost or without a version, and ver past each row's end. own are the rows the match
@@ -419,7 +426,11 @@ func lineCameLater(v Vuln, own []Affected, ver string) (line string, released ti
 			return "", time.Time{}, false
 		}
 		ref := cpeProduct(c)
-		if l, found := releaseLineOf(v.Releases, ref, ver); found {
+		l, found := releaseLineOf(v.Releases, ref, ver)
+		if !found && ref.same(mozillaMail) {
+			l, found = releaseLineOf(v.Releases, mozillaBrowser, ver)
+		}
+		if found {
 			if l.Released.Before(v.Published.Add(lineAfterPublication)) {
 				return "", time.Time{}, false
 			}

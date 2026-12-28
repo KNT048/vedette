@@ -494,8 +494,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ADP that writes the versions anew may leave the system out; `TestMatchRows_AnADPRowIsReadOnTheCNAsSystems`).
   (`TestMatchRows_AnADPRowOfAnotherProductIsReadBesideNVD`, `TestMatchRows_AnADPRowNeverOverridesAnotherOriginsWordOnTheSameProduct`,
   `TestKevAffectedAndRanges_ADPRowsBesideNVD`). `defaultStatus: unaffected` counts only from the vendor's own CNA (`ownCNA`: assigner and vendor name
-  the same company, or the assigner is the name of a catalogue product only that vendor ships, `productVendors`, or the CVE Program's
-  CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own). A
+  the same company, or the assigner is the name of a catalogue product only that vendor ships, `productVendors`, or it signs with a short
+  name of another form, "TV" for TeamViewer, `cnaVendors`, a list from the vendors each such CNA has written of, or the CVE Program's
+  CNA list (INV-41) gives the assigner an organization whose name is the vendor's; an entry that names no vendor is no one's own, unless
+  its product's name begins with the CNA's own, "PostgreSQL" and "Intel(R) PROSet/Wireless" with vendor "n/a": `saysWhose`,
+  `TestCVE5Status_DefaultStatusByAssigner`). A
   CNA row stores the record's word (an ADP's and a no-vendor entry's `unaffected` is stored `unknown`), and every reader of stored ranges
   reads a third-party CNA's `unaffected` on a generic or model-limited row as `unknown` (`trustRow`: `readRanges`, `MatchReads`, `Catalogue`'s
   `RangesComplete`, `RecordStamps`; reader `ranges-18`; a range a third party states unaffected is not read either: `StatementScheme`,
@@ -508,14 +511,16 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   ranges that end at a version (`endsAffected`: every listed version affected, one `lessThan`/`lessThanOrEqual` naming a version, not
   "*" or a word such as "latest"; HPE, Adobe, VulnCheck and PHP write "0" to "6.5.23" so, and NVD reads the ranges) the ends speak
   instead: the entry gives its ranges with unknown for the versions it does not list, plus one row before the lowest version the ranges
-  start at, up to and including it, per set of systems (`belowStarts`: the CNA's "affected" for older lines stands; an included end, so
-  no reader takes it for a fix; none when a range starts at the oldest version). Only when the list reads whole as bounded ranges and
+  start at, up to and including it, per set of systems (`belowStarts`: the maker's "affected" for older lines stands; an included end, so
+  no reader takes it for a fix; none when a range starts at the oldest version, and none of a third party's entry (`makersOwn`), which lists the
+  versions it looked at: NVD calls the releases below such a start affected for 3 of 23 of theirs, for 154 of 221 of the makers'; reader `ranges-29`,
+  `TestParseCVERecord_AffectedBelowTheLowestStart`). Only when the list reads whole as bounded ranges and
   the starts can be ordered, and no version is left out (a letter-release range it cannot read); else every version, as before, except
   when every affected version is a range that ends and reads, generically or in the product's version scheme, and any other listed
   version is of unknown status (`endsStated`; none need be listed: Synology's DSM records, "7.2.1" lessThan "7.2.1-69057-12" with "0"
   to "7.2.1" unknown): the listed ranges stand with unknown for the rest, the scheme's product's rows kept in its notation
   (`statedRows`), never every version. What the entry leaves unlisted below its lowest affected range stays affected by its default:
-  one more row from the end of the highest unknown range below that start (or the oldest version) to the lowest range's own end
+  one more row from the end of the highest unknown range below that start (or the oldest version) to the lowest range's own end, in the maker's record
   (`unlistedBelow`: CVE-2024-10441's DSM 7.0 lines), none when an unknown range reaches that start (reader `ranges-25`,
   `TestDSMRanges_DefaultAffectedBesideStatedBuildsKeepsThem`, `TestDSMRanges_AnUnlistedGapBelowTheLinesStaysAffected`). The
   older-lines row is the product's, before the lowest start of all its entries (one entry per line does not call an older line's fix
@@ -578,11 +583,10 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   line, the prose "N.N prior to N.NRx" and nothing else: no qualifier such as "on EX4300 Series", no second release) is read by
   `RangeScheme` with no fixed release, never by `StatementScheme`, and `schemeReads` (what the reader keeps) does not count it.
   `TestSchemeRows_JunosFixListPerBranch`, `TestRangeScheme_WordsAreAffectedOnly`, `TestParseCVERecord_JunosListWithChangesReadsPerBranch`.
-  A range inside one letter-release branch ("1.1.1" lessThan "1.1.1zk", OpenSSL's 1.x beside its numeric 3.x ranges) is left out
-  alone, not the entry's product: the entry is then not complete (its rows' default is `unknown`), and the numeric ranges beside it
-  are read. Only where the product's version scheme cannot read that range: a product whose scheme reads it keeps the rule before
-  (its rows kept as the vendor states them, which the scheme reads). `TestParseCVERecord_Ranges`,
-  `TestEntryRows_LetterBranchOnlyWhereTheSchemeCannotReadIt`.
+  Two builds of one release are ordered by their stage, their letter or their number, as an installed version is (`cmpStaged`,
+  `versionscheme.CompareStage`: "3.13.0a1" to "3.13.0rc2", "1.1.1" lessThan "1.1.1zk", "12.4.3-03245" to "12.4.3-03434"). A letter branch
+  of a product whose version scheme cannot read it is left out alone, as below. `TestCompareStage`, `TestParseCVERecord_Ranges`,
+  `TestEntryRows_ALetterBranchIsReadByItsLettersOrItsScheme`.
   A version a CNA writes in a notation of its own inside the version fields is read into the bounds the fields would give
   (`recordNotation`): GitHub's advisory comparators in `version` ("= 8.9.6.1", "< 8.9.6.4", ">= 2.0, < 2.3.1"; `=`, `<`, `<=`,
   `>`, `>=`, two clauses joined by a comma are both required, at most one lower and one upper bound); the entry's product name in
@@ -591,14 +595,38 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   product's name too) from the first release through the second, as CISA's ADP and NVD read it ("1.0-1.23", "14.1.0-14.1.0.5",
   "1.0.0-6.6.1", "1.1.0-1.1.0g"; "6.2.0-6.2.0" is that release), while a release with a package revision or build after the hyphen
   stays one release ("0.6.9-5", "8.0.0-8", "9.3.1-2.1", "3.1.1-190328", versionType rpm or deb, a release the product's version
-  scheme reads: NetScaler's "14.1-73.37", a package's file name "dovecot22-2.2.13-3.7.1", `packageFile`) and a string that can be either ("0.154-3.1", "20-30.05.24", "v9.20-v9.26") keeps the product unusable,
+  scheme reads: NetScaler's "14.1-73.37", a package's file name "dovecot22-2.2.13-3.7.1", `packageFile`) and a string that can be either ("0.154-3.1", "20-30.05.24") is left out,
   never read narrower than the record means (`TestParseCVERecord_HyphenRange`, `TestEntryRows_HyphenReleaseOfAScheme`); a list after lessThan
-  (lessThanOrEqual) with one release per release train, trains strictly up as written ("1.20.4,2.0.2") or strictly down in a
-  list of three or more ("1.46.0, 1.45.4, 1.43.9"): one row per train, each later one
-  from the train after the one before it, so an unlisted train between two listed ones stays affected; an item that is its train's
+  (lessThanOrEqual) with one release per release line, strictly up as written ("1.20.4,2.0.2") or strictly down in a
+  list of three or more ("1.46.0, 1.45.4, 1.43.9"): the fix (last affected release) of each line, which closes it (**Release lines**, below), so a line
+  no item names between two listed ones stays affected; an item that is its line's
   first release ("1.46.0" after "1.45.4") gives no row after lessThan and that one release after lessThanOrEqual. A list whose items
-  are not plain dotted numbers of one length on trains in that order ("10.0.111, 10.0.400": .NET writes the SDK's numbers on the
-  runtime; two items newest first, "3.11.4, 3.2.0", can be two products' releases; "2.4.9, 2.4.8-p5") and any other text keeps the product unusable, as before. `TestParseCVERecord_RecordNotation`.
+  are not plain dotted numbers, or not one per line in that order ("10.0.111, 10.0.400": .NET writes the SDK's numbers on the
+  runtime; two items newest first, "3.11.4, 3.2.0", can be two products' releases; "2.4.9, 2.4.8-p5") is left out. An operating system in brackets after a
+  version ("13.2.36232 (Windows)") limits that version to it (`ofSystem`), and a start that names no release ("unspecified", "-", "any") is the
+  first version (`fromFirst`). `TestParseCVERecord_RecordNotation`, `TestParseCVERecord_AVersionOfOneSystem`.
+  **Versions in words** (reader `ranges-29`, `cverecord_words.go`). A text that is in none of these notations is read by a closed list
+  of words and a few forms of a sentence, for any CNA and whichever field holds it: "All driver versions prior to 591.59", "2025.2.1 and
+  earlier", "13.0.1 to 13.0.2", "3.2+", "6.1.x" and "4.1 series" (a line, up to the next one), a list of such parts, and an end that says its
+  relation again (lessThan "4.0.0.0 or later", "< 26.2.7", "6.1.*"); the entry's product, alone or after its vendor, may lead it, and the name of a
+  release channel (LTS, LTSR, CD, GA) says nothing. One word
+  outside the list leaves the text unread, since it may limit or turn the rest ("except", "fixed in 4.1 only for …"), but for a note after one whole
+  statement (`phraseNote`): for whom it holds, or where in the release it ends ("7.0.3 Interim Fix 18"); such a version is read and the entry's rows
+  then only say "affected". A date and a bare build number are no release. In a list a part that names one end only must be the one such part and lie past
+  the others (`apart`: "before 4.1 and 3.9.2" is the fix of two lines). A range written in two halves ("7.13.0" lessThan "unspecified", then
+  "unspecified" lessThan "7.13.7") is one (`joinedHalves`), and one that names neither end ("unspecified" to "None") says nothing (`noRange`). A
+  product with a version scheme keeps its text: the scheme reads its vendor's notation. `TestParseCVERecord_VersionsInWords`,
+  `TestParseCVERecord_RangesInHalves`.
+  **What does not read is left out, not its product** (reader `ranges-29`): a text in no form the reader knows, a git commit (it names no release;
+  one typed "git" that writes releases is read), a bound or a change it cannot order. The entry's other versions stand as `record-lost` rows
+  (`Range.Lost`, below): each only says "affected", and nothing is proved by the list; what was left out is kept beside them as the vendor states it
+  (`recordGroup.leftOut`, `statedRows`: shown, never compared, `TestParseCVERecord_WhatIsLeftOutStaysAsStated`). An entry with none left gives no row and leaves its
+  product's other entries' rows lost; an entry of commits alone beside one of releases takes nothing from it (`commitsOnly`). An entry
+  that contradicts itself (a range that ends below its start, whose other ends may be in that notation too) and one of a product with a version
+  scheme are still read whole or not at all. An entry about a package of a Linux distribution, which names the distribution as its product
+  ("SUSE Linux Enterprise Server 15 SP7", package "glib2"), gives the package's versions: none is read as the distribution's
+  (`distributionPackage`). `TestParseCVERecord_Ranges`, `TestParseCVERecord_CommitsBesideReleases`,
+  `TestParseCVERecord_APackageOfADistributionIsNotTheDistribution`.
   An entry limited to operating systems (platforms "Windows", "macOS", "Linux", "Android", "iOS", beside processor words or not) of a
   product without a version scheme gives each row once per system, the system in `platforms` (`recordSystems`); the match reads it as
   the CPE's target_sw (`kevRecordRow`, `Range.MatchRow`), so the row speaks for that system only. NVD's running-on platforms are not
@@ -650,7 +678,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `TestParseNVD_MarksARunningOnConditionWithMoreThanSystems`, `TestNVDPlatforms_StoredAndReadWithTheRow`,
   `TestNVDPlatforms_AWholeReadIsOwedForRowsWrittenBefore`, `TestVendorUnread_TheVendorsRowsTheMatchDoesNotRead`.
   When the reader cannot keep an entry of a product (it gives no generic row: an "unspecified", "n/a" or unknown-status version and no
-  defaultStatus, or the product's entries do not read; or an affected version of it names no version beside its ranges), every
+  defaultStatus, or the entry does not read; or an affected version of it names no version beside its ranges, or does not read), every
   generic row of that product in the record, named by its CPE or by its own words (`lostKey`), is stored with version_type
   `record-lost` (`markLost`, `Range.Lost`, reader `ranges-14`): read for matching it only ever says "affected" (`AffectedOnly`, never
   `VendorList`, `AffectedRow.Lost`), its list is never complete (`Range.StatesUnlisted`), and the matcher proves nothing "not
@@ -672,20 +700,46 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   "7.0.0 through 7.11.2", "7.24.0 unaffected"; a fixed release per train, "7.21.5" and "7.23.1" above 7.20.8) keeps the highest of them,
   when it is on the release line (first number) the highest row ends on, as `fixed` of that row (`highestAbove`, `lineFixOf`, OSV's
   fixed): the match reads it as the fix of that line (`LineFix`, findings `pastRecordFix`): a release past every fix the entry states.
-  Any other unaffected version stays as before. `TestParseCVERecord_Ranges`, `TestRecordRanges_LineFixReachesTheMatcher`,
-  `TestRecordRanges_SeveralFixedReleasesGiveTheLineFix`.
+  Before that, a row that ends below the highest one takes the first such release of its own train as its fix ("10.2.0" to "10.2.6",
+  10.2.7 unaffected: `trainFixes`). A row that ends at its fix ("4.19.0" lessThan "4.22.1") names it, whatever later release the entry calls unaffected.
+  `TestParseCVERecord_Ranges`, `TestRecordRanges_LineFixReachesTheMatcher`,
+  `TestRecordRanges_SeveralFixedReleasesGiveTheLineFix`, `TestParseCVERecord_TheFixOfEachTrain`.
+  **Release lines** (reader `ranges-29`, `cverecord_lines.go`). A flaw is fixed on every line its maker keeps, and the longest range of a record
+  holds every fixed release of the lines below its own, so each fix closes its own line, from the fix to the line after it (`closeLines`);
+  every other version the CNA calls affected stays so, a line no fix names too. NVD reads these lists the same way. The fixes are: the
+  unaffected releases an entry states inside an affected range ("0" to "11.11.7", 11.7.12 unaffected; one with later ones, ">= 8.3.3"; the
+  start of an unaffected range, up to its end: `fixStop`, `closeRows`); the changes of a range (below); the ends of a product's ranges from one start
+  ("before 7.8.6", "before 7.9.8", "before 8.0.2"; "9.3.0.0" to 9.3.0.41 and to 9.3.5.1: `ownLines`, within what the CNA calls one product, package and part of it
+  (`modules`) on one set of systems, since the numbers of another package of the record are not this one's lines), where a range whose start is on its
+  end's own line closes that line in a longer one (in one with a start only when it names the fix). What names a whole line names no fix of it and closes
+  none: a range up to the line's end ("6.2.*", `Range.wholeLine`), and a last affected release that is the line's first (Arista's "4.32.0" for every 4.32
+  release beside "0.0.0" to "4.33.9M"); and the releases of an entry that lists nothing but unaffected ones while everything else is affected (`fixesAlone`: no word on the
+  versions past them, and beside NVD's rows passed over as a described row is). A range without an end reaches no further than the next line the entry
+  gives a range of its own (`readTo`, as readers cut it: `CutCatchAll`). How many numbers name a line is read off the list itself:
+  down to the first number two neighbours differ in, where it is not their last (`lineDepth`: "15.8.2", "26.7.2" one; "8.3.4", "8.4.4" two). A line a fix
+  closes may be the range's last ("before 27", 26.7 unaffected): 26.8 has that fix. A fix that is a build before its release ("3.0.0-beta.3") leaves that
+  release's earlier builds affected: their row starts at "3.0.0-0", the first build as semantic versions write it (`earlyBuilds`, core/versionscheme
+  `FirstBuild`), as does a range from a release to a build of it before it ("2.5.0" lessThan "2.5.0b4"). An entry whose unaffected release closes no line of the
+  range around it (it is where the range starts, or its last line) contradicts itself and is not read.
+  A range before a line written with an x ("0" lessThan "8.117.x.x") is kept as the vendor states it: some CNAs mean the line's start, some its end
+  (`lineX`). `TestParseCVERecord_TheFixOfEachReleaseLine`, `TestParseCVERecord_LinesPerSystem`, `TestParseCVERecord_LinesOfOnePackage`, `TestMatchRows_FixesAloneArePassedOverBesideNVD`,
+  `TestCVEOrgRecordsThroughTheMatcher` (cmd/vedette).
   A range's `changes` (the status from a version on, cve-schema `versions.md`) are read before its end for a product with no version
   scheme (`changeRows`, reader `ranges-21`); a change to unaffected at an excluded end is the range's fix, as always. Inside a range
   whose end is excluded or "*" (a change inside an included end leaves the entry unread), changes that alternate (each change to unaffected followed by one back to affected: HashiCorp's "1.19.25"
-  unaffected, "1.20.0" affected) give one row per affected stretch, each fixed at the change that ends it. Changes written any other way
-  inside the range (two changes to unaffected in a row, or one the range does not leave before its end: EEF's "2.1.3.4", "2.1.9.1",
-  "2.2.1", Hitachi's and Palo Alto's fix per release line) are read only as far as the schema's letter and the CNAs' habit (a fix per
-  line) agree: the stretch before the first change is affected, stored `record-lost` (`Range.Lost`, it only says "affected"), and
+  unaffected, "1.20.0" affected) give one row per affected stretch, each fixed at the change that ends it. Changes that are all to unaffected
+  (EEF's "2.1.3.4", "2.1.9.1", "2.2.1" in "1.3.7" to "*") are the fix of each release line, as CNAs write it, where the schema's letter would
+  leave every change after the first without a meaning: each closes its line (`fixedLines`, reader `ranges-29`); one past the range's end is a fixed
+  release above it, as after an included end. Where one of them is a hotfix of its release (Palo Alto's "10.2.7-h24", "10.2.8-h21", "10.2.14"), each hotfix
+  closes that release, the range goes on at the one after it, and past the last fix nothing is affected, whichever of them the range names as its end
+  (`hotfixLines`); a lessThan that repeats such a list ends at its highest (`listedFixes`). Changes written any other way
+  inside the range (a mix of both, or releases that name no line: Hitachi's "12-50-71") are read only as far as every reading agrees:
+  the stretch before the first change is affected, stored `record-lost` (`Range.Lost`, it only says "affected"), and
   nothing is said of the versions from that change on; such an entry never makes the list complete and gives no line fix. After an
   included end ("0" lessThanOrEqual "6.5.5", "6.5.6" unaffected) a change to unaffected is read as an unaffected version alone
   (`highestAbove`, `lineFixOf`). A change of another status, a change to affected while the range is affected, changes that do not
-  order strictly inside the range by their leading numbers (a hotfix build "3.0.5-h2" beside "3.0.5", a commit), a product with a
-  version scheme, or more changes than `recordMaxVersions` in the whole entry (its versions together) leave the entry unread, as before (its product's rows `record-lost`). A
+  order strictly inside the range by their leading numbers (a commit), a product with a
+  version scheme, or more changes than `recordMaxVersions` in the whole entry (its versions together) leave that range out (its product's rows `record-lost`). A
   WordPress add-on's entry (a CNA that writes them, Patchstack, WPScan or Wordfence, or a collection on wordpress.org, ThemeForest or
   CodeCanyon, `wordpressEntry`) whose folder is not known keeps the reading of reader `ranges-20`: its product's name can be a device's
   software's ("Brave"), and only a fix at its end is read. An entry whose folder is known (below) has its changes read as any other's.
@@ -722,9 +776,12 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   lessThan "7.1" unaffected, "7.1" affected is affected from 2.6.12 to 6.9 and again from 7.1, never from version 0 up to a later fix. A
   wildcard of a line ("6.19.*", lessThan or lessThanOrEqual alike: the schema's arbitrarily large number at the star) ends the range
   before the next line ("6.20"); an end that meets that line's first release candidate ("7.3.*" then "7.4-rc1") touches it, and any other
-  pre-release of it ("7.4-rc3", "7.4-beta1": earlier ones may lie between) leaves the bounds unordered. The
+  pre-release of it ("7.4-rc3", "7.4-beta1": earlier ones may lie between) leaves the bounds unordered. An entry of the maker's own record without a defaultStatus that lists
+  nothing but such ranges, the last without an end ("115.47" to "115.*", "153.9" to "153.*", "162" to "*": Mozilla's records since 2025), is read the same
+  way: it names the releases the product is fixed from, up to every later one, and what comes before them is what the record is about (reader `ranges-29`,
+  `TestParseCVERecord_OnlyTheFixedReleases`). The
   entry stays as written (`exceptRows`, as before) when a version does not read so: an unaffected version alone (a vendor's fixed
-  release by habit), an included end that names one version (the stretch after it would start after a version), a status change, a
+  release by habit: `fixesAlone` and `closeRows` read it as one), an included end that names one version (the stretch after it would start after a version), a status change, a
   version of another status, an affected version inside an unaffected range, or bounds that do not order (`cmpLead`). The trust rules
   hold as for any entry: a third party's stretches only say "affected", its unaffected ranges are read as nothing (`trustRow`,
   `StatementScheme`, `Range.UnaffectedRow`). An affected range of the entry that ends where it starts ("148.0.7778.216" lessThan
@@ -748,8 +805,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   `MatchReads` and the exploited-list view): Node.js's "24.12.0" lessThan "24.12.0" never calls 22.x affected where NVD reads [24.0.0,
   24.12.0). Beside an affected version written otherwise in the entry the item is passed over and the entry has left out an affected
   statement: its product is lost, so its list proves nothing (Kibana's 9.2.0, `TestParseCVERecord_DescribedAndPassedOver`). Otherwise
-  the entry stays as written (no rows, as before). A status change inside a range stays unread, as before. An entry that states only
-  unaffected ranges drops no affected statement: it makes its product's list not complete, never the product lost (`onlyUnaffected`);
+  the entry stays as written (no rows, as before). An entry that states only
+  unaffected ranges and does not read as above drops no affected statement: it makes its product's list not complete, never the product lost (`onlyUnaffected`);
   an unaffected version alone is the vendor's fixed release, so an entry with one is not of that kind. A product without a version
   scheme that is lost (an entry of it, or of a product the reader cannot tell in the same container, could not be read: "2.x", words,
   a status change inside a range) keeps none of its ranges stated unaffected for the generic comparison (`statedOfLost`): nothing would

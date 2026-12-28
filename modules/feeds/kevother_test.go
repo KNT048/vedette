@@ -64,10 +64,10 @@ VALUES ('CVE-2026-7101', 'nvd', 'a', 'acme', 'widget_suite', 'cpe:2.3:a:acme:wid
 
 // A record that lists a product's trains as rows from no start, each before its own fixed release ("before 31.0.1", "before 28.3.1",
 // "before 15.16.0": the vendor's stable line and two extended-support lines), does not mean what a row says read alone: "before
-// 31.0.1" would call 28.3.1 and 15.16.0, which the same record names as fixed releases, affected. Such a row is not read beside NVD's
-// for a product the exploited list does not name: it would open the exploited CVE on a device that installed its line's fix and name
-// another line's release as the fix. The row no other row's fixed release falls in ("before 15.16.0") is read, and so are the rows of
-// a product whose trains each start where they begin ("2.0 before 2.1.4", "3.0 before 3.0.9").
+// 31.0.1" would call 28.3.1 and 15.16.0, which the same record names as fixed releases, affected: it would open the exploited CVE on a
+// device that installed its line's fix and name another line's release as the fix. Each row is read for its own line (ownLines: 16 before
+// 28.3.1, 29 before 31.0.1), beside NVD's rows of the product the exploited list names, and so are the rows of a product whose trains each
+// start where they begin ("2.0 before 2.1.4", "3.0 before 3.0.9").
 func TestKevAffected_ARecordsLadderOfTrainsNeverCallsAFixedReleaseAffected(t *testing.T) {
 	t.Parallel()
 	s, db := newStore(t)
@@ -106,7 +106,8 @@ VALUES (?, 'nvd', 'a', 'acme', 'widget_mail', 'cpe:2.3:a:acme:widget_mail:*:*:*:
 		}
 		got = append(got, r.CPE+" "+r.StartIncl+r.StartExcl+"-"+r.EndExcl+r.EndIncl)
 	}
-	want := []string{"cpe:2.3:*:acme:widgetmail:*:*:*:*:*:*:*:* -15.16.0", "cpe:2.3:*:acme:widgetserver:*:*:*:*:*:*:*:* 2.0-2.1.4",
+	want := []string{"cpe:2.3:*:acme:widgetmail:*:*:*:*:*:*:*:* -15.16.0", "cpe:2.3:*:acme:widgetmail:*:*:*:*:*:*:*:* 16-28.3.1",
+		"cpe:2.3:*:acme:widgetmail:*:*:*:*:*:*:*:* 29-31.0.1", "cpe:2.3:*:acme:widgetserver:*:*:*:*:*:*:*:* 2.0-2.1.4",
 		"cpe:2.3:*:acme:widgetserver:*:*:*:*:*:*:*:* 3.0-3.0.9"}
 	slices.Sort(got)
 	if !slices.Equal(got, want) {

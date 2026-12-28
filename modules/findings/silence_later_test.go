@@ -123,3 +123,22 @@ func TestLineCameLater_AnEndIsAWholeRelease(t *testing.T) {
 		t.Errorf("Java 21: line %q, ok %v", line, ok)
 	}
 }
+
+// Thunderbird takes its release numbers from Firefox, whose lines alone the release-date source lists: a line of it is no earlier than Firefox's.
+func TestLineCameLater_ThunderbirdByFirefoxsDays(t *testing.T) {
+	t.Parallel()
+	published := time.Date(2010, 10, 28, 0, 0, 0, 0, time.UTC)
+	mail := Affected{CPE: "cpe:2.3:a:mozilla:thunderbird:3.1.5:*:*:*:*:*:*:*"}
+	v := Vuln{Published: published, Affected: []Affected{mail}, Ends: []ProductEnds{{Product: mozillaMail, UpTo: []string{"3.0.9", "3.1.5"}}},
+		Releases: []ProductReleases{{Product: mozillaBrowser, Lines: []ReleaseLine{{Line: "4", Released: published.AddDate(0, 5, 0)}, {Line: "162", Released: published.AddDate(16, 1, 0)}}}}}
+	if line, _, ok := lineCameLater(v, v.Affected, "162.0"); !ok || line != "162" {
+		t.Errorf("162.0: %q %v", line, ok)
+	}
+	if _, _, ok := lineCameLater(v, v.Affected, "4.0"); ok {
+		t.Error("4.0 came out within months of the CVE")
+	}
+	v.Releases[0].Product = ProductRef{Vendor: "acme", Product: "browser"}
+	if _, _, ok := lineCameLater(v, v.Affected, "162.0"); ok {
+		t.Error("another product's days")
+	}
+}

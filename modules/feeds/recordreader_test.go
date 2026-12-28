@@ -12,7 +12,7 @@ import (
 
 // recordNamesAt is what recordReader was last set for: the revision, then a hash of the catalogue's products with a version scheme, their names and
 // the scheme. The reader keeps the versions of such a product in its maker's notation.
-const recordNamesAt = "ranges-28:7fbc2c552e3b"
+const recordNamesAt = "ranges-29:7fbc2c552e3b"
 
 // A product that gets a version scheme, or a name of one, changes what the reader makes of the records that name it, and a box reads its stored
 // records again only when recordReader changes (INV-68): Junos OS Evolved entered the catalogue and 52 stored records would have kept their old rows.

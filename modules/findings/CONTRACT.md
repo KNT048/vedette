@@ -210,7 +210,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   source's newer reading; a finding the AI's reading opened that went any other way (the version moved past the AI's bounds, the check
   settled, the matcher decides the pair) is asked of the gate too: the AI never closes. Otherwise the finding is held: it stays open
   and detected with the gate's cause (`Evidence.Held`, `TrHeld`, one `held` event per new cause; a detection clears it; the rules of
-  what the match no longer opens, INV-14, INV-14y and INV-14z, state no proof and hold such a finding with their own cause; the words of
+  what the match no longer opens, INV-14, INV-14e, INV-14y and INV-14z, state no proof and hold such a finding with their own cause; the words of
   INV-14y and INV-14z wait for a person, never for the data, while INV-14's say a later statement of the distribution, which the gate
   reads, may still close it: `HeldWords`, `movedWhy`; a line read twice is held so while one reading of it was ruled out after it matched,
   whatever another reading proves, `gateStepsOf`, `TestSilence_AnotherReadingsProofDoesNotCloseARuledOutLine`), and a held
@@ -498,8 +498,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   that rests on it proves nothing (`exactListProves`) unless a range of the version's own train ends at or before it, the record
   states a fix above its rows (`LineFix`), or the vendor's own complete record (`VendorList` and `VendorCNA`; NVD's copy of a release
   it lists is read with it) states every unlisted version unaffected; a release of the train listed above the version (or one whose
-  place is not told: another notation, an update) needs that record and an exact list (two releases, or a range of the train). The
-  A vendor listed in `content/catalog/release-lists.json` is read otherwise (M-13b). The CVE then stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
+  place is not told: another notation, an update) needs that record and an exact list (two releases, or a range of the train). A row
+  that is one early build ("11.0.0" with "preview1", "7.0" with "rc6", "3.15.0a1": `earlyRow`) names that build alone: beside a release at or past
+  the one it came before it is no row of the train, so the ranges beside it decide 11.0.1 and the kernel's 7.0; early builds alone say nothing of
+  the release (`TestMatch_AReleaseBesideItsListedEarlyBuilds`). A vendor listed in `content/catalog/release-lists.json` is read otherwise (M-13b). The CVE a list leaves open stays could-not-be-checked, never silent: undecided `exact_releases_only` (`third_party_tested_build` for a third party's
   list past its rows, `eol_line_unlisted` for an older line, `listed_release_no_fix` when a row lists the installed release itself
   and no fix of its train is known: `listedNoFix`, `TestQuestion_AListedReleaseWithNoFixSaysSo`). A release later than every listed release is ruled out when a fix of the
   product is known (INV-14y: the vendor's complete record is one such statement). `TestMatch_ExactOnlyListClosesNothing`, `TestExactList_AThirdPartysTestedBuildDecidesNothingPastIt`,
@@ -515,6 +517,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   as its update the lowest fix the rows state above the release on its train that no applicable row calls affected (`FixOf` through
   `cnaExactFixOf`, `fixedParts`' outside), and only when no range of the line answers for the fix itself (`fixedInSoftware` gives
   none: an end listed affected, an included end or no end keep their own answer). `TestFixOf_ACNAsListedReleaseNamesItsFix`.
+  NVD's own exact row opens one only when it pins the very build the version's text, or the program's name (`readAt`), carries: a patch level
+  ("1.9.17:p2") or an early build of an application ("11.0.0:preview7") (`patchLevelDecided`; `TestPatchLevel_AListedReleaseIsAFinding`,
+  `TestMatch_AReleaseBesideItsListedEarlyBuilds`); an early build's update is the release it came before, unless that is listed too (`earlyFixOf`).
   `TestBusyBoxExactLists`, `TestBusyBox_TheCNAsListedReleaseWithAFixOnItsTrainOpens`, `TestBusyBox_AProductWithAVersionSchemeIsNotRead`,
   `TestBusyBox_TheFindingClosesOnTheFix`.
 - **NVD's description past an exact list** (`described.go`). For a line past the last release the exact rows of its train list (Java
@@ -724,7 +729,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   out that the gate, asked with what the pass's steps state (every pass's match records them, `shadowGate`; `ShadowGate` only turns the
   in-memory report on), does not prove not affected is undecided under `unproved`, its detail the gate's cause (`no_proof`,
   `line_not_stated`, `origin_other_build`, ..., `distro_unlisted`, `line_after_fix` and `evidence_aged` for a pair a rule of what the
-  match no longer opens ruled out (INV-14, INV-14y, INV-14z; `TestSilence_TheCoverageNamesTheRule`), `identity_rule` for a naming rule, `affected_stated` when the gate reads a statement
+  match no longer opens ruled out (INV-14, INV-14e, INV-14y, INV-14z; `TestSilence_TheCoverageNamesTheRule`), `identity_rule` for a naming rule, `affected_stated` when the gate reads a statement
   that it is affected, `vendor_advisory` for a check the box settled from an advisory's text, `others_named` when the rows of a
   vendor-wide entry name only other products, INV-4i); a person's answer stays decided
   (`TestCoverage_SyntheticProductsAreIdentifiedAndDecidedWithoutCatalogue`). Two measures say what the pairs cannot show
@@ -1383,7 +1388,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   **Out of support** (`supportended.go`): a line is out of support when the release dates of the installed product give its
   release line an end that has come (`ReleaseLine.EOL`) and the installed build is the maker's own (`makersBuild`: never a
   distribution's package, an operating system or another maker's build; `supportLineOf`: a name that says the line is supported
-  wins), or, with no finding anchor, when a record tags it unsupported as above. Its undecided CVEs that are on no exploited
+  wins) or a rebuild the catalogue knows ("Eclipse Temurin JDK 20"), whose line is over once every maker who dates the product has ended it
+  (`TestSupportLineOf_ARebuild`), or, with no finding anchor, when a record tags it unsupported as above. Its undecided CVEs that are on no exploited
   list, named by no signal and with no rejected answer are not deferred but marked `PossibleItem.SupportEnded`: counted in no
   possible count and no group, never researched, one entry per program name and release line over all devices that names them
   (`PossibleCounts.support_ended`, `cves`), one item each on the device badge, skipped like a version prompt. Their rows are read
@@ -1407,7 +1413,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4a** Version ranges come from feeds' match set (NVD's with the CVE record's CNA rows beside them, else the record's). A record
   row beside NVD's that is not its vendor's complete list (`Affected.AffectedOnly`) only ever makes a version affected, and only a version
   it states: outside it, it neither applies nor proves "not affected" (`decide`, and `viaNVD` never closes on a reach only such a row
-  gives). Inside it, it does not call the version affected when it spans release lines and a row that decides states the fix of the
+  gives). Where every row NVD has of the product is pinned to operating systems, a record row that names none is read on those
+  (`onNVDSystems`, `rowstogether.go`: the record of CVE-2026-3845 says "Firefox", its description and NVD's row Firefox for Android), whoever
+  the maker is (`TestReadTogether`). Inside its range, a record row does not call the version affected when it spans release lines and a row that decides states the fix of the
   version's own line, which the version is at or past (`asideReader`: one record range for every line, "before 7.1.2", beside NVD's
   range per line, "5.5.0" before "5.5.22", on 5.5.25). The line is read from the rows' own ranges (`rowsLine`, `onRowLine`,
   `onEndLine`, as `unlistedLine` reads it: a major line, a line of three numbers); the fix must come from a row of the line's own
@@ -1419,7 +1427,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   complete list (`VendorCNA` with `DefaultUnaffected`) and a row with no version (`versionEvidence`) always stand. `decide`,
   `pinnedInside` and the closing gate's `rangeProofs` (INV-14v) read a row set aside alike (the gate draws no "affected" from it and
   widens no fix with it), so whether a finding such a row alone opened closes is the gate's own reading of the rows that decide; a lost
-  row keeps it open (`lostRow`). The "not affected" note names the range set aside and the fix of the line (`asideClause`)
+  row keeps it open where NVD has no rows of the line (`lostRow`, INV-4f). The "not affected" note names the range set aside and the fix of the line (`asideClause`)
   (`TestDecide_ARecordRowAcrossTrainsYieldsToAFixOnTheVersionsTrain`, `TestDecide_ARecordRowStillSpeaksForItsOwnBranch`,
   `TestDecide_AFixOfAnotherSystemsBuildLeavesTheRecordRow`, `TestGate_ARecordRowAcrossLinesSetAsideLetsTheLinesFixClose`,
   `TestGate_ARecordRowWithNoVersionIsNotSetAside`, `TestAside_TheRowsThatStand`,
@@ -1427,7 +1435,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   record's rows alone call affected stores `range_origin` `cna`, or `adp` when only a third party's ADP row of a product no other origin names calls it affected (`recordDecidedBy`, `Affected.ADPRow`). A line with no usable version that cannot be decided is
   a question, not a finding. A row inside one release branch that is not the version's and does not compare with it (VLC's `0.4.3-ac3`
   against 3.0.20, `otherBranch`) is set aside: the rows that compare decide, and rows set aside alone decide nothing
-  (`TestDecide_RowOfAnotherBranchDoesNotBlockTheDecision`). OpenSSL's letter releases past `z` (`0.9.8za`, `1.0.2zd`, `1.1.1zk`) order
+  (`TestDecide_RowOfAnotherBranchDoesNotBlockTheDecision`). So is a range in the other of the two numberings a maker uses at once, years beside
+  small numbers ("11.0" to "11.2.8" against 2026.2.2: `secondNumbering`), while one range from small numbers into years ("6" to "2025.11.2") holds
+  every small release from its start and every year up to its end (`schemeClash`; `TestDecide_EachReleaseByItsOwnNumbering`). Beside rows set aside, a
+  row of another build (macOS on a Windows device, another edition) decides nothing either: the version stays asked about
+  (`TestMatch_ARowOfAnotherSystemDecidesNothingBesideOneSetAside`). OpenSSL's letter releases past `z` (`0.9.8za`, `1.0.2zd`, `1.1.1zk`) order
   after `z` and compare like any other (`TestDecide_OpenSSLLetterBranches`).
 - **INV-4j** Evidence per installation. A software line can hold several readings. Readings with the same upstream version (or one
   without a version; a version given that does not read matches only the same text) and the same source package or the same package release (one upload builds the product and its extras) are one
@@ -1445,9 +1457,15 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   row named by a word ("preview_release") is set aside, and decides nothing unless the version is past the end of a row that says No. A
   partial CVE record proves "not affected" for a version past a fix it states (an excluded end; an included end, "through", is the last
   version known affected, not a fix) on a train it covers (OSV's introduced/fixed): past a row from
-  0 with no listed row above the version, or past a row that starts on the version's own major.minor, or at or past a fix the record
-  states above all its rows (feeds `LineFix`: a lone unaffected version) on that fix's own first number with no listed row above the
-  version; a version between listed trains, or between the last one listed affected and such a fix, stays a question (`pastRecordFix`).
+  0 with no listed row above the version, or past a row that starts on the version's own major.minor (its excluded end, or the fix the record states
+  for it: feeds `LineFix`, a lone unaffected version), or that is about the version's longer line from its first release ("44.0.0-alpha.1" before
+  "44.9.1" on 44.13.3: `onLineOf`), or at or past such a fix on that fix's own first number with no listed row above the
+  version; a version between listed trains, or between the last one listed affected and such a fix, stays a question (`pastRecordFix`,
+  `TestRecordShape_PartialRecordPastItsFix`).
+  A pre-release is proved "not affected" by its place only when its numbers are apart from every bound of the rows and one of them is on its
+  own first number ("1.150.0-insider" past "before 1.141.3": its maker went on from that fix to its release). One of the release a bound names may be
+  built before its fix, and one of a new major line is built beside the fixes of the line before ("3.0.0-RC3" and "before 2.10.40"): both stay asked
+  (`clearOfBounds`, `TestMatch_AnEarlyBuildPastAFix`); a channel's build the closing gate holds as before (INV-14t).
   The same holds for NVD's rows and a CNA's list: a record that lists only the release lines its vendor still supports says nothing
   about an older line it does not list, so a version outside every row, below a range that starts at the first release of a later
   line, and past no fix of its own line (a range from its line's start or ending on its train, a range from 0 ending on its line as
@@ -1482,9 +1500,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   another product, and a record row of a complete list, say nothing); both sides must read
   in the target_sw vocabulary and not meet (`systemReadings`; an iPhone or iPad app runs on macOS, `platformsMeet`, also for `judge`);
   a row for every system, an unknown device system or one outside the vocabulary (ESXi, a network OS) keeps it a question. A row of a
-  product an entry of which the record reader could not keep (`Affected.Lost`, feeds `markLost`) only ever says "affected": while
-  such a row names the line, no verdict "not affected" stands (`lostRow`, after every reading and the vendor's scheme rows), so the CVE
-  stays a question or, for a version inside a row, a finding. `TestPlatformRows_ALostEntryOnlyEverOpens`. A
+  product an entry of which the record reader could not keep, or kept in part (`Affected.Lost`, feeds `markLost`) only ever says "affected": while
+  such a row names the line and none of NVD's own does, no verdict "not affected" stands (`lostRow`, after every reading and the vendor's scheme rows), so the CVE
+  stays a question or, for a version inside a row, a finding. NVD read the whole record, so beside its rows (`nvdSpeaks`) the part the reader kept
+  opens and takes nothing from them, as if it had kept nothing. `TestPlatformRows_ALostEntryOnlyEverOpens`, `TestAside_TheRowsThatStand`. A
   question left by a row that does not compare is `version_scheme_mismatch` only when the version does not read, a row is in another
   scheme, or a row is of the version's own train; else `ranges_do_not_decide`. `TestRecordShape_*`.
 - **INV-4b** The finding page's fixed version comes from the same rows as the match; a version is a fix only when it is outside
@@ -1549,7 +1568,17 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   for a line from evidence the box holds, in one table (`installattrs.go`, `installRules`, `installOf`): the architecture its name states
   ("(64-bit)", "x64", "(x86)"), or a product that ships one only (SQL Server 2016 and later: x64), or a 32-bit system; the system family
   its own agent reports (`platformOS`); Mozilla's version shape for Firefox and Thunderbird (an ESR build is M.N.x with N of 1 or more on
-  an ESR major, a normal release M.0 or M.0.x on another major); Node.js's "-" and "lts" are release phases of one line, so its version
+  an ESR major, a normal release M.0 or M.0.x on another major, and every build before a release, by its version or its name, is of the normal
+  release: "147.0b1", "Firefox Developer Edition"; `TestMozillaEdition_EarlyBuilds`; M.N.x on a major later than every ESR the box knows is an
+  ESR build too, since no other build has such a number); a product's rule holds for a line one of whose further names
+  is the product. Where Mozilla's own record names the releases that fix a CVE (`ownEditions`, `rowstogether.go`: "unaffected from 115.47 to
+  115.*, from 153.9 to 153.*, from 162 on", or an entry of each edition with its end), those rows are the CVE's word on the product in place
+  of every other row of it: "-" before the normal release's fix, "esr" before each ESR line's, a line without one up to the next line's
+  (`asRows`; NVD writes the edition of the same advisory in sw_edition, as a product "firefox_esr", or nowhere, and "firefox before 162"
+  alone holds the fixed ESR 115.47 too). An ESR line NVD's rows end on is named as well: beside NVD's rows the feeds leave out a record's row that
+  calls another line's fix affected (`otherRecordRows`). A record read in part, or one that names one of the two editions alone, changes no row. A build that may be either edition
+  (153.0) is affected inside both and gets the normal release's fix (`TestReadTogether`, `TestMatch_EditionsByTheMakersOwnList`,
+  `TestFixOf_TheBuildsOwnEdition`); Node.js's "-" and "lts" are release phases of one line, so its version
   alone decides; for every other product, the edition its name states (`ownEdition`, a package's "-ee" and "-ce" written out): the rows of
   that edition are its own, and beside them a row of another edition, of the plain product or of a release the product is named by
   (SharePoint "2019" beside its Subscription Edition) is another build's; so is, for a program named by the year of its release, a row of the
@@ -1709,8 +1738,19 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-4o** A version is read past what says only which build of a release it is. A commit id or the day of a build after the
   release ("1.17.12-d3ba1c85", "3.15.85.m0c2bba80", "9.4.57.v20241219", "9.0.2-20261031") places nothing (`buildMark`); two builds of one
   release order by their days, by nothing else, a release beside one build of it not at all; a day that counts on in the numbers
-  ("6.6.8.20251023") is one of them. Metadata after a "+" is never before its release (`builtOnRelease`: "11.6.14+security-04" carries the fix 11.6.14).
-  Canary, unstable, insider and early-access builds and milestones ("11.0.0-M1") come before their release, like a beta. A word before the
+  ("6.6.8.20251023") is one of them. Metadata after a "+" is never before its release (`builtOnRelease`: "11.6.14+security-04" carries the fix 11.6.14, and
+  11.6.14 is before a fix released as "11.6.14+security-04"). So is the count of a package after "-" or "_", one or two digits ("16.16-4", "5.1.10_1"), and
+  with "-" it is that release beside a bound without one. Words in brackets after a version say nothing of its place but for its build's number ("7.1.1
+  (32-bit)", "2021.2.1 (build 99602)": `withoutNote`).
+  An installed version that is a listed release with the number of its build after it is that release, no later one ("2026.2.1.40000" at an included
+  end 2026.2.1, "14.0.0.33046" of 14.0): a number of a thousand or more counts builds, not fixes (`numberedBuildOf`, read only between an
+  installed version and a list's release, `compareInstalled`, never between two bounds; `TestVersionRange_Contains`). "-0" after a bound is its first
+  build, before the release and all its early ones (semver's "2.0.0-0", core/versionscheme `FirstBuild`); after an installed release it counts packages.
+  Canary, unstable, insider and early-access builds and milestones ("11.0.0-M1", "0.108.0-b.53") come before their release, like a beta. A
+  program whose name says it is an early build of the release its version names, and whose version leaves that out ("Microsoft .NET Runtime - 11.0.0
+  Preview 7" at 11.0.0.36331: core/versionscheme `NamedStage`), is that early build beside a row that names early builds of the release (an update
+  "preview7", a bound "11.0.0-rc.2") and its numbers beside any other: "from 7.0.0, before 7.0.5" holds 7.0.0 Preview 6 (`readAt`;
+  `TestNamedStage`, `TestMatch_AnEarlyBuildSaidByTheName`). A word before the
   number that names a build ("Build 268273") makes it no release number. A package its maker built is compared at the release it holds,
   without its packager's words for the distribution, the edition or the repackaging (core/versionscheme `PackageRelease`:
   "3.5.4.2~bookworm", "2.1.1+ent", "13.0.5.citus"); a count of the maker's own builds ("+k3s1", "+security-04") is kept. A build of
@@ -2175,6 +2215,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   narrowed; `unreadLine` in cmd/vedette).
   `TestGateScheme_*`, `TestScope_VendorNotation`, `TestVendorText_RoundTrip`, `TestGateLine_StatementsInTheProductsScheme`,
   `TestGateSibling_*`.
+- **INV-14e** A CVE no ESR update answers is not matched to an ESR build (`esrUnnamed`, `rowstogether.go`, gate producer `esr_unnamed`, cause
+  `line_not_stated`). Mozilla fixes a flaw in every line it still releases and names each, so where its record names the releases that fix a CVE
+  (INV-4g `ownEditions`) and none of the installed ESR's line, no update of that line answers it: the flaw is not in it, or Mozilla fixes it in
+  the normal release alone. It holds while Mozilla released the line when the fix came out: the build came out with the fix or later
+  (`cameWith`: ESR M.k ships beside the normal release M+k), the next ESR was not out yet (`nextESR`), or the release-date source ends the line
+  later than the CVE's day (`lineReleased`: Firefox's alone, Thunderbird's ESR lines end earlier). It holds for a line out of support too where the
+  record names no later ESR either: a flaw that is not in the later lines came in after them. Else such a line is matched by the later line's fix,
+  the update that answers it. `TestMatch_EditionsByTheMakersOwnList`, `TestESRUnnamed_Sentence`.
 - **INV-14y** A version later than every version the CVE states affected, a fix of it known or its release line out long after the CVE,
   is not matched (`pastAffected`,
   `silence.go`). Once a vendor has shipped a fix, a release past every affected version is not one the CVE names, whatever the CVE,
@@ -2227,8 +2275,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   With no fix known, the version's release line (`Vuln.Releases`) first released 180 days (`lineAfterPublication`) or more after the
   CVE's publication does the same (`lineCameLater`, gate producer `line_came_later`), only when every row of the product in every
   origin, the ones the match does not compare included (`Vuln.Ends`, feeds `ProductEnds`, read for such entries alone), ends before
-  the version: none open-ended, for every version, "-", unread, lost or not comparable, each end read as the whole release it names
-  (`TestSilence_AReleaseLineOutLongAfterTheCVE`, `TestLineCameLater_AnEndIsAWholeRelease`).
+  the version: none open-ended, for every version, "-", unread, lost or not comparable, each end read as the whole release it names. A line of
+  Thunderbird is dated by Firefox's of the same number (`mozillaMail`: the release-date source has no Thunderbird, which takes its numbers
+  from Firefox and comes out with it or later)
+  (`TestSilence_AReleaseLineOutLongAfterTheCVE`, `TestLineCameLater_AnEndIsAWholeRelease`, `TestLineCameLater_ThunderbirdByFirefoxsDays`).
   Never where a line source of the product states, on the version's own release line, a fix above the version or one it cannot compare
   (`laterFixStated`: a source above NVD says the version may still be affected, and a one-way fixed release states no verdict below its
   fix; NVD's rows of CVE-2026-118747 end at 8.0.2 on .NET 8.0, Microsoft fixed 8.0 in 8.0.34; `TestPastAffected_LaterFixStated`).
@@ -2260,7 +2310,7 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   exploit keeps the 12 months of the reporting window (feeds INV-34); outside it, a line that holds no finding of it reads it for a sure
   finding only, and only while it was published less than ten years ago (`sureOld`, the same floor by its publication day alone). `TestSilence_AnExploitedCVEWhoseEvidenceIsTenYearsOld`,
   `TestSilence_AnOpenFindingOfARuledOutPairIsHeldNeverClosed`. A person's answer holds against each of the rules of what the match no
-  longer opens (INV-14's unlisted release, INV-14y, INV-14z): a pair one of them rules out is listed apart (`MatchResult.Silenced`), and
+  longer opens (INV-14's unlisted release, INV-14e, INV-14y, INV-14z): a pair one of them rules out is listed apart (`MatchResult.Silenced`), and
   the match pass keeps a question of it a person answered at the version (`answeredSilenced`, `answeredFor`), so its row, its answer
   and who gave it stay and the answer keeps its effect (`checkedDetections`); an unanswered one goes. "I have this" on Home rebuilds a
   declared device's match from it (`haveScope`) and keeps those pairs too. `TestSilence_APersonsAnswerHolds`.

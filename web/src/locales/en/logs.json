@@ -595,7 +595,8 @@
     "used": {
       "since": "In use since {{date}}, confirmed by {{by}}.",
       "stop": "Stop using",
-      "what": "What it reads"
+      "what": "What it reads",
+      "noRefused": "Vedette does not know yet what a refused sign-in on {{name}} looks like, so it cannot see somebody guess a password there. Test it below."
     },
     "kind": {
       "refused": "Sign-in refused",

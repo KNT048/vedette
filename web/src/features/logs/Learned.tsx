@@ -142,11 +142,15 @@ function Used({ source, view, run, brief }: { source: LogSource; view: LearnedVi
   // a later try that brought nothing is said; one that found something shows it above
   const later = view.tried && view.tried.outcome !== 'ready' && Date.parse(view.tried.at) > Date.parse(used.at) ? view.tried : null
   const cards = used.rules.map((r) => <Card key={r.id} rule={r} />)
+  // guessing is seen by its refused sign-ins: where none can be read yet, the test below is the way to them
+  const refusals = (rules: LearnedRule[] | undefined) => !!rules?.some((r) => r.type === 'signin' && !r.ok)
+  const unseen = !source.coverage.refused_at && !refusals(used.rules) && !refusals(view.ready?.rules)
   return (
     <div className={cn('grid gap-3', brief && 'border-t border-rule pt-3')}>
       <p className="font-medium [overflow-wrap:anywhere]">{t('learned.used.since', { date: fmtDate(used.at), by: used.by })}</p>
       {run?.state === 'failed' ? <p className="[overflow-wrap:anywhere]">{t('learned.failed', { reason: run.reason })}</p>
         : later ? <p className="[overflow-wrap:anywhere]"><Tried source={source} view={view} tried={later} /></p> : null}
+      {unseen ? <p className="[overflow-wrap:anywhere]">{t('learned.used.noRefused', { name: source.name })}</p> : null}
       {brief ? (
         <div>
           <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} controls="learned-used">{t('learned.used.what')}</ExpandToggle>

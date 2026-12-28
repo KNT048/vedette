@@ -224,6 +224,22 @@ describe('logs: learning to read a device', () => {
     expect(d.getByRole('button', { name: 'Stop using' })).toBeEnabled()
   })
 
+  it('in use without refused sign-ins, it says that guessing is not seen and how to change that', async () => {
+    edit('ls-ap', { used: { ...inUse(), rules: sampleRules().slice(1, 2) } })
+    const d = await drawer('ls-ap', 'AP-CTRL')
+    expect(await d.findByText(/^Vedette does not know yet what a refused sign-in on AP-CTRL looks like/)).toBeInTheDocument()
+    expect(d.getByRole('button', { name: 'Test it' })).toBeEnabled()
+    await userEvent.setup().click(d.getByRole('button', { name: 'Stop using' }))
+    await waitFor(() => expect(d.queryByText(/refused sign-in on AP-CTRL looks like/)).toBeNull())
+  })
+
+  it('with a refused sign-in among what is read, nothing is said to be missing', async () => {
+    edit('ls-ap', { used: inUse() })
+    const d = await drawer('ls-ap', 'AP-CTRL')
+    expect(await d.findByRole('button', { name: 'Stop using' })).toBeInTheDocument()
+    expect(d.queryByText(/looks like, so it cannot see/)).toBeNull()
+  })
+
   it('a look from before the use is not said again', async () => {
     edit('ls-ap', { used: inUse(), tried: { at: '2026-10-30T10:00:00Z', outcome: 'unproven', lines: 40 } })
     const d = await drawer('ls-ap', 'AP-CTRL')

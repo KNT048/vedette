@@ -139,13 +139,13 @@ function SourcesSection() {
   const need = isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const addButton = <Button variant="primary" disabled={!isAdmin} title={need} onClick={() => setAdding(true)}><Plus />{t('sources.add')}</Button>
   const qc = useQueryClient()
-  // Refresh the whole page's log data, not only this table: the headline, the digest, the event search and the AI digest panel of the
+  // Refresh the whole page's log data, not only this table: the headline, the digest, the event search and the AI watch of the
   // logs.panels slot (new lines showed here while the rest still said no line was received).
   // #930 review r1 L6: busy only for a refresh the person pressed, not for the refetch after a save or a delete elsewhere on the page
   const [refreshing, setRefreshing] = useState(false)
   const refreshAll = () => {
     setRefreshing(true)
-    void Promise.allSettled([qc.invalidateQueries({ queryKey: ['logs'] }), qc.invalidateQueries({ queryKey: ['ai', 'digest'] })]).finally(() => setRefreshing(false))
+    void Promise.allSettled([qc.invalidateQueries({ queryKey: ['logs'] }), qc.invalidateQueries({ queryKey: ['ai', 'logs'] })]).finally(() => setRefreshing(false))
   }
   const refresh = <Button onClick={refreshAll} busy={refreshing} busyLabel={t('refreshing')}><RefreshCw />{t('refresh')}</Button>
   const box = q.data?.box
@@ -511,7 +511,7 @@ const ANCHOR: Record<string, { tab?: string; view?: LogView }> = { sources: { ta
 
 /**
  * Logs is one explorer: the headline (what today's logs say), the saved filters with their counts (bad destinations, new log types,
- * spikes, all lines) and the one list they choose; the AI digest is the last of them, a view of its own while AI is on. Settings, one
+ * spikes, all lines) and the one list they choose; the AI watch is the last of them, a view of its own while AI is on. Settings, one
  * level down (`?tab=sources`; `?tab=retention` of older links is the same page), has every source with what it keeps, the mirror port among them, and the limit they share.
  */
 function Content() {
@@ -521,10 +521,6 @@ function Content() {
   const feedsOn = useModuleEnabled('feeds')
   const aiOn = useModuleEnabled('ai') !== false
   const [params, setParams] = useSearchParams()
-  // Once opened, the AI digest stays mounted (hidden) while another view is shown: a digest being made takes a minute or two, and its
-  // progress, its error and its busy button must still be there when the person comes back. It is not asked for before it is opened.
-  const [aiOpened, setAiOpened] = useState(false)
-  if (aiOn && !aiOpened && params.get('view') === 'ai') setAiOpened(true)
   const { hash, search } = useLocation()
   const keep = useKeepListParams()
   // the Bad destinations list's range and order (its URL keys), so the headline counts what the list shows
@@ -612,8 +608,7 @@ function Content() {
             { value: 'events', label: t('views.events'), title: t('views.eventsTitle', { lines: fmtNumber(linesPerHour) }) },
             ...(aiOn ? [{ value: 'ai' as const, label: t('views.ai'), title: t('views.aiTitle') }] : []),
           ]} />
-          {aiOn && aiOpened ? <div hidden={view !== 'ai'}><Slot name="logs.panels" props={{}} /></div> : null}
-          {view === 'ai' ? null : view === 'events' ? <EventsSection sources={all} /> : view === 'activity' ? <ActivityView sources={all} /> : <DigestView view={view} />}
+          {view === 'ai' ? <Slot name="logs.panels" props={{}} /> : view === 'events' ? <EventsSection sources={all} /> : view === 'activity' ? <ActivityView sources={all} /> : <DigestView view={view} />}
         </>
       )}
     </>

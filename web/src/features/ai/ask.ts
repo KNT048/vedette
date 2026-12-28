@@ -20,6 +20,17 @@ const SEV: Record<string, string> = { critical: 'Critical', high: 'High', medium
 // Common words say nothing about the data: dropped from the keyword search so "weather today" does not match at random.
 const STOP = new Set(['what', 'which', 'who', 'how', 'many', 'the', 'are', 'any', 'have', 'has', 'show', 'list', 'about', 'with', 'for', 'and', 'does', 'did', 'today', 'weather', 'tell', 'me', 'my', 'our', 'there', 'is', 'of', 'in', 'on', 'to', 'do', 'devices', 'device', 'machines', 'machine', 'still', 'now', 'this', 'that', 'whats', 'when', 'where', 'why', 'can', 'you'])
 const DEV = (n: number) => `${plural(n, 'device')}`
+/** The sample answer that reads log lines: a table of the sign-ins and the lines it rests on. */
+function signInsFromOutside(): Answer {
+  return {
+    answer: ['Two accounts signed in to FW-HQ from outside your network this week: anna, every day from 203.0.113.24, and priya, three times from 198.51.100.40.',
+      'This is what the lines read show. What was not found in them may still have happened.'],
+    table: { columns: ['Account', 'From', 'Last sign-in', 'Times'], rows: [{ cells: ['anna', '203.0.113.24', 'Today, 08:04', '6'] }, { cells: ['priya', '198.51.100.40', '2 days ago, 09:30', '3'] }] },
+    tool_calls: [{ tool: 'log_sources', args: '{}', result: '4 sources' }, { tool: 'log_lines', args: '{"sources": ["FW-HQ"], "all": ["logged in"], "window": "7d"}', result: '9 lines match, 9 shown' }],
+    citations: [{ title: 'Log lines of FW-HQ, the last 7 days' }],
+  }
+}
+
 /** Counts devices with the Vedette box named apart, as Devices and Reports do (modules/ai/ask_tools.go boxApart). */
 export const boxApart = (rows: Asset[]) => {
   const others = rows.filter((a) => a.id !== BOX_ID).length
@@ -56,6 +67,9 @@ export function answerQuestion(question: string): Answer {
       rows: rows.map((a) => ({ href: `/devices/${a.id}`, cells: [name(a), a.ip, KIND[a.kind] ?? a.kind, extra ? extra.of(a) : a.os?.value ?? 'Unknown'] })),
     }
   }
+
+  // A question about who signed in is answered from the log lines, as the box does with its log tools.
+  if (has(q, ['signed in', 'sign in', 'sign-in'])) return signInsFromOutside()
 
   // With no inventory yet every "nothing found" answer would be misleading: say so plainly and point to what to do.
   if (assets.length === 0) {

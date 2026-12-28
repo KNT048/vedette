@@ -250,7 +250,7 @@ describe('every entry point is gone, and old links land on a plain page', () => 
     setModule('response', false)
     renderApp('/settings/ai')
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    expect(within(table).getByLabelText('Primary model for Log summaries')).toBeInTheDocument()
+    expect(within(table).getByLabelText('Primary model for AI watch')).toBeInTheDocument()
     expect(within(table).queryByLabelText('Primary model for Response plans')).toBeNull()
   })
 

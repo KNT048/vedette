@@ -1,6 +1,6 @@
-import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogDigest, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, AskProgress, AskSuggestion, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
+import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogCheck, LogModelTest, LogWatch, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, AskProgress, AskSuggestion, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
 
 /** enabled false: not asked (the AI module is off, so /ai/config is 404). */
 export const useAiConfig = (enabled = true) => useQuery({ queryKey: ['ai', 'config'], queryFn: () => api.get<AiConfigView>('/ai/config'), enabled })
@@ -103,10 +103,42 @@ export function useNews(cve: string) {
   return useMutation({ mutationFn: () => api.post<NewsResult>(`/ai/cve/${encodeURIComponent(cve)}/news`), onSettled: done })
 }
 
-export const useDigest = (enabled = true) => useQuery({ queryKey: ['ai', 'digest'], queryFn: () => api.get<{ digest: LogDigest | null }>('/ai/logs/digest'), retry: false, enabled })
-export function useRefreshDigest() {
+// ---- The AI on the logs (S-AI-4, S-ALERT-3): the watch, the check of an incident, the test of a model.
+/** How often the page asks again while the box works on an answer. */
+export const LOG_POLL_MS = 5000
+
+/** The watch and its notes, newest first; asked again while a look runs. */
+export const useLogWatch = (offset: number, limit: number, enabled = true) => useQuery({
+  queryKey: ['ai', 'logs', 'watch', offset, limit], queryFn: () => api.get<LogWatch>(`/ai/logs/watch?offset=${offset}&limit=${limit}`), enabled, placeholderData: keepPreviousData,
+  refetchInterval: (q) => (q.state.data?.busy ? LOG_POLL_MS : false),
+})
+export function useLookNow() {
   const done = useInvalidateAi()
-  return useMutation({ mutationFn: () => api.post<{ digest: LogDigest }>('/ai/logs/digest'), onSettled: done })
+  return useMutation({ mutationFn: () => api.post<LogWatch>('/ai/logs/watch'), onSettled: done })
+}
+const checkKey = (story: string) => ['ai', 'logs', 'check', story]
+/** What the AI found on one story; asked again while its check waits or runs, and no more once the page is left. */
+export const useLogCheck = (story: string, enabled: boolean) => useQuery({
+  queryKey: checkKey(story), queryFn: () => api.get<LogCheck>(`/ai/logs/checks/${encodeURIComponent(story)}`), enabled,
+  refetchInterval: (q) => (q.state.data?.state === 'waiting' || q.state.data?.state === 'running' ? LOG_POLL_MS : false),
+})
+export function useCheckNow(story: string) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: () => api.post<LogCheck>(`/ai/logs/checks/${encodeURIComponent(story)}`), onSuccess: (d) => qc.setQueryData(checkKey(story), d) })
+}
+/** The test of each model that would read the logs; asked again while one runs. */
+export const useLogTests = (enabled = true) => useQuery({
+  queryKey: ['ai', 'logs', 'tests'], queryFn: () => api.get<{ profiles: Record<string, LogModelTest> }>('/ai/logs/test'), enabled,
+  refetchInterval: (q) => (Object.values(q.state.data?.profiles ?? {}).some((x) => x.state === 'running') ? LOG_POLL_MS : false),
+})
+export function useTestLogModel() {
+  const done = useInvalidateAi()
+  return useMutation({ mutationFn: (profile: string) => api.post<LogModelTest>(`/ai/logs/test/${encodeURIComponent(profile)}`), onSettled: done })
+}
+/** Closes the notice that the AI now reads log lines; turnOff also switches that off. */
+export function useCloseLogsNotice() {
+  const done = useInvalidateAi()
+  return useMutation({ mutationFn: (turnOff: boolean) => api.post<AiConfigView>('/ai/logs/notice', { turn_off: turnOff }), onSuccess: done })
 }
 
 // S-AI-8: activity log (read only: entries cannot be edited or deleted)

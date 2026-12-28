@@ -371706,6 +371706,16 @@ func (s *LogsGetLogsKnownOKItemsItemKind) Decode(d *jx.Decoder) error {
 		*s = LogsGetLogsKnownOKItemsItemKindSignin
 	case LogsGetLogsKnownOKItemsItemKindScan:
 		*s = LogsGetLogsKnownOKItemsItemKindScan
+	case LogsGetLogsKnownOKItemsItemKindAiBreakIn:
+		*s = LogsGetLogsKnownOKItemsItemKindAiBreakIn
+	case LogsGetLogsKnownOKItemsItemKindAiTakeover:
+		*s = LogsGetLogsKnownOKItemsItemKindAiTakeover
+	case LogsGetLogsKnownOKItemsItemKindAiDataLeaving:
+		*s = LogsGetLogsKnownOKItemsItemKindAiDataLeaving
+	case LogsGetLogsKnownOKItemsItemKindAiMalware:
+		*s = LogsGetLogsKnownOKItemsItemKindAiMalware
+	case LogsGetLogsKnownOKItemsItemKindAiLoggingOff:
+		*s = LogsGetLogsKnownOKItemsItemKindAiLoggingOff
 	default:
 		*s = LogsGetLogsKnownOKItemsItemKind(v)
 	}

@@ -975,10 +975,7 @@
     "leftOut_one": "{{count}} more step is not listed here. It is in Logs.",
     "leftOut_other": "{{count}} more steps are not listed here. They are in Logs.",
     "line": {
-      "of": "Log line of {{time}}",
-      "gone": "This line is no longer kept.",
-      "label": "Log line",
-      "loading": "Reading the line…"
+      "of": "Log line of {{time}}"
     },
     "q": {
       "region": "Question for you",
@@ -1055,6 +1052,46 @@
       "steps": "What happened:",
       "ask": "Do you know about this? If not, please tell us today.",
       "link": "Details: {{link}}"
+    },
+    "ai": {
+      "title": "AI check",
+      "titleQuestion": "What the logs say about it",
+      "verdict": {
+        "attack": "Attack",
+        "likely": "Probably an attack",
+        "unclear": "Cannot tell"
+      },
+      "inLine": {
+        "attack": "attack",
+        "likely": "probably an attack",
+        "unclear": "cannot tell"
+      },
+      "line": "AI check at {{time}}: {{verdict}}",
+      "lineOld": "AI check at {{time}}, before the latest steps: {{verdict}}",
+      "nothing": "It found nothing that shows an attack. That does not prove there was none.",
+      "after_one": "{{count}} thing happened after this check.",
+      "after_other": "{{count}} things happened after this check.",
+      "why": "Why the AI says this",
+      "points": "Points",
+      "facts": "Facts",
+      "notChecked": "Not checked",
+      "lines_one": "{{count}} line",
+      "lines_other": "{{count}} lines",
+      "linesOfPoint_one": "{{count}} line of point {{n}}",
+      "linesOfPoint_other": "{{count}} lines of point {{n}}",
+      "noticed": "What it noticed at {{time}}",
+      "linesOfNoticed_one": "{{count}} line of what it noticed",
+      "linesOfNoticed_other": "{{count}} lines of what it noticed",
+      "none": "This incident was not checked.",
+      "waiting": "Checks at {{time}}.",
+      "running": "Checking now…",
+      "rerunning": "Checking again…",
+      "failed": "The check did not finish. {{reason}}",
+      "now": "Check now",
+      "again": "Check again",
+      "retry": "Try again",
+      "starting": "Starting…",
+      "operator": "An operator can start a check."
     }
   }
 }

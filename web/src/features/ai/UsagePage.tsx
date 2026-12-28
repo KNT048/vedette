@@ -54,7 +54,6 @@ function Meter({ query, renews }: { query: { data: Usage | undefined; error: unk
         const date = fmtDate(renews)
         const over = cap != null && u.month.total >= cap
         const tone = over ? 'bg-exploited' : pct >= 80 ? 'bg-warn-vivid' : 'bg-accent-vivid'
-        const last = u.downgrades[0]
         return (
           <div className="mb-8 grid gap-5">
             {pct >= 80 ? (
@@ -62,7 +61,7 @@ function Meter({ query, renews }: { query: { data: Usage | undefined; error: unk
                 actions={admin ? <Link to="/settings/ai#ai-cap" className="link text-sm font-medium">{t('budget.home.raise')}</Link> : null} />
             ) : null}
             <AiBudgetPrompt only="profiles" className="" />
-            <StatGroup label={t('meter.title')} className="md:grid-cols-[1.6fr_1fr_1fr]">
+            <StatGroup label={t('meter.title')} className="md:grid-cols-[1.6fr_1fr]">
               <Stat label={t('meter.month')} value={fmtNumber(u.month.total)} unit={cap == null ? t('meter.noBudget') : t('meter.ofBudget', { cap: fmtNumber(cap) })}
                 foot={cap == null ? t('meter.unlimited') : t('meter.renews', { date, pct })}>
                 {cap == null ? null : (
@@ -72,16 +71,8 @@ function Meter({ query, renews }: { query: { data: Usage | undefined; error: unk
                 )}
               </Stat>
               <Stat label={t('meter.todayLabel')} value={fmtNumber(u.today.input + u.today.output)} unit={t('meter.tokens')} foot={t('meter.inOut', { input: fmtNumber(u.today.input), output: fmtNumber(u.today.output) })} />
-              <Stat label={t('meter.levelLabel')} value={t(`settings.tier.${u.tier}.name`)}
-                foot={last ? null : t('meter.noDowngrades')}>
-                {last ? (
-                  <ul aria-label={t('meter.downgrades')} className="grid gap-1 text-meta text-faint">
-                    {u.downgrades.map((d) => <li key={d.id}>{t('meter.downgrade', { time: fmtDateTime(d.ts), from: t(`settings.tier.${d.from}.name`), to: t(`settings.tier.${d.to}.name`), reason: d.reason })}</li>)}
-                  </ul>
-                ) : null}
-              </Stat>
             </StatGroup>
-            <Section title={t('meter.byTask')} info={<><p>{t('meter.callsNote')}</p><p>{t('meter.noDowngradesInfo')}</p></>}>
+            <Section title={t('meter.byTask')} info={<p>{t('meter.callsNote')}</p>}>
               <DataTable urlKey="ai-usage-skills" caption={t('meter.skillCaption')} data={u.by_skill} pageSize={20} search={u.by_skill.length > 10}
                 columns={[
                   { id: 'skill', header: t('meter.col.skill'), accessorFn: (r: Usage['by_skill'][number]) => t(`skill.${r.skill}`, { defaultValue: r.skill }) },

@@ -36,8 +36,8 @@ const SK = (id: string, name: string, what: string, jobs: AiJob[]): Skill & { en
 export const SKILL_DEFS: Skill[] = [
   SK('explain-finding', 'Explain a finding', 'Says whether a vulnerability affects your devices, why, and how to patch or work around it.', ['explain-finding']),
   SK('cve-news', 'CVE news', 'Summarises advisories, public exploit code and blog posts the box fetched for a CVE.', ['cve-news']),
-  SK('log-digest', 'Log digest', 'Turns grouped log events into a short list of what to look at, most serious first.', ['log-digest']),
-  SK('log-investigate', 'Log investigation', 'Digs into one alert with read-only tools (maximum level only).', ['log-investigate']),
+  SK('log-digest', 'AI watch', 'Reads new log lines and says when something needs a person.', ['log-digest']),
+  SK('log-investigate', 'AI check', 'Reads the lines around an incident and says what the evidence is.', ['log-investigate']),
   SK('mitigation-config', 'Mitigation config', 'Drafts firewall configuration to block an attack until you can patch.', ['mitigation-config']),
   SK('fingerprint-fallback', 'Device fingerprint fallback', 'Names a device when the scanners recognise the banner but not the product.', []),
   SK('translate-advisory', 'Translate advisory', 'Translates a vendor advisory, keeping numbers and versions exact.', ['translate-advisory']),

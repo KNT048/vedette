@@ -5,6 +5,9 @@ import type { Incident, IncidentDetail, IncidentStep } from './types'
 
 type T = ReturnType<typeof useTranslation>['t']
 
+/** The story of an incident of kind access, from the link to its steps in the logs; "" when it names none. */
+export const storyOf = (i: Incident) => new URLSearchParams(i.link.split('?')[1]).get('story') ?? ''
+
 /** An open question: nobody said yes or no ("not sure" leaves it open). */
 export const asks = (i: Incident) => i.status !== 'resolved' && !!i.question && i.question.answer !== 'yes' && i.question.answer !== 'no'
 

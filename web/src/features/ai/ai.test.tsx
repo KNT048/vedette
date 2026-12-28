@@ -15,7 +15,6 @@ import AiSettings from './AiSettings'
 import { scheduledPause, scheduledProfileStop } from './mocks'
 import { askConnStore } from './askConnectionsMock'
 import { connectorsStore } from '@/mocks/connectors'
-import LogsPanel from './LogsPanel'
 import type { AiProfile } from './types'
 
 const enabled = (el: HTMLElement) => waitFor(() => expect(el).toBeEnabled())
@@ -250,12 +249,12 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     expect(aiConfigStore.get().tier).toBe('max')
   })
 
-  it('meter says this month\'s budget is used up and keeps the earlier downgrade in the history', async () => {
+  it('meter says this month\'s budget is used up, and there is no token level any more', async () => {
     aiConfigStore.update((c) => ({ ...c, monthly_budget: 1000 }))
     spend(1200)
     renderApp('/assistant?tab=usage')
     expect(await screen.findByText(/This month's budget is used up: every AI job is stopped until it renews on/)).toBeInTheDocument()
-    expect(screen.getByText(/lowered from Medium to Minimum/)).toBeInTheDocument()
+    expect(screen.queryByText(/lowered from|^Level$/)).toBeNull()
   })
 
   it('scheduled jobs pause from 80% of the month\'s budget and when it is used up, as on the box', async () => {
@@ -375,7 +374,7 @@ describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
     aiProfilesStore.update((l) => l.map((p) => (p.id === 'p-haiku' ? { ...p, base_url: 'https://unreachable.example.com' } : p)))
     // unreachable only makes the "Test connection" step fail; use a timeout to simulate no answer when running the job
     aiProfilesStore.update((l) => l.map((p) => (p.id === 'p-haiku' ? { ...p, base_url: 'https://timeout.example.com' } : p)))
-    const r = await api('/ai/logs/digest', { method: 'POST', body: '{}' })
+    const r = await api('/ai/logs/watch', { method: 'POST', body: '{}' })
     expect(r.status).toBe(200) // log-digest's primary is Ollama, unaffected
   })
 })
@@ -657,10 +656,10 @@ describe('ai: settings, job routing and privacy rule', () => {
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
     expect(within(table).getAllByRole('row')).toHaveLength(11) // the header and 10 tasks: the response plan row is left out while that module is not offered
-    const primary = within(table).getByLabelText('Primary model for Log summaries')
+    const primary = within(table).getByLabelText('Primary model for AI watch')
     expect(primary).toHaveValue('p-ollama')
     await userEvent.selectOptions(primary, 'Claude Haiku')
-    const fb = within(table).getByLabelText('Fallback model for Log summaries')
+    const fb = within(table).getByLabelText('Fallback model for AI watch')
     expect(fb).toHaveValue('') // same as the primary profile, so the fallback is dropped
     await userEvent.selectOptions(fb, 'Company Ollama server')
     const save = screen.getByRole('button', { name: 'Save changes' }) // the save bar shows once something changed
@@ -673,7 +672,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    const primary = within(table).getByLabelText('Primary model for Log summaries')
+    const primary = within(table).getByLabelText('Primary model for AI watch')
     await enabled(primary)
     await userEvent.selectOptions(primary, '+ New AI model')
     const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
@@ -684,7 +683,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     const p = aiProfilesStore.get().find((x) => x.name === 'Lab GPU')!
     expect(p).toBeTruthy()
-    await waitFor(() => expect(within(table).getByLabelText('Primary model for Log summaries')).toHaveValue(p.id))
+    await waitFor(() => expect(within(table).getByLabelText('Primary model for AI watch')).toHaveValue(p.id))
     expect(await screen.findByText('Lab GPU added and selected.')).toBeInTheDocument()
   })
 
@@ -696,7 +695,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     const explain = within(table).getByLabelText('Primary model for Explain findings')
     await enabled(explain)
     await userEvent.selectOptions(explain, 'p-haiku') // an unsaved edit in another row
-    const primary = within(table).getByLabelText('Primary model for Log summaries')
+    const primary = within(table).getByLabelText('Primary model for AI watch')
     await userEvent.selectOptions(primary, '+ New AI model')
     const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
     await userEvent.selectOptions(within(dlg).getByLabelText('Provider type'), 'openai-compatible')
@@ -707,7 +706,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     const p = aiProfilesStore.get().find((x) => x.name === 'Lab GPU')!
     // the box gave it to the task that had none; the refetch reaches the table without rebuilding it
     await waitFor(() => expect(within(table).getByLabelText('Primary model for Weekly report comments')).toHaveValue(p.id))
-    expect(within(table).getByLabelText('Primary model for Log summaries')).toBe(primary)
+    expect(within(table).getByLabelText('Primary model for AI watch')).toBe(primary)
     expect(primary).toHaveValue(p.id)
     expect(primary).toHaveFocus()
     expect(within(table).getByLabelText('Primary model for Explain findings')).toHaveValue('p-haiku')
@@ -720,7 +719,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     const v = renderUi(<AiSettings />)
     await v.ready
     const table = await screen.findByRole('table', { name: 'AI job routing' })
-    const primary = within(table).getByLabelText('Primary model for Log summaries')
+    const primary = within(table).getByLabelText('Primary model for AI watch')
     await enabled(primary)
     await userEvent.selectOptions(primary, '+ New AI model')
     const dlg = await screen.findByRole('dialog', { name: 'Add AI model' })
@@ -791,7 +790,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     const s = await (await api('/ai/assignments/suggestion?internal_only=false')).json() as { jobs: Record<string, { primary: string | null; fallback: string | null }> }
     expect(s.jobs['explain-finding']!.primary).toBe('p-sonnet') // strong for reasoning
     expect(s.jobs['ask-my-data']!.primary).toBe('p-sonnet')
-    expect(s.jobs['log-digest']!.primary).toBe('p-ollama') // fast, internal data prefers an internal profile
+    expect(s.jobs['log-digest']!.primary).toBe('p-sonnet') // watching the logs is no batch task: a small model often fails its test
     expect(s.jobs['translate-advisory']!.primary).toBe('p-haiku') // fast, public data prefers the cloud
     const strict = await (await api('/ai/assignments/suggestion?internal_only=true')).json() as { jobs: Record<string, { primary: string | null; fallback: string | null }> }
     expect(strict.jobs['explain-finding']).toEqual({ primary: 'p-ollama', fallback: null })
@@ -804,7 +803,7 @@ describe('ai: settings, job routing and privacy rule', () => {
     expect(await screen.findByText(/Suggestion applied below/)).toBeInTheDocument()
     expect(aiAssignStore.get().jobs['log-digest'].primary).toBeNull() // not saved until Save is clicked
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(aiAssignStore.get().jobs['log-digest'].primary).toBe('p-ollama'))
+    await waitFor(() => expect(aiAssignStore.get().jobs['log-digest'].primary).toBe('p-sonnet'))
   })
 
   it('no usable profile: routing explains instead of showing empty selects', async () => {
@@ -816,8 +815,8 @@ describe('ai: settings, job routing and privacy rule', () => {
   })
 })
 
-describe('ai: settings, token level and global cap (S-AI-4)', () => {
-  it('changes level and cap, saves; any whole number is a budget, however large; a cap that is not one is caught at the field', async () => {
+describe('ai: settings, global cap (S-AI-4)', () => {
+  it('changes the cap, saves; any whole number is a budget, however large; a cap that is not one is caught at the field', async () => {
     const v = renderUi(<AiSettings />, 'admin', '/settings/ai?tab=budgets')
     await v.ready
     const cap = await screen.findByLabelText('Monthly AI budget for all models together (tokens)')
@@ -829,9 +828,10 @@ describe('ai: settings, token level and global cap (S-AI-4)', () => {
     expect(cap).toBeInvalid()
     await userEvent.clear(cap)
     await userEvent.type(cap, '5000000000000') // five trillion: no upper bound
-    await userEvent.click(screen.getByRole('radio', { name: /Maximum/ }))
+    // no token level any more: the watch and the check of the logs do not depend on one, and nothing else did
+    expect(within(form).queryByRole('radio')).toBeNull()
     await userEvent.click(within(form).getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ tier: 'max', monthly_budget: 5_000_000_000_000 }))
+    await waitFor(() => expect(aiConfigStore.get()).toMatchObject({ monthly_budget: 5_000_000_000_000 }))
   })
 
   it('masking personal information is a switch of "Where your data goes" that saves at once', async () => {
@@ -961,74 +961,6 @@ describe('ai: panels on the CVE page (S-AI-3)', () => {
   })
 })
 
-describe('ai: log digest panel (S-AI-4)', () => {
-  it('medium level: devices, evidence, recommendation; regenerate records one run with the profile', async () => {
-    renderUi(<LogsPanel />)
-    expect(await screen.findByText(/SRV-AD is under RDP password guessing/)).toBeInTheDocument()
-    expect(screen.getByText('AI-generated · review before use')).toBeInTheDocument()
-    expect(screen.getByText(/Medium level: A full summary of new kinds of line/)).toBeInTheDocument()
-    expect(screen.getByText(/Model qwen3:8b \(Company Ollama server\)/)).toBeInTheDocument() // the primary profile of "Log summaries"
-    expect(screen.getAllByRole('link', { name: 'View device' })[0]).toHaveAttribute('href', '/devices/a-srvad')
-    await userEvent.click(screen.getByRole('button', { name: 'Regenerate now' }))
-    await waitFor(() => expect(aiRunsStore.get().filter((r) => r.skill === 'log-digest')).toHaveLength(1))
-    expect(aiRunsStore.get()[0]).toMatchObject({ profile: 'Company Ollama server' })
-    // suggestions are on in the demo data: the new one is named, with the way to review it (S-AI-7)
-    expect(await screen.findByText(/The AI suggested 1 memory about this network/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Review in Settings, AI, Advanced' })).toHaveAttribute('href', '/settings/ai?tab=memory')
-    await expectNoA11yViolations()
-  })
-
-  it('nothing generated yet (null, no AI call) says so and the button still works', async () => {
-    server.use(http.get(`${location.origin}/api/v1/ai/logs/digest`, () => HttpResponse.json({ digest: null })))
-    renderUi(<LogsPanel />)
-    expect(await screen.findByText('No summary has been made at this level yet. Press Regenerate now.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Regenerate now' })).toBeEnabled()
-  })
-
-  it('minimum level has fewer items; maximum has the read-only investigation tools', async () => {
-    aiConfigStore.update((c) => ({ ...c, tier: 'min' }))
-    const min = renderUi(<LogsPanel />)
-    await screen.findByText(/SRV-AD is under RDP password guessing/)
-    expect(screen.queryByText(/CAM-GATE outbound traffic spiked/)).toBeNull()
-    expect(screen.getByText(/Minimum level: A short summary of the most serious points/)).toBeInTheDocument()
-    min.unmount()
-    aiConfigStore.update((c) => ({ ...c, tier: 'max' }))
-    renderUi(<LogsPanel />)
-    expect(await screen.findByText('Read-only tools used to investigate')).toBeInTheDocument()
-    expect(screen.getByText(/events_around/)).toBeInTheDocument()
-  })
-
-  it('a viewer sees the digest but cannot regenerate', async () => {
-    renderUi(<LogsPanel />, 'viewer')
-    expect(await screen.findByText(/SRV-AD is under RDP password guessing/)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Regenerate now' })).toBeDisabled()
-  })
-
-  it('no profile: guidance and a disabled button; task unassigned: says so', async () => {
-    clearProfiles()
-    const v = renderUi(<LogsPanel />)
-    expect(await screen.findByText('No AI model yet')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Regenerate now' })).toBeDisabled()
-    v.unmount()
-    aiProfilesStore.set([{ id: 'p-x', name: 'X', kind: 'anthropic', api_style: 'anthropic', base_url: 'https://api.anthropic.com', model: 'claude-haiku-5-5', key_last4: 'abcd', location: 'cloud', monthly_budget: 5000 }])
-    aiConfigStore.update((c) => ({ ...c, configured: true }))
-    renderUi(<LogsPanel />)
-    expect(await screen.findByText('No AI model for this task')).toBeInTheDocument()
-  })
-
-  it('AI module off: ModuleOff; API error: message with a retry button', async () => {
-    modulesStore.update((l) => l.map((m) => (m.id === 'ai' ? { ...m, enabled: false } : m)))
-    const off = renderUi(<LogsPanel />)
-    expect(await screen.findByText(/off/i)).toBeInTheDocument()
-    off.unmount()
-    modulesStore.update((l) => l.map((m) => (m.id === 'ai' ? { ...m, enabled: true } : m)))
-    server.use(http.get('*/api/v1/ai/logs/digest', () => HttpResponse.json({ error: { code: 'x', message: 'Could not read the aggregated logs.' } }, { status: 500 })))
-    renderUi(<LogsPanel />)
-    expect(await screen.findByText('Could not read the aggregated logs.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
-  })
-})
-
 describe('ai: Add AI model form matrix', () => {
   it('each provider type shows only its own fields, keeps no default or key from another, and locks "Inside your network" for cloud providers', async () => {
     clearProfiles()
@@ -1103,7 +1035,7 @@ describe('ai: Add AI model form matrix', () => {
     // one profile: every task uses it, the table is one click away
     expect(await screen.findByText('All tasks use Local model.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Route tasks' }))
-    const sel = await screen.findByLabelText('Primary model for Log summaries')
+    const sel = await screen.findByLabelText('Primary model for AI watch')
     expect(within(sel).getByRole('option', { name: 'Local model' })).toBeEnabled()
   })
 })

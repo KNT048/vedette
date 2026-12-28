@@ -13,11 +13,13 @@ import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { copyText, Field, Textarea } from '@/components/ui/input'
 import { dayOf, fmtDate, fmtDateTime, fmtTime } from '@/lib/format'
 import { ApiError } from '@/lib/api'
-import { errorText } from '@/lib/errorText'
 import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { NotUs } from '@/features/logs/NotUs'
-import { useAnswerIncident, useLogLine } from './api'
+import { StoredLines } from '@/features/logs/StoredLines'
+import { AiCheck, AiCheckLine } from './AiCheck'
+import { useAnswerIncident } from './api'
+import { useAiCheck } from './useAiCheck'
 import { mainSteps, newSince, providerText, serious } from './access'
 import type { Part } from './incidentParts'
 import type { AnswerValue, IncidentDetail, IncidentStep } from './types'
@@ -25,6 +27,7 @@ import type { AnswerValue, IncidentDetail, IncidentStep } from './types'
 export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
   const { t } = useTranslation('notify')
   const a = d.incident
+  const check = useAiCheck(d)
   const denied = a.question?.answer === 'no' && a.status !== 'resolved'
   const todo = a.action.split('\n').filter(Boolean)
   const list = todo.length > 1
@@ -32,6 +35,7 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
     : <p>{a.action}</p>
   return (
     <>
+      <AiCheckLine check={check} />
       {a.question ? <QuestionCard key={a.id} d={d} /> : null}
       {a.status !== 'resolved' ? (
         <Part id="todo" title={t(denied ? 'access.doNow' : 'access.do')}>
@@ -40,6 +44,7 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
       ) : null}
       <Part id="why" title={t('access.why')}><p className="whitespace-pre-line text-sm text-ink">{a.what}</p></Part>
       <Part id="steps" title={t('access.steps')}><Steps key={a.id} d={d} /></Part>
+      <AiCheck key={`check-${a.id}`} d={d} check={check} Part={Part} />
     </>
   )
 }
@@ -129,7 +134,8 @@ function AnswerDialog({ d, value, mutation, onClose, onSend }: {
   const { t } = useTranslation('notify')
   const q = d.incident.question!
   const who = { account: q.account ?? '', address: q.address ?? '' }
-  const options: { value: 'address' | 'account' | ''; label: string }[] = value !== 'yes' || q.kind === 'learned' ? []
+  // nothing to choose for a list of learned sign-ins, or for what the AI noticed: the box remembers that for 90 days by itself
+  const options: { value: 'address' | 'account' | ''; label: string }[] = value !== 'yes' || q.kind === 'learned' || q.kind === 'noticed' ? []
     : q.kind === 'scan' ? [{ value: 'address', label: t('access.q.rememberScan') }, { value: '', label: t('access.q.rememberNone') }]
       : [
           ...(q.account && q.address ? [{ value: 'address' as const, label: t('access.q.rememberAddress', who) }] : []),
@@ -213,7 +219,7 @@ function Steps({ d }: { d: IncidentDetail }) {
 }
 
 function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: string | null; gap: number; showSource: boolean; onNotUs?: () => void }) {
-  const { t } = useTranslation('notify')
+  const { t } = useTranslation(['notify', 'logs'])
   const [open, setOpen] = useState(false)
   const strong = serious(s)
   const meta = [
@@ -230,33 +236,11 @@ function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: stri
           {strong ? <SeverityChip severity={s.level} /> : null}
           <p className={cn('[overflow-wrap:anywhere]', strong ? 'font-medium text-ink' : 'text-muted')}>{s.text}</p>
           {meta ? <p className="text-meta text-faint">{meta}</p> : null}
-          {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('access.line.label')}</ExpandToggle> : null}
-          {s.line && open ? <Line line={s.line} /> : null}
+          {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('logs:lines.label')}</ExpandToggle> : null}
+          {s.line && open ? <StoredLines refs={[s.line]} /> : null}
           {onNotUs ? <Button size="sm" className="mt-1" aria-label={t('logs:activity.notUs.buttonFor', { text: s.text })} onClick={onNotUs}>{t('logs:activity.notUs.button')}</Button> : null}
         </div>
       </div>
     </li>
-  )
-}
-
-function Line({ line }: { line: string }) {
-  const { t } = useTranslation('notify')
-  const q = useLogLine(line, true)
-  if (q.isError) {
-    return (
-      <div role="alert" className="flex flex-wrap items-center gap-2 text-meta text-danger">
-        <span>{errorText(q.error)}</span>
-        <Button size="sm" variant="link" onClick={() => void q.refetch()}>{t('common:retry')}</Button>
-      </div>
-    )
-  }
-  if (!q.data) return <p role="status" className="text-meta text-faint">{t('access.line.loading')}</p>
-  if (!q.data.items.length) return <p role="status" className="text-meta text-muted">{t('access.line.gone')}</p>
-  return (
-    <>
-      {q.data.items.map((x) => (
-        <pre key={x.id} aria-label={t('access.line.label')} tabIndex={0} className="w-full whitespace-pre-wrap rounded-md border border-rule bg-sunken p-2 font-mono text-meta [overflow-wrap:anywhere]">{x.line}</pre>
-      ))}
-    </>
   )
 }

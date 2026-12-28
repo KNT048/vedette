@@ -413,8 +413,8 @@
     "badTitle": "Connections to addresses on a threat feed",
     "newTitle": "Kinds of line never seen before from that source",
     "spikesTitle": "Kinds of line far above their daily average",
-    "ai": "AI digest",
-    "aiTitle": "What the AI says to look at first",
+    "ai": "AI watch",
+    "aiTitle": "What your AI noticed in new log lines",
     "eventsTitle": "Every line received, {{lines}} per hour now",
     "activity": "Activity",
     "activityTitle": "What people and devices did, as your devices' logs tell it"
@@ -504,10 +504,10 @@
     }
   },
   "known": {
-    "button": "Remembered sign-ins",
-    "title": "Remembered sign-ins",
-    "description": "What you said is yours is not asked about again.",
-    "empty": "Nothing remembered yet. When you answer that a sign-in was yours, you can ask Vedette to remember it.",
+    "button": "Remembered answers",
+    "title": "Remembered answers",
+    "description": "What you said is yours or expected is not brought up again.",
+    "empty": "Nothing remembered yet. When you answer that something was yours or is expected, Vedette can remember it.",
     "signin": "{{account}} signs in from {{address}}",
     "signinAny": "{{account}} signs in from any address",
     "scan": "{{address}} is meant to look at the other computers",
@@ -516,7 +516,15 @@
     "detail": "On {{source}}, until {{until}}. Said by {{by}}.",
     "remove": "Remove",
     "removeFor": "Remove: {{what}}",
-    "removed": "Removed. It will be asked about again."
+    "removed": "Removed. It will be asked about again.",
+    "noticed": "Expected for {{who}}: {{what}}",
+    "what": {
+      "ai_break_in": "a break-in",
+      "ai_takeover": "a takeover",
+      "ai_data_leaving": "data leaving",
+      "ai_malware": "a harmful program",
+      "ai_logging_off": "logging switched off"
+    }
   },
   "reads": {
     "changes": "Reads sign-ins and changes",
@@ -549,5 +557,12 @@
       "nothing": "Nothing arrived from {{name}}. Check that it is on, that it sends its logs to this box (Device setup), and that no firewall is in the way.",
       "failed": "The test could not ask the box. Try again."
     }
+  },
+  "lines": {
+    "label": "Log line",
+    "loading": "Reading the line…",
+    "gone": "This line is no longer kept.",
+    "some_one": "{{count}} more line is no longer kept.",
+    "some_other": "{{count}} more lines are no longer kept."
   }
 }

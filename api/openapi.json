@@ -96364,9 +96364,14 @@
                             "type": "string",
                             "enum": [
                               "signin",
-                              "scan"
+                              "scan",
+                              "ai_break_in",
+                              "ai_takeover",
+                              "ai_data_leaving",
+                              "ai_malware",
+                              "ai_logging_off"
                             ],
-                            "description": "signin: this account signs in from there; scan: this computer is meant to look at the others"
+                            "description": "signin: this account signs in from there; scan: this computer is meant to look at the others; ai_*: what the AI noticed (a break-in, data leaving, ...) is expected of the account, else the address, else the source"
                           },
                           "source_id": {
                             "type": "string"

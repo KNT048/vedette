@@ -34,6 +34,8 @@ import { ActionError } from './parts'
 import { AskConnectionsSection } from './AskConnections'
 import { AiBudgetPrompt, BudgetUse, budgetPct } from './Budget'
 import { ResearchForm } from './ResearchSettings'
+import { LogsNotice } from './LogsNotice'
+import { LogsSettings } from './LogsSettings'
 import { BudgetsAndLimits, fmtTokens } from './SafetyLimits'
 import type { AiConfigView, AiJob, AiProfile, ApiStyle, Assignments, ProfileInput, ProfileKind, TestResult } from './types'
 import { errorText } from '@/lib/errorText'
@@ -80,8 +82,8 @@ const usable = (p: AiProfile) => p.usable
 
 /** Where an anchor of this page lives, so an old link (/settings/ai#ai-cap, #ai-job-ask-my-data) opens the tab that holds it. */
 function tabOfAnchor(id: string): Tab | null {
-  if (['ai-profiles', 'ai-routing', 'ai-privacy', 'ai-internal-only', 'ai-redact'].includes(id) || id.startsWith('ai-job-')) return 'profiles'
-  if (['ai-cap', 'ai-cap-on', 'ai-budget', 'ai-limits', 'ai-safety'].includes(id) || id.startsWith('ai-tier') || /^ai-\w+_limit/.test(id)) return 'budgets'
+  if (['ai-profiles', 'ai-routing', 'ai-privacy', 'ai-internal-only', 'ai-redact', 'ai-logs'].includes(id) || id.startsWith('ai-job-')) return 'profiles'
+  if (['ai-cap', 'ai-cap-on', 'ai-budget', 'ai-limits', 'ai-safety'].includes(id) || /^ai-\w+_limit/.test(id)) return 'budgets'
   if (id.startsWith('ai-research') || id === 'ai-auto-read' || id === 'ai-daily-reads') return 'research'
   if (['ai-retention', ...Object.values(OLD_TABS)].includes(id)) return 'advanced'
   return null
@@ -122,9 +124,10 @@ export default function AiSettings() {
           <>
             <PageHeader title={t('common:shell.aiSettings')} meta={allFailed(c) ? t('settings.statusAllFailed') : c.configured ? undefined : t('settings.statusOff')} info={allFailed(c) ? t('settings.statusAllFailedInfo') : undefined} stories={['S-AI-1', 'S-AI-4', 'S-AI-7']} />
             {moved ? <div className="mb-4"><ConnectionsMoved /></div> : null}
+            <LogsNotice />
             <PageTabs label={t('tabs.label')} tabs={[
               { id: 'profiles', label: t('tabs.profiles'), panel: <div className="pt-5"><ProfilesTab cfg={c} /></div> },
-              { id: 'budgets', label: t('tabs.budgets'), panel: <div className="pt-5"><BudgetsAndLimits key={JSON.stringify([c.tier, c.monthly_budget, c.run_limit, c.conversation_limit, c.repeat_limit, c.hourly_limit])} cfg={c} /></div> },
+              { id: 'budgets', label: t('tabs.budgets'), panel: <div className="pt-5"><BudgetsAndLimits key={JSON.stringify([c.monthly_budget, c.run_limit, c.conversation_limit, c.repeat_limit, c.hourly_limit])} cfg={c} /></div> },
               { id: 'research', label: t('tabs.research'), panel: <div className="pt-5"><ResearchForm key={JSON.stringify([c.auto_read, c.daily_reads, c.research_mode, c.research_share, c.research_old_box_only])} cfg={c} /></div> },
               { id: 'advanced', label: t('tabs.advanced'), panel: <div className="pt-5"><AdvancedTab /></div> },
             ]} />
@@ -221,6 +224,7 @@ function ProfilesBody({ cfg, profiles, assign }: { cfg: AiConfigView; profiles: 
             onClick={() => save.mutate(draft, { onSuccess: () => { setNote(''); toast.success(t('assign.saved')) } })}>{t('assign.save')}</Button>
         </>} /> : null}
       </div>
+      <LogsSettings cfg={cfg} profiles={profiles} assign={assign} />
     </div>
   )
 }

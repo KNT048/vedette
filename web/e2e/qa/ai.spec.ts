@@ -306,13 +306,12 @@ test.describe('ai: sample data', () => {
     expect(errors).toEqual([])
   })
 
-  test('monthly budget: used up, every question is blocked with why and the fix; the level stays', async ({ page }) => {
+  test('monthly budget: used up, every question is blocked with why and the fix', async ({ page }) => {
     const errors = collectErrors(page)
     await sampleStart(page)
-    await page.goto('/settings/ai?tab=budgets') // the budget and the level are on Budgets and limits
+    await page.goto('/settings/ai?tab=budgets') // the budget is on Budgets and limits
     await page.getByLabel('Monthly AI budget for all models together (tokens)', { exact: true }).fill('1000')
-    await page.getByRole('radio', { name: /Maximum/ }).check()
-    await page.getByRole('button', { name: 'Save changes' }).click() // the budget and the level save together
+    await page.getByRole('button', { name: 'Save changes' }).click()
     await expect(page.getByText('AI settings saved').first()).toBeVisible()
     await page.goto('/assistant')
     await ask(page, 'Which machines still expose RDP?')
@@ -322,8 +321,6 @@ test.describe('ai: sample data', () => {
     await expect(page.getByText(/This month's budget is used up/)).toBeVisible()
     await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '1000')
     await shot(page, 'ai', `assistant-capped-${device(page)}`)
-    await page.goto('/settings/ai?tab=budgets')
-    await expect(page.getByRole('radio', { name: /Maximum/ })).toBeChecked() // the monthly budget does not lower the level
     expect(errors).toEqual([])
   })
 
@@ -345,13 +342,13 @@ test.describe('ai: sample data', () => {
     await shot(page, 'ai', `cve-panels-${device(page)}`)
     await expectAccessible(page, 'cve + ai')
     await page.goto('/logs?view=ai')
-    await expect(page.getByText('AI log digest')).toBeVisible()
-    await expect(page.getByText(/is under RDP password guessing/)).toBeVisible()
-    await page.getByText('How this was made', { exact: true }).first().click()
-    await expect(page.getByText(/Model qwen3:8b \(Company Ollama server\)/)).toBeVisible()
-    await page.getByRole('button', { name: 'Regenerate now' }).click()
-    await expect(page.getByText(/Summarised /)).toBeVisible()
-    await shot(page, 'ai', `logs-digest-${device(page)}`)
+    const notes = page.getByRole('list', { name: 'AI watch notes' })
+    await expect(notes).toContainText('AI-generated · review before use')
+    await expect(notes).toContainText('jonas read 412 files on SRV-FILE')
+    await page.getByRole('button', { name: 'Look now' }).click()
+    await expect(page.getByText('Looking at the new lines now…')).toBeVisible()
+    await expect(page.getByText(/Last look .*: 2 new messages read, nobody needed\./)).toBeVisible({ timeout: 20_000 })
+    await shot(page, 'ai', `logs-watch-${device(page)}`)
     await noVietnamese(page)
     expect(errors.filter((e) => !/404/.test(e))).toEqual([])
   })
@@ -367,11 +364,9 @@ test.describe('ai: sample data', () => {
     }
     await expect(page.getByText('No AI model yet').first()).toBeVisible()
     await page.goto('/logs?view=ai')
-    await expect(page.getByText('AI log digest')).toBeVisible()
-    await expect(page.getByText('No AI model yet').first()).toBeVisible()
-    const btn = page.getByRole('button', { name: 'Regenerate now' })
-    await expect(btn).toBeDisabled()
-    await expect(btn).toHaveAttribute('title', /No AI model yet/)
+    await expect(page.getByText(/No AI model is set up/)).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Add an AI model in Settings, AI' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Look now' })).toHaveCount(0)
     await expectAccessible(page, 'logs, no AI model')
     await page.goto('/assistant/usage') // Usage is a page of its own
     await expect(page.getByRole('region', { name: 'Token meter' })).toBeVisible()

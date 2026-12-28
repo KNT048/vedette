@@ -1,0 +1,36 @@
+{
+  "id": "unifi",
+  "title": "UniFi Network (controller and gateway) sign-ins and changes",
+  "source": "https://help.ui.com/hc/en-us/articles/33349041044119-UniFi-System-Logs-SIEM-Integration",
+  "kinds": ["ubiquiti", "unifi"],
+  "include": ["sshd"],
+  "rules": [
+    {"type": "skip", "apps": ["hostapd"]},
+    {"type": "skip", "has": "|UniFi Network|", "when": {"cef:name": ["WiFi Client Connected", "WiFi Client Disconnected", "Threat Detected and Blocked"]}},
+    {"type": "signin", "ok": false, "class": "vpn", "has": "|UniFi Network|", "like": {"cef:name": "(?i).*vpn.*(fail|denied|reject).*"}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"]}},
+    {"type": "signin", "ok": false, "class": "admin", "has": "|UniFi Network|", "like": {"cef:name": "(?i).*(fail.*(log ?in|access|sign)|(log ?in|sign ?in).*fail).*"}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"]}},
+    {"type": "signin", "ok": true, "class": "admin", "has": "|UniFi Network|", "like": {"cef:name": "Admin Accessed.*"}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"]}},
+    {"type": "signin", "ok": true, "class": "vpn", "has": "|UniFi Network|", "when": {"cef:name": ["VPN Client Connected"]}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"], "assigned": ["cef:UNIFIclientIp"]}},
+    {"type": "signout", "class": "vpn", "has": "|UniFi Network|", "when": {"cef:name": ["VPN Client Disconnected"]}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"]}},
+    {"type": "account_added", "admin": true, "has": "|UniFi Network|", "like": {"cef:name": "(?i)admin.*(added|created|invited).*"}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"]}},
+    {"type": "config_exported", "has": "|UniFi Network|", "like": {"cef:name": "(?i).*(backup.*(download|export)|export).*"}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"], "object": ["cef:name"]}},
+    {"type": "logging_off", "action": "off", "has": "|UniFi Network|", "like": {"cef:name": "(?i).*log.*disabled.*"}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"], "object": ["cef:name"]}},
+    {"type": "logging_off", "action": "cleared", "has": "|UniFi Network|", "like": {"cef:name": "(?i).*log.*cleared.*"}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"], "object": ["cef:name"]}},
+    {"type": "settings_changed", "change": true, "has": "|UniFi Network|", "like": {"cef:name": "Admin Made Config.*"}, "take": {"account": ["cef:UNIFIadmin", "cef:suser"], "from": ["cef:src"], "object": ["cef:msg"]}}
+  ],
+  "samples": [
+    {"line": "<30>Dec  7 09:42:52 AP-Office hostapd: ath1: STA 00:00:5e:00:53:01 IEEE 802.11: authenticated", "none": true},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|0|VPN Client Login Failed|1|UNIFIcategory=System suser=anna src=203.0.113.9", "event": {"type": "signin", "class": "vpn", "account": "anna", "from": "203.0.113.9"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|0|Admin Login Failed|1|UNIFIcategory=System UNIFIadmin=Secure Admin src=203.0.113.9 msg=done.", "event": {"type": "signin", "class": "admin", "account": "Secure Admin", "from": "203.0.113.9"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|544|Admin Accessed UniFi Network|1|UNIFIcategory=System UNIFIaccessMethod=web UNIFIadmin=Secure Admin src=203.0.113.9 msg=done.", "event": {"type": "signin", "class": "admin", "ok": true, "account": "Secure Admin", "from": "203.0.113.9"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|544|Admin Accessed UniFi Network|1|UNIFIcategory=System UNIFIadmin=a src=8.8.8.8 src=203.0.113.9 msg=a accessed UniFi Network.", "event": {"type": "signin", "class": "admin", "ok": true, "account": "a", "unsure": 1}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|0|VPN Client Connected|1|UNIFIcategory=System suser=anna src=198.51.100.4 UNIFIclientIp=192.168.3.2", "event": {"type": "signin", "class": "vpn", "ok": true, "account": "anna", "assigned": "192.168.3.2", "from": "198.51.100.4"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|0|VPN Client Disconnected|1|UNIFIcategory=System suser=anna src=198.51.100.4", "event": {"type": "signout", "class": "vpn", "account": "anna", "from": "198.51.100.4"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|0|Admin Added|1|UNIFIcategory=System UNIFIadmin=Secure Admin src=203.0.113.9 msg=done.", "event": {"type": "account_added", "admin": true, "account": "Secure Admin", "from": "203.0.113.9"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|0|Backup Downloaded|1|UNIFIcategory=System UNIFIadmin=Secure Admin src=203.0.113.9 msg=done.", "event": {"type": "config_exported", "object": "Backup Downloaded", "account": "Secure Admin", "from": "203.0.113.9"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|0|Remote Logging Disabled|1|UNIFIcategory=System UNIFIadmin=Secure Admin src=203.0.113.9 msg=done.", "event": {"type": "logging_off", "action": "off", "object": "Remote Logging Disabled", "account": "Secure Admin", "from": "203.0.113.9"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|0|System Log Cleared|1|UNIFIcategory=System UNIFIadmin=Secure Admin src=203.0.113.9 msg=done.", "event": {"type": "logging_off", "action": "cleared", "object": "System Log Cleared", "account": "Secure Admin", "from": "203.0.113.9"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|546|Admin Made Config Changes|1|UNIFIcategory=System UNIFIadmin=lucia src=192.168.10.101 msg=lucia changed the guest WiFi settings.", "event": {"type": "settings_changed", "account": "lucia", "object": "lucia changed the guest WiFi settings.", "from": "192.168.10.101"}},
+    {"line": "<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|400|WiFi Client Connected|1|UNIFIcategory=System UNIFIclientHostname=phone UNIFIclientIp=192.168.20.5 msg=phone connected to AP-3.", "none": true}
+  ]
+}

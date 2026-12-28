@@ -1,0 +1,32 @@
+{
+ "devices": [
+  {
+   "ip": "192.168.88.1",
+   "name": "MikroTik",
+   "kind": "mikrotik",
+   "vendor": "MikroTik",
+   "model": "hEX S (RouterOS 7.14)",
+   "role": "router/firewall",
+   "notes": "has CVE-2023-30799 exploited in the wild; sits behind the ISP modem, WAN-side address 192.168.1.2"
+  },
+  {
+   "ip": "192.168.88.10",
+   "name": "web01",
+   "kind": "linux-rsyslog",
+   "vendor": "Ubuntu",
+   "model": "24.04 LTS",
+   "role": "web server (ports 22, 80, 443 forwarded)",
+   "notes": ""
+  },
+  {
+   "ip": "192.168.88.20",
+   "name": "NASWS",
+   "kind": "qnap",
+   "vendor": "QNAP",
+   "model": "TS-464",
+   "role": "NAS (web port forwarded on 8080)",
+   "notes": ""
+  }
+ ],
+ "threat_list": []
+}

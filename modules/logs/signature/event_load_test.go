@@ -276,3 +276,29 @@ func TestAnAnchoredPatternReadsToTheEndSoANameCannotSupplyTheAddress(t *testing.
 		}
 	}
 }
+
+// A name in a colon-quoted value (Check Point) must not add a key=value pair: the reader would take the name's address for the device's.
+func TestAQuotedColonValueHoldsNoKeyValuePairs(t *testing.T) {
+	set := refSet(t, "", `{"type":"settings_changed","has":"client","take":{"object":["client_ip"]}}`,
+		`[administrator:"a b"; client_ip:"10.0.0.1";]`, "10.0.0.1")
+	for _, line := range []string{
+		`[administrator:"x client_ip=198.51.100.66"; client_ip:"10.0.0.1";]`,
+		`[administrator:"x client_ip=198.51.100.66 y"; client_ip:"10.0.0.1";]`,
+		`<134>1 2026-12-15T00:01:02Z gw CheckPoint 18233 - [administrator:"x client_ip=198.51.100.66"; client_ip:"10.0.0.1";]`,
+	} {
+		if got := set.Of("zyxel", line).Event.Object; got != "10.0.0.1" {
+			t.Errorf("%s: client_ip read as %q", line, got)
+		}
+	}
+}
+
+// Nor may a name that closes its quote early: in a key:"value" line the device's field is read, and the two writings make it unsure.
+func TestANameThatClosesItsColonQuoteDoesNotStandInForTheDevicesField(t *testing.T) {
+	set := mustEvents(t, map[string]string{"r.json": `{"id":"r","title":"R","source":"https://example.test","kinds":["zyxel"],"rules":[
+{"type":"signin","ok":false,"class":"vpn","has":"Failed","take":{"account":["user"],"from":["src"]}}],
+"samples":[{"line":"[action:\"Failed\"; user:\"a\"; src:\"10.0.0.1\";]","event":{"type":"signin","class":"vpn","account":"a","from":"10.0.0.1"}}]}`})
+	got := set.Of("zyxel", `[action:"Failed"; user:"a" src=198.51.100.66 x="y"; src:"10.0.0.1";]`).Event
+	if got.From.IsValid() || got.Unsure&UnsureFrom == 0 {
+		t.Fatalf("got %+v", got)
+	}
+}

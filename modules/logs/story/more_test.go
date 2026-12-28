@@ -266,6 +266,26 @@ func TestDoorAndInsideStories(t *testing.T) {
 			t.Fatalf("%s %v %d", st.Kind, st.Level, len(st.Steps))
 		}
 	})
+	t.Run("a job that runs through midnight is one story of its day", func(t *testing.T) {
+		s := newSite(t).feed(refused(hour(15), "srv", "server", "scanner", inside, 6), refused(hour(15)+mins(50), "srv", "server", "scanner", inside, 6),
+			refused(hour(16)+mins(10), "srv", "server", "scanner", inside, 6))
+		if got := len(s.all()); got != 1 {
+			t.Fatalf("%d stories: %v", got, titles(s.all()))
+		}
+	})
+	t.Run("the story of the next day does not count the same guesses again", func(t *testing.T) {
+		s := newSite(t).feed(refused(0, "srv", "server", "scanner", inside, 6), refused(hour(23)+mins(50), "srv", "server", "scanner", inside, 7),
+			refused(hour(24)+mins(10), "srv", "server", "scanner", inside, 8))
+		n := 0
+		for _, st := range s.all() {
+			for _, x := range st.Steps {
+				n += x.N
+			}
+		}
+		if len(s.all()) != 2 || n != 21 {
+			t.Fatalf("%d stories with %d guesses, want 2 with 21", len(s.all()), n)
+		}
+	})
 	t.Run("many names from one computer is that computer's story", func(t *testing.T) {
 		s := newSite(t)
 		for i, name := range []string{"a", "b", "c", "d", "e"} {

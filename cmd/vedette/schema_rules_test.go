@@ -67,6 +67,8 @@ var jsonColumnAllowList = []string{
 	"hp_trap_ips.services",
 	"inv_merged_from.facts", // what a person's merge took in, read whole by Split off; never filtered
 	"inv_setting.value",
+	"logs_learned.ready", // the rules that wait for a person, read whole
+	"logs_learned.used",  // the rules in use, read whole into memory
 	"logs_siem.events",
 	"logs_siem.last_test",
 	"mcp_tokens.scopes",

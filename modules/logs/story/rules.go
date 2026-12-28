@@ -322,10 +322,29 @@ func addKind(s *Story, kind string, rows ...*Row) (isNew bool) {
 	return isNew
 }
 
+// SinceFor is since when it is learned what is usual of a source, for a row of it: what learned rules read is news to the box though others
+// read the source before.
+func (i SourceInfo) SinceFor(r *Row) time.Time {
+	if r.Taught && i.Taught.After(i.Since) {
+		return i.Taught
+	}
+	return i.Since
+}
+
+// atMost is the highest level a row may give by itself. A line read by rules that the box learned from a few labelled lines of the
+// device is never critical by itself: at most high. What a person says about it (a report, an answer) counts as it always does.
+func atMost(r *Row, lv Level) Level {
+	if r.Taught && r.Type != RowReport && r.Type != RowAnswer {
+		return min(lv, LevelHigh)
+	}
+	return lv
+}
+
 // raise sets the level of a story and remembers the step that set it: a higher level, or at the same one a worse act. In a story the
 // AI noticed something in, the rules compare with what they made of it themselves, and their first step of medium or higher takes the
 // head from a finding whatever level that gave. The level never falls.
 func (e *Engine) raise(s *Story, lv Level, h Head, r *Row) {
+	lv = atMost(r, lv)
 	h.Level = lv
 	had := s.Level
 	if s.State.AI {
@@ -547,7 +566,8 @@ func (e *Engine) strange(who string, from netip.Addr, at time.Time) string {
 func (e *Engine) accepted(a actor, r *Row) {
 	public := e.public(a.addr)
 	source := e.w.Source(r.SourceID)
-	learned := !source.Since.IsZero() && r.At.Sub(source.Since) >= e.set.Learn
+	since := source.SinceFor(r)
+	learned := !since.IsZero() && r.At.Sub(since) >= e.set.Learn
 	pair := a.who + "@" + r.SourceID
 
 	from := a.addr // of the person, also through a VPN
@@ -579,7 +599,7 @@ func (e *Engine) accepted(a actor, r *Row) {
 	case before >= gotInAfter && a.hidden:
 		lv, why, gotIn = LevelHigh, whyGuessed, true
 	case before >= gotInAfter:
-		old := !source.Since.IsZero() && r.At.Sub(source.Since) >= 7*24*time.Hour
+		old := !since.IsZero() && r.At.Sub(since) >= 7*24*time.Hour
 		if many || newAddress && old {
 			lv, why, gotIn = LevelHigh, whyGuessed, true
 		}
@@ -737,9 +757,9 @@ func (e *Engine) refused(a actor, r *Row) {
 		step := e.addStep(s, a, r, LevelNone)
 		step.Tell = step.Tell || back
 		if s.State.NewPlace != "" && burst {
-			if step.Level < LevelCritical {
-				step.Level = LevelCritical
-				weigh(s, LevelCritical, r.At)
+			if lv := atMost(r, LevelCritical); step.Level < lv {
+				step.Level = lv
+				weigh(s, lv, r.At)
 			}
 			e.raise(s, LevelCritical, Head{Why: whyPlaceGuess, Address: a.addr, Source: r.SourceID, Outside: true}, r)
 		}

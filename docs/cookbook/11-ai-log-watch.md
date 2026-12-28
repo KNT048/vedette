@@ -73,11 +73,25 @@ A call of **now** is read a second time before it is raised. It is sent to your 
 
 In **Ask AI**, ask for example "Who signed in to the firewall from outside this week?". The answer comes with a table the box built and names the lines it used. For a question that needs a calculation ("how often does this repeat?", "when was this account first seen?"), the model writes one database query over all the matching lines; the query is in the details of the answer. After a question has read lines, that conversation offers no button to approve or resolve anything.
 
+## Part E: teach Vedette a device it does not know
+
+Vedette reads sign-ins and changes of the device types in its list. Any other device can be learned from its own lines, and you write nothing.
+
+1. **Add the device** in **Logs → Sources** as **Other device (standard syslog)**, with its lines saved.
+
+2. **Give it a day.** Vedette then looks at the lines by itself. To help it, sign in on the device with a wrong password, open what Vedette reads from it (the words under its name in the list) and choose **Learn now**.
+
+3. **Check what it learned.** Logs and Home say **Vedette learned how to read** your device; choose **Check it**. Each card is one kind of line, with a real one of yours: is that the person, is that where they came from, was it accepted or refused? Untick what is wrong and choose **Use**. Nothing is used before you do.
+
+From then on sign-ins and new accounts of that device show under **Activity** and can open an incident. **Stop using** takes it back.
+
+When the lines look like those of a device type Vedette knows, it says that first and offers **Read them as** that type. This needs no AI.
+
 ## What it costs
 
 Vedette charges nothing; your provider charges for the tokens. A model on your own machine costs no tokens at a provider.
 
-- The watch uses at most 45 % of the monthly budget and the check at most 15 %. The budget is in **Settings → AI**, tab **Budgets and limits**: 12,000,000 tokens on a new box, 6,000,000 on a box that already had a model.
+- The watch, with learning a device, uses at most 45 % of the monthly budget and the check at most 15 %. The budget is in **Settings → AI**, tab **Budgets and limits**: 12,000,000 tokens on a new box, 6,000,000 on a box that already had a model.
 - **AI on your logs** shows about how many looks a day your budget allows and how many tokens a month that is.
 - The test takes about 60,000 tokens.
 - Set a spending limit at your provider as well: Vedette counts tokens, not money.

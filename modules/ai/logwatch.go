@@ -133,7 +133,7 @@ func (s *Service) runNextLog(ctx context.Context) (bool, error) {
 	return true, s.settleLogs(ctx)
 }
 
-// runOverLogs is a look, a second look or a check, by the models that passed their test.
+// runOverLogs is a look, a second look, a check or a learn run, by the models that passed their test.
 func (s *Service) runOverLogs(ctx context.Context, r logRun) error {
 	ctx, err := s.proven(ctx, jobOfRun(r.Kind))
 	if err != nil {
@@ -144,6 +144,8 @@ func (s *Service) runOverLogs(ctx context.Context, r logRun) error {
 		return s.runLook(ctx, r)
 	case runConfirm:
 		return s.runSecondLook(ctx, r)
+	case runLearn:
+		return s.runLearn(ctx, r)
 	}
 	return s.runCheck(ctx, r)
 }
@@ -167,14 +169,15 @@ func (s *Service) runFailed(ctx context.Context, r logRun, cause error) error {
 	if _, err := s.retryLogRun(wctx, r.ID, code); err != nil {
 		return err
 	}
-	if code != causeReadsLess {
+	if code != causeReadsLess || r.Kind == runLearn {
 		return nil
 	}
 	return s.queueTests(wctx) // the model is tested again at once: nothing else of it starts before the test says
 }
 
 // mayStart says whether a waiting run may run now. One a person asked for that cannot run fails with the reason; one the box queued
-// waits, except a second look (its finding is then told as high) and a check that has waited a day.
+// waits, except a second look (its finding is then told as high) and a check or a learn run
+// that has waited a day.
 func (s *Service) mayStart(ctx context.Context, r logRun) bool {
 	if r.Kind == runTest {
 		return true
@@ -197,7 +200,7 @@ func (s *Service) mayStart(ctx context.Context, r logRun) bool {
 		s.endWaiting(ctx, r, runFailed, reason)
 		return false
 	}
-	if r.Kind == runCheck && s.cfg.Clock().Sub(r.Created) > staleCheck {
+	if (r.Kind == runCheck || r.Kind == runLearn) && s.cfg.Clock().Sub(r.Created) > staleCheck {
 		s.endWaiting(ctx, r, runDropped, "stale")
 		return false
 	}
@@ -232,8 +235,8 @@ func (s *Service) endWaiting(ctx context.Context, r logRun, state, reason string
 	}
 }
 
-// logPass decides whether a look is due, has a model tested that was not, hands on what is still owed and keeps since when the watch
-// does not look.
+// logPass decides whether a look and a learn run are due, has a model tested that was not, hands on what is still owed and keeps since
+// when the watch does not look.
 func (s *Service) logPass(ctx context.Context) error {
 	if s.degraded != "" {
 		return nil
@@ -255,6 +258,11 @@ func (s *Service) logPass(ctx context.Context) error {
 	if st.holds() {
 		return nil
 	}
+	return errors.Join(s.queueLook(ctx), s.queueLearn(ctx))
+}
+
+// queueLook queues a look when one is due.
+func (s *Service) queueLook(ctx context.Context) error {
 	var queued bool
 	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run WHERE kind = 'watch' AND state IN ('waiting', 'running'))`).Scan(&queued); err != nil {
 		return fmt.Errorf("ai: read the looks that wait: %w", err)
@@ -409,7 +417,7 @@ func (s *Service) saveResult(ctx context.Context, id string, result any) error {
 }
 
 // settleLogs does what is still owed for the findings of looks and checks: queues a second look, decides one that did not come in
-// time, and hands findings to the rules of the logs. All of it is read from the rows, so a restart loses none of it.
+// time, and hands findings to the rules of the logs, and the labels of learn runs to the logs. All of it is read from the rows, so a restart loses none of it.
 func (s *Service) settleLogs(ctx context.Context) error {
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
@@ -436,7 +444,7 @@ func (s *Service) settleLogs(ctx context.Context) error {
 			return err
 		}
 	}
-	return s.handMore(ctx)
+	return errors.Join(s.handMore(ctx), s.handLearnt(ctx))
 }
 
 // secondLook is the level of a look's finding for now as its second look decides it; "" while that is still to come.

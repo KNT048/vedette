@@ -290,7 +290,7 @@ func TestLinesThatDifferBehindTheCutAreReadEach(t *testing.T) {
 		batch[i].Text, batch[i].full, batch[i].beyond = sanitizeBoth(`<189>date=2026-12-25 time=08:00:00 logid="0101039426" type="event" subtype="vpn" action="ssl-login-fail" user="` +
 			strings.Repeat("A", 2500) + `" remip=45.9.1.` + strconv.Itoa(i+1))
 	}
-	b := s.tally(map[string]string{"ls-1": "fortigate"}, nil, batch, func(netip.Addr) bool { return false })
+	b := s.tally(map[string]string{"ls-1": "fortigate"}, nil, nil, batch, func(netip.Addr) bool { return false })
 	if batch[0].Text != batch[1].Text || len(b.events) != 2 || b.events[0].ev.From == b.events[1].ev.From {
 		t.Fatalf("%d events", len(b.events))
 	}

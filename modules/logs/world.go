@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -53,6 +54,7 @@ type world struct {
 	sources map[string]sourceRow
 	// sinceOf is when each source was first read; since are the ones learned in this pass, to be saved.
 	sinceOf, since map[string]time.Time
+	taught         map[string]time.Time // since when learned rules read the accepted sign-ins of a source
 	facts          *Facts
 	hosts          map[netip.Addr][]Host
 	gateways, own  map[netip.Addr]bool
@@ -117,7 +119,12 @@ func (w *world) learnSources() error {
 		return fmt.Errorf("logs: reading since when sources are read: %w", err)
 	}
 	defer func() { _ = q.Close() }()
-	var learned, refresh []string
+	// What learned rules read of a source is usual only after as long: a source that others read before has a second time of its own.
+	if w.taught, err = s.taughtSince(w.ctx); err != nil {
+		return err
+	}
+	learned := map[string]int{} // and the mark that says it was asked
+	var refresh []string
 	learn := story.DefaultSettings("").Learn
 	if s.learn > 0 {
 		learn = s.learn
@@ -142,7 +149,10 @@ func (w *world) learnSources() error {
 			refresh = append(refresh, id)
 		}
 		if flags&flagAsked == 0 && w.now.Sub(since) >= learn && s.reads(src.Kind) != signature.ReadsNone {
-			learned = append(learned, id)
+			learned[id] = flagAsked
+		}
+		if at := w.taught[id]; at.After(since) && flags&flagAskedTaught == 0 && w.now.Sub(at) >= learn {
+			learned[id] |= flagAskedTaught
 		}
 	}
 	if err := errors.Join(q.Err(), q.Close()); err != nil {
@@ -167,12 +177,12 @@ func (w *world) learnSources() error {
 				return err
 			}
 		}
-		for _, id := range learned {
+		for _, id := range slices.Sorted(maps.Keys(learned)) {
 			r := story.Row{Event: signature.Event{Type: story.RowLearned}, SourceID: id, FirstAt: w.now, At: w.now, Count: 1}
 			if _, _, err := insertSecRow(w.ctx, tx, r); err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(w.ctx, `UPDATE logs_habit SET flags = flags | ? WHERE kind = ? AND who = ?`, flagAsked, habitSince, id); err != nil {
+			if _, err := tx.ExecContext(w.ctx, `UPDATE logs_habit SET flags = flags | ? WHERE kind = ? AND who = ?`, learned[id], habitSince, id); err != nil {
 				return err
 			}
 		}
@@ -292,7 +302,7 @@ func (w *world) Source(id string) story.SourceInfo {
 	if !ok {
 		return story.SourceInfo{}
 	}
-	return story.SourceInfo{Name: src.Name, Since: w.sinceOf[id], Network: !notNetwork[src.Kind], AtRisk: w.flawed(src.SenderIP)}
+	return story.SourceInfo{Name: src.Name, Since: w.sinceOf[id], Taught: w.taught[id], Network: !notNetwork[src.Kind], AtRisk: w.flawed(src.SenderIP)}
 }
 
 // flawed reports whether the device at this address has a flaw that is being used in attacks.
@@ -386,4 +396,24 @@ func (w *world) Pairs(source string) []story.Pair {
 		return cmp.Or(cmp.Compare(a.Days, b.Days), strings.Compare(a.Who, b.Who), a.From.Compare(b.From))
 	})
 	return out
+}
+
+// taughtSince is since when the accepted sign-ins of each source are read by learned rules.
+func (s *Service) taughtSince(ctx context.Context) (map[string]time.Time, error) {
+	rows, err := s.learnedByID(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]time.Time{}
+	for id, r := range rows {
+		if r.taught == "" {
+			continue
+		}
+		at, err := time.Parse(time.RFC3339Nano, r.taught)
+		if err != nil {
+			return nil, fmt.Errorf("logs: reading what was learned: %w", err)
+		}
+		out[id] = at
+	}
+	return out, nil
 }

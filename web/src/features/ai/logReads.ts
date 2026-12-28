@@ -6,6 +6,9 @@ import type { AiJob, AiProfile, Assignments, LogNote, LogStopped } from './types
 /** The time of today, the date and time of another day. */
 export const when = (iso: string) => (fmtDate(iso) === fmtDate(new Date().toISOString()) ? fmtTime(iso) : fmtDateTime(iso))
 
+/** Whether a moment is far enough ahead to be named; a run that is due now is about to start. */
+export const isAhead = (iso: string) => Date.parse(iso) > Date.now() + 60_000
+
 /** The watch and the check: the two jobs that read log lines by themselves. */
 export const LOG_JOBS = ['log-digest', 'log-investigate'] as const satisfies readonly AiJob[]
 

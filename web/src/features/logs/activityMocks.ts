@@ -72,7 +72,7 @@ function seed(): Row[] {
   })
 }
 
-const rows = collection<Row[]>('logs_activity', seed, () => [])
+export const rows = collection<Row[]>('logs_activity', seed, () => [])
 /** The steps of the sample incidents, as rows: both pages tell the same stories, and a step's line is found here. */
 const storyRows = (): Row[] => accessStories().flatMap(({ story, steps }) => steps.flatMap((t) => {
   const [n, src] = t.line?.split('.') ?? []
@@ -107,7 +107,7 @@ export function coverageOf(sourceId: string, reads: SourceReads): SourceCoverage
   return {
     reads, signin_at: last((r) => r.type === 'signin' && r.ok === true), refused_at: last((r) => r.type === 'signin' && r.ok === false), change_at: last((r) => group(r) === 'changes'),
     events_24h: own.filter((r) => new Date(r.at).getTime() >= day).reduce((n, r) => n + r.count, 0),
-    over_24h: sourceId === 'ls-1' && own.length ? 120 : 0,
+    over_24h: sourceId === 'ls-1' && own.length ? 120 : 0, learned: 'none',
   }
 }
 

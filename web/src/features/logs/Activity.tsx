@@ -18,6 +18,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { fmtDateTime, fmtNumber } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useActivity, useLine, type ActivityQuery } from './api'
+import LearnedNotice from './LearnedNotice'
 import { ACTIVITY_GROUPS } from './contract'
 import { KnownDialog } from './KnownDialog'
 import { OpenTime } from './LogLine'
@@ -149,6 +150,7 @@ export function ActivityView({ sources }: { sources: { id: string; name: string 
           </Select>
         </ListToolbar>
       )}
+      {!story && !filtered && q.data?.total === 0 ? <LearnedNotice /> : null}
       {!story && q.data?.held_today ? <p className="mb-3 text-sm text-muted">{t('activity.held', { count: q.data.held_today })}</p> : null}
       <QueryState query={keepRows(q)}>
         {(d) => (

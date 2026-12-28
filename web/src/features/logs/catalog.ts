@@ -669,3 +669,6 @@ export function searchCatalog(q: string): CatalogEntry[] {
 }
 
 export const protosOf = (k: KindId): Proto[] => CATALOG[k].protos
+
+/** The name of a device type inside a sentence: without the brackets that tell its variants apart in the list to choose from. */
+export const shortName = (kind: KindId) => CATALOG[kind].name.replace(/ \(.*\)$/, '')

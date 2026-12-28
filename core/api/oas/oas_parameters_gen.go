@@ -1002,6 +1002,91 @@ func decodeAiGetAiLogsChecksStoryParams(args [1]string, argsEscaped bool, r *htt
 	return params, nil
 }
 
+// AiGetAiLogsLearnSourceParams is parameters of ai_get_ai_logs_learn_source operation.
+type AiGetAiLogsLearnSourceParams struct {
+	Source string
+}
+
+func unpackAiGetAiLogsLearnSourceParams(packed middleware.Parameters) (params AiGetAiLogsLearnSourceParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "source",
+			In:   "path",
+		}
+		params.Source = packed[key].(string)
+	}
+	return params
+}
+
+func decodeAiGetAiLogsLearnSourceParams(args [1]string, argsEscaped bool, r *http.Request) (params AiGetAiLogsLearnSourceParams, _ error) {
+	// Decode path: source.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "source",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Source = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Source)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "source",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // AiGetAiLogsWatchParams is parameters of ai_get_ai_logs_watch operation.
 type AiGetAiLogsWatchParams struct {
 	Offset OptInt `json:",omitempty,omitzero"`
@@ -1415,6 +1500,91 @@ func decodeAiPostAiLogsChecksStoryParams(args [1]string, argsEscaped bool, r *ht
 	}(); err != nil {
 		return params, &ogenerrors.DecodeParamError{
 			Name: "story",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// AiPostAiLogsLearnSourceParams is parameters of ai_post_ai_logs_learn_source operation.
+type AiPostAiLogsLearnSourceParams struct {
+	Source string
+}
+
+func unpackAiPostAiLogsLearnSourceParams(packed middleware.Parameters) (params AiPostAiLogsLearnSourceParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "source",
+			In:   "path",
+		}
+		params.Source = packed[key].(string)
+	}
+	return params
+}
+
+func decodeAiPostAiLogsLearnSourceParams(args [1]string, argsEscaped bool, r *http.Request) (params AiPostAiLogsLearnSourceParams, _ error) {
+	// Decode path: source.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "source",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.Source = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.Source)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "source",
 			In:   "path",
 			Err:  err,
 		}
@@ -18793,6 +18963,71 @@ func decodeLogsGetLogsLinesParams(args [0]string, argsEscaped bool, r *http.Requ
 	return params, nil
 }
 
+// LogsGetLogsSourcesIDLearnedParams is parameters of logs_get_logs_sources_id_learned operation.
+type LogsGetLogsSourcesIDLearnedParams struct {
+	ID string
+}
+
+func unpackLogsGetLogsSourcesIDLearnedParams(packed middleware.Parameters) (params LogsGetLogsSourcesIDLearnedParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeLogsGetLogsSourcesIDLearnedParams(args [1]string, argsEscaped bool, r *http.Request) (params LogsGetLogsSourcesIDLearnedParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // LogsPostLogsActivityIDNotUsParams is parameters of logs_post_logs_activity_id_not_us operation.
 type LogsPostLogsActivityIDNotUsParams struct {
 	ID string
@@ -18810,6 +19045,71 @@ func unpackLogsPostLogsActivityIDNotUsParams(packed middleware.Parameters) (para
 }
 
 func decodeLogsPostLogsActivityIDNotUsParams(args [1]string, argsEscaped bool, r *http.Request) (params LogsPostLogsActivityIDNotUsParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
+// LogsPostLogsSourcesIDLearnedParams is parameters of logs_post_logs_sources_id_learned operation.
+type LogsPostLogsSourcesIDLearnedParams struct {
+	ID string
+}
+
+func unpackLogsPostLogsSourcesIDLearnedParams(packed middleware.Parameters) (params LogsPostLogsSourcesIDLearnedParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeLogsPostLogsSourcesIDLearnedParams(args [1]string, argsEscaped bool, r *http.Request) (params LogsPostLogsSourcesIDLearnedParams, _ error) {
 	// Decode path: id.
 	if err := func() error {
 		param := args[0]

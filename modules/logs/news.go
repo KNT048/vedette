@@ -298,7 +298,7 @@ func (s *Service) messageNews(ctx context.Context, now time.Time, found []anomal
 			n.firstAt = a.First
 		}
 		if line.text != "" {
-			res := s.read(src.Kind, line.text)
+			res := s.readAs(r.use, a.SourceID, src.Kind, line.text)
 			n.skip = res.Read && res.Event.Type == "" || res.Event.Type == signature.EventSignin && !res.Event.OK
 			n.sample = r.masked(a.SourceID, line.text)
 		}
@@ -425,7 +425,7 @@ func (d *diary) read(r story.Row) {
 	who := r.Who
 	pair := who + "@" + r.SourceID
 	// A source in its first day shows everything for the first time: it is only remembered.
-	since := d.w.sinceOf[r.SourceID]
+	since := story.SourceInfo{Since: d.w.sinceOf[r.SourceID], Taught: d.w.taught[r.SourceID]}.SinceFor(&r)
 	fresh := !since.IsZero() && r.At.Sub(since) >= WarmUp && d.w.now.Sub(r.At) <= 24*time.Hour
 	add := func(kind string, parts ...string) {
 		if !fresh {
@@ -598,7 +598,7 @@ func (r *reader) newsWords(ctx context.Context, n *News, about newsAbout, raw st
 			n.Text += `: "` + clipRunes(r.masked(n.SourceID, about.signature), shapeRunes) + `"`
 			return nil
 		}
-		account, address := r.s.lineWho(sourceRow{Kind: r.kinds[n.SourceID]}, raw, r.s.neverCounted(ctx))
+		account, address := r.s.lineWho(r.use, sourceRow{ID: n.SourceID, Kind: r.kinds[n.SourceID]}, raw, r.s.neverCounted(ctx))
 		if account != "" {
 			n.Who.Accounts = []string{account}
 		}

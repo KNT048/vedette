@@ -1,6 +1,7 @@
 package logs
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/netip"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/modules/logs/learn"
 	"github.com/knt048/vedette/modules/logs/signature"
 	"github.com/knt048/vedette/modules/logs/story"
 )
@@ -47,6 +49,7 @@ type reader struct {
 	kinds map[string]string // declared sources
 	pol   map[string]namedPolicy
 	known map[string]bool // accounts seen signing in here, as the rules compare them
+	use   learnedUse      // the learned rules lines are read by
 }
 
 func (s *Service) newReader(ctx context.Context) (*reader, error) {
@@ -58,7 +61,7 @@ func (s *Service) newReader(ctx context.Context) (*reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &reader{s: s, names: map[string]string{}, kinds: map[string]string{}, pol: pol, known: map[string]bool{}}
+	r := &reader{s: s, names: map[string]string{}, kinds: map[string]string{}, pol: pol, known: map[string]bool{}, use: s.inUse(ctx)}
 	for _, x := range rows {
 		r.names[x.ID], r.kinds[x.ID] = x.Name, x.Kind
 	}
@@ -90,51 +93,90 @@ func (s *Service) newReader(ctx context.Context) (*reader, error) {
 func (r *reader) source(id string) string { return orID(r.names[id], id) }
 
 func (r *reader) knownName(name string) bool {
+	if _, domain, ok := strings.Cut(name, "@"); ok && !strings.Contains(domain, ".") && strings.ContainsAny(domain, "0123456789!#$%&*+") {
+		return false // "Admin@123" is not admin of a domain
+	}
 	n := signature.NormAccount(name)
-	return n == "" || r.known[n] || signature.CommonName(n)
+	if n == "" { // "@word" is somebody's too
+		return strings.TrimSpace(name) == ""
+	}
+	return r.known[n] || signature.CommonName(n)
 }
 
 // What names an account in a line that refuses it, where no rule of the device reads the line.
 var (
 	invalidUserRE = regexp.MustCompile(`(?i)\b(?:invalid|illegal|authenticating|unknown) user[ :]+([^\s"']{1,64})`)
-	userFieldRE   = regexp.MustCompile(`(?i)\b(?:user|username|user_name|account|srcuser|usr|logname)[ \t]*[=:][ \t]*"?([^\s",;]{1,64})`)
 	refusedLineRE = regexp.MustCompile(`(?i)(?:fail|invalid|denied|refused|reject|incorrect|wrong|bad password)`)
 	signinLineRE  = regexp.MustCompile(`(?i)(?:log[- ]?[io]n|sign[- ]?in|auth|password)`)
 )
 
-// refusedNames are the names a line shows as refused: what the reader of its kind took as the account of a refused sign-in, and, where
-// no rule read the line, what stands where a name stands in a line that refuses.
-func (r *reader) refusedNames(kind, raw string) []string {
+// refusedNames are the names a line shows as refused: what the reader of its kind, or a learned rule of its source, took as the account
+// of a refused sign-in, and, where no rule of the device read the line, what stands where a name stands in a line that refuses. A learned
+// rule only adds names to hide.
+func (r *reader) refusedNames(source, raw string) []string {
 	var out []string
-	res := r.s.read(kind, raw)
-	if ev := res.Event; ev.Type == signature.EventSignin && !ev.OK && ev.Account != "" {
-		out = append(out, ev.Account)
+	res := r.s.read(r.kinds[source], raw)
+	taught := res
+	readTaught(r.use[source], raw, &taught)
+	for _, ev := range []signature.Event{res.Event, taught.Event} {
+		if ev.Type == signature.EventSignin && !ev.OK && ev.Account != "" {
+			out = append(out, ev.Account)
+		}
 	}
 	if m := invalidUserRE.FindStringSubmatch(raw); m != nil {
 		out = append(out, m[1])
 	}
-	if !res.Read && refusedLineRE.MatchString(raw) && signinLineRE.MatchString(raw) {
-		for _, m := range userFieldRE.FindAllStringSubmatch(raw, 4) {
-			out = append(out, m[1])
-		}
+	// The general reader takes a name as far as letters go: the field holds all of it.
+	if (!res.Read || res.Event.General) && refusedLineRE.MatchString(raw) && signinLineRE.MatchString(raw) {
+		out = append(out, learn.NamesIn(raw)...)
 	}
+	slices.SortStableFunc(out, longestFirst)
 	return slices.DeleteFunc(out, r.knownName)
 }
+
+// longestFirst is the order in which names are hidden: of one that is the beginning of another nothing must be left.
+func longestFirst(a, b string) int { return cmp.Or(cmp.Compare(len(b), len(a)), strings.Compare(a, b)) }
 
 // hide replaces each of names where it stands as a word, whatever its letters' case.
 func hide(text string, names []string) string {
 	return hideAs(text, names, func(string) string { return unnamed })
 }
 
-// hideAs is hide with a stand-in of its own for each name.
+// hideAs is hide with a stand-in of its own for each name. All are hidden in one pass, the longest first, so that a stand-in is never read
+// as a name ("a" stands in "(a name not known here)").
 func hideAs(text string, names []string, as func(string) string) string {
+	type hidden struct{ word, with string }
+	var all []hidden
 	for _, n := range names {
 		with := as(n)
 		for _, v := range []string{n, n[strings.LastIndexByte(n, '\\')+1:]} {
-			text = replaceWord(text, v, with)
+			if v != "" {
+				all = append(all, hidden{lowerBytes(v), with})
+			}
 		}
 	}
-	return text
+	low := lowerBytes(text)
+	var b strings.Builder
+	last := 0
+	for {
+		at, by := -1, hidden{}
+		for _, h := range all {
+			if i := findWord(low, h.word, last); i >= 0 && (at < 0 || i < at || i == at && len(h.word) > len(by.word)) {
+				at, by = i, h
+			}
+		}
+		if at < 0 {
+			break
+		}
+		b.WriteString(text[last:at])
+		b.WriteString(by.with)
+		last = at + len(by.word)
+	}
+	if last == 0 {
+		return text
+	}
+	b.WriteString(text[last:])
+	return b.String()
 }
 
 // masked is a line of a source as a model may read it.
@@ -146,10 +188,10 @@ func (r *reader) masked(source, raw string) string {
 // maskedNames is the two halves of masked: the line with its secrets hidden, and the names it shows as only tried, still to hide.
 func (r *reader) maskedNames(source, raw string) (string, []string) {
 	text := MaskLine(raw)
-	if !mayName(raw) {
+	if !mayName(raw) && r.use[source] == nil { // a device that was learned says "refused" in words of its own
 		return text, nil
 	}
-	return text, r.refusedNames(r.kinds[source], raw)
+	return text, r.refusedNames(source, raw)
 }
 
 // mayName says whether a line can show a refused name: a few words, so that the reader of the device is not run on every line.

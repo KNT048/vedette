@@ -952,7 +952,7 @@ func (s *Service) shapes(r *reader, found []rawLine, mo Moment, terms []string, 
 			continue
 		}
 		matched[l.id] = true
-		res := s.read(r.kinds[l.source], l.text)
+		res := s.readAs(r.use, l.source, r.kinds[l.source], l.text)
 		x := scored{rawLine: l, rank: 2, dist: l.at.Sub(mo.At).Abs(), shape: l.source + "\x00" + res.Signature}
 		switch {
 		case named:

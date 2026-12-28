@@ -144,8 +144,8 @@ func (w whom) places() []netip.Addr {
 
 // lineWho reads one line: the account of an accepted sign-in or of a change, and the address it came from (of a connection, the computer
 // inside that made it). A name that was only refused is never taken, nor the sender of the log, the box or its gateway.
-func (s *Service) lineWho(src sourceRow, text string, never func(netip.Addr) bool) (account string, from netip.Addr) {
-	res := s.read(src.Kind, text)
+func (s *Service) lineWho(use learnedUse, src sourceRow, text string, never func(netip.Addr) bool) (account string, from netip.Addr) {
+	res := s.readAs(use, src.ID, src.Kind, text)
 	ev, _ := cleanEvent(res.Event)
 	if ev.Type == signature.EventSignin && ev.OK || slices.Contains(changeTypes, ev.Type) {
 		account = ev.Account
@@ -163,8 +163,8 @@ func (s *Service) lineWho(src sourceRow, text string, never func(netip.Addr) boo
 
 // insideOf is the computer inside that a line of a device the box cannot read is about: on a firewall of an unknown maker every line
 // would else be about the firewall, and two computers one matter.
-func (s *Service) insideOf(src sourceRow, text string, never func(netip.Addr) bool) netip.Addr {
-	if res := s.read(src.Kind, text); res.Read || res.Event.Type != "" {
+func (s *Service) insideOf(use learnedUse, src sourceRow, text string, never func(netip.Addr) bool) netip.Addr {
+	if res := s.readAs(use, src.ID, src.Kind, text); res.Read || res.Event.Type != "" {
 		return netip.Addr{}
 	}
 	a := s.sigs.InsideOf(src.Kind, text)
@@ -197,19 +197,19 @@ type place struct {
 // address are that address: one person who uses them all. Without an account it is the address more than half of the lines that say one
 // say. An address a VPN handed out is another one in the next session: it counts as the one its user came from.
 func (s *Service) whoOf(ctx context.Context, lines []storedLine, sources map[string]sourceRow, rules rulesCopy) whom {
-	never := s.neverCounted(ctx)
+	never, use := s.neverCounted(ctx), s.inUse(ctx)
 	var out whom
 	accounts := map[string]string{}
 	var all, theirs []place // of every line, and of those that name an account
 	for _, l := range lines {
-		account, from := s.lineWho(sources[l.source], l.text, never)
+		account, from := s.lineWho(use, sources[l.source], l.text, never)
 		if account != "" {
 			who := clip(signature.NormAccount(account), 64)
 			accounts[who] = cmp.Or(accounts[who], account)
 			out.shows = append(out.shows, story.ShowsAccount+who)
 		}
 		if !from.IsValid() && account == "" {
-			from = s.insideOf(sources[l.source], l.text, never)
+			from = s.insideOf(use, sources[l.source], l.text, never)
 		}
 		if !from.IsValid() {
 			continue

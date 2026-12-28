@@ -84,6 +84,7 @@ type AnswerTool struct {
 	Name        string          // letters, digits and underscores, 64 at most
 	Description string          // a constant of the job
 	Schema      json.RawMessage // every property required, additionalProperties false; the job's Check enforces it
+	MaxBytes    int             // of the arguments of one call; 0: answerMaxArgs
 }
 
 // JobResult is the answer of one call.

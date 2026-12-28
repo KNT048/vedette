@@ -284,6 +284,10 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
 ## 8. Notice, form, dialog
 
 - `Notice` (exists): page or section state; tones danger, warn, accent, off; title + one line + ⓘ + actions.
+- **Something the box learned that waits for a person** (how to read a device it has no reader for): one accent `Notice` with one
+  button that opens the drawer where it is decided, the same words in the list in the accent color. The drawer shows one state at
+  a time (what is already in use stays under it, with the way to stop), and shows the person their own data: a real line with the values read from it marked (`mark`, accent soft), those values
+  named beneath, never how the box reads it (no "rule", "pattern", "parser" or "mapping").
 - **CreatableSelect** (**build** `components/common/CreatableSelect.tsx`, §0): a `Select` whose last option is "+ New …";
   the caller supplies the small create dialog and its save call (`renderCreate`); on save the item is selected, focus is back on
   the select and a status line says "… added and selected". **DependencyLink** (**build** `components/common/DependencyLink.tsx`):

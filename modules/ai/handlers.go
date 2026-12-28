@@ -611,6 +611,29 @@ func (h *AIHandlers) AiPostAiLogsChecksStory(ctx context.Context, params oas.AiP
 	return convert[oas.AiPostAiLogsChecksStoryOK](v)
 }
 
+// AiGetAiLogsLearnSource implements GET /ai/logs/learn/{source} (viewer).
+func (h *AIHandlers) AiGetAiLogsLearnSource(ctx context.Context, params oas.AiGetAiLogsLearnSourceParams) (*oas.AiGetAiLogsLearnSourceOK, error) {
+	v, err := h.svc.LogLearn(ctx, params.Source)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiGetAiLogsLearnSourceOK](v)
+}
+
+// AiPostAiLogsLearnSource implements POST /ai/logs/learn/{source} (admin): look at its lines now.
+func (h *AIHandlers) AiPostAiLogsLearnSource(ctx context.Context, req *oas.AiPostAiLogsLearnSourceReq, params oas.AiPostAiLogsLearnSourceParams) (*oas.AiPostAiLogsLearnSourceOK, error) {
+	who, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	since, _ := req.Since.Get()
+	v, err := h.svc.LearnNow(ctx, who, params.Source, since)
+	if err != nil {
+		return nil, err
+	}
+	return convert[oas.AiPostAiLogsLearnSourceOK](v)
+}
+
 // AiPostAiLogsNotice implements POST /ai/logs/notice (admin).
 func (h *AIHandlers) AiPostAiLogsNotice(ctx context.Context, req *oas.AiPostAiLogsNoticeReq) (*oas.AiPostAiLogsNoticeOK, error) {
 	who, err := actor(ctx)

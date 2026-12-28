@@ -137,6 +137,12 @@ type Handler interface {
 	//
 	// GET /ai/logs/checks/{story}
 	AiGetAiLogsChecksStory(ctx context.Context, params AiGetAiLogsChecksStoryParams) (*AiGetAiLogsChecksStoryOK, error)
+	// AiGetAiLogsLearnSource implements ai_get_ai_logs_learn_source operation.
+	//
+	// Whether the AI is learning to read a log source.
+	//
+	// GET /ai/logs/learn/{source}
+	AiGetAiLogsLearnSource(ctx context.Context, params AiGetAiLogsLearnSourceParams) (*AiGetAiLogsLearnSourceOK, error)
 	// AiGetAiLogsTest implements ai_get_ai_logs_test operation.
 	//
 	// The test of the models that would watch the logs, by profile.
@@ -232,6 +238,14 @@ type Handler interface {
 	//
 	// POST /ai/logs/checks/{story}
 	AiPostAiLogsChecksStory(ctx context.Context, params AiPostAiLogsChecksStoryParams) (*AiPostAiLogsChecksStoryOK, error)
+	// AiPostAiLogsLearnSource implements ai_post_ai_logs_learn_source operation.
+	//
+	// Let the AI look at the lines of this source now and learn how to read them. since: the moment a
+	// person began to try a wrong password on the device, null when nobody did. 404 when it is no source
+	// with stored lines; 409 log_ai_stopped, busy or not_learnable; 429 rate_limited past 6 an hour.
+	//
+	// POST /ai/logs/learn/{source}
+	AiPostAiLogsLearnSource(ctx context.Context, req *AiPostAiLogsLearnSourceReq, params AiPostAiLogsLearnSourceParams) (*AiPostAiLogsLearnSourceOK, error)
 	// AiPostAiLogsNotice implements ai_post_ai_logs_notice operation.
 	//
 	// Close the notice that the AI now reads log lines; turn_off also switches that off.
@@ -2465,6 +2479,13 @@ type Handler interface {
 	//
 	// GET /logs/known
 	LogsGetLogsKnown(ctx context.Context) (*LogsGetLogsKnownOK, error)
+	// LogsGetLogsLearned implements logs_get_logs_learned operation.
+	//
+	// The sources about which the box learned something that waits for a person: rules to look at, or a
+	// device type its lines look like.
+	//
+	// GET /logs/learned
+	LogsGetLogsLearned(ctx context.Context) (*LogsGetLogsLearnedOK, error)
 	// LogsGetLogsLines implements logs_get_logs_lines operation.
 	//
 	// The stored lines behind steps and activity rows, by reference (at most 50, comma separated). 400
@@ -2485,6 +2506,13 @@ type Handler interface {
 	//
 	// GET /logs/sources
 	LogsGetLogsSources(ctx context.Context) (*LogsGetLogsSourcesOK, error)
+	// LogsGetLogsSourcesIDLearned implements logs_get_logs_sources_id_learned operation.
+	//
+	// What the box learned about reading the lines of a source whose device type it has no reader for. 404
+	// not_found.
+	//
+	// GET /logs/sources/{id}/learned
+	LogsGetLogsSourcesIDLearned(ctx context.Context, params LogsGetLogsSourcesIDLearnedParams) (*LogsGetLogsSourcesIDLearnedOK, error)
 	// LogsGetLogsUnknownSenders implements logs_get_logs_unknown_senders operation.
 	//
 	// Senders whose syslog was dropped because no source declares them (the 10 seen most recently since
@@ -2511,6 +2539,14 @@ type Handler interface {
 	//
 	// POST /logs/sources
 	LogsPostLogsSources(ctx context.Context, req *LogsPostLogsSourcesReq) (*LogsPostLogsSourcesCreated, error)
+	// LogsPostLogsSourcesIDLearned implements logs_post_logs_sources_id_learned operation.
+	//
+	// Decide about it: use = read the lines by these rules of ready, beside those used already; not_now =
+	// drop ready; stop = drop what is used, the lines are read as before; not_like = it is no such device.
+	// 400 bad_rules, 404 not_found, 409 nothing_ready.
+	//
+	// POST /logs/sources/{id}/learned
+	LogsPostLogsSourcesIDLearned(ctx context.Context, req *LogsPostLogsSourcesIDLearnedReq, params LogsPostLogsSourcesIDLearnedParams) (*LogsPostLogsSourcesIDLearnedOK, error)
 	// LogsPostLogsUnknownSendersIgnore implements logs_post_logs_unknown_senders_ignore operation.
 	//
 	// Ignore one address among the dropped senders (ignore: true), or report it again. Its messages are

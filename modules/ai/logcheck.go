@@ -169,7 +169,7 @@ func (s *Service) runCheck(ctx context.Context, r logRun) error {
 		return fmt.Errorf("ai: read the story to check: %w", err)
 	}
 	if !found {
-		return s.drop(ctx, r, "gone")
+		return s.drop(ctx, r)
 	}
 	ts, seen := s.logSession(ctx, JobLogInvestigate)
 	in, err := s.storyInput(ctx, story)
@@ -223,8 +223,8 @@ func (s *Service) investigate(ctx context.Context, r logRun, ts *toolSession, se
 }
 
 // drop ends a claimed run whose subject is gone, without a request.
-func (s *Service) drop(ctx context.Context, r logRun, reason string) error {
-	r.State, r.Reason = runDropped, reason
+func (s *Service) drop(ctx context.Context, r logRun) error {
+	r.State, r.Reason = runDropped, "gone"
 	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { return s.finishLogRun(ctx, tx, r) }) //nolint:wrapcheck // wrapped by finishLogRun, or the store's own error
 }
 
@@ -306,7 +306,7 @@ func (s *Service) runSecondLook(ctx context.Context, r logRun) error {
 	}
 	res := kept[lookResult](look)
 	if !found || res.Todo != todoConfirm {
-		return s.drop(ctx, r, "gone")
+		return s.drop(ctx, r)
 	}
 	now := s.cfg.Clock()
 	ts, seen := s.logSession(ctx, JobLogInvestigate)

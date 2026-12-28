@@ -4665,6 +4665,273 @@ func (s *AiGetAiLogsChecksStoryOKStoppedCode) UnmarshalText(data []byte) error {
 	}
 }
 
+// The newest run in which the AI looks at the lines of a source to learn how to read them; what came
+// of it is in GET /logs/sources/{id}/learned.
+type AiGetAiLogsLearnSourceOK struct {
+	DueAt NilDateTime `json:"due_at"`
+	// Failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty.
+	Reason  string                             `json:"reason"`
+	State   AiGetAiLogsLearnSourceOKState      `json:"state"`
+	Stopped NilAiGetAiLogsLearnSourceOKStopped `json:"stopped"`
+}
+
+// GetDueAt returns the value of DueAt.
+func (s *AiGetAiLogsLearnSourceOK) GetDueAt() NilDateTime {
+	return s.DueAt
+}
+
+// GetReason returns the value of Reason.
+func (s *AiGetAiLogsLearnSourceOK) GetReason() string {
+	return s.Reason
+}
+
+// GetState returns the value of State.
+func (s *AiGetAiLogsLearnSourceOK) GetState() AiGetAiLogsLearnSourceOKState {
+	return s.State
+}
+
+// GetStopped returns the value of Stopped.
+func (s *AiGetAiLogsLearnSourceOK) GetStopped() NilAiGetAiLogsLearnSourceOKStopped {
+	return s.Stopped
+}
+
+// SetDueAt sets the value of DueAt.
+func (s *AiGetAiLogsLearnSourceOK) SetDueAt(val NilDateTime) {
+	s.DueAt = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiGetAiLogsLearnSourceOK) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetState sets the value of State.
+func (s *AiGetAiLogsLearnSourceOK) SetState(val AiGetAiLogsLearnSourceOKState) {
+	s.State = val
+}
+
+// SetStopped sets the value of Stopped.
+func (s *AiGetAiLogsLearnSourceOK) SetStopped(val NilAiGetAiLogsLearnSourceOKStopped) {
+	s.Stopped = val
+}
+
+type AiGetAiLogsLearnSourceOKState string
+
+const (
+	AiGetAiLogsLearnSourceOKStateNone    AiGetAiLogsLearnSourceOKState = "none"
+	AiGetAiLogsLearnSourceOKStateWaiting AiGetAiLogsLearnSourceOKState = "waiting"
+	AiGetAiLogsLearnSourceOKStateRunning AiGetAiLogsLearnSourceOKState = "running"
+	AiGetAiLogsLearnSourceOKStateDone    AiGetAiLogsLearnSourceOKState = "done"
+	AiGetAiLogsLearnSourceOKStateFailed  AiGetAiLogsLearnSourceOKState = "failed"
+)
+
+// AllValues returns all AiGetAiLogsLearnSourceOKState values.
+func (AiGetAiLogsLearnSourceOKState) AllValues() []AiGetAiLogsLearnSourceOKState {
+	return []AiGetAiLogsLearnSourceOKState{
+		AiGetAiLogsLearnSourceOKStateNone,
+		AiGetAiLogsLearnSourceOKStateWaiting,
+		AiGetAiLogsLearnSourceOKStateRunning,
+		AiGetAiLogsLearnSourceOKStateDone,
+		AiGetAiLogsLearnSourceOKStateFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsLearnSourceOKState) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsLearnSourceOKStateNone:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStateWaiting:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStateRunning:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStateDone:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStateFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsLearnSourceOKState) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsLearnSourceOKState(data) {
+	case AiGetAiLogsLearnSourceOKStateNone:
+		*s = AiGetAiLogsLearnSourceOKStateNone
+		return nil
+	case AiGetAiLogsLearnSourceOKStateWaiting:
+		*s = AiGetAiLogsLearnSourceOKStateWaiting
+		return nil
+	case AiGetAiLogsLearnSourceOKStateRunning:
+		*s = AiGetAiLogsLearnSourceOKStateRunning
+		return nil
+	case AiGetAiLogsLearnSourceOKStateDone:
+		*s = AiGetAiLogsLearnSourceOKStateDone
+		return nil
+	case AiGetAiLogsLearnSourceOKStateFailed:
+		*s = AiGetAiLogsLearnSourceOKStateFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiGetAiLogsLearnSourceOKStopped struct {
+	Code  AiGetAiLogsLearnSourceOKStoppedCode `json:"code"`
+	Since NilDateTime                         `json:"since"`
+	// One sentence of the box for a person: why, and what to do.
+	Text string `json:"text"`
+}
+
+// GetCode returns the value of Code.
+func (s *AiGetAiLogsLearnSourceOKStopped) GetCode() AiGetAiLogsLearnSourceOKStoppedCode {
+	return s.Code
+}
+
+// GetSince returns the value of Since.
+func (s *AiGetAiLogsLearnSourceOKStopped) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetText returns the value of Text.
+func (s *AiGetAiLogsLearnSourceOKStopped) GetText() string {
+	return s.Text
+}
+
+// SetCode sets the value of Code.
+func (s *AiGetAiLogsLearnSourceOKStopped) SetCode(val AiGetAiLogsLearnSourceOKStoppedCode) {
+	s.Code = val
+}
+
+// SetSince sets the value of Since.
+func (s *AiGetAiLogsLearnSourceOKStopped) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetText sets the value of Text.
+func (s *AiGetAiLogsLearnSourceOKStopped) SetText(val string) {
+	s.Text = val
+}
+
+type AiGetAiLogsLearnSourceOKStoppedCode string
+
+const (
+	AiGetAiLogsLearnSourceOKStoppedCodeOff            AiGetAiLogsLearnSourceOKStoppedCode = "off"
+	AiGetAiLogsLearnSourceOKStoppedCodeNoModel        AiGetAiLogsLearnSourceOKStoppedCode = "no_model"
+	AiGetAiLogsLearnSourceOKStoppedCodeInternalOnly   AiGetAiLogsLearnSourceOKStoppedCode = "internal_only"
+	AiGetAiLogsLearnSourceOKStoppedCodeSkillOff       AiGetAiLogsLearnSourceOKStoppedCode = "skill_off"
+	AiGetAiLogsLearnSourceOKStoppedCodeLogsOff        AiGetAiLogsLearnSourceOKStoppedCode = "logs_off"
+	AiGetAiLogsLearnSourceOKStoppedCodeNoSource       AiGetAiLogsLearnSourceOKStoppedCode = "no_source"
+	AiGetAiLogsLearnSourceOKStoppedCodeUntested       AiGetAiLogsLearnSourceOKStoppedCode = "untested"
+	AiGetAiLogsLearnSourceOKStoppedCodeNotGoodEnough  AiGetAiLogsLearnSourceOKStoppedCode = "not_good_enough"
+	AiGetAiLogsLearnSourceOKStoppedCodeTooSlow        AiGetAiLogsLearnSourceOKStoppedCode = "too_slow"
+	AiGetAiLogsLearnSourceOKStoppedCodeReadsTooLittle AiGetAiLogsLearnSourceOKStoppedCode = "reads_too_little"
+	AiGetAiLogsLearnSourceOKStoppedCodePaused         AiGetAiLogsLearnSourceOKStoppedCode = "paused"
+	AiGetAiLogsLearnSourceOKStoppedCodeBudget         AiGetAiLogsLearnSourceOKStoppedCode = "budget"
+	AiGetAiLogsLearnSourceOKStoppedCodeModelFailing   AiGetAiLogsLearnSourceOKStoppedCode = "model_failing"
+)
+
+// AllValues returns all AiGetAiLogsLearnSourceOKStoppedCode values.
+func (AiGetAiLogsLearnSourceOKStoppedCode) AllValues() []AiGetAiLogsLearnSourceOKStoppedCode {
+	return []AiGetAiLogsLearnSourceOKStoppedCode{
+		AiGetAiLogsLearnSourceOKStoppedCodeOff,
+		AiGetAiLogsLearnSourceOKStoppedCodeNoModel,
+		AiGetAiLogsLearnSourceOKStoppedCodeInternalOnly,
+		AiGetAiLogsLearnSourceOKStoppedCodeSkillOff,
+		AiGetAiLogsLearnSourceOKStoppedCodeLogsOff,
+		AiGetAiLogsLearnSourceOKStoppedCodeNoSource,
+		AiGetAiLogsLearnSourceOKStoppedCodeUntested,
+		AiGetAiLogsLearnSourceOKStoppedCodeNotGoodEnough,
+		AiGetAiLogsLearnSourceOKStoppedCodeTooSlow,
+		AiGetAiLogsLearnSourceOKStoppedCodeReadsTooLittle,
+		AiGetAiLogsLearnSourceOKStoppedCodePaused,
+		AiGetAiLogsLearnSourceOKStoppedCodeBudget,
+		AiGetAiLogsLearnSourceOKStoppedCodeModelFailing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiGetAiLogsLearnSourceOKStoppedCode) MarshalText() ([]byte, error) {
+	switch s {
+	case AiGetAiLogsLearnSourceOKStoppedCodeOff:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeNoModel:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeInternalOnly:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeSkillOff:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeLogsOff:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeNoSource:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeUntested:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeNotGoodEnough:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeTooSlow:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeReadsTooLittle:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodePaused:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeBudget:
+		return []byte(s), nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeModelFailing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiGetAiLogsLearnSourceOKStoppedCode) UnmarshalText(data []byte) error {
+	switch AiGetAiLogsLearnSourceOKStoppedCode(data) {
+	case AiGetAiLogsLearnSourceOKStoppedCodeOff:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeOff
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeNoModel:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeNoModel
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeInternalOnly:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeInternalOnly
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeSkillOff:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeSkillOff
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeLogsOff:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeLogsOff
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeNoSource:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeNoSource
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeUntested:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeUntested
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeNotGoodEnough:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeNotGoodEnough
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeTooSlow:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeTooSlow
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeReadsTooLittle:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeReadsTooLittle
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodePaused:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodePaused
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeBudget:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeBudget
+		return nil
+	case AiGetAiLogsLearnSourceOKStoppedCodeModelFailing:
+		*s = AiGetAiLogsLearnSourceOKStoppedCodeModelFailing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type AiGetAiLogsTestOK struct {
 	Profiles AiGetAiLogsTestOKProfiles `json:"profiles"`
 }
@@ -11256,6 +11523,287 @@ func (s *AiPostAiLogsChecksStoryOKStoppedCode) UnmarshalText(data []byte) error 
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+// The newest run in which the AI looks at the lines of a source to learn how to read them; what came
+// of it is in GET /logs/sources/{id}/learned.
+type AiPostAiLogsLearnSourceOK struct {
+	DueAt NilDateTime `json:"due_at"`
+	// Failed, or waiting (due_at) after a try that failed: why, as one sentence; else empty.
+	Reason  string                              `json:"reason"`
+	State   AiPostAiLogsLearnSourceOKState      `json:"state"`
+	Stopped NilAiPostAiLogsLearnSourceOKStopped `json:"stopped"`
+}
+
+// GetDueAt returns the value of DueAt.
+func (s *AiPostAiLogsLearnSourceOK) GetDueAt() NilDateTime {
+	return s.DueAt
+}
+
+// GetReason returns the value of Reason.
+func (s *AiPostAiLogsLearnSourceOK) GetReason() string {
+	return s.Reason
+}
+
+// GetState returns the value of State.
+func (s *AiPostAiLogsLearnSourceOK) GetState() AiPostAiLogsLearnSourceOKState {
+	return s.State
+}
+
+// GetStopped returns the value of Stopped.
+func (s *AiPostAiLogsLearnSourceOK) GetStopped() NilAiPostAiLogsLearnSourceOKStopped {
+	return s.Stopped
+}
+
+// SetDueAt sets the value of DueAt.
+func (s *AiPostAiLogsLearnSourceOK) SetDueAt(val NilDateTime) {
+	s.DueAt = val
+}
+
+// SetReason sets the value of Reason.
+func (s *AiPostAiLogsLearnSourceOK) SetReason(val string) {
+	s.Reason = val
+}
+
+// SetState sets the value of State.
+func (s *AiPostAiLogsLearnSourceOK) SetState(val AiPostAiLogsLearnSourceOKState) {
+	s.State = val
+}
+
+// SetStopped sets the value of Stopped.
+func (s *AiPostAiLogsLearnSourceOK) SetStopped(val NilAiPostAiLogsLearnSourceOKStopped) {
+	s.Stopped = val
+}
+
+type AiPostAiLogsLearnSourceOKState string
+
+const (
+	AiPostAiLogsLearnSourceOKStateNone    AiPostAiLogsLearnSourceOKState = "none"
+	AiPostAiLogsLearnSourceOKStateWaiting AiPostAiLogsLearnSourceOKState = "waiting"
+	AiPostAiLogsLearnSourceOKStateRunning AiPostAiLogsLearnSourceOKState = "running"
+	AiPostAiLogsLearnSourceOKStateDone    AiPostAiLogsLearnSourceOKState = "done"
+	AiPostAiLogsLearnSourceOKStateFailed  AiPostAiLogsLearnSourceOKState = "failed"
+)
+
+// AllValues returns all AiPostAiLogsLearnSourceOKState values.
+func (AiPostAiLogsLearnSourceOKState) AllValues() []AiPostAiLogsLearnSourceOKState {
+	return []AiPostAiLogsLearnSourceOKState{
+		AiPostAiLogsLearnSourceOKStateNone,
+		AiPostAiLogsLearnSourceOKStateWaiting,
+		AiPostAiLogsLearnSourceOKStateRunning,
+		AiPostAiLogsLearnSourceOKStateDone,
+		AiPostAiLogsLearnSourceOKStateFailed,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsLearnSourceOKState) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsLearnSourceOKStateNone:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStateWaiting:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStateRunning:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStateDone:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStateFailed:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsLearnSourceOKState) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsLearnSourceOKState(data) {
+	case AiPostAiLogsLearnSourceOKStateNone:
+		*s = AiPostAiLogsLearnSourceOKStateNone
+		return nil
+	case AiPostAiLogsLearnSourceOKStateWaiting:
+		*s = AiPostAiLogsLearnSourceOKStateWaiting
+		return nil
+	case AiPostAiLogsLearnSourceOKStateRunning:
+		*s = AiPostAiLogsLearnSourceOKStateRunning
+		return nil
+	case AiPostAiLogsLearnSourceOKStateDone:
+		*s = AiPostAiLogsLearnSourceOKStateDone
+		return nil
+	case AiPostAiLogsLearnSourceOKStateFailed:
+		*s = AiPostAiLogsLearnSourceOKStateFailed
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsLearnSourceOKStopped struct {
+	Code  AiPostAiLogsLearnSourceOKStoppedCode `json:"code"`
+	Since NilDateTime                          `json:"since"`
+	// One sentence of the box for a person: why, and what to do.
+	Text string `json:"text"`
+}
+
+// GetCode returns the value of Code.
+func (s *AiPostAiLogsLearnSourceOKStopped) GetCode() AiPostAiLogsLearnSourceOKStoppedCode {
+	return s.Code
+}
+
+// GetSince returns the value of Since.
+func (s *AiPostAiLogsLearnSourceOKStopped) GetSince() NilDateTime {
+	return s.Since
+}
+
+// GetText returns the value of Text.
+func (s *AiPostAiLogsLearnSourceOKStopped) GetText() string {
+	return s.Text
+}
+
+// SetCode sets the value of Code.
+func (s *AiPostAiLogsLearnSourceOKStopped) SetCode(val AiPostAiLogsLearnSourceOKStoppedCode) {
+	s.Code = val
+}
+
+// SetSince sets the value of Since.
+func (s *AiPostAiLogsLearnSourceOKStopped) SetSince(val NilDateTime) {
+	s.Since = val
+}
+
+// SetText sets the value of Text.
+func (s *AiPostAiLogsLearnSourceOKStopped) SetText(val string) {
+	s.Text = val
+}
+
+type AiPostAiLogsLearnSourceOKStoppedCode string
+
+const (
+	AiPostAiLogsLearnSourceOKStoppedCodeOff            AiPostAiLogsLearnSourceOKStoppedCode = "off"
+	AiPostAiLogsLearnSourceOKStoppedCodeNoModel        AiPostAiLogsLearnSourceOKStoppedCode = "no_model"
+	AiPostAiLogsLearnSourceOKStoppedCodeInternalOnly   AiPostAiLogsLearnSourceOKStoppedCode = "internal_only"
+	AiPostAiLogsLearnSourceOKStoppedCodeSkillOff       AiPostAiLogsLearnSourceOKStoppedCode = "skill_off"
+	AiPostAiLogsLearnSourceOKStoppedCodeLogsOff        AiPostAiLogsLearnSourceOKStoppedCode = "logs_off"
+	AiPostAiLogsLearnSourceOKStoppedCodeNoSource       AiPostAiLogsLearnSourceOKStoppedCode = "no_source"
+	AiPostAiLogsLearnSourceOKStoppedCodeUntested       AiPostAiLogsLearnSourceOKStoppedCode = "untested"
+	AiPostAiLogsLearnSourceOKStoppedCodeNotGoodEnough  AiPostAiLogsLearnSourceOKStoppedCode = "not_good_enough"
+	AiPostAiLogsLearnSourceOKStoppedCodeTooSlow        AiPostAiLogsLearnSourceOKStoppedCode = "too_slow"
+	AiPostAiLogsLearnSourceOKStoppedCodeReadsTooLittle AiPostAiLogsLearnSourceOKStoppedCode = "reads_too_little"
+	AiPostAiLogsLearnSourceOKStoppedCodePaused         AiPostAiLogsLearnSourceOKStoppedCode = "paused"
+	AiPostAiLogsLearnSourceOKStoppedCodeBudget         AiPostAiLogsLearnSourceOKStoppedCode = "budget"
+	AiPostAiLogsLearnSourceOKStoppedCodeModelFailing   AiPostAiLogsLearnSourceOKStoppedCode = "model_failing"
+)
+
+// AllValues returns all AiPostAiLogsLearnSourceOKStoppedCode values.
+func (AiPostAiLogsLearnSourceOKStoppedCode) AllValues() []AiPostAiLogsLearnSourceOKStoppedCode {
+	return []AiPostAiLogsLearnSourceOKStoppedCode{
+		AiPostAiLogsLearnSourceOKStoppedCodeOff,
+		AiPostAiLogsLearnSourceOKStoppedCodeNoModel,
+		AiPostAiLogsLearnSourceOKStoppedCodeInternalOnly,
+		AiPostAiLogsLearnSourceOKStoppedCodeSkillOff,
+		AiPostAiLogsLearnSourceOKStoppedCodeLogsOff,
+		AiPostAiLogsLearnSourceOKStoppedCodeNoSource,
+		AiPostAiLogsLearnSourceOKStoppedCodeUntested,
+		AiPostAiLogsLearnSourceOKStoppedCodeNotGoodEnough,
+		AiPostAiLogsLearnSourceOKStoppedCodeTooSlow,
+		AiPostAiLogsLearnSourceOKStoppedCodeReadsTooLittle,
+		AiPostAiLogsLearnSourceOKStoppedCodePaused,
+		AiPostAiLogsLearnSourceOKStoppedCodeBudget,
+		AiPostAiLogsLearnSourceOKStoppedCodeModelFailing,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s AiPostAiLogsLearnSourceOKStoppedCode) MarshalText() ([]byte, error) {
+	switch s {
+	case AiPostAiLogsLearnSourceOKStoppedCodeOff:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeNoModel:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeInternalOnly:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeSkillOff:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeLogsOff:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeNoSource:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeUntested:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeNotGoodEnough:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeTooSlow:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeReadsTooLittle:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodePaused:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeBudget:
+		return []byte(s), nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeModelFailing:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *AiPostAiLogsLearnSourceOKStoppedCode) UnmarshalText(data []byte) error {
+	switch AiPostAiLogsLearnSourceOKStoppedCode(data) {
+	case AiPostAiLogsLearnSourceOKStoppedCodeOff:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeOff
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeNoModel:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeNoModel
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeInternalOnly:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeInternalOnly
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeSkillOff:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeSkillOff
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeLogsOff:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeLogsOff
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeNoSource:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeNoSource
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeUntested:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeUntested
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeNotGoodEnough:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeNotGoodEnough
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeTooSlow:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeTooSlow
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeReadsTooLittle:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeReadsTooLittle
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodePaused:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodePaused
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeBudget:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeBudget
+		return nil
+	case AiPostAiLogsLearnSourceOKStoppedCodeModelFailing:
+		*s = AiPostAiLogsLearnSourceOKStoppedCodeModelFailing
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type AiPostAiLogsLearnSourceReq struct {
+	Since NilDateTime `json:"since"`
+}
+
+// GetSince returns the value of Since.
+func (s *AiPostAiLogsLearnSourceReq) GetSince() NilDateTime {
+	return s.Since
+}
+
+// SetSince sets the value of Since.
+func (s *AiPostAiLogsLearnSourceReq) SetSince(val NilDateTime) {
+	s.Since = val
 }
 
 type AiPostAiLogsNoticeOK struct {
@@ -227154,6 +227702,472 @@ func (s *LogsGetLogsKnownOKItemsItemKind) UnmarshalText(data []byte) error {
 	}
 }
 
+type LogsGetLogsLearnedOK struct {
+	Items []LogsGetLogsLearnedOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *LogsGetLogsLearnedOK) GetItems() []LogsGetLogsLearnedOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *LogsGetLogsLearnedOK) SetItems(val []LogsGetLogsLearnedOKItemsItem) {
+	s.Items = val
+}
+
+type LogsGetLogsLearnedOKItemsItem struct {
+	// With like: the device type.
+	Kind     NilLogsGetLogsLearnedOKItemsItemKind `json:"kind"`
+	Name     string                               `json:"name"`
+	SourceID string                               `json:"source_id"`
+	State    LogsGetLogsLearnedOKItemsItemState   `json:"state"`
+}
+
+// GetKind returns the value of Kind.
+func (s *LogsGetLogsLearnedOKItemsItem) GetKind() NilLogsGetLogsLearnedOKItemsItemKind {
+	return s.Kind
+}
+
+// GetName returns the value of Name.
+func (s *LogsGetLogsLearnedOKItemsItem) GetName() string {
+	return s.Name
+}
+
+// GetSourceID returns the value of SourceID.
+func (s *LogsGetLogsLearnedOKItemsItem) GetSourceID() string {
+	return s.SourceID
+}
+
+// GetState returns the value of State.
+func (s *LogsGetLogsLearnedOKItemsItem) GetState() LogsGetLogsLearnedOKItemsItemState {
+	return s.State
+}
+
+// SetKind sets the value of Kind.
+func (s *LogsGetLogsLearnedOKItemsItem) SetKind(val NilLogsGetLogsLearnedOKItemsItemKind) {
+	s.Kind = val
+}
+
+// SetName sets the value of Name.
+func (s *LogsGetLogsLearnedOKItemsItem) SetName(val string) {
+	s.Name = val
+}
+
+// SetSourceID sets the value of SourceID.
+func (s *LogsGetLogsLearnedOKItemsItem) SetSourceID(val string) {
+	s.SourceID = val
+}
+
+// SetState sets the value of State.
+func (s *LogsGetLogsLearnedOKItemsItem) SetState(val LogsGetLogsLearnedOKItemsItemState) {
+	s.State = val
+}
+
+type LogsGetLogsLearnedOKItemsItemKind string
+
+const (
+	LogsGetLogsLearnedOKItemsItemKindFortigate     LogsGetLogsLearnedOKItemsItemKind = "fortigate"
+	LogsGetLogsLearnedOKItemsItemKindSophos        LogsGetLogsLearnedOKItemsItemKind = "sophos"
+	LogsGetLogsLearnedOKItemsItemKindPaloalto      LogsGetLogsLearnedOKItemsItemKind = "paloalto"
+	LogsGetLogsLearnedOKItemsItemKindCiscoAsa      LogsGetLogsLearnedOKItemsItemKind = "cisco-asa"
+	LogsGetLogsLearnedOKItemsItemKindCiscoFtd      LogsGetLogsLearnedOKItemsItemKind = "cisco-ftd"
+	LogsGetLogsLearnedOKItemsItemKindCiscoIos      LogsGetLogsLearnedOKItemsItemKind = "cisco-ios"
+	LogsGetLogsLearnedOKItemsItemKindMeraki        LogsGetLogsLearnedOKItemsItemKind = "meraki"
+	LogsGetLogsLearnedOKItemsItemKindMikrotik      LogsGetLogsLearnedOKItemsItemKind = "mikrotik"
+	LogsGetLogsLearnedOKItemsItemKindPfsense       LogsGetLogsLearnedOKItemsItemKind = "pfsense"
+	LogsGetLogsLearnedOKItemsItemKindOpnsense      LogsGetLogsLearnedOKItemsItemKind = "opnsense"
+	LogsGetLogsLearnedOKItemsItemKindSonicwall     LogsGetLogsLearnedOKItemsItemKind = "sonicwall"
+	LogsGetLogsLearnedOKItemsItemKindWatchguard    LogsGetLogsLearnedOKItemsItemKind = "watchguard"
+	LogsGetLogsLearnedOKItemsItemKindCheckpoint    LogsGetLogsLearnedOKItemsItemKind = "checkpoint"
+	LogsGetLogsLearnedOKItemsItemKindJuniperSrx    LogsGetLogsLearnedOKItemsItemKind = "juniper-srx"
+	LogsGetLogsLearnedOKItemsItemKindHuawei        LogsGetLogsLearnedOKItemsItemKind = "huawei"
+	LogsGetLogsLearnedOKItemsItemKindDraytek       LogsGetLogsLearnedOKItemsItemKind = "draytek"
+	LogsGetLogsLearnedOKItemsItemKindUbiquiti      LogsGetLogsLearnedOKItemsItemKind = "ubiquiti"
+	LogsGetLogsLearnedOKItemsItemKindZyxel         LogsGetLogsLearnedOKItemsItemKind = "zyxel"
+	LogsGetLogsLearnedOKItemsItemKindOmada         LogsGetLogsLearnedOKItemsItemKind = "omada"
+	LogsGetLogsLearnedOKItemsItemKindIvanti        LogsGetLogsLearnedOKItemsItemKind = "ivanti"
+	LogsGetLogsLearnedOKItemsItemKindNetscaler     LogsGetLogsLearnedOKItemsItemKind = "netscaler"
+	LogsGetLogsLearnedOKItemsItemKindOpenvpnAs     LogsGetLogsLearnedOKItemsItemKind = "openvpn-as"
+	LogsGetLogsLearnedOKItemsItemKindWindows       LogsGetLogsLearnedOKItemsItemKind = "windows"
+	LogsGetLogsLearnedOKItemsItemKindLinuxRsyslog  LogsGetLogsLearnedOKItemsItemKind = "linux-rsyslog"
+	LogsGetLogsLearnedOKItemsItemKindLinuxJournald LogsGetLogsLearnedOKItemsItemKind = "linux-journald"
+	LogsGetLogsLearnedOKItemsItemKindSyslogNg      LogsGetLogsLearnedOKItemsItemKind = "syslog-ng"
+	LogsGetLogsLearnedOKItemsItemKindSynology      LogsGetLogsLearnedOKItemsItemKind = "synology"
+	LogsGetLogsLearnedOKItemsItemKindQnap          LogsGetLogsLearnedOKItemsItemKind = "qnap"
+	LogsGetLogsLearnedOKItemsItemKindEsxi          LogsGetLogsLearnedOKItemsItemKind = "esxi"
+	LogsGetLogsLearnedOKItemsItemKindProxmox       LogsGetLogsLearnedOKItemsItemKind = "proxmox"
+	LogsGetLogsLearnedOKItemsItemKindSuricata      LogsGetLogsLearnedOKItemsItemKind = "suricata"
+	LogsGetLogsLearnedOKItemsItemKindZeek          LogsGetLogsLearnedOKItemsItemKind = "zeek"
+	LogsGetLogsLearnedOKItemsItemKindWazuh         LogsGetLogsLearnedOKItemsItemKind = "wazuh"
+	LogsGetLogsLearnedOKItemsItemKindCrowdsec      LogsGetLogsLearnedOKItemsItemKind = "crowdsec"
+	LogsGetLogsLearnedOKItemsItemKindNginx         LogsGetLogsLearnedOKItemsItemKind = "nginx"
+	LogsGetLogsLearnedOKItemsItemKindApache        LogsGetLogsLearnedOKItemsItemKind = "apache"
+	LogsGetLogsLearnedOKItemsItemKindSquid         LogsGetLogsLearnedOKItemsItemKind = "squid"
+	LogsGetLogsLearnedOKItemsItemKindPihole        LogsGetLogsLearnedOKItemsItemKind = "pihole"
+	LogsGetLogsLearnedOKItemsItemKindBind          LogsGetLogsLearnedOKItemsItemKind = "bind"
+	LogsGetLogsLearnedOKItemsItemKindWindowsDNS    LogsGetLogsLearnedOKItemsItemKind = "windows-dns"
+	LogsGetLogsLearnedOKItemsItemKindPostfix       LogsGetLogsLearnedOKItemsItemKind = "postfix"
+	LogsGetLogsLearnedOKItemsItemKindCiscoSwitch   LogsGetLogsLearnedOKItemsItemKind = "cisco-switch"
+	LogsGetLogsLearnedOKItemsItemKindArubaCx       LogsGetLogsLearnedOKItemsItemKind = "aruba-cx"
+	LogsGetLogsLearnedOKItemsItemKindHpeProcurve   LogsGetLogsLearnedOKItemsItemKind = "hpe-procurve"
+	LogsGetLogsLearnedOKItemsItemKindHpeComware    LogsGetLogsLearnedOKItemsItemKind = "hpe-comware"
+	LogsGetLogsLearnedOKItemsItemKindUnifi         LogsGetLogsLearnedOKItemsItemKind = "unifi"
+	LogsGetLogsLearnedOKItemsItemKindSyslogGeneric LogsGetLogsLearnedOKItemsItemKind = "syslog-generic"
+	LogsGetLogsLearnedOKItemsItemKindCefLeef       LogsGetLogsLearnedOKItemsItemKind = "cef-leef"
+)
+
+// AllValues returns all LogsGetLogsLearnedOKItemsItemKind values.
+func (LogsGetLogsLearnedOKItemsItemKind) AllValues() []LogsGetLogsLearnedOKItemsItemKind {
+	return []LogsGetLogsLearnedOKItemsItemKind{
+		LogsGetLogsLearnedOKItemsItemKindFortigate,
+		LogsGetLogsLearnedOKItemsItemKindSophos,
+		LogsGetLogsLearnedOKItemsItemKindPaloalto,
+		LogsGetLogsLearnedOKItemsItemKindCiscoAsa,
+		LogsGetLogsLearnedOKItemsItemKindCiscoFtd,
+		LogsGetLogsLearnedOKItemsItemKindCiscoIos,
+		LogsGetLogsLearnedOKItemsItemKindMeraki,
+		LogsGetLogsLearnedOKItemsItemKindMikrotik,
+		LogsGetLogsLearnedOKItemsItemKindPfsense,
+		LogsGetLogsLearnedOKItemsItemKindOpnsense,
+		LogsGetLogsLearnedOKItemsItemKindSonicwall,
+		LogsGetLogsLearnedOKItemsItemKindWatchguard,
+		LogsGetLogsLearnedOKItemsItemKindCheckpoint,
+		LogsGetLogsLearnedOKItemsItemKindJuniperSrx,
+		LogsGetLogsLearnedOKItemsItemKindHuawei,
+		LogsGetLogsLearnedOKItemsItemKindDraytek,
+		LogsGetLogsLearnedOKItemsItemKindUbiquiti,
+		LogsGetLogsLearnedOKItemsItemKindZyxel,
+		LogsGetLogsLearnedOKItemsItemKindOmada,
+		LogsGetLogsLearnedOKItemsItemKindIvanti,
+		LogsGetLogsLearnedOKItemsItemKindNetscaler,
+		LogsGetLogsLearnedOKItemsItemKindOpenvpnAs,
+		LogsGetLogsLearnedOKItemsItemKindWindows,
+		LogsGetLogsLearnedOKItemsItemKindLinuxRsyslog,
+		LogsGetLogsLearnedOKItemsItemKindLinuxJournald,
+		LogsGetLogsLearnedOKItemsItemKindSyslogNg,
+		LogsGetLogsLearnedOKItemsItemKindSynology,
+		LogsGetLogsLearnedOKItemsItemKindQnap,
+		LogsGetLogsLearnedOKItemsItemKindEsxi,
+		LogsGetLogsLearnedOKItemsItemKindProxmox,
+		LogsGetLogsLearnedOKItemsItemKindSuricata,
+		LogsGetLogsLearnedOKItemsItemKindZeek,
+		LogsGetLogsLearnedOKItemsItemKindWazuh,
+		LogsGetLogsLearnedOKItemsItemKindCrowdsec,
+		LogsGetLogsLearnedOKItemsItemKindNginx,
+		LogsGetLogsLearnedOKItemsItemKindApache,
+		LogsGetLogsLearnedOKItemsItemKindSquid,
+		LogsGetLogsLearnedOKItemsItemKindPihole,
+		LogsGetLogsLearnedOKItemsItemKindBind,
+		LogsGetLogsLearnedOKItemsItemKindWindowsDNS,
+		LogsGetLogsLearnedOKItemsItemKindPostfix,
+		LogsGetLogsLearnedOKItemsItemKindCiscoSwitch,
+		LogsGetLogsLearnedOKItemsItemKindArubaCx,
+		LogsGetLogsLearnedOKItemsItemKindHpeProcurve,
+		LogsGetLogsLearnedOKItemsItemKindHpeComware,
+		LogsGetLogsLearnedOKItemsItemKindUnifi,
+		LogsGetLogsLearnedOKItemsItemKindSyslogGeneric,
+		LogsGetLogsLearnedOKItemsItemKindCefLeef,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsLearnedOKItemsItemKind) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsLearnedOKItemsItemKindFortigate:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindSophos:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindPaloalto:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindCiscoAsa:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindCiscoFtd:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindCiscoIos:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindMeraki:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindMikrotik:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindPfsense:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindOpnsense:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindSonicwall:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindWatchguard:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindCheckpoint:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindJuniperSrx:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindHuawei:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindDraytek:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindUbiquiti:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindZyxel:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindOmada:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindIvanti:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindNetscaler:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindOpenvpnAs:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindWindows:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindLinuxRsyslog:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindLinuxJournald:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindSyslogNg:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindSynology:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindQnap:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindEsxi:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindProxmox:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindSuricata:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindZeek:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindWazuh:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindCrowdsec:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindNginx:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindApache:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindSquid:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindPihole:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindBind:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindWindowsDNS:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindPostfix:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindCiscoSwitch:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindArubaCx:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindHpeProcurve:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindHpeComware:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindUnifi:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindSyslogGeneric:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemKindCefLeef:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsLearnedOKItemsItemKind) UnmarshalText(data []byte) error {
+	switch LogsGetLogsLearnedOKItemsItemKind(data) {
+	case LogsGetLogsLearnedOKItemsItemKindFortigate:
+		*s = LogsGetLogsLearnedOKItemsItemKindFortigate
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindSophos:
+		*s = LogsGetLogsLearnedOKItemsItemKindSophos
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindPaloalto:
+		*s = LogsGetLogsLearnedOKItemsItemKindPaloalto
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindCiscoAsa:
+		*s = LogsGetLogsLearnedOKItemsItemKindCiscoAsa
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindCiscoFtd:
+		*s = LogsGetLogsLearnedOKItemsItemKindCiscoFtd
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindCiscoIos:
+		*s = LogsGetLogsLearnedOKItemsItemKindCiscoIos
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindMeraki:
+		*s = LogsGetLogsLearnedOKItemsItemKindMeraki
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindMikrotik:
+		*s = LogsGetLogsLearnedOKItemsItemKindMikrotik
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindPfsense:
+		*s = LogsGetLogsLearnedOKItemsItemKindPfsense
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindOpnsense:
+		*s = LogsGetLogsLearnedOKItemsItemKindOpnsense
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindSonicwall:
+		*s = LogsGetLogsLearnedOKItemsItemKindSonicwall
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindWatchguard:
+		*s = LogsGetLogsLearnedOKItemsItemKindWatchguard
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindCheckpoint:
+		*s = LogsGetLogsLearnedOKItemsItemKindCheckpoint
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindJuniperSrx:
+		*s = LogsGetLogsLearnedOKItemsItemKindJuniperSrx
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindHuawei:
+		*s = LogsGetLogsLearnedOKItemsItemKindHuawei
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindDraytek:
+		*s = LogsGetLogsLearnedOKItemsItemKindDraytek
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindUbiquiti:
+		*s = LogsGetLogsLearnedOKItemsItemKindUbiquiti
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindZyxel:
+		*s = LogsGetLogsLearnedOKItemsItemKindZyxel
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindOmada:
+		*s = LogsGetLogsLearnedOKItemsItemKindOmada
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindIvanti:
+		*s = LogsGetLogsLearnedOKItemsItemKindIvanti
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindNetscaler:
+		*s = LogsGetLogsLearnedOKItemsItemKindNetscaler
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindOpenvpnAs:
+		*s = LogsGetLogsLearnedOKItemsItemKindOpenvpnAs
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindWindows:
+		*s = LogsGetLogsLearnedOKItemsItemKindWindows
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindLinuxRsyslog:
+		*s = LogsGetLogsLearnedOKItemsItemKindLinuxRsyslog
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindLinuxJournald:
+		*s = LogsGetLogsLearnedOKItemsItemKindLinuxJournald
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindSyslogNg:
+		*s = LogsGetLogsLearnedOKItemsItemKindSyslogNg
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindSynology:
+		*s = LogsGetLogsLearnedOKItemsItemKindSynology
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindQnap:
+		*s = LogsGetLogsLearnedOKItemsItemKindQnap
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindEsxi:
+		*s = LogsGetLogsLearnedOKItemsItemKindEsxi
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindProxmox:
+		*s = LogsGetLogsLearnedOKItemsItemKindProxmox
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindSuricata:
+		*s = LogsGetLogsLearnedOKItemsItemKindSuricata
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindZeek:
+		*s = LogsGetLogsLearnedOKItemsItemKindZeek
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindWazuh:
+		*s = LogsGetLogsLearnedOKItemsItemKindWazuh
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindCrowdsec:
+		*s = LogsGetLogsLearnedOKItemsItemKindCrowdsec
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindNginx:
+		*s = LogsGetLogsLearnedOKItemsItemKindNginx
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindApache:
+		*s = LogsGetLogsLearnedOKItemsItemKindApache
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindSquid:
+		*s = LogsGetLogsLearnedOKItemsItemKindSquid
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindPihole:
+		*s = LogsGetLogsLearnedOKItemsItemKindPihole
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindBind:
+		*s = LogsGetLogsLearnedOKItemsItemKindBind
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindWindowsDNS:
+		*s = LogsGetLogsLearnedOKItemsItemKindWindowsDNS
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindPostfix:
+		*s = LogsGetLogsLearnedOKItemsItemKindPostfix
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindCiscoSwitch:
+		*s = LogsGetLogsLearnedOKItemsItemKindCiscoSwitch
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindArubaCx:
+		*s = LogsGetLogsLearnedOKItemsItemKindArubaCx
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindHpeProcurve:
+		*s = LogsGetLogsLearnedOKItemsItemKindHpeProcurve
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindHpeComware:
+		*s = LogsGetLogsLearnedOKItemsItemKindHpeComware
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindUnifi:
+		*s = LogsGetLogsLearnedOKItemsItemKindUnifi
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindSyslogGeneric:
+		*s = LogsGetLogsLearnedOKItemsItemKindSyslogGeneric
+		return nil
+	case LogsGetLogsLearnedOKItemsItemKindCefLeef:
+		*s = LogsGetLogsLearnedOKItemsItemKindCefLeef
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsLearnedOKItemsItemState string
+
+const (
+	LogsGetLogsLearnedOKItemsItemStateReady LogsGetLogsLearnedOKItemsItemState = "ready"
+	LogsGetLogsLearnedOKItemsItemStateLike  LogsGetLogsLearnedOKItemsItemState = "like"
+)
+
+// AllValues returns all LogsGetLogsLearnedOKItemsItemState values.
+func (LogsGetLogsLearnedOKItemsItemState) AllValues() []LogsGetLogsLearnedOKItemsItemState {
+	return []LogsGetLogsLearnedOKItemsItemState{
+		LogsGetLogsLearnedOKItemsItemStateReady,
+		LogsGetLogsLearnedOKItemsItemStateLike,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsLearnedOKItemsItemState) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsLearnedOKItemsItemStateReady:
+		return []byte(s), nil
+	case LogsGetLogsLearnedOKItemsItemStateLike:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsLearnedOKItemsItemState) UnmarshalText(data []byte) error {
+	switch LogsGetLogsLearnedOKItemsItemState(data) {
+	case LogsGetLogsLearnedOKItemsItemStateReady:
+		*s = LogsGetLogsLearnedOKItemsItemStateReady
+		return nil
+	case LogsGetLogsLearnedOKItemsItemStateLike:
+		*s = LogsGetLogsLearnedOKItemsItemStateLike
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
 type LogsGetLogsLinesOK struct {
 	// The stored lines whose id, source and time all match; a line that is no longer kept is left out.
 	Items []LogsGetLogsLinesOKItemsItem `json:"items"`
@@ -227563,6 +228577,956 @@ func (s *LogsGetLogsSiemOKProto) UnmarshalText(data []byte) error {
 		return nil
 	case LogsGetLogsSiemOKProtoTLS:
 		*s = LogsGetLogsSiemOKProtoTLS
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsSourcesIDLearnedOK struct {
+	// False: Vedette has a reader for this device type, or keeps no line of the source, so nothing is
+	// learned.
+	Learnable bool `json:"learnable"`
+	// The device type its lines look like; it waits for a person (change the type of the source, or
+	// not_like).
+	Like NilLogsGetLogsSourcesIDLearnedOKLike `json:"like"`
+	// Rules that wait for a person.
+	Ready NilLogsGetLogsSourcesIDLearnedOKReady `json:"ready"`
+	// The last time the AI looked: ready = it found rules; same = only what is read already; nothing = no
+	// line about a sign-in; unproven = there are some, but no rule was safe enough; no_lines = too few
+	// lines are stored.
+	Tried NilLogsGetLogsSourcesIDLearnedOKTried `json:"tried"`
+	// Rules the lines are read by, since when, and who said so.
+	Used NilLogsGetLogsSourcesIDLearnedOKUsed `json:"used"`
+}
+
+// GetLearnable returns the value of Learnable.
+func (s *LogsGetLogsSourcesIDLearnedOK) GetLearnable() bool {
+	return s.Learnable
+}
+
+// GetLike returns the value of Like.
+func (s *LogsGetLogsSourcesIDLearnedOK) GetLike() NilLogsGetLogsSourcesIDLearnedOKLike {
+	return s.Like
+}
+
+// GetReady returns the value of Ready.
+func (s *LogsGetLogsSourcesIDLearnedOK) GetReady() NilLogsGetLogsSourcesIDLearnedOKReady {
+	return s.Ready
+}
+
+// GetTried returns the value of Tried.
+func (s *LogsGetLogsSourcesIDLearnedOK) GetTried() NilLogsGetLogsSourcesIDLearnedOKTried {
+	return s.Tried
+}
+
+// GetUsed returns the value of Used.
+func (s *LogsGetLogsSourcesIDLearnedOK) GetUsed() NilLogsGetLogsSourcesIDLearnedOKUsed {
+	return s.Used
+}
+
+// SetLearnable sets the value of Learnable.
+func (s *LogsGetLogsSourcesIDLearnedOK) SetLearnable(val bool) {
+	s.Learnable = val
+}
+
+// SetLike sets the value of Like.
+func (s *LogsGetLogsSourcesIDLearnedOK) SetLike(val NilLogsGetLogsSourcesIDLearnedOKLike) {
+	s.Like = val
+}
+
+// SetReady sets the value of Ready.
+func (s *LogsGetLogsSourcesIDLearnedOK) SetReady(val NilLogsGetLogsSourcesIDLearnedOKReady) {
+	s.Ready = val
+}
+
+// SetTried sets the value of Tried.
+func (s *LogsGetLogsSourcesIDLearnedOK) SetTried(val NilLogsGetLogsSourcesIDLearnedOKTried) {
+	s.Tried = val
+}
+
+// SetUsed sets the value of Used.
+func (s *LogsGetLogsSourcesIDLearnedOK) SetUsed(val NilLogsGetLogsSourcesIDLearnedOKUsed) {
+	s.Used = val
+}
+
+type LogsGetLogsSourcesIDLearnedOKLike string
+
+const (
+	LogsGetLogsSourcesIDLearnedOKLikeFortigate     LogsGetLogsSourcesIDLearnedOKLike = "fortigate"
+	LogsGetLogsSourcesIDLearnedOKLikeSophos        LogsGetLogsSourcesIDLearnedOKLike = "sophos"
+	LogsGetLogsSourcesIDLearnedOKLikePaloalto      LogsGetLogsSourcesIDLearnedOKLike = "paloalto"
+	LogsGetLogsSourcesIDLearnedOKLikeCiscoAsa      LogsGetLogsSourcesIDLearnedOKLike = "cisco-asa"
+	LogsGetLogsSourcesIDLearnedOKLikeCiscoFtd      LogsGetLogsSourcesIDLearnedOKLike = "cisco-ftd"
+	LogsGetLogsSourcesIDLearnedOKLikeCiscoIos      LogsGetLogsSourcesIDLearnedOKLike = "cisco-ios"
+	LogsGetLogsSourcesIDLearnedOKLikeMeraki        LogsGetLogsSourcesIDLearnedOKLike = "meraki"
+	LogsGetLogsSourcesIDLearnedOKLikeMikrotik      LogsGetLogsSourcesIDLearnedOKLike = "mikrotik"
+	LogsGetLogsSourcesIDLearnedOKLikePfsense       LogsGetLogsSourcesIDLearnedOKLike = "pfsense"
+	LogsGetLogsSourcesIDLearnedOKLikeOpnsense      LogsGetLogsSourcesIDLearnedOKLike = "opnsense"
+	LogsGetLogsSourcesIDLearnedOKLikeSonicwall     LogsGetLogsSourcesIDLearnedOKLike = "sonicwall"
+	LogsGetLogsSourcesIDLearnedOKLikeWatchguard    LogsGetLogsSourcesIDLearnedOKLike = "watchguard"
+	LogsGetLogsSourcesIDLearnedOKLikeCheckpoint    LogsGetLogsSourcesIDLearnedOKLike = "checkpoint"
+	LogsGetLogsSourcesIDLearnedOKLikeJuniperSrx    LogsGetLogsSourcesIDLearnedOKLike = "juniper-srx"
+	LogsGetLogsSourcesIDLearnedOKLikeHuawei        LogsGetLogsSourcesIDLearnedOKLike = "huawei"
+	LogsGetLogsSourcesIDLearnedOKLikeDraytek       LogsGetLogsSourcesIDLearnedOKLike = "draytek"
+	LogsGetLogsSourcesIDLearnedOKLikeUbiquiti      LogsGetLogsSourcesIDLearnedOKLike = "ubiquiti"
+	LogsGetLogsSourcesIDLearnedOKLikeZyxel         LogsGetLogsSourcesIDLearnedOKLike = "zyxel"
+	LogsGetLogsSourcesIDLearnedOKLikeOmada         LogsGetLogsSourcesIDLearnedOKLike = "omada"
+	LogsGetLogsSourcesIDLearnedOKLikeIvanti        LogsGetLogsSourcesIDLearnedOKLike = "ivanti"
+	LogsGetLogsSourcesIDLearnedOKLikeNetscaler     LogsGetLogsSourcesIDLearnedOKLike = "netscaler"
+	LogsGetLogsSourcesIDLearnedOKLikeOpenvpnAs     LogsGetLogsSourcesIDLearnedOKLike = "openvpn-as"
+	LogsGetLogsSourcesIDLearnedOKLikeWindows       LogsGetLogsSourcesIDLearnedOKLike = "windows"
+	LogsGetLogsSourcesIDLearnedOKLikeLinuxRsyslog  LogsGetLogsSourcesIDLearnedOKLike = "linux-rsyslog"
+	LogsGetLogsSourcesIDLearnedOKLikeLinuxJournald LogsGetLogsSourcesIDLearnedOKLike = "linux-journald"
+	LogsGetLogsSourcesIDLearnedOKLikeSyslogNg      LogsGetLogsSourcesIDLearnedOKLike = "syslog-ng"
+	LogsGetLogsSourcesIDLearnedOKLikeSynology      LogsGetLogsSourcesIDLearnedOKLike = "synology"
+	LogsGetLogsSourcesIDLearnedOKLikeQnap          LogsGetLogsSourcesIDLearnedOKLike = "qnap"
+	LogsGetLogsSourcesIDLearnedOKLikeEsxi          LogsGetLogsSourcesIDLearnedOKLike = "esxi"
+	LogsGetLogsSourcesIDLearnedOKLikeProxmox       LogsGetLogsSourcesIDLearnedOKLike = "proxmox"
+	LogsGetLogsSourcesIDLearnedOKLikeSuricata      LogsGetLogsSourcesIDLearnedOKLike = "suricata"
+	LogsGetLogsSourcesIDLearnedOKLikeZeek          LogsGetLogsSourcesIDLearnedOKLike = "zeek"
+	LogsGetLogsSourcesIDLearnedOKLikeWazuh         LogsGetLogsSourcesIDLearnedOKLike = "wazuh"
+	LogsGetLogsSourcesIDLearnedOKLikeCrowdsec      LogsGetLogsSourcesIDLearnedOKLike = "crowdsec"
+	LogsGetLogsSourcesIDLearnedOKLikeNginx         LogsGetLogsSourcesIDLearnedOKLike = "nginx"
+	LogsGetLogsSourcesIDLearnedOKLikeApache        LogsGetLogsSourcesIDLearnedOKLike = "apache"
+	LogsGetLogsSourcesIDLearnedOKLikeSquid         LogsGetLogsSourcesIDLearnedOKLike = "squid"
+	LogsGetLogsSourcesIDLearnedOKLikePihole        LogsGetLogsSourcesIDLearnedOKLike = "pihole"
+	LogsGetLogsSourcesIDLearnedOKLikeBind          LogsGetLogsSourcesIDLearnedOKLike = "bind"
+	LogsGetLogsSourcesIDLearnedOKLikeWindowsDNS    LogsGetLogsSourcesIDLearnedOKLike = "windows-dns"
+	LogsGetLogsSourcesIDLearnedOKLikePostfix       LogsGetLogsSourcesIDLearnedOKLike = "postfix"
+	LogsGetLogsSourcesIDLearnedOKLikeCiscoSwitch   LogsGetLogsSourcesIDLearnedOKLike = "cisco-switch"
+	LogsGetLogsSourcesIDLearnedOKLikeArubaCx       LogsGetLogsSourcesIDLearnedOKLike = "aruba-cx"
+	LogsGetLogsSourcesIDLearnedOKLikeHpeProcurve   LogsGetLogsSourcesIDLearnedOKLike = "hpe-procurve"
+	LogsGetLogsSourcesIDLearnedOKLikeHpeComware    LogsGetLogsSourcesIDLearnedOKLike = "hpe-comware"
+	LogsGetLogsSourcesIDLearnedOKLikeUnifi         LogsGetLogsSourcesIDLearnedOKLike = "unifi"
+	LogsGetLogsSourcesIDLearnedOKLikeSyslogGeneric LogsGetLogsSourcesIDLearnedOKLike = "syslog-generic"
+	LogsGetLogsSourcesIDLearnedOKLikeCefLeef       LogsGetLogsSourcesIDLearnedOKLike = "cef-leef"
+)
+
+// AllValues returns all LogsGetLogsSourcesIDLearnedOKLike values.
+func (LogsGetLogsSourcesIDLearnedOKLike) AllValues() []LogsGetLogsSourcesIDLearnedOKLike {
+	return []LogsGetLogsSourcesIDLearnedOKLike{
+		LogsGetLogsSourcesIDLearnedOKLikeFortigate,
+		LogsGetLogsSourcesIDLearnedOKLikeSophos,
+		LogsGetLogsSourcesIDLearnedOKLikePaloalto,
+		LogsGetLogsSourcesIDLearnedOKLikeCiscoAsa,
+		LogsGetLogsSourcesIDLearnedOKLikeCiscoFtd,
+		LogsGetLogsSourcesIDLearnedOKLikeCiscoIos,
+		LogsGetLogsSourcesIDLearnedOKLikeMeraki,
+		LogsGetLogsSourcesIDLearnedOKLikeMikrotik,
+		LogsGetLogsSourcesIDLearnedOKLikePfsense,
+		LogsGetLogsSourcesIDLearnedOKLikeOpnsense,
+		LogsGetLogsSourcesIDLearnedOKLikeSonicwall,
+		LogsGetLogsSourcesIDLearnedOKLikeWatchguard,
+		LogsGetLogsSourcesIDLearnedOKLikeCheckpoint,
+		LogsGetLogsSourcesIDLearnedOKLikeJuniperSrx,
+		LogsGetLogsSourcesIDLearnedOKLikeHuawei,
+		LogsGetLogsSourcesIDLearnedOKLikeDraytek,
+		LogsGetLogsSourcesIDLearnedOKLikeUbiquiti,
+		LogsGetLogsSourcesIDLearnedOKLikeZyxel,
+		LogsGetLogsSourcesIDLearnedOKLikeOmada,
+		LogsGetLogsSourcesIDLearnedOKLikeIvanti,
+		LogsGetLogsSourcesIDLearnedOKLikeNetscaler,
+		LogsGetLogsSourcesIDLearnedOKLikeOpenvpnAs,
+		LogsGetLogsSourcesIDLearnedOKLikeWindows,
+		LogsGetLogsSourcesIDLearnedOKLikeLinuxRsyslog,
+		LogsGetLogsSourcesIDLearnedOKLikeLinuxJournald,
+		LogsGetLogsSourcesIDLearnedOKLikeSyslogNg,
+		LogsGetLogsSourcesIDLearnedOKLikeSynology,
+		LogsGetLogsSourcesIDLearnedOKLikeQnap,
+		LogsGetLogsSourcesIDLearnedOKLikeEsxi,
+		LogsGetLogsSourcesIDLearnedOKLikeProxmox,
+		LogsGetLogsSourcesIDLearnedOKLikeSuricata,
+		LogsGetLogsSourcesIDLearnedOKLikeZeek,
+		LogsGetLogsSourcesIDLearnedOKLikeWazuh,
+		LogsGetLogsSourcesIDLearnedOKLikeCrowdsec,
+		LogsGetLogsSourcesIDLearnedOKLikeNginx,
+		LogsGetLogsSourcesIDLearnedOKLikeApache,
+		LogsGetLogsSourcesIDLearnedOKLikeSquid,
+		LogsGetLogsSourcesIDLearnedOKLikePihole,
+		LogsGetLogsSourcesIDLearnedOKLikeBind,
+		LogsGetLogsSourcesIDLearnedOKLikeWindowsDNS,
+		LogsGetLogsSourcesIDLearnedOKLikePostfix,
+		LogsGetLogsSourcesIDLearnedOKLikeCiscoSwitch,
+		LogsGetLogsSourcesIDLearnedOKLikeArubaCx,
+		LogsGetLogsSourcesIDLearnedOKLikeHpeProcurve,
+		LogsGetLogsSourcesIDLearnedOKLikeHpeComware,
+		LogsGetLogsSourcesIDLearnedOKLikeUnifi,
+		LogsGetLogsSourcesIDLearnedOKLikeSyslogGeneric,
+		LogsGetLogsSourcesIDLearnedOKLikeCefLeef,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsSourcesIDLearnedOKLike) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsSourcesIDLearnedOKLikeFortigate:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSophos:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikePaloalto:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCiscoAsa:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCiscoFtd:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCiscoIos:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeMeraki:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeMikrotik:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikePfsense:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeOpnsense:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSonicwall:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeWatchguard:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCheckpoint:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeJuniperSrx:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeHuawei:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeDraytek:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeUbiquiti:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeZyxel:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeOmada:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeIvanti:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeNetscaler:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeOpenvpnAs:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeWindows:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeLinuxRsyslog:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeLinuxJournald:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSyslogNg:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSynology:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeQnap:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeEsxi:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeProxmox:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSuricata:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeZeek:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeWazuh:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCrowdsec:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeNginx:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeApache:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSquid:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikePihole:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeBind:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeWindowsDNS:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikePostfix:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCiscoSwitch:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeArubaCx:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeHpeProcurve:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeHpeComware:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeUnifi:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSyslogGeneric:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCefLeef:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsSourcesIDLearnedOKLike) UnmarshalText(data []byte) error {
+	switch LogsGetLogsSourcesIDLearnedOKLike(data) {
+	case LogsGetLogsSourcesIDLearnedOKLikeFortigate:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeFortigate
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSophos:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeSophos
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikePaloalto:
+		*s = LogsGetLogsSourcesIDLearnedOKLikePaloalto
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCiscoAsa:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeCiscoAsa
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCiscoFtd:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeCiscoFtd
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCiscoIos:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeCiscoIos
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeMeraki:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeMeraki
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeMikrotik:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeMikrotik
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikePfsense:
+		*s = LogsGetLogsSourcesIDLearnedOKLikePfsense
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeOpnsense:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeOpnsense
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSonicwall:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeSonicwall
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeWatchguard:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeWatchguard
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCheckpoint:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeCheckpoint
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeJuniperSrx:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeJuniperSrx
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeHuawei:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeHuawei
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeDraytek:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeDraytek
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeUbiquiti:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeUbiquiti
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeZyxel:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeZyxel
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeOmada:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeOmada
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeIvanti:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeIvanti
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeNetscaler:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeNetscaler
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeOpenvpnAs:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeOpenvpnAs
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeWindows:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeWindows
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeLinuxRsyslog:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeLinuxRsyslog
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeLinuxJournald:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeLinuxJournald
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSyslogNg:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeSyslogNg
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSynology:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeSynology
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeQnap:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeQnap
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeEsxi:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeEsxi
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeProxmox:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeProxmox
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSuricata:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeSuricata
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeZeek:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeZeek
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeWazuh:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeWazuh
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCrowdsec:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeCrowdsec
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeNginx:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeNginx
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeApache:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeApache
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSquid:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeSquid
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikePihole:
+		*s = LogsGetLogsSourcesIDLearnedOKLikePihole
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeBind:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeBind
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeWindowsDNS:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeWindowsDNS
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikePostfix:
+		*s = LogsGetLogsSourcesIDLearnedOKLikePostfix
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCiscoSwitch:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeCiscoSwitch
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeArubaCx:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeArubaCx
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeHpeProcurve:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeHpeProcurve
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeHpeComware:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeHpeComware
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeUnifi:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeUnifi
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeSyslogGeneric:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeSyslogGeneric
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKLikeCefLeef:
+		*s = LogsGetLogsSourcesIDLearnedOKLikeCefLeef
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsSourcesIDLearnedOKReady struct {
+	At    time.Time                                     `json:"at"`
+	Rules []LogsGetLogsSourcesIDLearnedOKReadyRulesItem `json:"rules"`
+}
+
+// GetAt returns the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKReady) GetAt() time.Time {
+	return s.At
+}
+
+// GetRules returns the value of Rules.
+func (s *LogsGetLogsSourcesIDLearnedOKReady) GetRules() []LogsGetLogsSourcesIDLearnedOKReadyRulesItem {
+	return s.Rules
+}
+
+// SetAt sets the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKReady) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetRules sets the value of Rules.
+func (s *LogsGetLogsSourcesIDLearnedOKReady) SetRules(val []LogsGetLogsSourcesIDLearnedOKReadyRulesItem) {
+	s.Rules = val
+}
+
+type LogsGetLogsSourcesIDLearnedOKReadyRulesItem struct {
+	// One of these lines and what is read from it ("" when it says none); null once the line is no longer
+	// stored.
+	Example NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample `json:"example"`
+	ID      string                                                `json:"id"`
+	// How many of the lines looked at it reads.
+	Lines int `json:"lines"`
+	// Of a sign-in: it was accepted.
+	Ok bool `json:"ok"`
+	// Other values the device wrote where this one says how it ended: lines with them are not read.
+	Others []string                                        `json:"others"`
+	Type   LogsGetLogsSourcesIDLearnedOKReadyRulesItemType `json:"type"`
+}
+
+// GetExample returns the value of Example.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) GetExample() NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample {
+	return s.Example
+}
+
+// GetID returns the value of ID.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) GetID() string {
+	return s.ID
+}
+
+// GetLines returns the value of Lines.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) GetLines() int {
+	return s.Lines
+}
+
+// GetOk returns the value of Ok.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) GetOk() bool {
+	return s.Ok
+}
+
+// GetOthers returns the value of Others.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) GetOthers() []string {
+	return s.Others
+}
+
+// GetType returns the value of Type.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) GetType() LogsGetLogsSourcesIDLearnedOKReadyRulesItemType {
+	return s.Type
+}
+
+// SetExample sets the value of Example.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) SetExample(val NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) {
+	s.Example = val
+}
+
+// SetID sets the value of ID.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetLines sets the value of Lines.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) SetLines(val int) {
+	s.Lines = val
+}
+
+// SetOk sets the value of Ok.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetOthers sets the value of Others.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetType sets the value of Type.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) SetType(val LogsGetLogsSourcesIDLearnedOKReadyRulesItemType) {
+	s.Type = val
+}
+
+type LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample struct {
+	Account string    `json:"account"`
+	At      time.Time `json:"at"`
+	From    string    `json:"from"`
+	Object  string    `json:"object"`
+	Text    string    `json:"text"`
+}
+
+// GetAccount returns the value of Account.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) GetAccount() string {
+	return s.Account
+}
+
+// GetAt returns the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) GetAt() time.Time {
+	return s.At
+}
+
+// GetFrom returns the value of From.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) GetFrom() string {
+	return s.From
+}
+
+// GetObject returns the value of Object.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) GetObject() string {
+	return s.Object
+}
+
+// GetText returns the value of Text.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) GetText() string {
+	return s.Text
+}
+
+// SetAccount sets the value of Account.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) SetAccount(val string) {
+	s.Account = val
+}
+
+// SetAt sets the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetFrom sets the value of From.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) SetFrom(val string) {
+	s.From = val
+}
+
+// SetObject sets the value of Object.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) SetObject(val string) {
+	s.Object = val
+}
+
+// SetText sets the value of Text.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) SetText(val string) {
+	s.Text = val
+}
+
+type LogsGetLogsSourcesIDLearnedOKReadyRulesItemType string
+
+const (
+	LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignin       LogsGetLogsSourcesIDLearnedOKReadyRulesItemType = "signin"
+	LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignout      LogsGetLogsSourcesIDLearnedOKReadyRulesItemType = "signout"
+	LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded LogsGetLogsSourcesIDLearnedOKReadyRulesItemType = "account_added"
+)
+
+// AllValues returns all LogsGetLogsSourcesIDLearnedOKReadyRulesItemType values.
+func (LogsGetLogsSourcesIDLearnedOKReadyRulesItemType) AllValues() []LogsGetLogsSourcesIDLearnedOKReadyRulesItemType {
+	return []LogsGetLogsSourcesIDLearnedOKReadyRulesItemType{
+		LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignin,
+		LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignout,
+		LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsSourcesIDLearnedOKReadyRulesItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignin:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignout:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItemType) UnmarshalText(data []byte) error {
+	switch LogsGetLogsSourcesIDLearnedOKReadyRulesItemType(data) {
+	case LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignin:
+		*s = LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignin
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignout:
+		*s = LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeSignout
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded:
+		*s = LogsGetLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsSourcesIDLearnedOKTried struct {
+	At time.Time `json:"at"`
+	// How many lines were looked at.
+	Lines   int                                       `json:"lines"`
+	Outcome LogsGetLogsSourcesIDLearnedOKTriedOutcome `json:"outcome"`
+}
+
+// GetAt returns the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKTried) GetAt() time.Time {
+	return s.At
+}
+
+// GetLines returns the value of Lines.
+func (s *LogsGetLogsSourcesIDLearnedOKTried) GetLines() int {
+	return s.Lines
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *LogsGetLogsSourcesIDLearnedOKTried) GetOutcome() LogsGetLogsSourcesIDLearnedOKTriedOutcome {
+	return s.Outcome
+}
+
+// SetAt sets the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKTried) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetLines sets the value of Lines.
+func (s *LogsGetLogsSourcesIDLearnedOKTried) SetLines(val int) {
+	s.Lines = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *LogsGetLogsSourcesIDLearnedOKTried) SetOutcome(val LogsGetLogsSourcesIDLearnedOKTriedOutcome) {
+	s.Outcome = val
+}
+
+type LogsGetLogsSourcesIDLearnedOKTriedOutcome string
+
+const (
+	LogsGetLogsSourcesIDLearnedOKTriedOutcomeReady    LogsGetLogsSourcesIDLearnedOKTriedOutcome = "ready"
+	LogsGetLogsSourcesIDLearnedOKTriedOutcomeSame     LogsGetLogsSourcesIDLearnedOKTriedOutcome = "same"
+	LogsGetLogsSourcesIDLearnedOKTriedOutcomeNothing  LogsGetLogsSourcesIDLearnedOKTriedOutcome = "nothing"
+	LogsGetLogsSourcesIDLearnedOKTriedOutcomeUnproven LogsGetLogsSourcesIDLearnedOKTriedOutcome = "unproven"
+	LogsGetLogsSourcesIDLearnedOKTriedOutcomeNoLines  LogsGetLogsSourcesIDLearnedOKTriedOutcome = "no_lines"
+)
+
+// AllValues returns all LogsGetLogsSourcesIDLearnedOKTriedOutcome values.
+func (LogsGetLogsSourcesIDLearnedOKTriedOutcome) AllValues() []LogsGetLogsSourcesIDLearnedOKTriedOutcome {
+	return []LogsGetLogsSourcesIDLearnedOKTriedOutcome{
+		LogsGetLogsSourcesIDLearnedOKTriedOutcomeReady,
+		LogsGetLogsSourcesIDLearnedOKTriedOutcomeSame,
+		LogsGetLogsSourcesIDLearnedOKTriedOutcomeNothing,
+		LogsGetLogsSourcesIDLearnedOKTriedOutcomeUnproven,
+		LogsGetLogsSourcesIDLearnedOKTriedOutcomeNoLines,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsSourcesIDLearnedOKTriedOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeReady:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeSame:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeNothing:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeUnproven:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeNoLines:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsSourcesIDLearnedOKTriedOutcome) UnmarshalText(data []byte) error {
+	switch LogsGetLogsSourcesIDLearnedOKTriedOutcome(data) {
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeReady:
+		*s = LogsGetLogsSourcesIDLearnedOKTriedOutcomeReady
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeSame:
+		*s = LogsGetLogsSourcesIDLearnedOKTriedOutcomeSame
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeNothing:
+		*s = LogsGetLogsSourcesIDLearnedOKTriedOutcomeNothing
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeUnproven:
+		*s = LogsGetLogsSourcesIDLearnedOKTriedOutcomeUnproven
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKTriedOutcomeNoLines:
+		*s = LogsGetLogsSourcesIDLearnedOKTriedOutcomeNoLines
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsGetLogsSourcesIDLearnedOKUsed struct {
+	At    time.Time                                    `json:"at"`
+	By    string                                       `json:"by"`
+	Rules []LogsGetLogsSourcesIDLearnedOKUsedRulesItem `json:"rules"`
+}
+
+// GetAt returns the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKUsed) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *LogsGetLogsSourcesIDLearnedOKUsed) GetBy() string {
+	return s.By
+}
+
+// GetRules returns the value of Rules.
+func (s *LogsGetLogsSourcesIDLearnedOKUsed) GetRules() []LogsGetLogsSourcesIDLearnedOKUsedRulesItem {
+	return s.Rules
+}
+
+// SetAt sets the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKUsed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *LogsGetLogsSourcesIDLearnedOKUsed) SetBy(val string) {
+	s.By = val
+}
+
+// SetRules sets the value of Rules.
+func (s *LogsGetLogsSourcesIDLearnedOKUsed) SetRules(val []LogsGetLogsSourcesIDLearnedOKUsedRulesItem) {
+	s.Rules = val
+}
+
+type LogsGetLogsSourcesIDLearnedOKUsedRulesItem struct {
+	// One of these lines and what is read from it ("" when it says none); null once the line is no longer
+	// stored.
+	Example NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample `json:"example"`
+	ID      string                                               `json:"id"`
+	// How many of the lines looked at it reads.
+	Lines int `json:"lines"`
+	// Of a sign-in: it was accepted.
+	Ok bool `json:"ok"`
+	// Other values the device wrote where this one says how it ended: lines with them are not read.
+	Others []string                                       `json:"others"`
+	Type   LogsGetLogsSourcesIDLearnedOKUsedRulesItemType `json:"type"`
+}
+
+// GetExample returns the value of Example.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) GetExample() NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample {
+	return s.Example
+}
+
+// GetID returns the value of ID.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) GetID() string {
+	return s.ID
+}
+
+// GetLines returns the value of Lines.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) GetLines() int {
+	return s.Lines
+}
+
+// GetOk returns the value of Ok.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) GetOk() bool {
+	return s.Ok
+}
+
+// GetOthers returns the value of Others.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) GetOthers() []string {
+	return s.Others
+}
+
+// GetType returns the value of Type.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) GetType() LogsGetLogsSourcesIDLearnedOKUsedRulesItemType {
+	return s.Type
+}
+
+// SetExample sets the value of Example.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) SetExample(val NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) {
+	s.Example = val
+}
+
+// SetID sets the value of ID.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetLines sets the value of Lines.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) SetLines(val int) {
+	s.Lines = val
+}
+
+// SetOk sets the value of Ok.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetOthers sets the value of Others.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetType sets the value of Type.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) SetType(val LogsGetLogsSourcesIDLearnedOKUsedRulesItemType) {
+	s.Type = val
+}
+
+type LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample struct {
+	Account string    `json:"account"`
+	At      time.Time `json:"at"`
+	From    string    `json:"from"`
+	Object  string    `json:"object"`
+	Text    string    `json:"text"`
+}
+
+// GetAccount returns the value of Account.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) GetAccount() string {
+	return s.Account
+}
+
+// GetAt returns the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) GetAt() time.Time {
+	return s.At
+}
+
+// GetFrom returns the value of From.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) GetFrom() string {
+	return s.From
+}
+
+// GetObject returns the value of Object.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) GetObject() string {
+	return s.Object
+}
+
+// GetText returns the value of Text.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) GetText() string {
+	return s.Text
+}
+
+// SetAccount sets the value of Account.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) SetAccount(val string) {
+	s.Account = val
+}
+
+// SetAt sets the value of At.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetFrom sets the value of From.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) SetFrom(val string) {
+	s.From = val
+}
+
+// SetObject sets the value of Object.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) SetObject(val string) {
+	s.Object = val
+}
+
+// SetText sets the value of Text.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) SetText(val string) {
+	s.Text = val
+}
+
+type LogsGetLogsSourcesIDLearnedOKUsedRulesItemType string
+
+const (
+	LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignin       LogsGetLogsSourcesIDLearnedOKUsedRulesItemType = "signin"
+	LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignout      LogsGetLogsSourcesIDLearnedOKUsedRulesItemType = "signout"
+	LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded LogsGetLogsSourcesIDLearnedOKUsedRulesItemType = "account_added"
+)
+
+// AllValues returns all LogsGetLogsSourcesIDLearnedOKUsedRulesItemType values.
+func (LogsGetLogsSourcesIDLearnedOKUsedRulesItemType) AllValues() []LogsGetLogsSourcesIDLearnedOKUsedRulesItemType {
+	return []LogsGetLogsSourcesIDLearnedOKUsedRulesItemType{
+		LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignin,
+		LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignout,
+		LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsSourcesIDLearnedOKUsedRulesItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignin:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignout:
+		return []byte(s), nil
+	case LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItemType) UnmarshalText(data []byte) error {
+	switch LogsGetLogsSourcesIDLearnedOKUsedRulesItemType(data) {
+	case LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignin:
+		*s = LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignin
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignout:
+		*s = LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeSignout
+		return nil
+	case LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded:
+		*s = LogsGetLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -228546,6 +230510,10 @@ type LogsGetLogsSourcesOKSourcesItemCoverage struct {
 	ChangeAt NilDateTime `json:"change_at"`
 	// Lines read as an event in the last 24 hours.
 	Events24h int `json:"events_24h"`
+	// Used = Vedette reads its lines by rules it learned from them; ready = it learned rules that a person
+	// has to look at; like = its lines look like those of another device type (GET
+	// /logs/sources/{id}/learned); none = nothing of it.
+	Learned LogsGetLogsSourcesOKSourcesItemCoverageLearned `json:"learned"`
 	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
 	// day may hold.
 	Over24h int `json:"over_24h"`
@@ -228566,6 +230534,11 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetChangeAt() NilDateTime {
 // GetEvents24h returns the value of Events24h.
 func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetEvents24h() int {
 	return s.Events24h
+}
+
+// GetLearned returns the value of Learned.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) GetLearned() LogsGetLogsSourcesOKSourcesItemCoverageLearned {
+	return s.Learned
 }
 
 // GetOver24h returns the value of Over24h.
@@ -228598,6 +230571,11 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetEvents24h(val int) {
 	s.Events24h = val
 }
 
+// SetLearned sets the value of Learned.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetLearned(val LogsGetLogsSourcesOKSourcesItemCoverageLearned) {
+	s.Learned = val
+}
+
 // SetOver24h sets the value of Over24h.
 func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetOver24h(val int) {
 	s.Over24h = val
@@ -228616,6 +230594,64 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetRefusedAt(val NilDateTime) 
 // SetSigninAt sets the value of SigninAt.
 func (s *LogsGetLogsSourcesOKSourcesItemCoverage) SetSigninAt(val NilDateTime) {
 	s.SigninAt = val
+}
+
+// Used = Vedette reads its lines by rules it learned from them; ready = it learned rules that a person
+// has to look at; like = its lines look like those of another device type (GET
+// /logs/sources/{id}/learned); none = nothing of it.
+type LogsGetLogsSourcesOKSourcesItemCoverageLearned string
+
+const (
+	LogsGetLogsSourcesOKSourcesItemCoverageLearnedNone  LogsGetLogsSourcesOKSourcesItemCoverageLearned = "none"
+	LogsGetLogsSourcesOKSourcesItemCoverageLearnedUsed  LogsGetLogsSourcesOKSourcesItemCoverageLearned = "used"
+	LogsGetLogsSourcesOKSourcesItemCoverageLearnedReady LogsGetLogsSourcesOKSourcesItemCoverageLearned = "ready"
+	LogsGetLogsSourcesOKSourcesItemCoverageLearnedLike  LogsGetLogsSourcesOKSourcesItemCoverageLearned = "like"
+)
+
+// AllValues returns all LogsGetLogsSourcesOKSourcesItemCoverageLearned values.
+func (LogsGetLogsSourcesOKSourcesItemCoverageLearned) AllValues() []LogsGetLogsSourcesOKSourcesItemCoverageLearned {
+	return []LogsGetLogsSourcesOKSourcesItemCoverageLearned{
+		LogsGetLogsSourcesOKSourcesItemCoverageLearnedNone,
+		LogsGetLogsSourcesOKSourcesItemCoverageLearnedUsed,
+		LogsGetLogsSourcesOKSourcesItemCoverageLearnedReady,
+		LogsGetLogsSourcesOKSourcesItemCoverageLearnedLike,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsGetLogsSourcesOKSourcesItemCoverageLearned) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsGetLogsSourcesOKSourcesItemCoverageLearnedNone:
+		return []byte(s), nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageLearnedUsed:
+		return []byte(s), nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageLearnedReady:
+		return []byte(s), nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageLearnedLike:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsGetLogsSourcesOKSourcesItemCoverageLearned) UnmarshalText(data []byte) error {
+	switch LogsGetLogsSourcesOKSourcesItemCoverageLearned(data) {
+	case LogsGetLogsSourcesOKSourcesItemCoverageLearnedNone:
+		*s = LogsGetLogsSourcesOKSourcesItemCoverageLearnedNone
+		return nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageLearnedUsed:
+		*s = LogsGetLogsSourcesOKSourcesItemCoverageLearnedUsed
+		return nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageLearnedReady:
+		*s = LogsGetLogsSourcesOKSourcesItemCoverageLearnedReady
+		return nil
+	case LogsGetLogsSourcesOKSourcesItemCoverageLearnedLike:
+		*s = LogsGetLogsSourcesOKSourcesItemCoverageLearnedLike
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
@@ -229766,6 +231802,10 @@ type LogsPostLogsSourcesCreatedCoverage struct {
 	ChangeAt NilDateTime `json:"change_at"`
 	// Lines read as an event in the last 24 hours.
 	Events24h int `json:"events_24h"`
+	// Used = Vedette reads its lines by rules it learned from them; ready = it learned rules that a person
+	// has to look at; like = its lines look like those of another device type (GET
+	// /logs/sources/{id}/learned); none = nothing of it.
+	Learned LogsPostLogsSourcesCreatedCoverageLearned `json:"learned"`
 	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
 	// day may hold.
 	Over24h int `json:"over_24h"`
@@ -229786,6 +231826,11 @@ func (s *LogsPostLogsSourcesCreatedCoverage) GetChangeAt() NilDateTime {
 // GetEvents24h returns the value of Events24h.
 func (s *LogsPostLogsSourcesCreatedCoverage) GetEvents24h() int {
 	return s.Events24h
+}
+
+// GetLearned returns the value of Learned.
+func (s *LogsPostLogsSourcesCreatedCoverage) GetLearned() LogsPostLogsSourcesCreatedCoverageLearned {
+	return s.Learned
 }
 
 // GetOver24h returns the value of Over24h.
@@ -229818,6 +231863,11 @@ func (s *LogsPostLogsSourcesCreatedCoverage) SetEvents24h(val int) {
 	s.Events24h = val
 }
 
+// SetLearned sets the value of Learned.
+func (s *LogsPostLogsSourcesCreatedCoverage) SetLearned(val LogsPostLogsSourcesCreatedCoverageLearned) {
+	s.Learned = val
+}
+
 // SetOver24h sets the value of Over24h.
 func (s *LogsPostLogsSourcesCreatedCoverage) SetOver24h(val int) {
 	s.Over24h = val
@@ -229836,6 +231886,64 @@ func (s *LogsPostLogsSourcesCreatedCoverage) SetRefusedAt(val NilDateTime) {
 // SetSigninAt sets the value of SigninAt.
 func (s *LogsPostLogsSourcesCreatedCoverage) SetSigninAt(val NilDateTime) {
 	s.SigninAt = val
+}
+
+// Used = Vedette reads its lines by rules it learned from them; ready = it learned rules that a person
+// has to look at; like = its lines look like those of another device type (GET
+// /logs/sources/{id}/learned); none = nothing of it.
+type LogsPostLogsSourcesCreatedCoverageLearned string
+
+const (
+	LogsPostLogsSourcesCreatedCoverageLearnedNone  LogsPostLogsSourcesCreatedCoverageLearned = "none"
+	LogsPostLogsSourcesCreatedCoverageLearnedUsed  LogsPostLogsSourcesCreatedCoverageLearned = "used"
+	LogsPostLogsSourcesCreatedCoverageLearnedReady LogsPostLogsSourcesCreatedCoverageLearned = "ready"
+	LogsPostLogsSourcesCreatedCoverageLearnedLike  LogsPostLogsSourcesCreatedCoverageLearned = "like"
+)
+
+// AllValues returns all LogsPostLogsSourcesCreatedCoverageLearned values.
+func (LogsPostLogsSourcesCreatedCoverageLearned) AllValues() []LogsPostLogsSourcesCreatedCoverageLearned {
+	return []LogsPostLogsSourcesCreatedCoverageLearned{
+		LogsPostLogsSourcesCreatedCoverageLearnedNone,
+		LogsPostLogsSourcesCreatedCoverageLearnedUsed,
+		LogsPostLogsSourcesCreatedCoverageLearnedReady,
+		LogsPostLogsSourcesCreatedCoverageLearnedLike,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPostLogsSourcesCreatedCoverageLearned) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPostLogsSourcesCreatedCoverageLearnedNone:
+		return []byte(s), nil
+	case LogsPostLogsSourcesCreatedCoverageLearnedUsed:
+		return []byte(s), nil
+	case LogsPostLogsSourcesCreatedCoverageLearnedReady:
+		return []byte(s), nil
+	case LogsPostLogsSourcesCreatedCoverageLearnedLike:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPostLogsSourcesCreatedCoverageLearned) UnmarshalText(data []byte) error {
+	switch LogsPostLogsSourcesCreatedCoverageLearned(data) {
+	case LogsPostLogsSourcesCreatedCoverageLearnedNone:
+		*s = LogsPostLogsSourcesCreatedCoverageLearnedNone
+		return nil
+	case LogsPostLogsSourcesCreatedCoverageLearnedUsed:
+		*s = LogsPostLogsSourcesCreatedCoverageLearnedUsed
+		return nil
+	case LogsPostLogsSourcesCreatedCoverageLearnedReady:
+		*s = LogsPostLogsSourcesCreatedCoverageLearnedReady
+		return nil
+	case LogsPostLogsSourcesCreatedCoverageLearnedLike:
+		*s = LogsPostLogsSourcesCreatedCoverageLearnedLike
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
@@ -230363,6 +232471,1037 @@ func (s *LogsPostLogsSourcesCreatedState) UnmarshalText(data []byte) error {
 		return nil
 	case LogsPostLogsSourcesCreatedStateNever:
 		*s = LogsPostLogsSourcesCreatedStateNever
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsPostLogsSourcesIDLearnedOK struct {
+	// False: Vedette has a reader for this device type, or keeps no line of the source, so nothing is
+	// learned.
+	Learnable bool `json:"learnable"`
+	// The device type its lines look like; it waits for a person (change the type of the source, or
+	// not_like).
+	Like NilLogsPostLogsSourcesIDLearnedOKLike `json:"like"`
+	// Rules that wait for a person.
+	Ready NilLogsPostLogsSourcesIDLearnedOKReady `json:"ready"`
+	// The last time the AI looked: ready = it found rules; same = only what is read already; nothing = no
+	// line about a sign-in; unproven = there are some, but no rule was safe enough; no_lines = too few
+	// lines are stored.
+	Tried NilLogsPostLogsSourcesIDLearnedOKTried `json:"tried"`
+	// Rules the lines are read by, since when, and who said so.
+	Used NilLogsPostLogsSourcesIDLearnedOKUsed `json:"used"`
+}
+
+// GetLearnable returns the value of Learnable.
+func (s *LogsPostLogsSourcesIDLearnedOK) GetLearnable() bool {
+	return s.Learnable
+}
+
+// GetLike returns the value of Like.
+func (s *LogsPostLogsSourcesIDLearnedOK) GetLike() NilLogsPostLogsSourcesIDLearnedOKLike {
+	return s.Like
+}
+
+// GetReady returns the value of Ready.
+func (s *LogsPostLogsSourcesIDLearnedOK) GetReady() NilLogsPostLogsSourcesIDLearnedOKReady {
+	return s.Ready
+}
+
+// GetTried returns the value of Tried.
+func (s *LogsPostLogsSourcesIDLearnedOK) GetTried() NilLogsPostLogsSourcesIDLearnedOKTried {
+	return s.Tried
+}
+
+// GetUsed returns the value of Used.
+func (s *LogsPostLogsSourcesIDLearnedOK) GetUsed() NilLogsPostLogsSourcesIDLearnedOKUsed {
+	return s.Used
+}
+
+// SetLearnable sets the value of Learnable.
+func (s *LogsPostLogsSourcesIDLearnedOK) SetLearnable(val bool) {
+	s.Learnable = val
+}
+
+// SetLike sets the value of Like.
+func (s *LogsPostLogsSourcesIDLearnedOK) SetLike(val NilLogsPostLogsSourcesIDLearnedOKLike) {
+	s.Like = val
+}
+
+// SetReady sets the value of Ready.
+func (s *LogsPostLogsSourcesIDLearnedOK) SetReady(val NilLogsPostLogsSourcesIDLearnedOKReady) {
+	s.Ready = val
+}
+
+// SetTried sets the value of Tried.
+func (s *LogsPostLogsSourcesIDLearnedOK) SetTried(val NilLogsPostLogsSourcesIDLearnedOKTried) {
+	s.Tried = val
+}
+
+// SetUsed sets the value of Used.
+func (s *LogsPostLogsSourcesIDLearnedOK) SetUsed(val NilLogsPostLogsSourcesIDLearnedOKUsed) {
+	s.Used = val
+}
+
+type LogsPostLogsSourcesIDLearnedOKLike string
+
+const (
+	LogsPostLogsSourcesIDLearnedOKLikeFortigate     LogsPostLogsSourcesIDLearnedOKLike = "fortigate"
+	LogsPostLogsSourcesIDLearnedOKLikeSophos        LogsPostLogsSourcesIDLearnedOKLike = "sophos"
+	LogsPostLogsSourcesIDLearnedOKLikePaloalto      LogsPostLogsSourcesIDLearnedOKLike = "paloalto"
+	LogsPostLogsSourcesIDLearnedOKLikeCiscoAsa      LogsPostLogsSourcesIDLearnedOKLike = "cisco-asa"
+	LogsPostLogsSourcesIDLearnedOKLikeCiscoFtd      LogsPostLogsSourcesIDLearnedOKLike = "cisco-ftd"
+	LogsPostLogsSourcesIDLearnedOKLikeCiscoIos      LogsPostLogsSourcesIDLearnedOKLike = "cisco-ios"
+	LogsPostLogsSourcesIDLearnedOKLikeMeraki        LogsPostLogsSourcesIDLearnedOKLike = "meraki"
+	LogsPostLogsSourcesIDLearnedOKLikeMikrotik      LogsPostLogsSourcesIDLearnedOKLike = "mikrotik"
+	LogsPostLogsSourcesIDLearnedOKLikePfsense       LogsPostLogsSourcesIDLearnedOKLike = "pfsense"
+	LogsPostLogsSourcesIDLearnedOKLikeOpnsense      LogsPostLogsSourcesIDLearnedOKLike = "opnsense"
+	LogsPostLogsSourcesIDLearnedOKLikeSonicwall     LogsPostLogsSourcesIDLearnedOKLike = "sonicwall"
+	LogsPostLogsSourcesIDLearnedOKLikeWatchguard    LogsPostLogsSourcesIDLearnedOKLike = "watchguard"
+	LogsPostLogsSourcesIDLearnedOKLikeCheckpoint    LogsPostLogsSourcesIDLearnedOKLike = "checkpoint"
+	LogsPostLogsSourcesIDLearnedOKLikeJuniperSrx    LogsPostLogsSourcesIDLearnedOKLike = "juniper-srx"
+	LogsPostLogsSourcesIDLearnedOKLikeHuawei        LogsPostLogsSourcesIDLearnedOKLike = "huawei"
+	LogsPostLogsSourcesIDLearnedOKLikeDraytek       LogsPostLogsSourcesIDLearnedOKLike = "draytek"
+	LogsPostLogsSourcesIDLearnedOKLikeUbiquiti      LogsPostLogsSourcesIDLearnedOKLike = "ubiquiti"
+	LogsPostLogsSourcesIDLearnedOKLikeZyxel         LogsPostLogsSourcesIDLearnedOKLike = "zyxel"
+	LogsPostLogsSourcesIDLearnedOKLikeOmada         LogsPostLogsSourcesIDLearnedOKLike = "omada"
+	LogsPostLogsSourcesIDLearnedOKLikeIvanti        LogsPostLogsSourcesIDLearnedOKLike = "ivanti"
+	LogsPostLogsSourcesIDLearnedOKLikeNetscaler     LogsPostLogsSourcesIDLearnedOKLike = "netscaler"
+	LogsPostLogsSourcesIDLearnedOKLikeOpenvpnAs     LogsPostLogsSourcesIDLearnedOKLike = "openvpn-as"
+	LogsPostLogsSourcesIDLearnedOKLikeWindows       LogsPostLogsSourcesIDLearnedOKLike = "windows"
+	LogsPostLogsSourcesIDLearnedOKLikeLinuxRsyslog  LogsPostLogsSourcesIDLearnedOKLike = "linux-rsyslog"
+	LogsPostLogsSourcesIDLearnedOKLikeLinuxJournald LogsPostLogsSourcesIDLearnedOKLike = "linux-journald"
+	LogsPostLogsSourcesIDLearnedOKLikeSyslogNg      LogsPostLogsSourcesIDLearnedOKLike = "syslog-ng"
+	LogsPostLogsSourcesIDLearnedOKLikeSynology      LogsPostLogsSourcesIDLearnedOKLike = "synology"
+	LogsPostLogsSourcesIDLearnedOKLikeQnap          LogsPostLogsSourcesIDLearnedOKLike = "qnap"
+	LogsPostLogsSourcesIDLearnedOKLikeEsxi          LogsPostLogsSourcesIDLearnedOKLike = "esxi"
+	LogsPostLogsSourcesIDLearnedOKLikeProxmox       LogsPostLogsSourcesIDLearnedOKLike = "proxmox"
+	LogsPostLogsSourcesIDLearnedOKLikeSuricata      LogsPostLogsSourcesIDLearnedOKLike = "suricata"
+	LogsPostLogsSourcesIDLearnedOKLikeZeek          LogsPostLogsSourcesIDLearnedOKLike = "zeek"
+	LogsPostLogsSourcesIDLearnedOKLikeWazuh         LogsPostLogsSourcesIDLearnedOKLike = "wazuh"
+	LogsPostLogsSourcesIDLearnedOKLikeCrowdsec      LogsPostLogsSourcesIDLearnedOKLike = "crowdsec"
+	LogsPostLogsSourcesIDLearnedOKLikeNginx         LogsPostLogsSourcesIDLearnedOKLike = "nginx"
+	LogsPostLogsSourcesIDLearnedOKLikeApache        LogsPostLogsSourcesIDLearnedOKLike = "apache"
+	LogsPostLogsSourcesIDLearnedOKLikeSquid         LogsPostLogsSourcesIDLearnedOKLike = "squid"
+	LogsPostLogsSourcesIDLearnedOKLikePihole        LogsPostLogsSourcesIDLearnedOKLike = "pihole"
+	LogsPostLogsSourcesIDLearnedOKLikeBind          LogsPostLogsSourcesIDLearnedOKLike = "bind"
+	LogsPostLogsSourcesIDLearnedOKLikeWindowsDNS    LogsPostLogsSourcesIDLearnedOKLike = "windows-dns"
+	LogsPostLogsSourcesIDLearnedOKLikePostfix       LogsPostLogsSourcesIDLearnedOKLike = "postfix"
+	LogsPostLogsSourcesIDLearnedOKLikeCiscoSwitch   LogsPostLogsSourcesIDLearnedOKLike = "cisco-switch"
+	LogsPostLogsSourcesIDLearnedOKLikeArubaCx       LogsPostLogsSourcesIDLearnedOKLike = "aruba-cx"
+	LogsPostLogsSourcesIDLearnedOKLikeHpeProcurve   LogsPostLogsSourcesIDLearnedOKLike = "hpe-procurve"
+	LogsPostLogsSourcesIDLearnedOKLikeHpeComware    LogsPostLogsSourcesIDLearnedOKLike = "hpe-comware"
+	LogsPostLogsSourcesIDLearnedOKLikeUnifi         LogsPostLogsSourcesIDLearnedOKLike = "unifi"
+	LogsPostLogsSourcesIDLearnedOKLikeSyslogGeneric LogsPostLogsSourcesIDLearnedOKLike = "syslog-generic"
+	LogsPostLogsSourcesIDLearnedOKLikeCefLeef       LogsPostLogsSourcesIDLearnedOKLike = "cef-leef"
+)
+
+// AllValues returns all LogsPostLogsSourcesIDLearnedOKLike values.
+func (LogsPostLogsSourcesIDLearnedOKLike) AllValues() []LogsPostLogsSourcesIDLearnedOKLike {
+	return []LogsPostLogsSourcesIDLearnedOKLike{
+		LogsPostLogsSourcesIDLearnedOKLikeFortigate,
+		LogsPostLogsSourcesIDLearnedOKLikeSophos,
+		LogsPostLogsSourcesIDLearnedOKLikePaloalto,
+		LogsPostLogsSourcesIDLearnedOKLikeCiscoAsa,
+		LogsPostLogsSourcesIDLearnedOKLikeCiscoFtd,
+		LogsPostLogsSourcesIDLearnedOKLikeCiscoIos,
+		LogsPostLogsSourcesIDLearnedOKLikeMeraki,
+		LogsPostLogsSourcesIDLearnedOKLikeMikrotik,
+		LogsPostLogsSourcesIDLearnedOKLikePfsense,
+		LogsPostLogsSourcesIDLearnedOKLikeOpnsense,
+		LogsPostLogsSourcesIDLearnedOKLikeSonicwall,
+		LogsPostLogsSourcesIDLearnedOKLikeWatchguard,
+		LogsPostLogsSourcesIDLearnedOKLikeCheckpoint,
+		LogsPostLogsSourcesIDLearnedOKLikeJuniperSrx,
+		LogsPostLogsSourcesIDLearnedOKLikeHuawei,
+		LogsPostLogsSourcesIDLearnedOKLikeDraytek,
+		LogsPostLogsSourcesIDLearnedOKLikeUbiquiti,
+		LogsPostLogsSourcesIDLearnedOKLikeZyxel,
+		LogsPostLogsSourcesIDLearnedOKLikeOmada,
+		LogsPostLogsSourcesIDLearnedOKLikeIvanti,
+		LogsPostLogsSourcesIDLearnedOKLikeNetscaler,
+		LogsPostLogsSourcesIDLearnedOKLikeOpenvpnAs,
+		LogsPostLogsSourcesIDLearnedOKLikeWindows,
+		LogsPostLogsSourcesIDLearnedOKLikeLinuxRsyslog,
+		LogsPostLogsSourcesIDLearnedOKLikeLinuxJournald,
+		LogsPostLogsSourcesIDLearnedOKLikeSyslogNg,
+		LogsPostLogsSourcesIDLearnedOKLikeSynology,
+		LogsPostLogsSourcesIDLearnedOKLikeQnap,
+		LogsPostLogsSourcesIDLearnedOKLikeEsxi,
+		LogsPostLogsSourcesIDLearnedOKLikeProxmox,
+		LogsPostLogsSourcesIDLearnedOKLikeSuricata,
+		LogsPostLogsSourcesIDLearnedOKLikeZeek,
+		LogsPostLogsSourcesIDLearnedOKLikeWazuh,
+		LogsPostLogsSourcesIDLearnedOKLikeCrowdsec,
+		LogsPostLogsSourcesIDLearnedOKLikeNginx,
+		LogsPostLogsSourcesIDLearnedOKLikeApache,
+		LogsPostLogsSourcesIDLearnedOKLikeSquid,
+		LogsPostLogsSourcesIDLearnedOKLikePihole,
+		LogsPostLogsSourcesIDLearnedOKLikeBind,
+		LogsPostLogsSourcesIDLearnedOKLikeWindowsDNS,
+		LogsPostLogsSourcesIDLearnedOKLikePostfix,
+		LogsPostLogsSourcesIDLearnedOKLikeCiscoSwitch,
+		LogsPostLogsSourcesIDLearnedOKLikeArubaCx,
+		LogsPostLogsSourcesIDLearnedOKLikeHpeProcurve,
+		LogsPostLogsSourcesIDLearnedOKLikeHpeComware,
+		LogsPostLogsSourcesIDLearnedOKLikeUnifi,
+		LogsPostLogsSourcesIDLearnedOKLikeSyslogGeneric,
+		LogsPostLogsSourcesIDLearnedOKLikeCefLeef,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPostLogsSourcesIDLearnedOKLike) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPostLogsSourcesIDLearnedOKLikeFortigate:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSophos:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikePaloalto:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCiscoAsa:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCiscoFtd:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCiscoIos:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeMeraki:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeMikrotik:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikePfsense:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeOpnsense:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSonicwall:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeWatchguard:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCheckpoint:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeJuniperSrx:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeHuawei:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeDraytek:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeUbiquiti:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeZyxel:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeOmada:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeIvanti:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeNetscaler:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeOpenvpnAs:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeWindows:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeLinuxRsyslog:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeLinuxJournald:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSyslogNg:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSynology:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeQnap:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeEsxi:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeProxmox:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSuricata:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeZeek:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeWazuh:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCrowdsec:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeNginx:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeApache:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSquid:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikePihole:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeBind:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeWindowsDNS:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikePostfix:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCiscoSwitch:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeArubaCx:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeHpeProcurve:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeHpeComware:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeUnifi:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSyslogGeneric:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCefLeef:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPostLogsSourcesIDLearnedOKLike) UnmarshalText(data []byte) error {
+	switch LogsPostLogsSourcesIDLearnedOKLike(data) {
+	case LogsPostLogsSourcesIDLearnedOKLikeFortigate:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeFortigate
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSophos:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeSophos
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikePaloalto:
+		*s = LogsPostLogsSourcesIDLearnedOKLikePaloalto
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCiscoAsa:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeCiscoAsa
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCiscoFtd:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeCiscoFtd
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCiscoIos:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeCiscoIos
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeMeraki:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeMeraki
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeMikrotik:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeMikrotik
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikePfsense:
+		*s = LogsPostLogsSourcesIDLearnedOKLikePfsense
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeOpnsense:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeOpnsense
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSonicwall:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeSonicwall
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeWatchguard:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeWatchguard
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCheckpoint:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeCheckpoint
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeJuniperSrx:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeJuniperSrx
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeHuawei:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeHuawei
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeDraytek:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeDraytek
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeUbiquiti:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeUbiquiti
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeZyxel:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeZyxel
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeOmada:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeOmada
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeIvanti:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeIvanti
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeNetscaler:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeNetscaler
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeOpenvpnAs:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeOpenvpnAs
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeWindows:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeWindows
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeLinuxRsyslog:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeLinuxRsyslog
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeLinuxJournald:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeLinuxJournald
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSyslogNg:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeSyslogNg
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSynology:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeSynology
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeQnap:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeQnap
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeEsxi:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeEsxi
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeProxmox:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeProxmox
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSuricata:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeSuricata
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeZeek:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeZeek
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeWazuh:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeWazuh
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCrowdsec:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeCrowdsec
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeNginx:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeNginx
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeApache:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeApache
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSquid:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeSquid
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikePihole:
+		*s = LogsPostLogsSourcesIDLearnedOKLikePihole
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeBind:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeBind
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeWindowsDNS:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeWindowsDNS
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikePostfix:
+		*s = LogsPostLogsSourcesIDLearnedOKLikePostfix
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCiscoSwitch:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeCiscoSwitch
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeArubaCx:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeArubaCx
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeHpeProcurve:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeHpeProcurve
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeHpeComware:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeHpeComware
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeUnifi:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeUnifi
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeSyslogGeneric:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeSyslogGeneric
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKLikeCefLeef:
+		*s = LogsPostLogsSourcesIDLearnedOKLikeCefLeef
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsPostLogsSourcesIDLearnedOKReady struct {
+	At    time.Time                                      `json:"at"`
+	Rules []LogsPostLogsSourcesIDLearnedOKReadyRulesItem `json:"rules"`
+}
+
+// GetAt returns the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKReady) GetAt() time.Time {
+	return s.At
+}
+
+// GetRules returns the value of Rules.
+func (s *LogsPostLogsSourcesIDLearnedOKReady) GetRules() []LogsPostLogsSourcesIDLearnedOKReadyRulesItem {
+	return s.Rules
+}
+
+// SetAt sets the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKReady) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetRules sets the value of Rules.
+func (s *LogsPostLogsSourcesIDLearnedOKReady) SetRules(val []LogsPostLogsSourcesIDLearnedOKReadyRulesItem) {
+	s.Rules = val
+}
+
+type LogsPostLogsSourcesIDLearnedOKReadyRulesItem struct {
+	// One of these lines and what is read from it ("" when it says none); null once the line is no longer
+	// stored.
+	Example NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample `json:"example"`
+	ID      string                                                 `json:"id"`
+	// How many of the lines looked at it reads.
+	Lines int `json:"lines"`
+	// Of a sign-in: it was accepted.
+	Ok bool `json:"ok"`
+	// Other values the device wrote where this one says how it ended: lines with them are not read.
+	Others []string                                         `json:"others"`
+	Type   LogsPostLogsSourcesIDLearnedOKReadyRulesItemType `json:"type"`
+}
+
+// GetExample returns the value of Example.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) GetExample() NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample {
+	return s.Example
+}
+
+// GetID returns the value of ID.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) GetID() string {
+	return s.ID
+}
+
+// GetLines returns the value of Lines.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) GetLines() int {
+	return s.Lines
+}
+
+// GetOk returns the value of Ok.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) GetOk() bool {
+	return s.Ok
+}
+
+// GetOthers returns the value of Others.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) GetOthers() []string {
+	return s.Others
+}
+
+// GetType returns the value of Type.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) GetType() LogsPostLogsSourcesIDLearnedOKReadyRulesItemType {
+	return s.Type
+}
+
+// SetExample sets the value of Example.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) SetExample(val NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) {
+	s.Example = val
+}
+
+// SetID sets the value of ID.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetLines sets the value of Lines.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) SetLines(val int) {
+	s.Lines = val
+}
+
+// SetOk sets the value of Ok.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetOthers sets the value of Others.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetType sets the value of Type.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) SetType(val LogsPostLogsSourcesIDLearnedOKReadyRulesItemType) {
+	s.Type = val
+}
+
+type LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample struct {
+	Account string    `json:"account"`
+	At      time.Time `json:"at"`
+	From    string    `json:"from"`
+	Object  string    `json:"object"`
+	Text    string    `json:"text"`
+}
+
+// GetAccount returns the value of Account.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) GetAccount() string {
+	return s.Account
+}
+
+// GetAt returns the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) GetAt() time.Time {
+	return s.At
+}
+
+// GetFrom returns the value of From.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) GetFrom() string {
+	return s.From
+}
+
+// GetObject returns the value of Object.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) GetObject() string {
+	return s.Object
+}
+
+// GetText returns the value of Text.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) GetText() string {
+	return s.Text
+}
+
+// SetAccount sets the value of Account.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) SetAccount(val string) {
+	s.Account = val
+}
+
+// SetAt sets the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetFrom sets the value of From.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) SetFrom(val string) {
+	s.From = val
+}
+
+// SetObject sets the value of Object.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) SetObject(val string) {
+	s.Object = val
+}
+
+// SetText sets the value of Text.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) SetText(val string) {
+	s.Text = val
+}
+
+type LogsPostLogsSourcesIDLearnedOKReadyRulesItemType string
+
+const (
+	LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignin       LogsPostLogsSourcesIDLearnedOKReadyRulesItemType = "signin"
+	LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignout      LogsPostLogsSourcesIDLearnedOKReadyRulesItemType = "signout"
+	LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded LogsPostLogsSourcesIDLearnedOKReadyRulesItemType = "account_added"
+)
+
+// AllValues returns all LogsPostLogsSourcesIDLearnedOKReadyRulesItemType values.
+func (LogsPostLogsSourcesIDLearnedOKReadyRulesItemType) AllValues() []LogsPostLogsSourcesIDLearnedOKReadyRulesItemType {
+	return []LogsPostLogsSourcesIDLearnedOKReadyRulesItemType{
+		LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignin,
+		LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignout,
+		LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPostLogsSourcesIDLearnedOKReadyRulesItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignin:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignout:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItemType) UnmarshalText(data []byte) error {
+	switch LogsPostLogsSourcesIDLearnedOKReadyRulesItemType(data) {
+	case LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignin:
+		*s = LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignin
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignout:
+		*s = LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeSignout
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded:
+		*s = LogsPostLogsSourcesIDLearnedOKReadyRulesItemTypeAccountAdded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsPostLogsSourcesIDLearnedOKTried struct {
+	At time.Time `json:"at"`
+	// How many lines were looked at.
+	Lines   int                                        `json:"lines"`
+	Outcome LogsPostLogsSourcesIDLearnedOKTriedOutcome `json:"outcome"`
+}
+
+// GetAt returns the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKTried) GetAt() time.Time {
+	return s.At
+}
+
+// GetLines returns the value of Lines.
+func (s *LogsPostLogsSourcesIDLearnedOKTried) GetLines() int {
+	return s.Lines
+}
+
+// GetOutcome returns the value of Outcome.
+func (s *LogsPostLogsSourcesIDLearnedOKTried) GetOutcome() LogsPostLogsSourcesIDLearnedOKTriedOutcome {
+	return s.Outcome
+}
+
+// SetAt sets the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKTried) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetLines sets the value of Lines.
+func (s *LogsPostLogsSourcesIDLearnedOKTried) SetLines(val int) {
+	s.Lines = val
+}
+
+// SetOutcome sets the value of Outcome.
+func (s *LogsPostLogsSourcesIDLearnedOKTried) SetOutcome(val LogsPostLogsSourcesIDLearnedOKTriedOutcome) {
+	s.Outcome = val
+}
+
+type LogsPostLogsSourcesIDLearnedOKTriedOutcome string
+
+const (
+	LogsPostLogsSourcesIDLearnedOKTriedOutcomeReady    LogsPostLogsSourcesIDLearnedOKTriedOutcome = "ready"
+	LogsPostLogsSourcesIDLearnedOKTriedOutcomeSame     LogsPostLogsSourcesIDLearnedOKTriedOutcome = "same"
+	LogsPostLogsSourcesIDLearnedOKTriedOutcomeNothing  LogsPostLogsSourcesIDLearnedOKTriedOutcome = "nothing"
+	LogsPostLogsSourcesIDLearnedOKTriedOutcomeUnproven LogsPostLogsSourcesIDLearnedOKTriedOutcome = "unproven"
+	LogsPostLogsSourcesIDLearnedOKTriedOutcomeNoLines  LogsPostLogsSourcesIDLearnedOKTriedOutcome = "no_lines"
+)
+
+// AllValues returns all LogsPostLogsSourcesIDLearnedOKTriedOutcome values.
+func (LogsPostLogsSourcesIDLearnedOKTriedOutcome) AllValues() []LogsPostLogsSourcesIDLearnedOKTriedOutcome {
+	return []LogsPostLogsSourcesIDLearnedOKTriedOutcome{
+		LogsPostLogsSourcesIDLearnedOKTriedOutcomeReady,
+		LogsPostLogsSourcesIDLearnedOKTriedOutcomeSame,
+		LogsPostLogsSourcesIDLearnedOKTriedOutcomeNothing,
+		LogsPostLogsSourcesIDLearnedOKTriedOutcomeUnproven,
+		LogsPostLogsSourcesIDLearnedOKTriedOutcomeNoLines,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPostLogsSourcesIDLearnedOKTriedOutcome) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeReady:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeSame:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeNothing:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeUnproven:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeNoLines:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPostLogsSourcesIDLearnedOKTriedOutcome) UnmarshalText(data []byte) error {
+	switch LogsPostLogsSourcesIDLearnedOKTriedOutcome(data) {
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeReady:
+		*s = LogsPostLogsSourcesIDLearnedOKTriedOutcomeReady
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeSame:
+		*s = LogsPostLogsSourcesIDLearnedOKTriedOutcomeSame
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeNothing:
+		*s = LogsPostLogsSourcesIDLearnedOKTriedOutcomeNothing
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeUnproven:
+		*s = LogsPostLogsSourcesIDLearnedOKTriedOutcomeUnproven
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKTriedOutcomeNoLines:
+		*s = LogsPostLogsSourcesIDLearnedOKTriedOutcomeNoLines
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsPostLogsSourcesIDLearnedOKUsed struct {
+	At    time.Time                                     `json:"at"`
+	By    string                                        `json:"by"`
+	Rules []LogsPostLogsSourcesIDLearnedOKUsedRulesItem `json:"rules"`
+}
+
+// GetAt returns the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKUsed) GetAt() time.Time {
+	return s.At
+}
+
+// GetBy returns the value of By.
+func (s *LogsPostLogsSourcesIDLearnedOKUsed) GetBy() string {
+	return s.By
+}
+
+// GetRules returns the value of Rules.
+func (s *LogsPostLogsSourcesIDLearnedOKUsed) GetRules() []LogsPostLogsSourcesIDLearnedOKUsedRulesItem {
+	return s.Rules
+}
+
+// SetAt sets the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKUsed) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetBy sets the value of By.
+func (s *LogsPostLogsSourcesIDLearnedOKUsed) SetBy(val string) {
+	s.By = val
+}
+
+// SetRules sets the value of Rules.
+func (s *LogsPostLogsSourcesIDLearnedOKUsed) SetRules(val []LogsPostLogsSourcesIDLearnedOKUsedRulesItem) {
+	s.Rules = val
+}
+
+type LogsPostLogsSourcesIDLearnedOKUsedRulesItem struct {
+	// One of these lines and what is read from it ("" when it says none); null once the line is no longer
+	// stored.
+	Example NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample `json:"example"`
+	ID      string                                                `json:"id"`
+	// How many of the lines looked at it reads.
+	Lines int `json:"lines"`
+	// Of a sign-in: it was accepted.
+	Ok bool `json:"ok"`
+	// Other values the device wrote where this one says how it ended: lines with them are not read.
+	Others []string                                        `json:"others"`
+	Type   LogsPostLogsSourcesIDLearnedOKUsedRulesItemType `json:"type"`
+}
+
+// GetExample returns the value of Example.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) GetExample() NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample {
+	return s.Example
+}
+
+// GetID returns the value of ID.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) GetID() string {
+	return s.ID
+}
+
+// GetLines returns the value of Lines.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) GetLines() int {
+	return s.Lines
+}
+
+// GetOk returns the value of Ok.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) GetOk() bool {
+	return s.Ok
+}
+
+// GetOthers returns the value of Others.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) GetOthers() []string {
+	return s.Others
+}
+
+// GetType returns the value of Type.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) GetType() LogsPostLogsSourcesIDLearnedOKUsedRulesItemType {
+	return s.Type
+}
+
+// SetExample sets the value of Example.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) SetExample(val NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) {
+	s.Example = val
+}
+
+// SetID sets the value of ID.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) SetID(val string) {
+	s.ID = val
+}
+
+// SetLines sets the value of Lines.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) SetLines(val int) {
+	s.Lines = val
+}
+
+// SetOk sets the value of Ok.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) SetOk(val bool) {
+	s.Ok = val
+}
+
+// SetOthers sets the value of Others.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) SetOthers(val []string) {
+	s.Others = val
+}
+
+// SetType sets the value of Type.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) SetType(val LogsPostLogsSourcesIDLearnedOKUsedRulesItemType) {
+	s.Type = val
+}
+
+type LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample struct {
+	Account string    `json:"account"`
+	At      time.Time `json:"at"`
+	From    string    `json:"from"`
+	Object  string    `json:"object"`
+	Text    string    `json:"text"`
+}
+
+// GetAccount returns the value of Account.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) GetAccount() string {
+	return s.Account
+}
+
+// GetAt returns the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) GetAt() time.Time {
+	return s.At
+}
+
+// GetFrom returns the value of From.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) GetFrom() string {
+	return s.From
+}
+
+// GetObject returns the value of Object.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) GetObject() string {
+	return s.Object
+}
+
+// GetText returns the value of Text.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) GetText() string {
+	return s.Text
+}
+
+// SetAccount sets the value of Account.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) SetAccount(val string) {
+	s.Account = val
+}
+
+// SetAt sets the value of At.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetFrom sets the value of From.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) SetFrom(val string) {
+	s.From = val
+}
+
+// SetObject sets the value of Object.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) SetObject(val string) {
+	s.Object = val
+}
+
+// SetText sets the value of Text.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) SetText(val string) {
+	s.Text = val
+}
+
+type LogsPostLogsSourcesIDLearnedOKUsedRulesItemType string
+
+const (
+	LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignin       LogsPostLogsSourcesIDLearnedOKUsedRulesItemType = "signin"
+	LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignout      LogsPostLogsSourcesIDLearnedOKUsedRulesItemType = "signout"
+	LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded LogsPostLogsSourcesIDLearnedOKUsedRulesItemType = "account_added"
+)
+
+// AllValues returns all LogsPostLogsSourcesIDLearnedOKUsedRulesItemType values.
+func (LogsPostLogsSourcesIDLearnedOKUsedRulesItemType) AllValues() []LogsPostLogsSourcesIDLearnedOKUsedRulesItemType {
+	return []LogsPostLogsSourcesIDLearnedOKUsedRulesItemType{
+		LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignin,
+		LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignout,
+		LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPostLogsSourcesIDLearnedOKUsedRulesItemType) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignin:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignout:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItemType) UnmarshalText(data []byte) error {
+	switch LogsPostLogsSourcesIDLearnedOKUsedRulesItemType(data) {
+	case LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignin:
+		*s = LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignin
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignout:
+		*s = LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeSignout
+		return nil
+	case LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded:
+		*s = LogsPostLogsSourcesIDLearnedOKUsedRulesItemTypeAccountAdded
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+type LogsPostLogsSourcesIDLearnedReq struct {
+	Do LogsPostLogsSourcesIDLearnedReqDo `json:"do"`
+	// With use: the ids of the rules.
+	Rules []string `json:"rules"`
+}
+
+// GetDo returns the value of Do.
+func (s *LogsPostLogsSourcesIDLearnedReq) GetDo() LogsPostLogsSourcesIDLearnedReqDo {
+	return s.Do
+}
+
+// GetRules returns the value of Rules.
+func (s *LogsPostLogsSourcesIDLearnedReq) GetRules() []string {
+	return s.Rules
+}
+
+// SetDo sets the value of Do.
+func (s *LogsPostLogsSourcesIDLearnedReq) SetDo(val LogsPostLogsSourcesIDLearnedReqDo) {
+	s.Do = val
+}
+
+// SetRules sets the value of Rules.
+func (s *LogsPostLogsSourcesIDLearnedReq) SetRules(val []string) {
+	s.Rules = val
+}
+
+type LogsPostLogsSourcesIDLearnedReqDo string
+
+const (
+	LogsPostLogsSourcesIDLearnedReqDoUse     LogsPostLogsSourcesIDLearnedReqDo = "use"
+	LogsPostLogsSourcesIDLearnedReqDoNotNow  LogsPostLogsSourcesIDLearnedReqDo = "not_now"
+	LogsPostLogsSourcesIDLearnedReqDoStop    LogsPostLogsSourcesIDLearnedReqDo = "stop"
+	LogsPostLogsSourcesIDLearnedReqDoNotLike LogsPostLogsSourcesIDLearnedReqDo = "not_like"
+)
+
+// AllValues returns all LogsPostLogsSourcesIDLearnedReqDo values.
+func (LogsPostLogsSourcesIDLearnedReqDo) AllValues() []LogsPostLogsSourcesIDLearnedReqDo {
+	return []LogsPostLogsSourcesIDLearnedReqDo{
+		LogsPostLogsSourcesIDLearnedReqDoUse,
+		LogsPostLogsSourcesIDLearnedReqDoNotNow,
+		LogsPostLogsSourcesIDLearnedReqDoStop,
+		LogsPostLogsSourcesIDLearnedReqDoNotLike,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPostLogsSourcesIDLearnedReqDo) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPostLogsSourcesIDLearnedReqDoUse:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedReqDoNotNow:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedReqDoStop:
+		return []byte(s), nil
+	case LogsPostLogsSourcesIDLearnedReqDoNotLike:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPostLogsSourcesIDLearnedReqDo) UnmarshalText(data []byte) error {
+	switch LogsPostLogsSourcesIDLearnedReqDo(data) {
+	case LogsPostLogsSourcesIDLearnedReqDoUse:
+		*s = LogsPostLogsSourcesIDLearnedReqDoUse
+		return nil
+	case LogsPostLogsSourcesIDLearnedReqDoNotNow:
+		*s = LogsPostLogsSourcesIDLearnedReqDoNotNow
+		return nil
+	case LogsPostLogsSourcesIDLearnedReqDoStop:
+		*s = LogsPostLogsSourcesIDLearnedReqDoStop
+		return nil
+	case LogsPostLogsSourcesIDLearnedReqDoNotLike:
+		*s = LogsPostLogsSourcesIDLearnedReqDoNotLike
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -231933,6 +235072,10 @@ type LogsPutLogsSourcesIDOKCoverage struct {
 	ChangeAt NilDateTime `json:"change_at"`
 	// Lines read as an event in the last 24 hours.
 	Events24h int `json:"events_24h"`
+	// Used = Vedette reads its lines by rules it learned from them; ready = it learned rules that a person
+	// has to look at; like = its lines look like those of another device type (GET
+	// /logs/sources/{id}/learned); none = nothing of it.
+	Learned LogsPutLogsSourcesIDOKCoverageLearned `json:"learned"`
 	// Events of the last 24 hours that were counted and not kept one by one: the source sent more than a
 	// day may hold.
 	Over24h int `json:"over_24h"`
@@ -231953,6 +235096,11 @@ func (s *LogsPutLogsSourcesIDOKCoverage) GetChangeAt() NilDateTime {
 // GetEvents24h returns the value of Events24h.
 func (s *LogsPutLogsSourcesIDOKCoverage) GetEvents24h() int {
 	return s.Events24h
+}
+
+// GetLearned returns the value of Learned.
+func (s *LogsPutLogsSourcesIDOKCoverage) GetLearned() LogsPutLogsSourcesIDOKCoverageLearned {
+	return s.Learned
 }
 
 // GetOver24h returns the value of Over24h.
@@ -231985,6 +235133,11 @@ func (s *LogsPutLogsSourcesIDOKCoverage) SetEvents24h(val int) {
 	s.Events24h = val
 }
 
+// SetLearned sets the value of Learned.
+func (s *LogsPutLogsSourcesIDOKCoverage) SetLearned(val LogsPutLogsSourcesIDOKCoverageLearned) {
+	s.Learned = val
+}
+
 // SetOver24h sets the value of Over24h.
 func (s *LogsPutLogsSourcesIDOKCoverage) SetOver24h(val int) {
 	s.Over24h = val
@@ -232003,6 +235156,64 @@ func (s *LogsPutLogsSourcesIDOKCoverage) SetRefusedAt(val NilDateTime) {
 // SetSigninAt sets the value of SigninAt.
 func (s *LogsPutLogsSourcesIDOKCoverage) SetSigninAt(val NilDateTime) {
 	s.SigninAt = val
+}
+
+// Used = Vedette reads its lines by rules it learned from them; ready = it learned rules that a person
+// has to look at; like = its lines look like those of another device type (GET
+// /logs/sources/{id}/learned); none = nothing of it.
+type LogsPutLogsSourcesIDOKCoverageLearned string
+
+const (
+	LogsPutLogsSourcesIDOKCoverageLearnedNone  LogsPutLogsSourcesIDOKCoverageLearned = "none"
+	LogsPutLogsSourcesIDOKCoverageLearnedUsed  LogsPutLogsSourcesIDOKCoverageLearned = "used"
+	LogsPutLogsSourcesIDOKCoverageLearnedReady LogsPutLogsSourcesIDOKCoverageLearned = "ready"
+	LogsPutLogsSourcesIDOKCoverageLearnedLike  LogsPutLogsSourcesIDOKCoverageLearned = "like"
+)
+
+// AllValues returns all LogsPutLogsSourcesIDOKCoverageLearned values.
+func (LogsPutLogsSourcesIDOKCoverageLearned) AllValues() []LogsPutLogsSourcesIDOKCoverageLearned {
+	return []LogsPutLogsSourcesIDOKCoverageLearned{
+		LogsPutLogsSourcesIDOKCoverageLearnedNone,
+		LogsPutLogsSourcesIDOKCoverageLearnedUsed,
+		LogsPutLogsSourcesIDOKCoverageLearnedReady,
+		LogsPutLogsSourcesIDOKCoverageLearnedLike,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s LogsPutLogsSourcesIDOKCoverageLearned) MarshalText() ([]byte, error) {
+	switch s {
+	case LogsPutLogsSourcesIDOKCoverageLearnedNone:
+		return []byte(s), nil
+	case LogsPutLogsSourcesIDOKCoverageLearnedUsed:
+		return []byte(s), nil
+	case LogsPutLogsSourcesIDOKCoverageLearnedReady:
+		return []byte(s), nil
+	case LogsPutLogsSourcesIDOKCoverageLearnedLike:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *LogsPutLogsSourcesIDOKCoverageLearned) UnmarshalText(data []byte) error {
+	switch LogsPutLogsSourcesIDOKCoverageLearned(data) {
+	case LogsPutLogsSourcesIDOKCoverageLearnedNone:
+		*s = LogsPutLogsSourcesIDOKCoverageLearnedNone
+		return nil
+	case LogsPutLogsSourcesIDOKCoverageLearnedUsed:
+		*s = LogsPutLogsSourcesIDOKCoverageLearnedUsed
+		return nil
+	case LogsPutLogsSourcesIDOKCoverageLearnedReady:
+		*s = LogsPutLogsSourcesIDOKCoverageLearnedReady
+		return nil
+	case LogsPutLogsSourcesIDOKCoverageLearnedLike:
+		*s = LogsPutLogsSourcesIDOKCoverageLearnedLike
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
 }
 
 // Changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines
@@ -234026,6 +237237,51 @@ func (o NilAiGetAiLogsChecksStoryOKStopped) Or(d AiGetAiLogsChecksStoryOKStopped
 	return d
 }
 
+// NewNilAiGetAiLogsLearnSourceOKStopped returns new NilAiGetAiLogsLearnSourceOKStopped with value set to v.
+func NewNilAiGetAiLogsLearnSourceOKStopped(v AiGetAiLogsLearnSourceOKStopped) NilAiGetAiLogsLearnSourceOKStopped {
+	return NilAiGetAiLogsLearnSourceOKStopped{
+		Value: v,
+	}
+}
+
+// NilAiGetAiLogsLearnSourceOKStopped is nullable AiGetAiLogsLearnSourceOKStopped.
+type NilAiGetAiLogsLearnSourceOKStopped struct {
+	Value AiGetAiLogsLearnSourceOKStopped
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiGetAiLogsLearnSourceOKStopped) SetTo(v AiGetAiLogsLearnSourceOKStopped) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiGetAiLogsLearnSourceOKStopped) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiGetAiLogsLearnSourceOKStopped) SetToNull() {
+	o.Null = true
+	var v AiGetAiLogsLearnSourceOKStopped
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiGetAiLogsLearnSourceOKStopped) Get() (v AiGetAiLogsLearnSourceOKStopped, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiGetAiLogsLearnSourceOKStopped) Or(d AiGetAiLogsLearnSourceOKStopped) AiGetAiLogsLearnSourceOKStopped {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilAiGetAiLogsWatchOKLast returns new NilAiGetAiLogsWatchOKLast with value set to v.
 func NewNilAiGetAiLogsWatchOKLast(v AiGetAiLogsWatchOKLast) NilAiGetAiLogsWatchOKLast {
 	return NilAiGetAiLogsWatchOKLast{
@@ -234650,6 +237906,51 @@ func (o NilAiPostAiLogsChecksStoryOKStopped) Get() (v AiPostAiLogsChecksStoryOKS
 
 // Or returns value if set, or given parameter if does not.
 func (o NilAiPostAiLogsChecksStoryOKStopped) Or(d AiPostAiLogsChecksStoryOKStopped) AiPostAiLogsChecksStoryOKStopped {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilAiPostAiLogsLearnSourceOKStopped returns new NilAiPostAiLogsLearnSourceOKStopped with value set to v.
+func NewNilAiPostAiLogsLearnSourceOKStopped(v AiPostAiLogsLearnSourceOKStopped) NilAiPostAiLogsLearnSourceOKStopped {
+	return NilAiPostAiLogsLearnSourceOKStopped{
+		Value: v,
+	}
+}
+
+// NilAiPostAiLogsLearnSourceOKStopped is nullable AiPostAiLogsLearnSourceOKStopped.
+type NilAiPostAiLogsLearnSourceOKStopped struct {
+	Value AiPostAiLogsLearnSourceOKStopped
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilAiPostAiLogsLearnSourceOKStopped) SetTo(v AiPostAiLogsLearnSourceOKStopped) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilAiPostAiLogsLearnSourceOKStopped) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilAiPostAiLogsLearnSourceOKStopped) SetToNull() {
+	o.Null = true
+	var v AiPostAiLogsLearnSourceOKStopped
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilAiPostAiLogsLearnSourceOKStopped) Get() (v AiPostAiLogsLearnSourceOKStopped, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilAiPostAiLogsLearnSourceOKStopped) Or(d AiPostAiLogsLearnSourceOKStopped) AiPostAiLogsLearnSourceOKStopped {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -264660,6 +267961,51 @@ func (o NilLogsGetLogsKnownOKItemsItemDevice) Or(d LogsGetLogsKnownOKItemsItemDe
 	return d
 }
 
+// NewNilLogsGetLogsLearnedOKItemsItemKind returns new NilLogsGetLogsLearnedOKItemsItemKind with value set to v.
+func NewNilLogsGetLogsLearnedOKItemsItemKind(v LogsGetLogsLearnedOKItemsItemKind) NilLogsGetLogsLearnedOKItemsItemKind {
+	return NilLogsGetLogsLearnedOKItemsItemKind{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsLearnedOKItemsItemKind is nullable LogsGetLogsLearnedOKItemsItemKind.
+type NilLogsGetLogsLearnedOKItemsItemKind struct {
+	Value LogsGetLogsLearnedOKItemsItemKind
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsLearnedOKItemsItemKind) SetTo(v LogsGetLogsLearnedOKItemsItemKind) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsLearnedOKItemsItemKind) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsLearnedOKItemsItemKind) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsLearnedOKItemsItemKind
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsLearnedOKItemsItemKind) Get() (v LogsGetLogsLearnedOKItemsItemKind, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsLearnedOKItemsItemKind) Or(d LogsGetLogsLearnedOKItemsItemKind) LogsGetLogsLearnedOKItemsItemKind {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilLogsGetLogsSiemOKLastTest returns new NilLogsGetLogsSiemOKLastTest with value set to v.
 func NewNilLogsGetLogsSiemOKLastTest(v LogsGetLogsSiemOKLastTest) NilLogsGetLogsSiemOKLastTest {
 	return NilLogsGetLogsSiemOKLastTest{
@@ -264699,6 +268045,276 @@ func (o NilLogsGetLogsSiemOKLastTest) Get() (v LogsGetLogsSiemOKLastTest, ok boo
 
 // Or returns value if set, or given parameter if does not.
 func (o NilLogsGetLogsSiemOKLastTest) Or(d LogsGetLogsSiemOKLastTest) LogsGetLogsSiemOKLastTest {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesIDLearnedOKLike returns new NilLogsGetLogsSourcesIDLearnedOKLike with value set to v.
+func NewNilLogsGetLogsSourcesIDLearnedOKLike(v LogsGetLogsSourcesIDLearnedOKLike) NilLogsGetLogsSourcesIDLearnedOKLike {
+	return NilLogsGetLogsSourcesIDLearnedOKLike{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesIDLearnedOKLike is nullable LogsGetLogsSourcesIDLearnedOKLike.
+type NilLogsGetLogsSourcesIDLearnedOKLike struct {
+	Value LogsGetLogsSourcesIDLearnedOKLike
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesIDLearnedOKLike) SetTo(v LogsGetLogsSourcesIDLearnedOKLike) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesIDLearnedOKLike) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesIDLearnedOKLike) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesIDLearnedOKLike
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesIDLearnedOKLike) Get() (v LogsGetLogsSourcesIDLearnedOKLike, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesIDLearnedOKLike) Or(d LogsGetLogsSourcesIDLearnedOKLike) LogsGetLogsSourcesIDLearnedOKLike {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesIDLearnedOKReady returns new NilLogsGetLogsSourcesIDLearnedOKReady with value set to v.
+func NewNilLogsGetLogsSourcesIDLearnedOKReady(v LogsGetLogsSourcesIDLearnedOKReady) NilLogsGetLogsSourcesIDLearnedOKReady {
+	return NilLogsGetLogsSourcesIDLearnedOKReady{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesIDLearnedOKReady is nullable LogsGetLogsSourcesIDLearnedOKReady.
+type NilLogsGetLogsSourcesIDLearnedOKReady struct {
+	Value LogsGetLogsSourcesIDLearnedOKReady
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesIDLearnedOKReady) SetTo(v LogsGetLogsSourcesIDLearnedOKReady) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesIDLearnedOKReady) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesIDLearnedOKReady) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesIDLearnedOKReady
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesIDLearnedOKReady) Get() (v LogsGetLogsSourcesIDLearnedOKReady, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesIDLearnedOKReady) Or(d LogsGetLogsSourcesIDLearnedOKReady) LogsGetLogsSourcesIDLearnedOKReady {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample returns new NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample with value set to v.
+func NewNilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample(v LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample {
+	return NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample is nullable LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample.
+type NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample struct {
+	Value LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) SetTo(v LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) Get() (v LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) Or(d LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample) LogsGetLogsSourcesIDLearnedOKReadyRulesItemExample {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesIDLearnedOKTried returns new NilLogsGetLogsSourcesIDLearnedOKTried with value set to v.
+func NewNilLogsGetLogsSourcesIDLearnedOKTried(v LogsGetLogsSourcesIDLearnedOKTried) NilLogsGetLogsSourcesIDLearnedOKTried {
+	return NilLogsGetLogsSourcesIDLearnedOKTried{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesIDLearnedOKTried is nullable LogsGetLogsSourcesIDLearnedOKTried.
+type NilLogsGetLogsSourcesIDLearnedOKTried struct {
+	Value LogsGetLogsSourcesIDLearnedOKTried
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesIDLearnedOKTried) SetTo(v LogsGetLogsSourcesIDLearnedOKTried) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesIDLearnedOKTried) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesIDLearnedOKTried) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesIDLearnedOKTried
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesIDLearnedOKTried) Get() (v LogsGetLogsSourcesIDLearnedOKTried, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesIDLearnedOKTried) Or(d LogsGetLogsSourcesIDLearnedOKTried) LogsGetLogsSourcesIDLearnedOKTried {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesIDLearnedOKUsed returns new NilLogsGetLogsSourcesIDLearnedOKUsed with value set to v.
+func NewNilLogsGetLogsSourcesIDLearnedOKUsed(v LogsGetLogsSourcesIDLearnedOKUsed) NilLogsGetLogsSourcesIDLearnedOKUsed {
+	return NilLogsGetLogsSourcesIDLearnedOKUsed{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesIDLearnedOKUsed is nullable LogsGetLogsSourcesIDLearnedOKUsed.
+type NilLogsGetLogsSourcesIDLearnedOKUsed struct {
+	Value LogsGetLogsSourcesIDLearnedOKUsed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesIDLearnedOKUsed) SetTo(v LogsGetLogsSourcesIDLearnedOKUsed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesIDLearnedOKUsed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesIDLearnedOKUsed) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesIDLearnedOKUsed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesIDLearnedOKUsed) Get() (v LogsGetLogsSourcesIDLearnedOKUsed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesIDLearnedOKUsed) Or(d LogsGetLogsSourcesIDLearnedOKUsed) LogsGetLogsSourcesIDLearnedOKUsed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample returns new NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample with value set to v.
+func NewNilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample(v LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample {
+	return NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample{
+		Value: v,
+	}
+}
+
+// NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample is nullable LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample.
+type NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample struct {
+	Value LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) SetTo(v LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) SetToNull() {
+	o.Null = true
+	var v LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) Get() (v LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) Or(d LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample) LogsGetLogsSourcesIDLearnedOKUsedRulesItemExample {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -265014,6 +268630,276 @@ func (o NilLogsPostLogsSourcesCreatedAssetVia) Get() (v LogsPostLogsSourcesCreat
 
 // Or returns value if set, or given parameter if does not.
 func (o NilLogsPostLogsSourcesCreatedAssetVia) Or(d LogsPostLogsSourcesCreatedAssetVia) LogsPostLogsSourcesCreatedAssetVia {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsPostLogsSourcesIDLearnedOKLike returns new NilLogsPostLogsSourcesIDLearnedOKLike with value set to v.
+func NewNilLogsPostLogsSourcesIDLearnedOKLike(v LogsPostLogsSourcesIDLearnedOKLike) NilLogsPostLogsSourcesIDLearnedOKLike {
+	return NilLogsPostLogsSourcesIDLearnedOKLike{
+		Value: v,
+	}
+}
+
+// NilLogsPostLogsSourcesIDLearnedOKLike is nullable LogsPostLogsSourcesIDLearnedOKLike.
+type NilLogsPostLogsSourcesIDLearnedOKLike struct {
+	Value LogsPostLogsSourcesIDLearnedOKLike
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsPostLogsSourcesIDLearnedOKLike) SetTo(v LogsPostLogsSourcesIDLearnedOKLike) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsPostLogsSourcesIDLearnedOKLike) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsPostLogsSourcesIDLearnedOKLike) SetToNull() {
+	o.Null = true
+	var v LogsPostLogsSourcesIDLearnedOKLike
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsPostLogsSourcesIDLearnedOKLike) Get() (v LogsPostLogsSourcesIDLearnedOKLike, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsPostLogsSourcesIDLearnedOKLike) Or(d LogsPostLogsSourcesIDLearnedOKLike) LogsPostLogsSourcesIDLearnedOKLike {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsPostLogsSourcesIDLearnedOKReady returns new NilLogsPostLogsSourcesIDLearnedOKReady with value set to v.
+func NewNilLogsPostLogsSourcesIDLearnedOKReady(v LogsPostLogsSourcesIDLearnedOKReady) NilLogsPostLogsSourcesIDLearnedOKReady {
+	return NilLogsPostLogsSourcesIDLearnedOKReady{
+		Value: v,
+	}
+}
+
+// NilLogsPostLogsSourcesIDLearnedOKReady is nullable LogsPostLogsSourcesIDLearnedOKReady.
+type NilLogsPostLogsSourcesIDLearnedOKReady struct {
+	Value LogsPostLogsSourcesIDLearnedOKReady
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsPostLogsSourcesIDLearnedOKReady) SetTo(v LogsPostLogsSourcesIDLearnedOKReady) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsPostLogsSourcesIDLearnedOKReady) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsPostLogsSourcesIDLearnedOKReady) SetToNull() {
+	o.Null = true
+	var v LogsPostLogsSourcesIDLearnedOKReady
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsPostLogsSourcesIDLearnedOKReady) Get() (v LogsPostLogsSourcesIDLearnedOKReady, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsPostLogsSourcesIDLearnedOKReady) Or(d LogsPostLogsSourcesIDLearnedOKReady) LogsPostLogsSourcesIDLearnedOKReady {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample returns new NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample with value set to v.
+func NewNilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample(v LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample {
+	return NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample{
+		Value: v,
+	}
+}
+
+// NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample is nullable LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample.
+type NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample struct {
+	Value LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) SetTo(v LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) SetToNull() {
+	o.Null = true
+	var v LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) Get() (v LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) Or(d LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample) LogsPostLogsSourcesIDLearnedOKReadyRulesItemExample {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsPostLogsSourcesIDLearnedOKTried returns new NilLogsPostLogsSourcesIDLearnedOKTried with value set to v.
+func NewNilLogsPostLogsSourcesIDLearnedOKTried(v LogsPostLogsSourcesIDLearnedOKTried) NilLogsPostLogsSourcesIDLearnedOKTried {
+	return NilLogsPostLogsSourcesIDLearnedOKTried{
+		Value: v,
+	}
+}
+
+// NilLogsPostLogsSourcesIDLearnedOKTried is nullable LogsPostLogsSourcesIDLearnedOKTried.
+type NilLogsPostLogsSourcesIDLearnedOKTried struct {
+	Value LogsPostLogsSourcesIDLearnedOKTried
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsPostLogsSourcesIDLearnedOKTried) SetTo(v LogsPostLogsSourcesIDLearnedOKTried) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsPostLogsSourcesIDLearnedOKTried) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsPostLogsSourcesIDLearnedOKTried) SetToNull() {
+	o.Null = true
+	var v LogsPostLogsSourcesIDLearnedOKTried
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsPostLogsSourcesIDLearnedOKTried) Get() (v LogsPostLogsSourcesIDLearnedOKTried, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsPostLogsSourcesIDLearnedOKTried) Or(d LogsPostLogsSourcesIDLearnedOKTried) LogsPostLogsSourcesIDLearnedOKTried {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsPostLogsSourcesIDLearnedOKUsed returns new NilLogsPostLogsSourcesIDLearnedOKUsed with value set to v.
+func NewNilLogsPostLogsSourcesIDLearnedOKUsed(v LogsPostLogsSourcesIDLearnedOKUsed) NilLogsPostLogsSourcesIDLearnedOKUsed {
+	return NilLogsPostLogsSourcesIDLearnedOKUsed{
+		Value: v,
+	}
+}
+
+// NilLogsPostLogsSourcesIDLearnedOKUsed is nullable LogsPostLogsSourcesIDLearnedOKUsed.
+type NilLogsPostLogsSourcesIDLearnedOKUsed struct {
+	Value LogsPostLogsSourcesIDLearnedOKUsed
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsPostLogsSourcesIDLearnedOKUsed) SetTo(v LogsPostLogsSourcesIDLearnedOKUsed) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsPostLogsSourcesIDLearnedOKUsed) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsPostLogsSourcesIDLearnedOKUsed) SetToNull() {
+	o.Null = true
+	var v LogsPostLogsSourcesIDLearnedOKUsed
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsPostLogsSourcesIDLearnedOKUsed) Get() (v LogsPostLogsSourcesIDLearnedOKUsed, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsPostLogsSourcesIDLearnedOKUsed) Or(d LogsPostLogsSourcesIDLearnedOKUsed) LogsPostLogsSourcesIDLearnedOKUsed {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample returns new NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample with value set to v.
+func NewNilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample(v LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample {
+	return NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample{
+		Value: v,
+	}
+}
+
+// NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample is nullable LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample.
+type NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample struct {
+	Value LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) SetTo(v LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) SetToNull() {
+	o.Null = true
+	var v LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) Get() (v LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilLogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) Or(d LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample) LogsPostLogsSourcesIDLearnedOKUsedRulesItemExample {
 	if v, ok := o.Get(); ok {
 		return v
 	}

@@ -17,7 +17,7 @@ import (
 )
 
 // The kinds of run: a look at what is new, a second run that looks for the harmless explanation of a finding, the check of an incident,
-// and the test of a model.
+// and the test of a model. The run that learns to read a device is runLearn (loglearn.go).
 const (
 	runWatch   = "watch"
 	runConfirm = "confirm"
@@ -185,7 +185,7 @@ func (s *Service) claimLogRun(ctx context.Context, may func(logRun) bool) (logRu
 	now := s.cfg.Clock()
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT `+logRunCols+` FROM ai_log_run WHERE state = 'waiting' AND (due_at <= ? OR due_at > ?)
 		AND NOT EXISTS (SELECT 1 FROM ai_log_run WHERE state = 'running')
-		ORDER BY CASE kind WHEN 'test' THEN 0 WHEN 'confirm' THEN 1 WHEN 'check' THEN 3 - urgent ELSE 4 END, due_at, created_at, rowid`,
+		ORDER BY CASE kind WHEN 'test' THEN 0 WHEN 'confirm' THEN 1 WHEN 'check' THEN 3 - urgent WHEN 'learn' THEN 5 + (asked_by = '') ELSE 4 END, due_at, created_at, rowid`,
 		FormatTS(now), FormatTS(now.Add(maxDueAhead)))
 	if err != nil {
 		return logRun{}, false, fmt.Errorf("ai: read the queue of the logs: %w", err)
@@ -239,7 +239,8 @@ func (s *Service) finishLogRun(ctx context.Context, tx *sql.Tx, r logRun) error 
 	return s.purgeLogRuns(ctx, tx)
 }
 
-// jobKinds are the kinds of run a job makes, and jobOfRun the job of a kind.
+// jobKinds are the kinds of run that say how the model of a job does, and jobOfRun the job of a kind. A learn run is of the watch's job
+// (its gates and its share of the month) and says nothing about the model: it is optional work, and what happens to it stays its own.
 func jobKinds(job Job) (string, string) {
 	if job == JobLogInvestigate {
 		return runCheck, runConfirm
@@ -341,7 +342,12 @@ func (s *Service) retryLogRun(ctx context.Context, id, cause string) (logRun, er
 					state = runFailed
 				}
 			default:
-				if cause == causeTimeout {
+				if cause == causeTimeout && r.Kind == runLearn {
+					if r.Reason == causeTimeout { // of its own tries: what other runs did says nothing about this one
+						state, reason = runFailed, reasonTooSlow
+						break
+					}
+				} else if cause == causeTimeout {
 					last, err := lastTry(ctx, tx, jobOfRun(r.Kind), modelRef{r.Profile, r.Model})
 					if err != nil {
 						return err

@@ -2575,6 +2575,23 @@ CREATE TABLE logs_known (
     UNIQUE (kind, source_id, who, address)
 );
 
+CREATE TABLE logs_learned (
+    source_id  TEXT    NOT NULL PRIMARY KEY CHECK (length(source_id) BETWEEN 1 AND 64),
+    used       TEXT    NOT NULL DEFAULT '' CHECK (length(used) <= 200000 AND (used = '' OR json_valid(used))),
+    used_at    TEXT,
+    used_by    TEXT    NOT NULL DEFAULT '' CHECK (length(used_by) <= 320),
+    ready      TEXT    NOT NULL DEFAULT '' CHECK (length(ready) <= 200000 AND (ready = '' OR json_valid(ready))),
+    ready_at   TEXT,
+    tried_at   TEXT,
+    decided_at TEXT,
+    tries      INTEGER NOT NULL DEFAULT 0 CHECK (tries >= 0),
+    outcome    TEXT    NOT NULL DEFAULT '' CHECK (length(outcome) <= 20 AND outcome NOT GLOB '*[^a-z_]*'),
+    lines      INTEGER NOT NULL DEFAULT 0 CHECK (lines >= 0),
+    like_kind  TEXT    NOT NULL DEFAULT '' CHECK (length(like_kind) <= 64),
+    not_like   TEXT    NOT NULL DEFAULT '' CHECK (length(not_like) <= 64),
+    looked_at  TEXT
+);
+
 -- module ids
 
 CREATE TABLE ids_alert (

@@ -265,8 +265,8 @@ type Pair struct {
 // SourceInfo is what the rules know about a log source.
 type SourceInfo struct {
 	Name string
-	// Since is when the first event was read from it; zero: none yet.
-	Since time.Time
+	// Since is when the first event was read from it; zero: none yet. Taught is since when its accepted sign-ins are read by learned rules.
+	Since, Taught time.Time
 	// Network: a firewall, router, switch, wireless controller or hypervisor: every account it has administers it.
 	Network bool
 	// AtRisk: the device has a flaw that is being used in attacks.

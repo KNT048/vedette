@@ -207,6 +207,10 @@ type Service struct {
 	// how many new medium stories are told a day; a test lowers them.
 	learn, learnScan time.Duration
 	mediumCap        int
+	// used are the learned rules in use (learnedread.go), nil until read; usedMu makes reading and dropping them one step each.
+	used   atomic.Pointer[learnedUse]
+	usedMu sync.Mutex
+	missed missedLines
 	// wake wakes the loop of the stories (capacity 1) after a batch with events.
 	wake chan struct{}
 	// secRows is maxSecRows; a test lowers it.
@@ -652,6 +656,10 @@ func (s *Service) UpdateSource(ctx context.Context, user, id string, in Input) (
 		if err := s.checkSender(ctx, tx, in.SenderIP, id); err != nil {
 			return err
 		}
+		// What was learned is about a device of one type: a source that becomes another starts again.
+		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_learned WHERE source_id = ?1 AND EXISTS (SELECT 1 FROM logs_sources WHERE id = ?1 AND kind <> ?2)`, id, in.Kind); err != nil {
+			return fmt.Errorf("logs: dropping what was learned: %w", err)
+		}
 		res, err := tx.ExecContext(ctx, `UPDATE logs_sources SET signatures_since = CASE WHEN kind <> ?1 OR sender_ip <> ?3 THEN ?7 ELSE signatures_since END, kind = ?1, name = ?2, sender_ip = ?3, proto = ?4, port = ?5, client_cert_sha256 = ?8 WHERE id = ?6`, in.Kind, in.Name, in.SenderIP, in.Proto, in.Port, id, store.FormatTS(s.now()), in.ClientCertSHA256)
 		if err != nil {
 			if store.IsUniqueViolation(err) {
@@ -668,6 +676,8 @@ func (s *Service) UpdateSource(ctx context.Context, user, id string, in Input) (
 		return Source{}, err
 	}
 	s.sourcesChanged()
+	s.forgetInUse()
+	s.missed.forget(id)
 	return s.view(ctx, id)
 }
 
@@ -685,6 +695,9 @@ func (s *Service) DeleteSource(ctx context.Context, user, id string) error {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO logs_other_sources (id, name, save_lines, keep_hours, max_bytes) SELECT id, name, 0, keep_hours, max_bytes FROM logs_sources WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("logs: keeping the rules of a deleted source: %w", err)
 		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_learned WHERE source_id = ?`, id); err != nil {
+			return fmt.Errorf("logs: dropping what was learned: %w", err)
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM logs_sources WHERE id = ?`, id); err != nil {
 			return fmt.Errorf("logs: deleting a source: %w", err)
 		}
@@ -692,6 +705,8 @@ func (s *Service) DeleteSource(ctx context.Context, user, id string) error {
 	})
 	if err == nil {
 		s.sourcesChanged()
+		s.forgetInUse()
+		s.missed.forget(id)
 	}
 	return err
 }

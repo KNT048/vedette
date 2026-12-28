@@ -3180,6 +3180,120 @@ func (s AiGetAiLogsChecksStoryOKStoppedCode) Validate() error {
 	}
 }
 
+func (s *AiGetAiLogsLearnSourceOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Stopped.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "stopped",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s AiGetAiLogsLearnSourceOKState) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "waiting":
+		return nil
+	case "running":
+		return nil
+	case "done":
+		return nil
+	case "failed":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *AiGetAiLogsLearnSourceOKStopped) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Code.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "code",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s AiGetAiLogsLearnSourceOKStoppedCode) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "no_model":
+		return nil
+	case "internal_only":
+		return nil
+	case "skill_off":
+		return nil
+	case "logs_off":
+		return nil
+	case "no_source":
+		return nil
+	case "untested":
+		return nil
+	case "not_good_enough":
+		return nil
+	case "too_slow":
+		return nil
+	case "reads_too_little":
+		return nil
+	case "paused":
+		return nil
+	case "budget":
+		return nil
+	case "model_failing":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *AiGetAiLogsTestOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -7471,6 +7585,120 @@ func (s *AiPostAiLogsChecksStoryOKStopped) Validate() error {
 }
 
 func (s AiPostAiLogsChecksStoryOKStoppedCode) Validate() error {
+	switch s {
+	case "off":
+		return nil
+	case "no_model":
+		return nil
+	case "internal_only":
+		return nil
+	case "skill_off":
+		return nil
+	case "logs_off":
+		return nil
+	case "no_source":
+		return nil
+	case "untested":
+		return nil
+	case "not_good_enough":
+		return nil
+	case "too_slow":
+		return nil
+	case "reads_too_little":
+		return nil
+	case "paused":
+		return nil
+	case "budget":
+		return nil
+	case "model_failing":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *AiPostAiLogsLearnSourceOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Stopped.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "stopped",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s AiPostAiLogsLearnSourceOKState) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "waiting":
+		return nil
+	case "running":
+		return nil
+	case "done":
+		return nil
+	case "failed":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *AiPostAiLogsLearnSourceOKStopped) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Code.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "code",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s AiPostAiLogsLearnSourceOKStoppedCode) Validate() error {
 	switch s {
 	case "off":
 		return nil
@@ -126060,6 +126288,201 @@ func (s LogsGetLogsKnownOKItemsItemKind) Validate() error {
 	}
 }
 
+func (s *LogsGetLogsLearnedOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Items == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Items {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "items",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *LogsGetLogsLearnedOKItemsItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Kind.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "kind",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.State.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "state",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsGetLogsLearnedOKItemsItemKind) Validate() error {
+	switch s {
+	case "fortigate":
+		return nil
+	case "sophos":
+		return nil
+	case "paloalto":
+		return nil
+	case "cisco-asa":
+		return nil
+	case "cisco-ftd":
+		return nil
+	case "cisco-ios":
+		return nil
+	case "meraki":
+		return nil
+	case "mikrotik":
+		return nil
+	case "pfsense":
+		return nil
+	case "opnsense":
+		return nil
+	case "sonicwall":
+		return nil
+	case "watchguard":
+		return nil
+	case "checkpoint":
+		return nil
+	case "juniper-srx":
+		return nil
+	case "huawei":
+		return nil
+	case "draytek":
+		return nil
+	case "ubiquiti":
+		return nil
+	case "zyxel":
+		return nil
+	case "omada":
+		return nil
+	case "ivanti":
+		return nil
+	case "netscaler":
+		return nil
+	case "openvpn-as":
+		return nil
+	case "windows":
+		return nil
+	case "linux-rsyslog":
+		return nil
+	case "linux-journald":
+		return nil
+	case "syslog-ng":
+		return nil
+	case "synology":
+		return nil
+	case "qnap":
+		return nil
+	case "esxi":
+		return nil
+	case "proxmox":
+		return nil
+	case "suricata":
+		return nil
+	case "zeek":
+		return nil
+	case "wazuh":
+		return nil
+	case "crowdsec":
+		return nil
+	case "nginx":
+		return nil
+	case "apache":
+		return nil
+	case "squid":
+		return nil
+	case "pihole":
+		return nil
+	case "bind":
+		return nil
+	case "windows-dns":
+		return nil
+	case "postfix":
+		return nil
+	case "cisco-switch":
+		return nil
+	case "aruba-cx":
+		return nil
+	case "hpe-procurve":
+		return nil
+	case "hpe-comware":
+		return nil
+	case "unifi":
+		return nil
+	case "syslog-generic":
+		return nil
+	case "cef-leef":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s LogsGetLogsLearnedOKItemsItemState) Validate() error {
+	switch s {
+	case "ready":
+		return nil
+	case "like":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
 func (s *LogsGetLogsLinesOK) Validate() error {
 	if s == nil {
 		return validate.ErrNilPointer
@@ -126201,6 +126624,470 @@ func (s LogsGetLogsSiemOKProto) Validate() error {
 	case "tcp":
 		return nil
 	case "tls":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsGetLogsSourcesIDLearnedOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Like.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "like",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Ready.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ready",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Tried.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "tried",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Used.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "used",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsGetLogsSourcesIDLearnedOKLike) Validate() error {
+	switch s {
+	case "fortigate":
+		return nil
+	case "sophos":
+		return nil
+	case "paloalto":
+		return nil
+	case "cisco-asa":
+		return nil
+	case "cisco-ftd":
+		return nil
+	case "cisco-ios":
+		return nil
+	case "meraki":
+		return nil
+	case "mikrotik":
+		return nil
+	case "pfsense":
+		return nil
+	case "opnsense":
+		return nil
+	case "sonicwall":
+		return nil
+	case "watchguard":
+		return nil
+	case "checkpoint":
+		return nil
+	case "juniper-srx":
+		return nil
+	case "huawei":
+		return nil
+	case "draytek":
+		return nil
+	case "ubiquiti":
+		return nil
+	case "zyxel":
+		return nil
+	case "omada":
+		return nil
+	case "ivanti":
+		return nil
+	case "netscaler":
+		return nil
+	case "openvpn-as":
+		return nil
+	case "windows":
+		return nil
+	case "linux-rsyslog":
+		return nil
+	case "linux-journald":
+		return nil
+	case "syslog-ng":
+		return nil
+	case "synology":
+		return nil
+	case "qnap":
+		return nil
+	case "esxi":
+		return nil
+	case "proxmox":
+		return nil
+	case "suricata":
+		return nil
+	case "zeek":
+		return nil
+	case "wazuh":
+		return nil
+	case "crowdsec":
+		return nil
+	case "nginx":
+		return nil
+	case "apache":
+		return nil
+	case "squid":
+		return nil
+	case "pihole":
+		return nil
+	case "bind":
+		return nil
+	case "windows-dns":
+		return nil
+	case "postfix":
+		return nil
+	case "cisco-switch":
+		return nil
+	case "aruba-cx":
+		return nil
+	case "hpe-procurve":
+		return nil
+	case "hpe-comware":
+		return nil
+	case "unifi":
+		return nil
+	case "syslog-generic":
+		return nil
+	case "cef-leef":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsGetLogsSourcesIDLearnedOKReady) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Rules == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Rules {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rules",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *LogsGetLogsSourcesIDLearnedOKReadyRulesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Lines)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Others == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "others",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsGetLogsSourcesIDLearnedOKReadyRulesItemType) Validate() error {
+	switch s {
+	case "signin":
+		return nil
+	case "signout":
+		return nil
+	case "account_added":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsGetLogsSourcesIDLearnedOKTried) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Lines)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Outcome.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "outcome",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsGetLogsSourcesIDLearnedOKTriedOutcome) Validate() error {
+	switch s {
+	case "ready":
+		return nil
+	case "same":
+		return nil
+	case "nothing":
+		return nil
+	case "unproven":
+		return nil
+	case "no_lines":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsGetLogsSourcesIDLearnedOKUsed) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Rules == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Rules {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rules",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *LogsGetLogsSourcesIDLearnedOKUsedRulesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Lines)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Others == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "others",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsGetLogsSourcesIDLearnedOKUsedRulesItemType) Validate() error {
+	switch s {
+	case "signin":
+		return nil
+	case "signout":
+		return nil
+	case "account_added":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -127112,6 +127999,17 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Learned.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "learned",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
 			Min:           0,
@@ -127147,6 +128045,21 @@ func (s *LogsGetLogsSourcesOKSourcesItemCoverage) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s LogsGetLogsSourcesOKSourcesItemCoverageLearned) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "used":
+		return nil
+	case "ready":
+		return nil
+	case "like":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s LogsGetLogsSourcesOKSourcesItemCoverageReads) Validate() error {
@@ -127844,6 +128757,17 @@ func (s *LogsPostLogsSourcesCreatedCoverage) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Learned.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "learned",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
 			Min:           0,
@@ -127879,6 +128803,21 @@ func (s *LogsPostLogsSourcesCreatedCoverage) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s LogsPostLogsSourcesCreatedCoverageLearned) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "used":
+		return nil
+	case "ready":
+		return nil
+	case "like":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s LogsPostLogsSourcesCreatedCoverageReads) Validate() error {
@@ -128034,6 +128973,556 @@ func (s LogsPostLogsSourcesCreatedState) Validate() error {
 	case "silent":
 		return nil
 	case "never":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsPostLogsSourcesIDLearnedOK) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if value, ok := s.Like.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "like",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Ready.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "ready",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Tried.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "tried",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if value, ok := s.Used.Get(); ok {
+			if err := func() error {
+				if err := value.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "used",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsPostLogsSourcesIDLearnedOKLike) Validate() error {
+	switch s {
+	case "fortigate":
+		return nil
+	case "sophos":
+		return nil
+	case "paloalto":
+		return nil
+	case "cisco-asa":
+		return nil
+	case "cisco-ftd":
+		return nil
+	case "cisco-ios":
+		return nil
+	case "meraki":
+		return nil
+	case "mikrotik":
+		return nil
+	case "pfsense":
+		return nil
+	case "opnsense":
+		return nil
+	case "sonicwall":
+		return nil
+	case "watchguard":
+		return nil
+	case "checkpoint":
+		return nil
+	case "juniper-srx":
+		return nil
+	case "huawei":
+		return nil
+	case "draytek":
+		return nil
+	case "ubiquiti":
+		return nil
+	case "zyxel":
+		return nil
+	case "omada":
+		return nil
+	case "ivanti":
+		return nil
+	case "netscaler":
+		return nil
+	case "openvpn-as":
+		return nil
+	case "windows":
+		return nil
+	case "linux-rsyslog":
+		return nil
+	case "linux-journald":
+		return nil
+	case "syslog-ng":
+		return nil
+	case "synology":
+		return nil
+	case "qnap":
+		return nil
+	case "esxi":
+		return nil
+	case "proxmox":
+		return nil
+	case "suricata":
+		return nil
+	case "zeek":
+		return nil
+	case "wazuh":
+		return nil
+	case "crowdsec":
+		return nil
+	case "nginx":
+		return nil
+	case "apache":
+		return nil
+	case "squid":
+		return nil
+	case "pihole":
+		return nil
+	case "bind":
+		return nil
+	case "windows-dns":
+		return nil
+	case "postfix":
+		return nil
+	case "cisco-switch":
+		return nil
+	case "aruba-cx":
+		return nil
+	case "hpe-procurve":
+		return nil
+	case "hpe-comware":
+		return nil
+	case "unifi":
+		return nil
+	case "syslog-generic":
+		return nil
+	case "cef-leef":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsPostLogsSourcesIDLearnedOKReady) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Rules == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Rules {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rules",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *LogsPostLogsSourcesIDLearnedOKReadyRulesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Lines)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Others == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "others",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsPostLogsSourcesIDLearnedOKReadyRulesItemType) Validate() error {
+	switch s {
+	case "signin":
+		return nil
+	case "signout":
+		return nil
+	case "account_added":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsPostLogsSourcesIDLearnedOKTried) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Lines)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Outcome.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "outcome",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsPostLogsSourcesIDLearnedOKTriedOutcome) Validate() error {
+	switch s {
+	case "ready":
+		return nil
+	case "same":
+		return nil
+	case "nothing":
+		return nil
+	case "unproven":
+		return nil
+	case "no_lines":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsPostLogsSourcesIDLearnedOKUsed) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if s.Rules == nil {
+			return errors.New("nil is invalid value")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Rules {
+			if err := func() error {
+				if err := elem.Validate(); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rules",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s *LogsPostLogsSourcesIDLearnedOKUsedRulesItem) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := (validate.Int{
+			MinSet:        true,
+			Min:           0,
+			MaxSet:        true,
+			Max:           9007199254740991,
+			MinExclusive:  false,
+			MaxExclusive:  false,
+			MultipleOfSet: false,
+			MultipleOf:    0,
+			Pattern:       nil,
+		}).Validate(int64(s.Lines)); err != nil {
+			return errors.Wrap(err, "int")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "lines",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Others == nil {
+			return errors.New("nil is invalid value")
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "others",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if err := s.Type.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "type",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsPostLogsSourcesIDLearnedOKUsedRulesItemType) Validate() error {
+	switch s {
+	case "signin":
+		return nil
+	case "signout":
+		return nil
+	case "account_added":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
+}
+
+func (s *LogsPostLogsSourcesIDLearnedReq) Validate() error {
+	if s == nil {
+		return validate.ErrNilPointer
+	}
+
+	var failures []validate.FieldError
+	if err := func() error {
+		if err := s.Do.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "do",
+			Error: err,
+		})
+	}
+	if err := func() error {
+		if s.Rules == nil {
+			return nil // optional
+		}
+		if err := (validate.Array{
+			MinLength:    0,
+			MinLengthSet: false,
+			MaxLength:    60,
+			MaxLengthSet: true,
+		}).ValidateLength(len(s.Rules)); err != nil {
+			return errors.Wrap(err, "array")
+		}
+		var failures []validate.FieldError
+		for i, elem := range s.Rules {
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     0,
+					MinLengthSet:  false,
+					MaxLength:     64,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(elem)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				failures = append(failures, validate.FieldError{
+					Name:  fmt.Sprintf("[%d]", i),
+					Error: err,
+				})
+			}
+		}
+		if len(failures) > 0 {
+			return &validate.Error{Fields: failures}
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "rules",
+			Error: err,
+		})
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+	return nil
+}
+
+func (s LogsPostLogsSourcesIDLearnedReqDo) Validate() error {
+	switch s {
+	case "use":
+		return nil
+	case "not_now":
+		return nil
+	case "stop":
+		return nil
+	case "not_like":
 		return nil
 	default:
 		return errors.Errorf("invalid value: %v", s)
@@ -129110,6 +130599,17 @@ func (s *LogsPutLogsSourcesIDOKCoverage) Validate() error {
 		})
 	}
 	if err := func() error {
+		if err := s.Learned.Validate(); err != nil {
+			return err
+		}
+		return nil
+	}(); err != nil {
+		failures = append(failures, validate.FieldError{
+			Name:  "learned",
+			Error: err,
+		})
+	}
+	if err := func() error {
 		if err := (validate.Int{
 			MinSet:        true,
 			Min:           0,
@@ -129145,6 +130645,21 @@ func (s *LogsPutLogsSourcesIDOKCoverage) Validate() error {
 		return &validate.Error{Fields: failures}
 	}
 	return nil
+}
+
+func (s LogsPutLogsSourcesIDOKCoverageLearned) Validate() error {
+	switch s {
+	case "none":
+		return nil
+	case "used":
+		return nil
+	case "ready":
+		return nil
+	case "like":
+		return nil
+	default:
+		return errors.Errorf("invalid value: %v", s)
+	}
 }
 
 func (s LogsPutLogsSourcesIDOKCoverageReads) Validate() error {

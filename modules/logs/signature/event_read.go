@@ -124,7 +124,7 @@ func (rd *eventReader) read(l *line, r *Result) []*eventRule {
 			r.Event, r.Partial = c.event(rd, l, m), c.Partial
 			r.Event.Copy = r.Event.Copy || isCopy
 			// Only of an event with a number (Windows) is it known which of its fields stand before a name (labelPlace, afterNames).
-			if session(r.Event.Type) && len(rd.ids) == 0 && (l.openEnd() || c.inText && len(l.full) >= deviceCut) {
+			if session(r.Event.Type) && len(rd.ids) == 0 && (l.openEnd() || c.inText && len(l.full) >= DeviceCut) {
 				r.Event, r.Partial, r.Read = Event{}, false, false
 			}
 		}

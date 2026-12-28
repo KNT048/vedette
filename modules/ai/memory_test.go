@@ -592,7 +592,8 @@ func TestContract_INV8_AMaskedLineIsSentMasked(t *testing.T) {
 	a.addMemory("Reach the owner on 0912 345 678 for the NAS.")
 	a.addMemory("The camera VLAN is 192.168.20.0/24.")
 	user := a.planRequest(ai.JobResponsePlan, id).Messages[0].Text
-	if strings.Contains(user, "0912") || !strings.Contains(user, "- Reach the owner on [masked] for the NAS.") || !strings.Contains(user, "- The camera VLAN") {
+	// "0912" alone also stands in the random marks around the data now and then
+	if strings.Contains(user, "0912 345") || !strings.Contains(user, "- Reach the owner on [masked] for the NAS.") || !strings.Contains(user, "- The camera VLAN") {
 		t.Fatalf("user message: %s", user)
 	}
 	rows := a.activity()

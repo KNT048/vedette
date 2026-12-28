@@ -1,0 +1,6 @@
+1	<14>Dec 15 02:15:14 PRN-FRONT printer: SNTP time synchronised with 192.168.10.10
+2	<14>Dec 15 02:20:33 PRN-FRONT printer: toner black level 23%
+3	<14>Dec 15 02:41:03 PRN-FRONT printer: powersave mode entered
+4	<14>Dec 15 03:09:56 PRN-FRONT printer: powersave mode exited
+5	<14>Dec 15 09:03:29 PRN-FRONT printer: job=2143 status=completed pages=3 source=192.168.10.10 tray=2
+6	<14>Dec 15 09:23:32 PRN-FRONT printer: scan to folder completed dest=\\NAS\Scans

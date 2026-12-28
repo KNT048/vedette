@@ -68,7 +68,8 @@ func plainForm(line string) (string, []origin) {
 }
 
 // keyRow hides the end of a line that is one full row of a key block: a program that logs a key over several lines writes its header on
-// one line only. A full row is 64 or 76 characters of base64 with capitals, small letters and digits.
+// one line only. A full row is 64 (PEM, PuTTY, PGP), 70 (OpenSSH) or 76 (MIME) characters of base64 with capitals, small letters and
+// digits.
 func keyRow(line string, out []maskSpan) []maskSpan {
 	end := len(strings.TrimRight(line, " \t\r\"',;)]}"))
 	a := end
@@ -86,18 +87,20 @@ func keyRow(line string, out []maskSpan) []maskSpan {
 		case c >= '0' && c <= '9':
 			digit = true
 		case c != '+' && c != '/':
-			if (end-a == 64 || end-a == 76) && upper && lower && digit && strings.IndexByte(" \t\"'=:>", c) >= 0 {
+			if fullRow(end-a) && upper && lower && digit && strings.IndexByte(" \t\"'=:>", c) >= 0 {
 				out = append(out, maskSpan{a, end})
 			}
 			return out
 		}
 		a--
 	}
-	if (end-a == 64 || end-a == 76) && upper && lower && digit {
+	if fullRow(end-a) && upper && lower && digit {
 		out = append(out, maskSpan{a, end})
 	}
 	return out
 }
+
+func fullRow(n int) bool { return n == 64 || n == 70 || n == 76 }
 
 // pipedSecureString finds the quoted text piped into ConvertTo-SecureString, which stands before the command's name.
 func pipedSecureString(line, low string, out []maskSpan) []maskSpan {
@@ -125,8 +128,8 @@ func pipedSecureString(line, low string, out []maskSpan) []maskSpan {
 // auditValueRE is a field of an auditd record that holds what somebody typed or ran (on the lower-cased line).
 var auditValueRE = regexp.MustCompile(`(?:^|[ \t'])(cmd|proctitle|data|exe|comm|acct|a[0-9]{1,4}(?:\[[0-9]{1,4}\])?)=("[^"]*"|[0-9a-f]+|\[masked\])`)
 
-// auditRecords are what a line of auditd holds.
-var auditRecords = []string{"audit(", "type=execve", "type=user_cmd", "type=proctitle", "type=tty", "type=user_tty"}
+// auditRecords are what a line of auditd holds, as auditd writes it and as journald and audispd forward it.
+var auditRecords = []string{"audit(", "audit[", "audit:", "audisp", "execve", "user_cmd", "proctitle", "user_tty", "type=tty"}
 
 // auditFields runs the rules on what auditd wrote in hex, and on the arguments of a command put together (a flag and its value are
 // two of them). A field that holds a secret is hidden whole; no decoded word is ever added to the line.
@@ -163,6 +166,10 @@ func auditFields(line, low string, out []maskSpan) []maskSpan {
 				command.WriteByte(' ')
 			}
 			args = append(args, arg{at, command.Len()})
+			// An argument is one word of the command: what it holds separates no commands for the arguments after it.
+			if strings.ContainsAny(value, ";|&") && !strings.Contains(value, `"`) {
+				value = `"` + value + `"`
+			}
 			command.WriteString(value)
 		}
 	}

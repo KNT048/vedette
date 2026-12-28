@@ -72,6 +72,8 @@ type Event struct {
 	Copy bool `json:"copy,omitempty"`
 	// General: read by the general reader, which knows only words the makers share, not this device's format.
 	General bool `json:"general,omitempty"`
+	// Taught: read by a rule the box learned from a person's or a model's labels of this source's own lines (modules/logs/learn).
+	Taught bool `json:"taught,omitempty"`
 	// Form tells the ways a device writes one act apart (a task, and the event of the same task), so that it is not counted twice.
 	Form   string `json:"form,omitempty"`
 	Weight int    `json:"weight,omitempty"` // how many things one line did (deleting every backup: 3); 0 is one

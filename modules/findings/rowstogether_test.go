@@ -36,8 +36,8 @@ func foxRow(cpe, start, end string) Affected {
 	return Affected{CPE: cpe, VendorCNA: true, Range: VersionRange{StartIncl: start, EndExcl: end}}
 }
 
-func foxEntry(cpe, start, end string) Affected {
-	af := foxRow(cpe, start, end)
+func foxEntry(cpe, end string) Affected {
+	af := foxRow(cpe, "", end)
 	af.CNARow, af.AffectedOnly = true, true
 	return af
 }
@@ -70,14 +70,14 @@ func TestReadTogether(t *testing.T) {
 		{"NVD's mark of the normal release in another attribute", []Affected{foxRow("cpe:2.3:a:mozilla:firefox:*:*:*:*:*:-:*:*", "", "139.0")}, []string{"128.11-129", "139-"}, nil,
 			[]string{"firefox - *: before 139", "firefox esr *: before 128.11", "firefox_esr * *: before 128.11", "firefox esr *: 129 or later, before 139", "firefox_esr * *: 129 or later, before 139"}},
 		{"an entry per edition, NVD's product per edition", []Affected{foxRow(foxNVD, "", "128.0"), foxRow("cpe:2.3:a:mozilla:firefox_esr:*:*:*:*:*:*:*:*", "", "115.13")}, nil,
-			[]Affected{foxEntry(foxRecord, "", "128"), foxEntry(foxESRName, "", "115.13")},
+			[]Affected{foxEntry(foxRecord, "128"), foxEntry(foxESRName, "115.13")},
 			[]string{"firefox - *: before 128", "firefox esr *: before 115.13", "firefox_esr * *: before 115.13", "firefox esr *: 116 or later, before 128", "firefox_esr * *: 116 or later, before 128"}},
 		{"a line whose row the feeds leave out of the record beside NVD's", []Affected{foxRow(foxESR, "", "115.16.1"), foxRow(foxPlain, "", "131.0.2"), foxRow(foxESR, "128.1.0", "128.3.1")}, nil,
-			[]Affected{foxEntry(foxRecord, "", "131.0.2"), foxEntry(foxESRName, "", "115.16.1")},
+			[]Affected{foxEntry(foxRecord, "131.0.2"), foxEntry(foxESRName, "115.16.1")},
 			[]string{"firefox - *: before 131.0.2", "firefox esr *: before 115.16.1", "firefox_esr * *: before 115.16.1", "firefox esr *: 116 or later, before 128.3.1",
 				"firefox_esr * *: 116 or later, before 128.3.1", "firefox esr *: 129 or later, before 131.0.2", "firefox_esr * *: 129 or later, before 131.0.2"}},
 		{"a record read in part", []Affected{foxRow(foxNVD, "", "131.0.2")}, nil,
-			[]Affected{foxEntry(foxRecord, "", "131.0.2"), {CPE: foxESRName, VendorCNA: true, CNARow: true, AffectedOnly: true, Lost: true, Range: VersionRange{EndExcl: "115.16.1"}}},
+			[]Affected{foxEntry(foxRecord, "131.0.2"), {CPE: foxESRName, VendorCNA: true, CNARow: true, AffectedOnly: true, Lost: true, Range: VersionRange{EndExcl: "115.16.1"}}},
 			[]string{"firefox * *: before 131.0.2", "firefox * *: before 131.0.2", "firefoxesr * *: before 115.16.1"}},
 		{"the normal release alone", []Affected{foxRow(foxNVD, "", "160.0")}, []string{"160-"}, nil, []string{"firefox * *: before 160.0", "firefox * *: before 160"}},
 		{"an ESR alone", []Affected{foxRow(foxESR, "", "140.12")}, []string{"140.12-"}, nil, []string{"firefox esr *: before 140.12", "firefox * *: before 140.12"}},
@@ -87,10 +87,10 @@ func TestReadTogether(t *testing.T) {
 		{"no word of the maker's", []Affected{{CPE: foxNVD, Range: VersionRange{EndExcl: "50.0"}}, {CPE: foxESR, Range: VersionRange{EndExcl: "45.5"}}}, nil, nil,
 			[]string{"firefox * *: before 50.0", "firefox esr *: before 45.5"}},
 		{"another product on one system in NVD's rows", []Affected{foxRow("cpe:2.3:a:acme:reader:*:*:*:*:*:windows:*:*", "", "5.0"), foxRow("cpe:2.3:a:acme:reader:*:*:*:*:*:macos:*:*", "", "5.0")}, nil,
-			[]Affected{foxEntry("cpe:2.3:*:acme:reader:*:*:*:*:*:*:*:*", "", "5.0"), foxEntry("cpe:2.3:*:acme:writer:*:*:*:*:*:*:*:*", "", "2.0")},
+			[]Affected{foxEntry("cpe:2.3:*:acme:reader:*:*:*:*:*:*:*:*", "5.0"), foxEntry("cpe:2.3:*:acme:writer:*:*:*:*:*:*:*:*", "2.0")},
 			[]string{"reader * windows: before 5.0", "reader * macos: before 5.0", "reader * windows: before 5.0", "reader * macos: before 5.0", "writer * *: before 2.0"}},
 		{"another product on every system in one of NVD's rows", []Affected{foxRow("cpe:2.3:a:acme:reader:*:*:*:*:*:windows:*:*", "", "5.0"), foxRow("cpe:2.3:a:acme:reader:*:*:*:*:*:*:*:*", "", "4.0")}, nil,
-			[]Affected{foxEntry("cpe:2.3:*:acme:reader:*:*:*:*:*:*:*:*", "", "5.0")}, []string{"reader * windows: before 5.0", "reader * *: before 4.0", "reader * *: before 5.0"}},
+			[]Affected{foxEntry("cpe:2.3:*:acme:reader:*:*:*:*:*:*:*:*", "5.0")}, []string{"reader * windows: before 5.0", "reader * *: before 4.0", "reader * *: before 5.0"}},
 	} {
 		vs := []Vuln{{CVE: "CVE-2026-1000", Affected: slices.Clone(c.rows)}}
 		vs[0].Affected = append(vs[0].Affected, c.own...)
@@ -168,7 +168,7 @@ func TestMatch_EditionsByTheMakersOwnList(t *testing.T) {
 
 	// the feeds leave the record's "before 128.3.1" out beside NVD's rows: that line is not one the maker leaves out
 	cut := silCVE("CVE-2026-2005", true, foxRow(foxESR, "", "115.16.1"), foxRow(foxPlain, "", "131.0.2"), foxRow(foxESR, "128.1.0", "128.3.1"),
-		foxEntry(foxRecord, "", "131.0.2"), foxEntry(foxESRName, "", "115.16.1"))
+		foxEntry(foxRecord, "131.0.2"), foxEntry(foxESRName, "115.16.1"))
 	cut.Published, cut.Releases = day("2024-10-09"), dates
 	for ver, want := range map[string]string{"128.3.0": "finding", "128.3.1": "closes", "115.16.0": "finding", "115.16.1": "closes"} {
 		if got := says(silProgram("s", "Mozilla Firefox ESR (x64 en-US)", "Mozilla", "Firefox", ver, "mozilla|firefox"), cut); got != want {
@@ -187,7 +187,7 @@ func TestMatch_EditionsByTheMakersOwnList(t *testing.T) {
 	}
 
 	// the record names the product for a phone alone, NVD's row the product: NVD's row is the list
-	phone := silCVE("CVE-2026-2003", false, foxRow(foxNVD, "", "131.2"), foxEntry("cpe:2.3:*:mozilla:firefoxforios:*:*:*:*:*:*:*:*", "", "131.2"))
+	phone := silCVE("CVE-2026-2003", false, foxRow(foxNVD, "", "131.2"), foxEntry("cpe:2.3:*:mozilla:firefoxforios:*:*:*:*:*:*:*:*", "131.2"))
 	if got := says(silProgram("s", "Mozilla Firefox ESR (x64 en-US)", "Mozilla", "Firefox", "115.47.0", "mozilla|firefox"), phone); got != unnamed {
 		t.Errorf("ESR 115.47.0 beside NVD's row of a phone's flaw: %s", got)
 	}

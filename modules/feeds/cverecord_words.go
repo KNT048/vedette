@@ -362,8 +362,9 @@ func (p phrase) statement() (notedVersion, bool) {
 	if n == 2 {
 		return p.span(marks)
 	}
-	v, next, ok := p.versions[0], "", true
+	v, next := p.versions[0], ""
 	if strings.Contains(marks, "w") {
+		var ok bool
 		if next, ok = lineAfter(v); !ok {
 			return notedVersion{}, false
 		}

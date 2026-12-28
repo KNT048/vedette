@@ -80,7 +80,9 @@ func makersOwn(a cnaAffected, assigner, vendor string) bool {
 	return ownCNA(assigner, vendor, "") || len(s) >= 3 && len(v) >= 3 && (strings.Contains(v, s) || strings.Contains(s, v))
 }
 
-func isAlnum(r rune) bool { return r < 0x80 && isAlnumByte(byte(r)) }
+func isAlnum(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+}
 
 // goMajor is the major version a Go module's path ends with, a line of the one module ("github.com/sigstore/cosign/v3").
 var goMajor = regexp.MustCompile(`/v[0-9]+$`)

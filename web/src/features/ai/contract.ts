@@ -53,7 +53,7 @@ export const AiConfigView = z.object({
   reads_today: z.number().int().min(0).describe('The automatic reading\'s AI calls so far today (box time zone)'),
   research_mode: ResearchMode,
   research_old_box_only: z.boolean().describe('A CVE published more than 24 months ago is researched from the box\'s own data only (its record digest and the excerpts of the pages it read), never with web search or fetch; an answer that data cannot support stays undecided. Default true; false: every CVE may use the web'),
-  research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person\'s "Check with AI" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only'),
+  research_share: z.number().int().min(1).max(100).describe('Percent of the monthly token budget the automatic research of CVEs may spend this month (default 25); a person\'s "Check with AI" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only'),
   run_limit: z.number().int().nullable().describe('Safety limit: the most tokens one run of a job may use (every turn, tool call and retry together); past it the run stops with 409 run_limit. null = off. Default 2,000,000'),
   repeat_limit: z.number().int().nullable().describe('Safety limit: how many times a day a background job may run on exactly the same input; past it 429 repeat_limit for the rest of the day. null = off. Default 5'),
   hourly_limit: z.number().int().nullable().describe('Safety limit: tokens of the whole box in the last hour past which background jobs pause (429 ai_paused) until an administrator resumes them; questions a person asks still run. null = off. Default 5,000,000'),
@@ -77,7 +77,7 @@ export const ConfigInput = z.object({ tier: AiTier, monthly_budget: z.number().i
 
 export const Usage = z.object({
   tier: AiTier, monthly_budget: z.number().nullable().describe('null = unlimited'),
-  today: z.object({ input: z.number(), output: z.number(), total: z.number() }),
+  today: z.object({ input: z.number(), output: z.number(), total: z.number() }).describe('input and output as the provider reported them; total as the budget counts them: input read from its cache counts one tenth'),
   month: z.object({ input: z.number(), output: z.number(), total: z.number() }).describe('This calendar month in the box time zone: what the budget counts'),
   by_skill: z.array(z.object({ skill: z.string(), runs: z.number(), tokens: z.number() })),
   downgrades: z.array(z.object({ id: z.string(), ts: iso, from: AiTier, to: AiTier, reason: z.string() })),
@@ -224,7 +224,7 @@ export const RuleInput = z.object({ text: z.string().min(3).max(300), jobs: z.ar
 export const RulesView = z.object({ builtin: z.array(BuiltinRule), custom: z.array(Rule) })
 
 export const MemoryEntry = z.object({ id: z.string(), text: z.string(), source: z.enum(['ai', 'user']), created_at: iso, last_used_at: iso.nullable(), enabled: z.boolean() })
-export const MemorySuggestion = z.object({ id: z.string(), text: z.string(), created_at: iso, evidence: z.string().describe('Where the AI noticed this, for example "From the log summary of 7 Nov"') })
+export const MemorySuggestion = z.object({ id: z.string(), text: z.string(), created_at: iso, evidence: z.string().describe('Where the AI noticed this, for example "From a question in Ask AI"') })
 export const MemoryView = z.object({ suggest_enabled: z.boolean(), items: z.array(MemoryEntry), suggestions: z.array(MemorySuggestion) })
 export const MemoryInput = z.object({ text: z.string().min(3).max(300) })
 export const MemoryPatch = z.object({ text: z.string().min(3).max(300).optional(), enabled: z.boolean().optional() })

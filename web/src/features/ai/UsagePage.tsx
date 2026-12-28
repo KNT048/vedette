@@ -70,7 +70,8 @@ function Meter({ query, renews }: { query: { data: Usage | undefined; error: unk
                   </div>
                 )}
               </Stat>
-              <Stat label={t('meter.todayLabel')} value={fmtNumber(u.today.input + u.today.output)} unit={t('meter.tokens')} foot={t('meter.inOut', { input: fmtNumber(u.today.input), output: fmtNumber(u.today.output) })} />
+              <Stat label={t('meter.todayLabel')} value={fmtNumber(u.today.total)} unit={t('meter.tokens')}
+                foot={t(u.today.total < u.today.input + u.today.output ? 'meter.inOutCached' : 'meter.inOut', { input: fmtNumber(u.today.input), output: fmtNumber(u.today.output) })} />
             </StatGroup>
             <Section title={t('meter.byTask')} info={<p>{t('meter.callsNote')}</p>}>
               <DataTable urlKey="ai-usage-skills" caption={t('meter.skillCaption')} data={u.by_skill} pageSize={20} search={u.by_skill.length > 10}

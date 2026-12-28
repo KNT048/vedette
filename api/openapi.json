@@ -2317,7 +2317,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 25); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "run_limit": {
                       "anyOf": [
@@ -2782,7 +2782,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 25); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "run_limit": {
                       "anyOf": [
@@ -6479,7 +6479,7 @@
                       "type": "integer",
                       "minimum": 1,
                       "maximum": 100,
-                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 50); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
+                      "description": "Percent of the monthly token budget the automatic research of CVEs may spend this month (default 25); a person's \"Check with AI\" is held only by the budget itself. With an unlimited budget there is no share: the automatic research is held by daily_reads only"
                     },
                     "run_limit": {
                       "anyOf": [
@@ -7781,7 +7781,7 @@
                           },
                           "evidence": {
                             "type": "string",
-                            "description": "Where the AI noticed this, for example \"From the log summary of 7 Nov\""
+                            "description": "Where the AI noticed this, for example \"From a question in Ask AI\""
                           }
                         },
                         "required": [
@@ -8170,7 +8170,7 @@
                           },
                           "evidence": {
                             "type": "string",
-                            "description": "Where the AI noticed this, for example \"From the log summary of 7 Nov\""
+                            "description": "Where the AI noticed this, for example \"From a question in Ask AI\""
                           }
                         },
                         "required": [
@@ -10287,7 +10287,8 @@
                         "output",
                         "total"
                       ],
-                      "additionalProperties": false
+                      "additionalProperties": false,
+                      "description": "input and output as the provider reported them; total as the budget counts them: input read from its cache counts one tenth"
                     },
                     "month": {
                       "type": "object",

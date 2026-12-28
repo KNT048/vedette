@@ -113,6 +113,7 @@
     "todayLabel": "Today",
     "tokens": "tokens",
     "inOut": "{{input}} in, {{output}} out",
+    "inOutCached": "{{input}} in, {{output}} out. Input read from the provider's cache counts one tenth.",
     "byTask": "By task"
   },
   "runs": {

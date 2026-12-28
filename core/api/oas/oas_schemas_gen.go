@@ -1216,7 +1216,7 @@ type AiGetAiConfigOK struct {
 	// cannot support stays undecided. Default true; false: every CVE may use the web.
 	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
+	// 25); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
 	// no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
@@ -5855,7 +5855,7 @@ func (s *AiGetAiMemoryOKItemsItemSource) UnmarshalText(data []byte) error {
 
 type AiGetAiMemoryOKSuggestionsItem struct {
 	CreatedAt time.Time `json:"created_at"`
-	// Where the AI noticed this, for example "From the log summary of 7 Nov".
+	// Where the AI noticed this, for example "From a question in Ask AI".
 	Evidence string `json:"evidence"`
 	ID       string `json:"id"`
 	Text     string `json:"text"`
@@ -6928,9 +6928,11 @@ type AiGetAiUsageOK struct {
 	// This calendar month in the box time zone: what the budget counts.
 	Month AiGetAiUsageOKMonth `json:"month"`
 	// Null = unlimited.
-	MonthlyBudget NilFloat64          `json:"monthly_budget"`
-	Tier          AiGetAiUsageOKTier  `json:"tier"`
-	Today         AiGetAiUsageOKToday `json:"today"`
+	MonthlyBudget NilFloat64         `json:"monthly_budget"`
+	Tier          AiGetAiUsageOKTier `json:"tier"`
+	// Input and output as the provider reported them; total as the budget counts them: input read from its
+	// cache counts one tenth.
+	Today AiGetAiUsageOKToday `json:"today"`
 }
 
 // GetBySkill returns the value of BySkill.
@@ -7268,6 +7270,8 @@ func (s *AiGetAiUsageOKTier) UnmarshalText(data []byte) error {
 	}
 }
 
+// Input and output as the provider reported them; total as the budget counts them: input read from its
+// cache counts one tenth.
 type AiGetAiUsageOKToday struct {
 	Input  float64 `json:"input"`
 	Output float64 `json:"output"`
@@ -11257,7 +11261,7 @@ type AiPostAiLogsNoticeOK struct {
 	// cannot support stays undecided. Default true; false: every CVE may use the web.
 	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
+	// 25); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
 	// no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
@@ -14861,7 +14865,7 @@ type AiPutAiConfigOK struct {
 	// cannot support stays undecided. Default true; false: every CVE may use the web.
 	ResearchOldBoxOnly bool `json:"research_old_box_only"`
 	// Percent of the monthly token budget the automatic research of CVEs may spend this month (default
-	// 50); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
+	// 25); a person's "Check with AI" is held only by the budget itself. With an unlimited budget there is
 	// no share: the automatic research is held by daily_reads only.
 	ResearchShare int `json:"research_share"`
 	// Tokens the research of CVEs spent this calendar month (every layer, answered or not).
@@ -17038,7 +17042,7 @@ func (s *AiPutAiMemorySettingsOKItemsItemSource) UnmarshalText(data []byte) erro
 
 type AiPutAiMemorySettingsOKSuggestionsItem struct {
 	CreatedAt time.Time `json:"created_at"`
-	// Where the AI noticed this, for example "From the log summary of 7 Nov".
+	// Where the AI noticed this, for example "From a question in Ask AI".
 	Evidence string `json:"evidence"`
 	ID       string `json:"id"`
 	Text     string `json:"text"`

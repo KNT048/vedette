@@ -236,6 +236,13 @@ describe('ai: assistant (S-AI-5, S-AI-6)', () => {
 const spend = (tokens: number, profile = 'Claude Haiku') => aiRunsStore.update((l) => [{ id: `run-${l.length}`, ts: new Date().toISOString(), skill: 'ask-my-data', model: 'claude-haiku-5-5', tokens_in: tokens - 100, tokens_out: 100, status: 'ok', profile }, ...l])
 
 describe('ai: token meter, monthly budget, fallback (S-AI-4)', () => {
+  it('shows today as the budget counts it, and says why that is less than what went in and out', async () => {
+    const day = { input: 9_000, output: 1_000, total: 4_600 }
+    server.use(http.get('*/api/v1/ai/usage', () => HttpResponse.json({ tier: 'med', monthly_budget: null, today: day, month: day, by_skill: [], downgrades: [] })))
+    renderApp('/assistant?tab=usage')
+    expect(await screen.findByText("9,000 in, 1,000 out. Input read from the provider's cache counts one tenth.")).toBeInTheDocument()
+    expect(screen.getAllByText('4,600')).toHaveLength(2) // today and this month
+  })
   it('past the monthly budget every job stops with why and how to go on; the level never drops', async () => {
     sessionStore.set({ userId: 'u-admin' })
     aiConfigStore.update((c) => ({ ...c, tier: 'max', monthly_budget: 1000 }))

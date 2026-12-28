@@ -18,7 +18,7 @@ import (
 // wire is what the listener and Ingest do with a line a device sends: cut at the listener's limit, then sanitized and read.
 func wire(s *Service, kind, raw string) (signature.Result, Line) {
 	var l Line
-	l.Text, l.full = sanitizeBoth(raw[:min(len(raw), maxIngestLineBytes)])
+	l.Text, l.full, l.beyond = sanitizeBoth(raw[:min(len(raw), maxIngestLineBytes)])
 	return s.readLine(kind, l), l
 }
 
@@ -256,7 +256,7 @@ func TestLinesThatDifferBehindTheCutAreReadEach(t *testing.T) {
 	batch := make([]Line, 2)
 	for i := range batch {
 		batch[i].SourceID = "ls-1"
-		batch[i].Text, batch[i].full = sanitizeBoth(`<38>Dec 25 08:00:00 web01 sshd[4410]: Failed password for invalid user ` + strings.Repeat("A", 2500) + ` from 45.9.1.` + strconv.Itoa(i+1) + ` port 22 ssh2`)
+		batch[i].Text, batch[i].full, batch[i].beyond = sanitizeBoth(`<38>Dec 25 08:00:00 web01 sshd[4410]: Failed password for invalid user ` + strings.Repeat("A", 2500) + ` from 45.9.1.` + strconv.Itoa(i+1) + ` port 22 ssh2`)
 	}
 	b := s.tally(map[string]string{"ls-1": "linux-rsyslog"}, nil, batch, func(netip.Addr) bool { return false })
 	if batch[0].Text != batch[1].Text || len(b.events) != 2 || b.events[0].ev.From == b.events[1].ev.From {
@@ -264,7 +264,24 @@ func TestLinesThatDifferBehindTheCutAreReadEach(t *testing.T) {
 	}
 }
 
-// A line at the limit is read in tens of microseconds, whatever it repeats: VEDETTE_MEASURE=1.
+// The words of the mark at the end of a line that was not cut are what its sender wrote: they take nothing away.
+func TestTheWordsOfTheMarkDoNotCutALine(t *testing.T) {
+	t.Parallel()
+	s := newEnv(t).svc
+	for kind, line := range map[string]string{
+		"syslog-generic": `<38>Dec 25 08:00:00 box app: login failed from 45.9.1.1 user bob`,
+		"windows":        winHead + `An account failed to log on.  Logon Type:  3  Account For Which Logon Failed:  Account Name:  bob  Network Information:  Workstation Name:  x  Source Network Address:  45.9.1.1  Source Port:  1  `,
+	} {
+		for _, pad := range []string{"", strings.Repeat("A", 2500)} {
+			r, l := wire(s, kind, line+pad+signature.CutMark)
+			if r.Event.Type != signature.EventSignin || r.Event.OK || r.Event.From != netip.MustParseAddr("45.9.1.1") || r.Event.Unsure&signature.UnsureCut != 0 || l.beyond {
+				t.Errorf("%s, %d more: %+v", kind, len(pad), r.Event)
+			}
+		}
+	}
+}
+
+// What a line at the limit costs, whatever it repeats.
 func BenchmarkReadALineAtTheLimit(b *testing.B) {
 	s := benchService(b)
 	for name, unit := range map[string]string{"plain": "A", "labels": "Source Network Address: 1 ", "words": "login failed user x ", "pairs": "a=b ", "one address": "login ok "} {
@@ -275,7 +292,7 @@ func BenchmarkReadALineAtTheLimit(b *testing.B) {
 			}
 			line := head + strings.Repeat(unit, maxIngestLineBytes/len(unit))
 			var l Line
-			l.Text, l.full = sanitizeBoth(line[:maxIngestLineBytes-1])
+			l.Text, l.full, l.beyond = sanitizeBoth(line[:maxIngestLineBytes-1])
 			b.Run(kind+"/"+name, func(b *testing.B) {
 				for b.Loop() {
 					s.readLine(kind, l)

@@ -484,7 +484,7 @@ func (s *Set) checkSamples(rd *eventReader) error {
 		var r Result
 		var used []*eventRule
 		if len(rd.file.Kinds) > 0 {
-			r, used = s.of(rd.file.Kinds[0], sample.Line)
+			r, used = s.of(rd.file.Kinds[0], sample.Line, strings.HasSuffix(sample.Line, CutMark))
 		} else { // a file that is only included: its own rules
 			used = rd.read(newLine(sample.Line), &r)
 		}

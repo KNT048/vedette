@@ -115,7 +115,7 @@ type line struct {
 }
 
 func newLine(raw string) *line {
-	l := &line{full: raw, env: listen.ParseSyslog(raw), beyond: strings.HasSuffix(raw, CutMark)}
+	l := &line{full: raw, env: listen.ParseSyslog(raw)}
 	if l.text = l.env.Msg; l.text == "" {
 		l.text = raw
 	}

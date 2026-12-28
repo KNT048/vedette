@@ -22,15 +22,17 @@ var ErrBatchTooLarge = errors.New("logs: batch has more than the allowed number 
 // UTF-8 becomes U+FFFD, NUL and other control characters except tab become a space (a line is shown and exported as text;
 // it is never interpreted), and a line longer than MaxLineBytes is cut on a character boundary and marked.
 func sanitizeLine(s string) string {
-	kept, _ := sanitizeBoth(s)
+	kept, _, _ := sanitizeBoth(s)
 	return kept
 }
 
 // sanitizeBoth also gives the whole sanitized line when it is not what is stored, at most maxIngestLineBytes of it, for reading what the
-// line says happened. A line that reaches that limit was cut, here or by the listener: full is marked then, and ends before its last,
-// possibly half, word, so that a cut address is never another address.
-func sanitizeBoth(s string) (kept, full string) {
-	early, beyond := false, len(s) >= maxIngestLineBytes
+// line says happened. A line that reaches that limit was cut, here or by the listener: beyond is true then, and full ends before its last,
+// possibly half, word, so that a cut address is never another address. A line that only ends in the words of the mark was not cut: whoever
+// can write the end of a line must not be able to say so.
+func sanitizeBoth(s string) (kept, full string, beyond bool) {
+	early := false
+	beyond = len(s) >= maxIngestLineBytes
 	if len(s) > maxIngestLineBytes { // before the walks below: a huge line costs 4x the kept size at most
 		s, early = s[:runeCut(s, maxIngestLineBytes)], true
 	}
@@ -50,12 +52,12 @@ func sanitizeBoth(s string) (kept, full string) {
 	}
 	s = strings.TrimRight(s, " ")
 	if len(s) <= MaxLineBytes && !early { // a line that was cut before is always marked, whatever is left of it
-		return s, full
+		return s, full, beyond
 	}
 	if full == "" {
 		full = s
 	}
-	return s[:runeCut(s, MaxLineBytes-len(signature.CutMark))] + signature.CutMark, full
+	return s[:runeCut(s, MaxLineBytes-len(signature.CutMark))] + signature.CutMark, full, beyond
 }
 
 // runeCut is the most of n bytes of s that ends on a character boundary.
@@ -122,7 +124,7 @@ func (s *Service) Ingest(ctx context.Context, lines []Line) (IngestResult, error
 			l.At = now // the time is the receive time: one outside the time its source keeps is a bug of the sender or of the listener
 		}
 		l.At = l.At.UTC().Truncate(time.Millisecond)
-		l.Text, l.full = sanitizeBoth(l.Text)
+		l.Text, l.full, l.beyond = sanitizeBoth(l.Text)
 		keep = append(keep, l)
 		savedAs = append(savedAs, -1)
 		if pol[l.SourceID].SaveLines {

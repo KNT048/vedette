@@ -79,12 +79,15 @@ type sigBatch struct {
 // kind and senders to the address it sends from. never says whether an address is one that is never counted (the box, its gateway, a decoy). Pure: no database (the memo makes a
 // flood of identical lines cost one signature, not one per line).
 func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, keep []Line, never func(netip.Addr) bool) sigBatch {
-	type memoKey struct{ kind, text, full string }
+	type memoKey struct {
+		kind, text, full string
+		beyond           bool
+	}
 	memo := map[memoKey]signature.Result{}
 	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}}
 	for i, l := range keep {
 		kind := kinds[l.SourceID]
-		key := memoKey{kind, l.Text, l.full}
+		key := memoKey{kind, l.Text, l.full, l.beyond}
 		r, ok := memo[key]
 		if !ok {
 			r = s.readLine(kind, l)
@@ -147,7 +150,7 @@ func (s *Service) readLine(kind string, l Line) signature.Result {
 	if l.full == "" {
 		return s.read(kind, l.Text)
 	}
-	return s.sigs.OfCut(kind, l.Text, l.full)
+	return s.sigs.OfCut(kind, l.Text, l.full, l.beyond)
 }
 
 func sampleOf(text string) string {

@@ -180,7 +180,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   installed", a person's "Not this product", a person's answer to or rejection of the AI's reading a finding of the AI's rests on
   (`checkedDetections` personSaid; such an exit is that person's close, `resolved_by` names them), the shared feed's withdrawal of
   the only reading that opened it, or of the shared identification it rested on (`shared_research_withdrawn`, P-14, INV-63; Vedette's
-  close), and a person's own "not affected" answer to
+  close), Vedette's own wrong match (`misnamedNote`: the reviewed table, `content/programs`, names a product the entry gives as another one
+  than the program, and no row of the entry nor its exploited-list key names the line by any name it has now; `data_corrected`, the closing
+  note names the product. Only the table's word is such an exit: that a rule of names no longer reaches the line proves nothing, and the
+  finding is held; `TestHeld_AWrongMatchTheReviewedTableNamesEndsByItself`), and a person's own "not affected" answer to
   the question of exactly the finding's pair (device, line, CVE) that the match still asks, for the version the line has now, when the
   gate proves nothing (it would hold the finding): any open finding, and an earlier release's `outside_window` close the answer now
   speaks for, closes as that person's handling (`Trigger.Answered`: state handled, `not_relevant`, via `person`, `resolved_by` the
@@ -1663,7 +1666,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   version (or only a start of 0) says nothing; a row whose bounds are in another notation than the line's version (`otherNotation`, a
   start of 0 aside) is unread: no finding, no proof, and the closing gate proves nothing beside it (`rangeProofs`, cause `row_unread`);
   not so for a program its maker built with a version it states, which has one numbering however a list writes its name. A list name the
-  reviewed table below calls another product is none of a program's loose names (`TestMatch_ANameReviewedAsAnotherProductIsNot`).
+  reviewed table below calls another product is none of a program's loose names (`TestMatch_ANameReviewedAsAnotherProductIsNot`), and none
+  of its own when its installer registered it: a desktop app may have the very name of the server it opens (`otherProductsName`; what a
+  person picked stays what they picked; `TestMatch_ADesktopAppIsNotTheServerOfItsName`).
   Every other such row opens and proves like a row of the line's own name, so a finding it opened closes when the version leaves the
   range. The finding says how NVD writes the product (`foldNote`). CISA's keys match the same way (INV-4).
   `TestMatch_ALooseNameReachesTheMakersRows`, `TestMatch_ALooseNameIsNoOtherProduct`, `TestFirmware_AMakerWrittenAsOneWordWithItsKindOfCompany`,
@@ -1689,7 +1694,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   name goes on with a part's word (`partWords`: documentation, a driver, an extension, an SDK) is a part of the program, not the program.
   A name of everyday words alone ("Acme Client", "Acme Remote Desktop") speaks of the product only beside the maker itself, in full or by
   its first words, never beside a maker whose name begins alike, and a list's word for a desktop build stays beside a name that lost its own
-  word for a part ("Acme SSH Server" is no "SSH Client"; `TestLineNames_RulesForAnyMaker`). A name the reviewed table ties to one entry
+  word for a part ("Acme SSH Server" is no "SSH Client"; `TestLineNames_RulesForAnyMaker`). A row about an extension of another program
+  (`target_sw` "wordpress", "chrome"), or about a package of a language's collection that no company makes (NVD's "x_project" "x" for
+  "node.js"), is reached by the maker itself or the table's word alone, never by a maker's shorter name or a project's own (`CPE.addon`,
+  `ListedName.Addon`; `TestMatch_AnExtensionOrAPackageIsNoProgramOfItsName`, `TestNames_AnAddonIsNoProgramOfALikeName`). A name the reviewed table ties to one entry
   ("~": NVD files one flaw of Docker Desktop under "docker" "docker", which is Docker Engine) counts only where an exploited list names the
   program itself (`InOwnEntry`, `TestMatch_ANameOfOneEntryOnly`). What no name reaches stays silent. A picked line the catalogue lists as
   what a device itself runs (`productid.DeviceSystem`: its firmware or operating system) is no program: it is known by its product's name

@@ -513,3 +513,49 @@ func TestMatch_ANameOfOneEntryOnly(t *testing.T) {
 		}
 	}
 }
+
+// A desktop app an installer registers under the very name of the server it opens is not that server; a server a person picked is.
+func TestMatch_ADesktopAppIsNotTheServerOfItsName(t *testing.T) {
+	t.Parallel()
+	before := VersionRange{EndExcl: "6.5.0"}
+	server := formsVuln("CVE-2022-1385", "", "", Affected{CPE: "cpe:2.3:a:mattermost:mattermost:*:*:*:*:*:*:*:*", Range: before})
+	record := formsVuln("CVE-2022-1386", "", "", Affected{CPE: "cpe:2.3:*:mattermost:mattermost:*:*:*:*:*:*:*:*", Range: before, CNARow: true})
+	listed := formsVuln("CVE-2022-1387", "Mattermost", "Mattermost", Affected{CPE: "cpe:2.3:a:mattermost:mattermost:*:*:*:*:*:*:*:*", Range: before})
+	app := formsVuln("CVE-2022-1388", "", "", Affected{CPE: "cpe:2.3:a:mattermost:mattermost_desktop:*:*:*:*:*:*:*:*", Range: before})
+	vs := []Vuln{server, record, listed, app}
+	if res := MatchAsset(formsAsset(formsLine("agent", "Mattermost, Inc.", "Mattermost", "6.4.3.0")), vs, nil, formsNow); !slices.Equal(newCVEs(res), []string{app.CVE}) || len(res.Unchecked) != 0 {
+		t.Errorf("the installed app: findings %v, questions %+v, want %s alone", newCVEs(res), res.Unchecked, app.CVE)
+	}
+	picked := newCVEs(MatchAsset(formsAsset(formsLine("manual", "Mattermost", "Mattermost", "6.4.3")), vs, nil, formsNow))
+	for _, v := range vs[:3] {
+		if !slices.Contains(picked, v.CVE) {
+			t.Errorf("a picked server: findings %v, want %s too", picked, v.CVE)
+		}
+	}
+}
+
+// A row about an extension of another program, or about a package of a language's collection, is no program of a like name.
+func TestMatch_AnExtensionOrAPackageIsNoProgramOfItsName(t *testing.T) {
+	t.Parallel()
+	s := formsLine("agent", "Jo Doe", "Fernwheel Studio", "2.1.0")
+	for cpe, found := range map[string]bool{
+		"cpe:2.3:a:fernwheel_studio_project:fernwheel_studio:*:*:*:*:*:*:*:*":       true,
+		"cpe:2.3:a:fernwheel_studio_project:fernwheel_studio:*:*:*:*:*:node.js:*:*": false,
+		"cpe:2.3:a:fernwheel_studio:fernwheel_studio:*:*:*:*:*:node.js:*:*":         true, // a program written in a language
+		"cpe:2.3:a:fernwheel_studio:fernwheel_studio:*:*:*:*:*:wordpress:*:*":       false,
+		"cpe:2.3:a:fernwheel_studio:fernwheel_studio:*:*:*:*:*:chrome:*:*":          false,
+		"cpe:2.3:a:fernwheel_studio:fernwheel_studio:*:*:*:*:*:docker:*:*":          true,
+	} {
+		res := MatchAsset(formsAsset(s), []Vuln{formsVuln("CVE-2026-0012", "", "", Affected{CPE: cpe, Range: VersionRange{EndExcl: "2.1.4"}})}, nil, formsNow)
+		if got := len(res.New)+len(res.Unchecked) == 1; got != found { // a row for a system the device does not state is asked about
+			t.Errorf("%s: a finding or a question %v, want %v", cpe, got, found)
+		}
+	}
+	// both rows of one name are read each by its own word
+	vs := []Vuln{
+		formsVuln("CVE-2026-0013", "", "", Affected{CPE: "cpe:2.3:a:fernwheel_studio_project:fernwheel_studio:*:*:*:*:*:node.js:*:*", Range: VersionRange{EndExcl: "2.1.4"}}),
+		formsVuln("CVE-2026-0014", "", "", Affected{CPE: "cpe:2.3:a:fernwheel_studio_project:fernwheel_studio:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "2.1.4"}})}
+	if got := newMatchSet(vs).forDevice(formsAsset(s)); len(got) != 1 || got[0].CVE != "CVE-2026-0014" {
+		t.Errorf("the pass offers the device %d entries, want the program's alone", len(got))
+	}
+}

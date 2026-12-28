@@ -49,6 +49,10 @@ func TestLineNames_RulesForAnyMaker(t *testing.T) {
 		{"Quillforge Corporation", "Quillforge Software Installer", "24.7", []name{{"quillforge", "software_installer"}},
 			[]name{{"quillforge_board_kit_firmware_update_tool_software", "quillforge_board_kit_firmware_update_tool_software"}}},
 		{"Marble River Technologies", "ScreenDrive", "5.0", []name{{"marblerivertech", "screendrive"}}, nil}, // a word its maker coined of two of them is a name
+		// nor are they one project's own name, written apart or joined, nor a maker's shorter one
+		{"Jane Example", "Download Manager", "5.1", nil, []name{{"download-manager", "download_manager"}, {"download_manager_project", "download_manager"}}},
+		{"Jane Example", "VideoDownloader", "0.7", nil, []name{{"video_downloader_project", "video_downloader"}}},
+		{"Desktop Plus", "Desktop Plus", "3.6", nil, []name{{"desktop", "desktop"}}},
 		// two names are not one because each loses a word of its own
 		{"Quillforge Limited", "Quillforge SSH Server", "9.6", []name{{"quillforge", "ssh_server"}, {"quillforge", "ssh"}}, []name{{"quillforge", "ssh_client"}}},
 	} {
@@ -81,6 +85,41 @@ func TestNames_KeysLeadToEveryNameReached(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A list's row about an extension of another program, or a package no company makes, is the program's only by its maker itself or the table.
+func TestNames_AnAddonIsNoProgramOfALikeName(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		publisher, program, vendor, product string
+		asProgram, asAddon                  bool // reached as a program's row, and as an addon's
+	}{
+		{"Quillforge Web Services", "Quillforge Vault", "quillforgewebservices", "vault", true, true},
+		{"Quillforge Web Services", "Quillforge Vault", "quillforge", "vault", true, false},
+		{"Jane Example", "Marblewren", "marblewren_project", "marblewren", true, false},
+		{"Jane Example", "Marblewren", "marblewren", "marblewren", true, false},
+		{"Ansgar Becker", "HeidiSQL", "heidisql", "portable", true, true}, // the table's name
+	} {
+		n, l := LineNames(c.publisher, c.program, c.program, "1.2"), ListedNameOf(c.vendor, c.product)
+		if got := n.Reaches(&l); got != c.asProgram {
+			t.Errorf("%s | %s read as %s:%s: %v, want %v", c.publisher, c.program, c.vendor, c.product, got, c.asProgram)
+		}
+		l.Addon = true
+		if got := n.Reaches(&l); got != c.asAddon {
+			t.Errorf("%s | %s read as the addon %s:%s: %v, want %v", c.publisher, c.program, c.vendor, c.product, got, c.asAddon)
+		}
+	}
+}
+
+// A "+" after a word tells a program from the one without it, though a list's name has lost it.
+func TestReviewedNames_APlusIsPartOfTheName(t *testing.T) {
+	t.Parallel()
+	if n := LineNames("Logitech", "Logi Options+", "Logi Options+", "1.92"); !reaches(n, "logitech", "options_plus") || reaches(n, "logitech", "options") {
+		t.Error("Logi Options+ is read as the older Logitech Options, or not as Options Plus")
+	}
+	if n := LineNames("Logitech", "Logitech Options", "Logitech Options", "9.50"); !reaches(n, "logitech", "options") {
+		t.Error("Logitech Options is not read as its own name")
+	}
 }
 
 // The reviewed table does what it says: each program is read by every list name it is given and by none it is told is another product,

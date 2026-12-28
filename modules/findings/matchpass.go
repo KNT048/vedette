@@ -391,7 +391,11 @@ type nameEntries struct {
 func (m *matchSet) named(n *productid.Names) (out []int) {
 	m.nameOnce.Do(func() {
 		m.byName = map[string][]int{}
-		seen := map[[2]string]int{}
+		type name struct {
+			vendor, product string
+			addon           bool
+		}
+		seen := map[name]int{}
 		listed := map[int]bool{}
 		for _, i := range m.listed {
 			listed[i] = true // every device reads it
@@ -401,10 +405,11 @@ func (m *matchSet) named(n *productid.Names) (out []int) {
 				continue
 			}
 			eachListName(v, func(l *productid.ListedName) {
-				at, ok := seen[[2]string{l.Vendor, l.Product}]
+				id := name{l.Vendor, l.Product, l.Addon}
+				at, ok := seen[id]
 				if !ok {
 					at = len(m.listNames)
-					seen[[2]string{l.Vendor, l.Product}] = at
+					seen[id] = at
 					m.listNames = append(m.listNames, nameEntries{name: l})
 					for _, k := range l.Keys() {
 						if x := m.byName[k]; len(x) == 0 || x[len(x)-1] != at {

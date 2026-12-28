@@ -2,6 +2,7 @@
 lenovo|smartconnect	(C) Motorola|Ready For Assistant / Smart Connect
 rakutenviber|cloakwindows rakuten|viber	2010-2024 Viber Media S.a.r.l|Viber
 2brightsparks|syncbackfree	2BrightSparks|SyncBackSE
+!3cx|3cx	3CX|3CX
 5rahim|seanime	5rahim|Seanime Denshi	seanime|Seanime Desktop
 houseabsolute|ubi	A house for code|ubi
 amir1376|abdownloadmanager	abdownloadmanager.com|AB Download Manager
@@ -10,7 +11,7 @@ abrignoni|aleapp	abrignoni|ALEAPP CLI
 absolute|secureaccess absolutesecurity|secureaccess absolutesecutity|secureaccess	Absolute Software Corporation|Absolute Secure Access Client
 obotplatform|obot	Acorn Labs, Inc|obot
 acronis|trueimage	Acronis|Acronis Cyber Protect Home Office
-adguardteam|adguardhome	AdGuard|AdGuardHome
+adguardteam|adguardhome !adguard|adguard	AdGuard|AdGuardHome
 adobe|reader	Adobe Systems Incorporated|Adobe Acrobat Reader DC	Adobe Systems Incorporated|Adobe Reader XI	Adobe Systems|Adobe Acrobat 9 Standard	Adobe|Adobe Acrobat Reader MUI
 adobe|airdesktopruntime	Adobe Systems Incorporated|Adobe AIR	HARMAN International|Adobe AIR
 adobe|flashplayer adobe|flashplayerdesktopruntime adobe|flashplayerformicrosoftedgeandinternetexplorer11	Adobe Systems Incorporated|Adobe Flash Player 18 ActiveX
@@ -63,6 +64,7 @@ atlassian|confluencedatacenter atlassian|confluenceserver atlassian|confluence	A
 atlassian|jiraservicemanagementdatacenter atlassian|jiraservicedesk atlassian|jiraservicemanagement atlassian|jiraservicemanagementserver	Atlassian|Jira Service Management Long Term Support
 atlassian|jirasoftwaredatacenter atlassian|jiradatacenter atlassian|jiraserver atlassian|jiraserveranddatacenter	Atlassian|JIRA Software	Atlassian|Jira Software Long Term Support
 autodesk|trueview	Autodesk, Inc.|Autodesk DWG TrueView 2025 - English	Autodesk, Inc.|Autodesk DWG TrueView 2027
+!automox|agent	Automox|Automox Agent
 sodapdf|sodapdf	Avanquest Software (7270356 Canada Inc)|Soda PDF Desktop 15
 aws|samcli	AWS Serverless Applications|AWS SAM Command Line Interface	Amazon|AWS Serverless Application Model
 bento4|bento4	Axiomatic Systems, LLC.|Bento4
@@ -73,6 +75,7 @@ merbanan|rtl433	Benjamin Larsson|Rtl_433	Benjamin Larsson|Rtl_433 MSVC
 chatboxai|chatbox	Benn Huang|Chatbox	Benn Huang|Chatbox CE
 readest|readest	bilingify|Readest
 binisoft|windowsfirewallcontrol	BiniSoft.org|Malwarebytes Windows Firewall Control
+!biscuitauth|biscuit	Biscuit Project|Biscuit
 !blitzjs|blitz	Blitz, Inc.|Blitz
 bluestacks|appplayer	BlueStack Systems, Inc.|BlueStacks	now.gg, Inc.|BlueStacks
 vim|vim vuldb|vim	Bram Moolenaar et al.|Vim
@@ -98,6 +101,7 @@ mifi|losslesscut	Chris Huang|LosslessCut
 microsoft|xmlnotepad	Chris Lovett|XmlNotepad	Lovett Software|XmlNotepad
 chunghwatelecom|hicospkismartcard	Chunghwa Telecom Corp., Ltd.|HiCOS Client
 cinnyapp|cinny	Cinny|Cinny desktop
+!circlemedia|circle	Circle|Circle
 cisco|secureclient cisco|anyconnectvpnclient	Cisco Systems, Inc.|Cisco AnyConnect Secure Mobility Client
 cisco|networkacademypackettracer	Cisco Systems, Inc.|Cisco Packet Tracer
 cisco|anyconnectsecuremobilityclient cisco|anyconnectvpnclient	Cisco Systems, Inc.|Cisco Secure Client - AnyConnect VPN
@@ -108,6 +112,7 @@ citrix|sessionrecording citrixsessionrecording|citrixsessionrecording	Citrix Sys
 citrix|storefrontserver	Citrix Systems, Inc.|Citrix Storefront Service
 citrix|workspaceappforwindows citirx|citrixworkspaceappforwindows citirx|workspaceappforwindows !citrix|workspaceapp	Citrix Systems, Inc.|Citrix Workspace
 citrix|workspaceappforwindows citrix|receiver citrix|workspace	Citrix Systems, Inc.|Citrix Workspace 2203
+!cline|cline	cline|Cline
 cloudflare|warp cloudflare|warpclient cloudflare|warpforwindows	Cloudflare, Inc.|Cloudflare One Client
 notegen|notegen	codexu|NoteGen
 commvault|cloud commvault|commvault	CommVault Systems|CommVault File System Core
@@ -147,7 +152,7 @@ digitalvolcano|duplicatecleanerpro	DigitalVolcano Software Ltd|Duplicate Cleaner
 digitalvolcano|textcrawlerpro	DigitalVolcano Software Ltd|TextCrawler Free
 avbdiscsoft|daemontoolslite	Disc Soft Ltd|DAEMON Tools Lite
 discord|client	Discord Inc.|Discord	Discord Inc.|Discord Canary	Discord Inc.|Discord PTB
-docker|engine mobyproject|moby docker|commandlineinterface docker|daemon moby|dockerengine	Docker Inc.|Docker CLI
+docker|cli docker|commandlineinterface	Docker Inc.|Docker CLI
 docker|desktop ~docker|docker	Docker Inc.|Docker Desktop	Docker Inc.|Docker Desktop Edge
 docker|dockersandboxes	Docker Inc|Dash by Docker
 dokany|dokany	Dokany Project|Dokan Library	Dokany Project|Dokan Library Bundle
@@ -166,16 +171,19 @@ elastic|winlogbeat	Elastic|Beats winlogbeat
 spesmilo|electrum	Electrum Technologies GmbH|Electrum
 elementhq|elementweb	Element|Element	element-web
 gitifyapp|gitify	Emmanouil Konstantinidis|Gitify
+!epicgames|launcher	Epic Games, Inc.|Epic Games Launcher
 esetspolsro|esetavremoverstandalone	ESET, spol. s r.o.|ESET AV Remover
 eshare|pro	EShare|EShare
 ethereum|goethereum	Ethereum|Ethereum - Geth - Official Go implementation of the Ethereum protocol	Ethereum|Geth
 eugeny|tabby tabby|tabby	Eugene Pankov|Tabby	Eugene Pankov|Terminus	Eugeny|Terminus
 ezbsystems|ultraisopremiumedition	EZB Systems, Inc.|UltraISO Premium
+!facebook|oculusdesktop	Facebook Technologies, LLC|Oculus
 radmin|advancedipscanner	Famatech|Advanced IP Scanner
 farmatech|radmin	Famatech|Radmin Server
 !fathom|fathom	Fathom Developers|Fathom
 tasemulators|fceux	FCEUX|FCEUX
 knifelemon|filee	Filee contributors|Filee
+!filez|client	FileZilla|FileZilla Client
 aida64|aida64 aida64|extreme aida64|business finalwire|everest	FinalWire Ltd.|AIDA64 Business
 aida64|aida64 aida64|extreme aida64|business finalwire|aida64 finalwire|everest	FinalWire Ltd.|AIDA64 Engineer
 aida64|aida64 aida64|extreme finalwire|aida64 finalwire|everest	FinalWire Ltd.|AIDA64 Extreme
@@ -191,6 +199,7 @@ flexense|syncbreezeenterpriseserver syncbreeze|enterprise syncbreeze|syncbreeze	
 sysgauge|pro	Flexense Computing Systems Ltd.|SysGauge	Flexense Computing Systems Ltd.|SysGauge Pro	Flexense Computing Systems Ltd.|SysGauge Ultimate
 flexense|sysgauge sysgauge|sysgauge	Flexense Computing Systems Ltd.|SysGauge Server
 vxsearch|vxsearch	Flexense Computing Systems Ltd.|VX Search Server
+!flock|flock	Flock FZ LLC|Flock
 flosfreeware|notepad2	Florian Balmer|Notepad2
 fontforge|fontforge	FontForgeBuilds|FontForge version 08-03-2022
 fortinet|forticlientems fortinet|forticlientendpointmanagementserver	Fortinet Technologies Inc|FortiClient Enterprise Management Server
@@ -199,7 +208,7 @@ foxitsoftware|phantompdf	Foxit Software Inc.|Foxit PDF Editor
 foxitsoftware|reader talos|foxit	Foxit Software Inc.|Foxit PDF Reader
 foxit|pdfeditor	Foxit|PhantomPDF
 !perspectivedev|perspective	gdiObjects|Perspective
-!apostrophecms|apostrophe	gerardofranco|Apostrophe
+!apostrophecms|apostrophe !apostrophe|apostrophe	gerardofranco|Apostrophe
 gilbertchen|duplicacy	gilbertchen|Duplicacy Command Line Version
 peazip|peazip	Giorgio Tani|PeaZip
 github|copilotcommandlineinterface microsoft|githubcopilotcli	GitHub, Inc.|Copilot CLI
@@ -226,9 +235,11 @@ patrickhener|goshs	GoshsLabs|goshs
 xnsoft|xnconvert	Gougelet Pierre-e|XnConvert	Pierre-e Gougelet|XnConvert
 grafana|oss grafana|grafana	Grafana Labs|GrafanaEnterprise
 grafana|grafana	Grafana Labs|GrafanaOSS
+!gruntjs|grunt	Grunt|Grunt
 redhat|gstreamer	GStreamer Project|GStreamer	GStreamer Project|GStreamer version
 gurayyarar|snipcommand	Güray Yarar|SnipCommand
 haivision|srt	Haivision Systems Inc.|libsrt
+!goharbor|harbor !linuxfoundation|harbor	harbor|Harbor	Tavric|Harbor
 haystack|arqbackup	Haystack Software LLC|Arq
 zettlr|zettlr	Hendrik Erz|Zettlr	Hendrik Erz|Zettlr Beta
 hexrays|ida	Hex-Rays SA|IDA Freeware	Hex-Rays SA|IDA Freeware and Hex-Rays Decompilers
@@ -237,6 +248,7 @@ hkuds|deeptutor	HKUDS|Open DeepTutor for Windows
 horsicq|dieengine	horsicq|Detect It Easy
 hp|procurvemanager	HPN|HP PCM Client	ProCurve Networking by HP|HP ProCurve Manager
 sandboxieplus|sandboxie sandboxie|plus	http://xanasoft.com/|Sandboxie-Plus
+!teammatesolutions|teammate	https://github.com/microsoft|TeamMate
 qpdf|qpdf	Humanity|qpdf
 hmbown|codewhale	Hunter Bown|CodeWhale
 ibm|semeruruntime	IBM|IBM Semeru Runtime Open Edition	Semeru|IBM Semeru Runtime Open Edition	Semeru|IBM Semeru Runtime Open Edition 11	Semeru|IBM Semeru Runtime Open Edition 8
@@ -246,13 +258,16 @@ mcmilk|7zip	Igor Pavlov|7-Zip
 imagemagick|imagemagick	ImageMagick Studio LLC|ImageMagick Q16	ImageMagick Studio LLC|ImageMagick Q16-HDRI	ImageMagick Studio LLC|ImageMagick Q8
 intel|rcomputingimprovementprogramadvisory	Intel Corporation|Intel Computing Improvement Program
 intel|rgraphicssoftware	Intel Corporation|Intel Graphics Software
+!intelnuckitnuc6i7kykthunderbolt3frimwareupdatetoolinstallationsoftware|intelnuckitnuc6i7kykthunderbolt3frimwareupdatetoolinstallationsoftware	Intel Corporation|Intel Software Installer
 intel|graphicsdriver intel|rgraphicsdriver intel|rgraphicsdrivers intel|rgraphicsdriverforwindows intel|rgraphicsdriverinstallers intel|rgraphicsdriversoftwareinstallers	Intel Corporation|Intel(R) Processor Graphics
 intel|prosetwirelesswifi intel|rprosetwirelesswifisoftware intel|rprosetwirelesswifisoftwareforwindows	Intel Corporation|Intel(R) PROSet/Wireless Software
 intel|oneapi intel|vtunetmprofilersoftwareandintelroneapibasetoolkits	Intel Corporation|Intel oneAPI Base Toolkit
 intel|rdsasoftware intel|rdriversupportassistant intel|dsasoftware intel|rdriversupportassistantadvisory intel|dsasoftwareuninstallers intel|rdriverandsupportassistant intel|rdsasoftwarefor intel|rdsasoftwareuninstallers	Intel|Intel Driver & Support Assistant
 intel|endpointmanagementassistantemasoftware	Intel|Intel Endpoint Management Assistant
+!cceinteract|interact !interactlearningcommunity|interact !tryinteract|interact	Interact|Interact
 isc|bind9 isc|bind	Internet Systems Consortium|Bind 9	isc-bind-bind
 flexhex|flexhex	Inv Softworks LLC|FlexHEX
+!invokeai|invokeai	Invoke AI, Inc.|Invokeai
 iobit|advancedsystemcareservice	IObit|Advanced SystemCare
 iobit|malwarefighter	IObit|IObit Malware Fighter 12
 iobit|uninstaller	IObit|IObit Uninstaller 15
@@ -286,7 +301,7 @@ kakaocorp|potplayer	Kakao Corp.|PotPlayer-64
 keepassxreboot|keepassxc	KeePassXC Team|KeePassXC
 m2team|nanazip	Kenji Mouri|NanaZip	Kenji Mouri|NanaZip Preview
 kicad|kicad	KiCad|KiCad EDA	KiCad|KiCad Lite EDA
-kiloorg|kilocode kilo|kilocodecli	Kilo Code Inc.|Kilo
+kiloorg|kilocode kilo|kilocodecli !kiloproject|kilo	Kilo Code Inc.|Kilo
 kingsoft|wpsmeeting	Kingsoft Corp|金山会议
 amazon|kirocrew	Kiro Crew|KiroCrew
 js8call|js8call	KN4CRD|JS8Call
@@ -298,6 +313,7 @@ adventdevinc|kudu	Kudu Contributors|Kudu
 ibm|langflowoss ibm|langflowdesktop langflow|langflowdesktop ibm|langflow	LangflowDesktop|Langflow
 bytedance|larkdesktop	Lark Technologies Pte. Ltd.|Lark
 laurent22|joplin joplinapp|joplin	Laurent Cozic|Joplin	joplin
+!wordcraftproject|wordcraft	Learning Machines LLC|WordCraft
 !ledger|live	Ledger Live Team|Ledger Live
 wisecleaner|wisecare wisecleaner|wisecare365	Lespeed Technology Co., Ltd.|Wise Care 365
 wisecleaner|wisediskcleaner	Lespeed Technology Co., Ltd.|Wise Disk Cleaner
@@ -310,12 +326,14 @@ librecad|librecad	LibreCAD Team|LibreCAD !SCMREVISION!
 sbt|sbt scalaepfl|sbt	Lightbend, Inc.|sbt	Scala Center|sbt
 lxc|incus	LinuxContainers|Incus
 linux|linux thelinuxkernelorganization|linux google|linuxkernel	Linux|Kernel
+!butterfly|butterfly	Linwood|Butterfly	Linwood|Butterfly Nightly
 dolthub|dolt	Liquidata|Dolt
 llamafarm|llamafarm	LlamaFarm|LlamaFarm CLI
 llvm|llvmproject	LLVM|LLVM
 elementlabs|lmstudio	LM Studio|LM Studio
 lobehub|lobechat lobehub|chat	LobeHub|LobeHub
 lobehub|lobehub lobehub|lobechat lobehub|chat	LobeHub|LobeHub-Beta
+logitech|optionsplus !logitech|options	Logitech|Logi Options+
 routerforme|cliproxyapi	Luis Pater|CLI Proxy API
 netron|netron	Lutz Roeder|Netron
 !headroomlabsai|headroom !headroomlabs|headroom	M-Igashi|headroom
@@ -326,8 +344,9 @@ winscp|winscp	Martin Prikryl|WinSCP	Martin Prikryl|WinSCP RC
 python|cpython python|python redhat|python talos|python thepythonproject|python vuldb|python	Martin v. Löwis|Python 2
 mar10|wsgidav	Martin Wendt|WsgiDAV
 devolutions|unigetui	Martí Climent|UniGetUI
-mattermost|mattermostdesktop	Mattermost, Inc.|Mattermost
+mattermost|mattermostdesktop !mattermost|mattermost	Mattermost, Inc.|Mattermost
 maxthon|browser	Maxthon International Limited|MX5	Maxthon International Limited|Maxthon Cloud Browser
+!heartbeat|heartbeat	Mayhul Arora|Heartbeat
 mcafee|totalprotectionmtp	McAfee, Inc.|McAfee Total Protection
 medixant|radiantdicom	Medixant|RadiAnt DICOM Viewer
 facebook|zstandard	Meta|Zstandard
@@ -378,6 +397,7 @@ microsoft|terminal microsoft|windowsterminalforwindows10 microsoft|windowstermin
 microsoft|openapikiota microsoft|openapikiotabuilder	Microsoft|Kiota
 microsoft|xmlcoreservices	Microsoft|Microsoft MSXML Parser
 microsoft|odbcdriver17forsqlserveronwindows microsoft|odbcdriverforsqlserver microsoft|odbcdriver17forsqlserver	Microsoft|MicrosoftODBCDriver17forSQLServe
+!minerva|minerva	minerva-archive|Minerva
 mobatek|mobaxtermpersonaleditionportable mobatek|mobaxtermhomeedition	Mobatek|MobaXterm
 microsoft|minecraftbedrockdedicatedserver	Mojang|Bedrock Dedicated Server	Mojang|Minecraft Bedrock Dedicated Server
 mongodb|server	MongoDB Inc.|MongoDB 2008R2Plus SSL
@@ -406,6 +426,7 @@ cxasm|notepad	ndd开源组织|Notepad--
 netdata|netdata	Netdata Inc.|Netdata Agent
 gravitl|netmaker	Netmaker|Netmaker
 networkoptix|nxwitnessvms	Network Optix|Nx Meta Bundle	Network Optix|Nx Witness Bundle	Network Optix|Nx Witness Server
+nextcloud|talkdesktop !nextcloud|talk	Nextcloud GmbH|Nextcloud Talk	Nextcloud GmbH|Nextcloud Talk Beta
 drakkan|sftpgo sftpgoproject|sftpgo	Nicola Murino|SFTPGo	sftpgo
 kochavastudios|witsy	Nicolas Bonamy|Witsy
 gonitro|nitropdfpro	Nitro|Nitro PDF Pro
@@ -432,6 +453,7 @@ ascensio|onlyofficedesktopeditors	ONLYOFFICE|Desktop Editors	onlyoffice-desktope
 oisf|suricata openinformationsecurity|suricata	Open Information Security Foundation|Suricata IDS/IPS
 openpolicyagent|opa	Open Policy Agent|Open Policy Agent
 osgeo|geoserver geoserver|orggeoserverwebgswebapp geoserver|orggeoservergsmain geoserver|orggeoserverwebgswebseccore	Open Source Geospatial Foundation|GeoServer
+!openwebui|openwebui	Open WebUI Inc.|Open WebUI
 openai|codexdesktop openai|codexdesktopmicrosoftstorepackage openai|codexdesktopforwindows openai|codexdesktopforwindowsmicrosoftstoremsixpackage	OpenAI|ChatGPT
 bohdantriapitsyn|openchamber	OpenChamber|OpenChamber
 anomalyco|opencode anoma|opencode	OpenCode|OpenCode	OpenCode|OpenCode CLI
@@ -447,6 +469,7 @@ opera|operabrowser	Opera Software|Opera beta	Opera Software|Opera developer	oper
 oracle|ociclioforacleopensourceprojects	Oracle|oci-cli
 orangeopensource|hurl	Orange-OpenSource|Hurl - Command line tool that runs HTTP requests defined in a simple plain text format.
 orasproject|oras	ORAS Project|ORAS CLI
+!orbnetworks|orb	Orb Forge Inc.|Orb
 gdal|gdal	OSGeo|GDAL
 linuxfoundation|osquery	osquery|osquery
 o2sh|onefetch	Ossama Hjaji|onefetch	Ossama Hjaji|onefetch version
@@ -475,6 +498,7 @@ pnpm|exe	pnpm|pnpm Preview
 podmanproject|podman redhat|podman podmancontainertools|podman containers|podman vuldb|podman	Podman|Podman CLI
 minisat|minisat niklasso|minisat	PolarGoose / niklasso|minisat
 !getpopcorntime|popcorntime	popcorntime|Popcorn Time Nightly
+!posthog|posthog	PostHog|PostHog
 anyburn|anyburn anyburn|x86	Power Software Ltd|AnyBurn
 anyburn|anyburn anyburn|x86 powersoftware|anyburn	Power Software Ltd|AnyBurnPro
 preyproject|prey	Prey, Inc.|Prey Anti-Theft
@@ -482,6 +506,7 @@ progress|telerikfiddlereverywhere	Progress Software Corporation|Fiddler Everywhe
 jupyterlab|desktop	Project Jupyter|JupyterLab
 pj64emu|project64	Project64 Development Team|Project64
 !elixirprotobuf|protobuf	Protocol Buffers|protobuf
+!protonmail|protonmail	Proton|Proton Mail
 prusa3d|prusaslicer	Prusa Research|PrusaSlicer	Prusa Research|PrusaSlicer Alpha
 puppet|puppet	Puppet Inc|Puppet Agent	PupppetLabs|Puppet Agent
 psf|black	Python Software Foundation|Black
@@ -491,6 +516,7 @@ python|cpython python|python redhat|python snyk|pythoncpython talos|python thepy
 python|pymanager	Python Software Foundation|Python Install Manager
 qlik|qliksense	QlikTech International AB|Qlik Sense Proxy
 radare2|radare2 vuldb|radare2	radareorg|radare2
+!radiusextensionproject|radius !radiusclient|radiusclient	Radius Project|Radius
 rakutenviber|cloakwindows	Rakuten|Viber
 axllent|mailpit	Ralph Slooten|Mailpit
 checkpoint|winrar winrar|winrar	RARLab|WinRAR
@@ -538,6 +564,7 @@ softros|logonexpert	Softros Systems|LogonExpert Server
 sogou|inputmethod	Sogou.com|Sogou Input	Sogou.com|搜狗输入法
 solarwinds|servumanagedfiletransferserverandservusecuredftp	SolarWinds Worldwide LLC|Serv-U
 solarwinds|orionplatform	SolarWinds Worldwide, LLC.|SolarWinds Orion Core Services	SolarWinds, Inc.|SolarWinds Orion Core Services
+webdrive|webdrive	South River Technologies|WebDrive
 !splashtop|splashtop	Splashtop Inc.|Splashtop Business	Splashtop Inc.|Splashtop Personal
 redhat|sqlite checkpoint|sqlite talos|sqlite3	SQLite|SQLite
 halloy|halloy	Squidowl|Halloy
@@ -553,9 +580,11 @@ karingx|clashmi	Supernova Nebula LLC|ClashMi
 ranchersandbox|rancherdesktop	SUSE|Rancher Desktop	SUSE|Rancher Desktop 2
 svenstaro|miniserve	Sven-Hendrik Haase|miniserve
 veritas|backupexec	Symantec Corporation|Symantec Backup Exec Remote Agent for Windows	Veritas Technologies LLC|Veritas Backup Exec Remote Agent for Windows
+!getsymphony|symphony	Symphony|Symphony
 syncplify|meserver	Syncplify|Syncplify Server!
 syncplify|server	Syncplify|Syncplify.me Server!
 syncthing|syncthing	Syncthing Foundation|{code:GetUninstallDisplayName}
+!synology|chat	Synology|Synology Chat
 sysaid|sysaid sysaid|onprem sysaid|sysaidonpremises	SysAid Ltd.|SysAid Server
 eugeny|tabby	Tabby Developers|Tabby
 !tabby|tabby	TabbyML|Tabby
@@ -641,9 +670,11 @@ xlightftpd|xlight xlightftpd|xlightftpserver	Xlight FTP|Xlight FTP Server
 chatgptnextweb|nextchat nextchat|nextchat	yida|ChatGPT Next Web
 chatgptnextweb|nextchat	yida|NextChat
 ytdlpproject|ytdlp	yt-dlp|yt-dlp-nightly
+yubico|yubikeymanagergui !yubico|yubikeymanager	Yubico AB|YubiKey Manager
 yubico|yubikeymanager	Yubico AB|YubiKey Manager CLI
 siyuannote|siyuan b3log|siyuan siyuan|siyuan	Yunnan Liandi Technology Co., Ltd.|SiYuan
 zabbix|zabbixagent	Zabbix LLC|Zabbix Agent 2
+!zephyrprojectrtos|zephyr !zephyrproject|zephyr	zephyr|Zephyr
 zohocorp|manageengineadselfserviceplus	ZOHO Corp.|ADSelfService Plus
 zohocorp|servicedeskplus	Zoho Corporation Pvt. Ltd.|ManageEngine ServiceDesk Plus
 zohocorp|manageengineendpointcentral	ZOHO Corp|ManageEngine Desktop Central	ZOHO Corp|ManageEngine Desktop Central 8 - Server

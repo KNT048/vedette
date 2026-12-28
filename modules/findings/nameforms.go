@@ -1,7 +1,9 @@
 package findings
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/knt048/vedette/core/productid"
@@ -333,10 +335,54 @@ func eachListName(v Vuln, f func(l *productid.ListedName)) {
 			if err != nil {
 				continue
 			}
-			if l := c.listName(); l != nil && (last == nil || l != last && (l.Vendor != last.Vendor || l.Product != last.Product)) {
+			if l := c.listName(); l != nil && (last == nil || l != last && (l.Vendor != last.Vendor || l.Product != last.Product || l.Addon != last.Addon)) {
 				last = l
 				f(l)
 			}
 		}
 	}
+}
+
+// misnamedNote says why a finding of entry v on program line s was a wrong match, "" when nothing shows it: the reviewed table
+// (content/programs "!" and "~") names a product v gives as another one than the program, and neither a row of v nor its exploited entry
+// names the line by any name it has now. A rule the matcher no longer has opened it. Only the table's word counts: that the rules no longer
+// reach the line is no proof, as a mistake in a rule would then end real findings.
+func misnamedNote(a Asset, s Software, v Vuln) string {
+	if s.Source != "agent" {
+		return ""
+	}
+	in := rowInfo(s, a)
+	if !in.reviewed.HasOthers() || keyedBy(rowKeys(s, in), keyOf(v)) {
+		return ""
+	}
+	other := ""
+	for _, afs := range [4][]Affected{v.Affected, v.StatedUnaffected, v.VendorLists, v.VendorRecord} {
+		for _, af := range afs {
+			c, err := af.cpe()
+			if err != nil {
+				return ""
+			}
+			if own, known := in.owns(c, af); own || !known {
+				return ""
+			}
+			if l := c.listName(); other == "" && l != nil && in.reviewed.Another(l) {
+				other = cpeProductName(c)
+			}
+		}
+	}
+	if other == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s was matched to %s by its name. That is another product, so %s is not about it.", clean(s.Display), other, v.CVE)
+}
+
+// cpeProductName is a CPE's vendor and product in a sentence: "acme sync client".
+func cpeProductName(c CPE) string {
+	v, _ := c.Vendor.Literal()
+	p, _ := c.Product.Literal()
+	name := strings.ReplaceAll(p, "_", " ")
+	if productid.Norm(v) != productid.Norm(p) {
+		name = strings.ReplaceAll(v, "_", " ") + " " + name
+	}
+	return clean(name)
 }

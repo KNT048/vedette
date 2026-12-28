@@ -457,3 +457,35 @@ func TestHeld_AnOlderDataCloseOfAStatedNetworkOSIsAskedOfTheGate(t *testing.T) {
 		})
 	}
 }
+
+// A finding a wrong name opened ends by itself once the reviewed table says the list's product is another one than the program, and its
+// closing note says so. A finding of a product the table has no word on is held as before.
+func TestHeld_AWrongMatchTheReviewedTableNamesEndsByItself(t *testing.T) {
+	t.Parallel()
+	for _, exploited := range []bool{false, true} {
+		row := func(product string) Vuln {
+			v := Vuln{CVE: widgetCVE, NVDAnswered: true, Affected: []Affected{{CPE: "cpe:2.3:a:" + product + ":*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "6.5.0"}}}}
+			if exploited {
+				v.Vendor, v.Product, v.Source = "Mattermost", "Mattermost", "cisa-kev"
+			}
+			return v
+		}
+		e, a := widgetWorld(t)
+		line := &a.Software[0] // read as the server of that name, as before the table named the desktop app
+		line.Display, line.Vendor, line.Product, line.Version, line.Source, line.KevKeys = "Mattermost", "Mattermost", "Mattermost", "6.4.3.0", "manual", []string{"mattermost|mattermost"}
+		if f := widgetPass(t, e, a, row("mattermost:mattermost")); f.State != StateOpen || f.held() != "" {
+			t.Fatalf("exploited %v, setup: %+v, want open", exploited, f)
+		}
+		line.Vendor, line.Source, line.KevKeys = "Mattermost, Inc.", "agent", []string{"mattermost, inc.|mattermost"}
+		if f := widgetPass(t, e, a, row("acme:message_relay")); !exploited && (f.State != StateOpen || f.held() == "") {
+			t.Fatalf("a product the table has no word on: %s held %q, want held", f.State, f.held())
+		}
+		f := widgetPass(t, e, a, row("mattermost:mattermost"))
+		if f.State != StateHandled || f.Resolution != ResolutionNotRelevant || f.Via != ViaDataCorrected || f.held() != "" || f.Detected {
+			t.Fatalf("exploited %v: %s %s/%s held %q, want not relevant, the match corrected", exploited, f.State, f.Resolution, f.Via, f.held())
+		}
+		if want := "Mattermost was matched to mattermost by its name. That is another product, so " + widgetCVE + " is not about it."; f.Note != want {
+			t.Errorf("closing note %q, want %q", f.Note, want)
+		}
+	}
+}

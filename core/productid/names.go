@@ -48,8 +48,11 @@ type listKey struct{ maker, stem string }
 type ListedName struct {
 	Vendor, Product string // Norm
 	Maker, Stem     string // MakerKey and ProductStem
-	short           string // Stem without a list's word for the desktop or Windows build (withoutPlatform)
-	other           string // Stem as a list writes it that puts "and" for "&", or leaves the word out (otherAnd); "" for a name without one
+	// Addon says the list names an extension of another program, or a package of a language's collection that no company makes (NVD's
+	// "http_server_project" for a Node.js package): only a name the line has itself, or one the table gives it, is that.
+	Addon bool
+	short string // Stem without a list's word for the desktop or Windows build (withoutPlatform)
+	other string // Stem as a list writes it that puts "and" for "&", or leaves the word out (otherAnd); "" for a name without one
 }
 
 // ListedNameOf reads a list's vendor and product, as the list writes them or normalised.
@@ -191,9 +194,11 @@ func (n *Names) addMaker(maker string, exact bool, forms []string, more ...strin
 	}
 }
 
+// addWholes adds the names forms give the program with the maker's own kept. Everyday words alone name no one project: two are called
+// "Download Manager".
 func (n *Names) addWholes(forms []string) {
 	for _, f := range forms {
-		if w := wholeName(f); distinctive(f, w) {
+		if w := wholeName(f); distinctive(f, w) && !everydayName(f) {
 			n.wholes = addName(n.wholes, w)
 		}
 	}
@@ -229,8 +234,9 @@ func addName(l []string, s string) []string {
 // Reaches says whether list name l names the program: a name the table gives it; else a name of the same maker, written in full or
 // shorter, with one of the program's stems (a list's word for the desktop or Windows build aside); else a product filed under its own name
 // instead of a company's. Never a name the table says is another product. A stem of everyday words alone ("Acme Client") needs the maker
-// itself, in full or by its first words: a maker whose name only begins alike has a client too. And the list's word stays beside a name that
-// lost its own word for a part ("Server", "Suite"): "Acme SSH Server" and "acme" "ssh_client" are both "ssh" without theirs.
+// itself, in full or by its first words: a maker whose name only begins alike has a client too. So does a row about an extension or a package
+// of a language (Addon). And the list's word stays beside a name that lost its own word for a part ("Server", "Suite"): "Acme SSH Server" and
+// "acme" "ssh_client" are both "ssh" without theirs.
 func (n *Names) Reaches(l *ListedName) bool {
 	if l.Maker != "" && l.Stem != "" {
 		k := listKey{l.Maker, l.Stem}
@@ -241,7 +247,7 @@ func (n *Names) Reaches(l *ListedName) bool {
 			return true
 		}
 		for _, b := range n.by {
-			if l.Maker != b.maker && (b.exact || !kin(l.Maker, b.maker)) {
+			if l.Maker != b.maker && (b.exact || l.Addon || !kin(l.Maker, b.maker)) {
 				continue
 			}
 			ofMaker := func(stem string) bool {
@@ -253,7 +259,7 @@ func (n *Names) Reaches(l *ListedName) bool {
 			}
 		}
 	}
-	if len(n.wholes) == 0 {
+	if len(n.wholes) == 0 || l.Addon {
 		return false
 	}
 	w := WithoutKind(l.Product)
@@ -271,10 +277,15 @@ func (n *Names) InOwnEntry() *Names {
 	return &own
 }
 
-// Another says the reviewed table names l as another product than the program.
+// Another says the reviewed table names l as another product than the program; a name it gives the program only in an exploited list's
+// entry of it (InOwnEntry) is another product's everywhere else.
 func (n *Names) Another(l *ListedName) bool {
-	return n != nil && slices.Contains(n.other, listKey{l.Maker, l.Stem})
+	k := listKey{l.Maker, l.Stem}
+	return n != nil && (slices.Contains(n.other, k) || slices.Contains(n.entry, k))
 }
+
+// HasOthers says the reviewed table names other products for the program (Another).
+func (n *Names) HasOthers() bool { return n != nil && len(n.other)+len(n.entry) > 0 }
 
 // PartOf says the program's name is m's with more words after it: "Acme Studio 5.1 Help Pack" beside "Acme Studio 5.1". Of two packages that
 // both hold a product ("acme-db-server", "acme-db-common-static") the longer name is the part, then the later one.
@@ -356,23 +367,35 @@ func bareName(f, stem string) bool {
 }
 
 // firstWords are the shorter names of maker made of its first words, legal forms and places aside: "acme" and "acmeweb" of "Acme Web Services".
+// Everyday words alone are none ("desktop" of "Desktop Acme").
 func firstWords(maker string) []string {
 	var out []string
-	name := ""
+	name, coined := "", false
 	for _, w := range makerWords(statedMaker(maker)) {
 		if !notBrand[w] {
 			name += w
-			out = append(out, name)
+			if coined = coined || !everydayWords[w]; coined {
+				out = append(out, name)
+			}
 		}
 	}
 	return out
 }
 
-// everydayName says name f is made of everyday words alone ("Remote Desktop", "Cloud Backup"): any maker may call a program so.
+// everydayName says name f is made of everyday words alone ("Remote Desktop", "Cloud Backup"), written apart or joined by capitals
+// ("VideoDownloader"): any maker may call a program so.
 func everydayName(f string) bool {
-	ws := makerWords(parenNote.ReplaceAllString(f, " "))
-	return len(ws) > 0 && !slices.ContainsFunc(ws, func(w string) bool { return !everydayWords[w] })
+	for _, x := range [2]string{f, joinedWords.ReplaceAllString(f, "$1 $2")} {
+		ws := makerWords(parenNote.ReplaceAllString(x, " "))
+		if len(ws) > 0 && !slices.ContainsFunc(ws, func(w string) bool { return !everydayWords[w] }) {
+			return true
+		}
+	}
+	return false
 }
+
+// joinedWords is a capital right after a small letter.
+var joinedWords = regexp.MustCompile(`([a-z])([A-Z])`)
 
 var everydayWords = map[string]bool{"remote": true, "desktop": true, "help": true, "windows": true, "app": true, "apps": true, "web": true, "client": true,
 	"server": true, "manager": true, "management": true, "editor": true, "editors": true, "viewer": true, "reader": true, "player": true, "browser": true,
@@ -388,7 +411,9 @@ var everydayWords = map[string]bool{"remote": true, "desktop": true, "help": tru
 	"online": true, "mobile": true, "launcher": true, "installer": true, "converter": true, "zip": true, "archiver": true, "explorer": true, "commander": true,
 	"console": true, "dashboard": true, "portal": true, "hub": true, "engine": true, "core": true, "host": true, "platform": true, "framework": true, "runtime": true,
 	"library": true, "plugin": true, "extension": true, "wizard": true, "helper": true, "suite": true, "setup": true, "package": true, "component": true,
-	"components": true, "software": true, "firmware": true, "application": true, "applications": true, "program": true, "programs": true}
+	"components": true, "software": true, "firmware": true, "application": true, "applications": true, "program": true, "programs": true,
+	"task": true, "tasks": true, "activity": true, "http": true, "https": true, "ftp": true, "sftp": true, "tftp": true, "ssh": true, "qr": true,
+	"generator": true, "builder": true, "tracker": true, "time": true, "share": true, "random": true, "resume": true, "simple": true}
 
 // platformTails are the words a list writes after a product's name for its desktop or Windows build, the longest first: on a Windows
 // computer that build is the product. A list may also write a release after the name ("Acme Studio 2022 version 17.14 (includes 17.0)").
@@ -581,7 +606,7 @@ func letters(s string) string {
 }
 
 // installedKey is a program's publisher and name as the table is indexed by: MakerKey and ProductStem, or all their letters where the name
-// is not written in Latin ones.
+// is not written in Latin ones. A "+" after a word stays: "Acme Options+" is another program than "Acme Options".
 func installedKey(publisher, name string) string {
 	mk, l := MakerKey(publisher), letters(name)
 	if mk == "" || !normalised(letters(publisher)) {
@@ -590,8 +615,13 @@ func installedKey(publisher, name string) string {
 	if !normalised(l) {
 		return mk + "|" + l
 	}
+	if plusWord.MatchString(name) {
+		return mk + "|" + ProductStem(name, publisher) + "+"
+	}
 	return mk + "|" + ProductStem(name, publisher)
 }
+
+var plusWord = regexp.MustCompile(`(?i)[a-z]{2}\+(?:\s|$)`)
 
 // read adds the table's list names of the program: found by one of its makers and the longest form of its name the table has, by a list name
 // it is already known by, or by a distinctive name whoever publishes it (full: the names that say the whole program).

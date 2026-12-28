@@ -2023,11 +2023,18 @@ const looseMark = "\x00"
 // rowKeys is the row's KEV keys normalised as keyedTo compares them, then each one's productid.LooseKey (marked looseMark), and the row's
 // further names, as in holds them.
 func rowKeys(s Software, in swInfo) rowNames {
-	out := make([]string, len(s.KevKeys), 2*len(s.KevKeys))
-	for i, k := range s.KevKeys {
+	kev := s.KevKeys
+	if in.reviewed.HasOthers() {
+		kev = slices.DeleteFunc(slices.Clone(kev), func(k string) bool {
+			v, p, _ := strings.Cut(k, "|")
+			return otherProductsName(s, in, v, p)
+		})
+	}
+	out := make([]string, len(kev), 2*len(kev))
+	for i, k := range kev {
 		out[i] = productid.NormalizeKey(k)
 	}
-	for _, k := range s.KevKeys {
+	for _, k := range kev {
 		if l := productid.LooseOfKey(k); l != "" {
 			out = append(out, looseMark+l)
 		}
@@ -3199,11 +3206,23 @@ func newSWInfo(s Software, osName string) swInfo {
 		in.further.ver, in.further.reads = in.ver, reads && in.given
 		in.reviewed = in.further.Names
 	}
+	in.ids = slices.DeleteFunc(in.ids, func(i identity) bool { return otherProductsName(s, in, i.vendor, i.product) })
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)
 	in.winOnly = winBuildOnlyOf(s, in)
 	return in
+}
+
+// otherProductsName says vendor and product, a name of program line s by the words its installer registered, is another product's in the
+// reviewed table (content/programs "!"): a desktop app that has the very name of the server it opens ("Acme, Inc." "Acme" beside the lists'
+// "acme" "acme"). What a person chose for the line is what they mean.
+func otherProductsName(s Software, in swInfo, vendor, product string) bool {
+	if s.Source != "agent" || !in.reviewed.HasOthers() || vendor == "" || product == "" {
+		return false
+	}
+	l := productid.ListedNameOf(vendor, product)
+	return in.reviewed.Another(&l)
 }
 
 // unchosen is the row's reading without the product the AI chose for it: what the line's own names decide.

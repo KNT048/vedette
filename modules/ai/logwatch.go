@@ -116,15 +116,10 @@ func (s *Service) runNextLog(ctx context.Context) (bool, error) {
 		}
 		return false, nil
 	}
-	switch r.Kind {
-	case runWatch:
-		err = s.runLook(ctx, r)
-	case runConfirm:
-		err = s.runSecondLook(ctx, r)
-	case runCheck:
-		err = s.runCheck(ctx, r)
-	default:
+	if r.Kind == runTest {
 		err = s.runModelTest(ctx, r)
+	} else {
+		err = s.runOverLogs(ctx, r)
 	}
 	if err != nil {
 		if err := s.runFailed(ctx, r, err); err != nil {
@@ -135,6 +130,21 @@ func (s *Service) runNextLog(ctx context.Context) (bool, error) {
 		return true, nil // the box stops, or the module was switched off: what is owed stays in the rows
 	}
 	return true, s.settleLogs(ctx)
+}
+
+// runOverLogs is a look, a second look or a check, by the models that passed their test.
+func (s *Service) runOverLogs(ctx context.Context, r logRun) error {
+	ctx, err := s.proven(ctx, jobOfRun(r.Kind))
+	if err != nil {
+		return err
+	}
+	switch r.Kind {
+	case runWatch:
+		return s.runLook(ctx, r)
+	case runConfirm:
+		return s.runSecondLook(ctx, r)
+	}
+	return s.runCheck(ctx, r)
 }
 
 // runFailed settles a run that got no usable answer. One cut because the box stops or the module was switched off waits again and is
@@ -269,19 +279,22 @@ func (s *Service) logPass(ctx context.Context) error {
 	return nil
 }
 
-// queueTests asks for the test of the models of the watch and the check that have no result yet.
+// queueTests asks for the test of the models of the watch and the check, the fallbacks too, that have no result yet: of a job that
+// runs or waits only for its test, so nothing is spent on one that is switched off or has no log to read.
 func (s *Service) queueTests(ctx context.Context) error {
 	for _, job := range []Job{JobLogDigest, JobLogInvestigate} {
 		st, err := s.logStopped(ctx, job)
 		if err != nil {
 			return err
 		}
-		if st == nil || st.Code != stopUntested {
+		if st.holds() && st.Code != stopUntested && st.Code != stopNotGoodEnough && st.Code != stopTooSlow && st.Code != stopReadsLess {
 			continue
 		}
 		cands, _ := s.router.Candidates(job)
-		if err := s.ensureModelTest(ctx, cands[0].ID); err != nil {
-			return err
+		for _, p := range cands {
+			if err := s.ensureModelTest(ctx, p.ID); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

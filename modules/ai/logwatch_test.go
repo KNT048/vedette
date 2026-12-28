@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -600,5 +601,60 @@ func TestThePassAsksForTheTestOfAModelThatHasNone(t *testing.T) {
 	var n int
 	if err := b.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*) FROM ai_log_run WHERE kind = 'test' AND state = 'waiting' AND subject = ?`, testSubject(p)).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("%d tests wait, %v", n, err)
+	}
+}
+
+// A model that did not pass its test neither watches nor checks, also when it is only the fallback of the one that did; the box tests
+// the fallback too, so that it can stand in once it passed.
+func TestAFallbackThatDidNotPassItsTestNeverAnswers(t *testing.T) {
+	t.Parallel()
+	b := newWatchBox(t)
+	b.add("Box", LocationInternal)
+	ctx := context.Background()
+	primary, fallback := b.profileID("Claude"), b.profileID("Box")
+	a := b.Assignments()
+	a.Jobs[string(JobLogDigest)] = SlotView{Primary: &primary, Fallback: &fallback}
+	if _, err := b.SetAssignments(ctx, "admin@acme.example", a); err != nil {
+		t.Fatal(err)
+	}
+	look := func() []string {
+		b.advance(2 * time.Hour)
+		b.news(20 * time.Minute)
+		if _, err := b.queueLogRun(ctx, logRun{Kind: runWatch}); err != nil {
+			t.Fatal(err)
+		}
+		b.play(reply{err: errors.New("down")}, watchSays("no", "nothing", ""))
+		if _, err := b.runNextLog(ctx); err != nil {
+			t.Fatal(err)
+		}
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		return slices.Clone(b.names)
+	}
+	if got := look(); !slices.Equal(got, []string{"Claude"}) {
+		t.Fatalf("the fallback was not tested, and %v were asked", got)
+	}
+	b.pass()
+	var tests []string
+	for _, r := range b.runs(runTest) {
+		if r.State == runWaiting {
+			id, _, _ := strings.Cut(r.Subject, "@")
+			tests = append(tests, id)
+		}
+	}
+	if !slices.Equal(tests, []string{fallback}) {
+		t.Fatalf("tests queued for %v, want the fallback %s", tests, fallback)
+	}
+	if err := b.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM ai_log_run WHERE kind = 'test' AND state = 'waiting'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.ModelsPassed(); err != nil {
+		t.Fatal(err)
+	}
+	if got := look(); !slices.Equal(got, []string{"Claude", "Box"}) {
+		t.Fatalf("after its test the fallback stands in: %v", got)
 	}
 }

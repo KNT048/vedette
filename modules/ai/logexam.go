@@ -132,18 +132,39 @@ type pinKey struct{}
 
 // withProfile makes every request of ctx go to one profile, whatever the job's slots say: the test of that model, the fallback too.
 func withProfile(ctx context.Context, id string) context.Context {
-	return context.WithValue(ctx, pinKey{}, id)
+	return context.WithValue(ctx, pinKey{}, Slot{Primary: id})
 }
 
-// pinned is st with the profile of ctx in the slots of job; st itself when ctx names none. The privacy rule applies to it as to any.
+// pinned is st with the models of ctx in the slots of job; st itself when ctx names none. The privacy rule applies to them as to any.
 func pinned(ctx context.Context, st *routerState, job Job) *routerState {
-	id, ok := ctx.Value(pinKey{}).(string)
+	slot, ok := ctx.Value(pinKey{}).(Slot)
 	if !ok {
 		return st
 	}
 	a := cloneAssign(st.assign)
-	a.Jobs[job] = Slot{Primary: id}
+	a.Jobs[job] = slot
 	return &routerState{profiles: st.profiles, assign: a}
+}
+
+// proven leaves a run of the watch or the check only those models of its job that passed the test as they are saved now: one that did
+// not never watches or checks, also when the first does not answer.
+func (s *Service) proven(ctx context.Context, job Job) (context.Context, error) {
+	var slot Slot
+	cands, _ := s.router.Candidates(job)
+	for _, p := range cands {
+		state, _, err := s.modelTest(ctx, p.ID)
+		if err != nil {
+			return ctx, err
+		}
+		switch {
+		case state != TestPassed:
+		case slot.Primary == "":
+			slot.Primary = p.ID
+		default:
+			slot.Fallback = p.ID
+		}
+	}
+	return context.WithValue(ctx, pinKey{}, slot), nil
 }
 
 // ---- which profiles are tested

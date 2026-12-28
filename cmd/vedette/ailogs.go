@@ -6,6 +6,7 @@ import (
 
 	"github.com/knt048/vedette/modules/ai"
 	"github.com/knt048/vedette/modules/logs"
+	"github.com/knt048/vedette/modules/notify"
 )
 
 // aiLogs is what the AI reads of the logs and how it hands a finding back to them (ai.LogBox); nil without a logs.db. The two modules
@@ -71,6 +72,17 @@ func (b aiLogBox) Story(ctx context.Context, id string) (ai.LogStory, bool, erro
 func (b aiLogBox) Stories(ctx context.Context, since time.Time, limit int) ([]ai.LogStory, error) {
 	list, err := b.svc().ReadStories(ctx, since, limit)
 	return translated(list, aiLogStory), err
+}
+
+// Others are notify's incidents that are no stories; none while notify is off.
+func (b aiLogBox) Others(ctx context.Context, since time.Time, limit int) ([]ai.LogOther, error) {
+	if b.d.Reg != nil && !b.d.Reg.Enabled(notify.ModuleID) {
+		return nil, nil
+	}
+	list, err := newNotify(b.d).OtherIncidents(ctx, since, limit)
+	return translated(list, func(r notify.Raised) ai.LogOther {
+		return ai.LogOther{Title: r.Title, Level: string(r.Severity), First: r.First, Last: r.Last, Open: r.Open}
+	}), err
 }
 
 func (b aiLogBox) News(ctx context.Context, limit int) ([]ai.LogNews, int, error) {

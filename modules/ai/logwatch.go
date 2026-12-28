@@ -539,6 +539,9 @@ func (s *Service) lookInput(ctx context.Context) (watchInput, []string, error) {
 	if in.stories, err = box.Stories(ctx, now.Add(-earlierFor), storyRows); err != nil {
 		return fail(err)
 	}
+	if in.others, err = box.Others(ctx, now.Add(-earlierFor), storyRows); err != nil {
+		return fail(err)
+	}
 	if in.earlier, err = s.earlierFacts(ctx); err != nil {
 		return fail(err)
 	}

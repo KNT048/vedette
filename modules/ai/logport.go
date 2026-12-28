@@ -28,6 +28,8 @@ type LogBox interface {
 	// Story is one story with its steps; Stories are those of medium or higher since a time, with what a person did about them.
 	Story(ctx context.Context, id string) (LogStory, bool, error)
 	Stories(ctx context.Context, since time.Time, limit int) ([]LogStory, error)
+	// Others are the incidents of the box since a time that are no stories: a listed address, an intrusion, an unknown device.
+	Others(ctx context.Context, since time.Time, limit int) ([]LogOther, error)
 
 	// News is what waits for a look, oldest first; NewsRead marks what a finished look had in its pack.
 	News(ctx context.Context, limit int) (items []LogNews, waiting int, err error)
@@ -128,6 +130,13 @@ type LogStory struct {
 	Noticed                bool     // only the AI's findings made it serious
 	Known                  []string // what people said is theirs about the same accounts and addresses, as sentences of the box
 	Lost                   bool     // some events of its sources in its time were only counted, not kept
+}
+
+// LogOther is an incident of the box that is no story of the logs.
+type LogOther struct {
+	Title, Level string
+	First, Last  time.Time
+	Open         bool
 }
 
 // LogStep is one step of a story.

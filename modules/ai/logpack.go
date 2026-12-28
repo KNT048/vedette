@@ -26,6 +26,7 @@ const (
 	roomAbout   = 3000
 	roomDiary   = 6000
 	roomStories = 4000
+	roomOthers  = 1500
 	roomEarlier = 2000
 	roomDevices = 3000
 )
@@ -342,6 +343,7 @@ type watchInput struct {
 	about   []LogLine // about the addresses and accounts the news names
 	diary   []LogDeed // newest first
 	stories []LogStory
+	others  []LogOther
 	earlier []earlierLook
 	devices []string
 }
@@ -394,6 +396,14 @@ func watchPack(seen *logSeen, in watchInput) (string, []int64) {
 			row += "; it asks: " + logText(v.Question, 200)
 		}
 		return row, nil
+	})
+	p.part("OTHER INCIDENTS OF THE BOX, LAST 3 DAYS", didNotFit, roomOthers, len(in.others), 0, func(i int) (string, []string) {
+		o := in.others[i]
+		state := "open"
+		if !o.Open {
+			state = "resolved"
+		}
+		return "- " + cleanLine(o.Level, 12) + ", " + state + ", " + seen.span(o.First, o.Last) + ": " + logText(o.Title, 200), nil
 	})
 	p.part("WHAT EARLIER LOOKS RAISED", didNotFit, roomEarlier, len(in.earlier), 0, func(i int) (string, []string) {
 		e := in.earlier[i]

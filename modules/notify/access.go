@@ -55,6 +55,37 @@ func (s *Service) OpenAbout(ctx context.Context, deviceID, address, except strin
 	return false, rows.Err()
 }
 
+// Raised is an incident in the words of the box: what the AI is told of what the box said already.
+type Raised struct {
+	Title       string
+	Severity    Severity
+	First, Last time.Time
+	Open        bool
+}
+
+// OtherIncidents are the incidents of medium or more that were seen since a time and are not of the stories of the logs (the logs tell of
+// those) nor about the box itself: a listed address, an intrusion, an unknown device. The latest first.
+func (s *Service) OtherIncidents(ctx context.Context, since time.Time, limit int) (out []Raised, err error) {
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT title, severity, first_seen, last_seen, status <> 'resolved' FROM notify_incident
+		WHERE kind NOT IN ('access', 'system') AND severity IN ('medium', 'high', 'critical') AND last_seen > ? ORDER BY last_seen DESC, id LIMIT ?`,
+		store.FormatTS(since), limit)
+	if err != nil {
+		return nil, fmt.Errorf("notify: read the other incidents: %w", err)
+	}
+	defer func() { err = errors.Join(err, closeRows(rows)) }()
+	for rows.Next() {
+		var r Raised
+		var first, last string
+		if err := rows.Scan(&r.Title, &r.Severity, &first, &last, &r.Open); err != nil {
+			return nil, fmt.Errorf("notify: read the other incidents: %w", err)
+		}
+		r.First, _ = time.Parse(time.RFC3339Nano, first)
+		r.Last, _ = time.Parse(time.RFC3339Nano, last)
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
 // StoryHandled is what people did about the incidents of a story of the logs: what the AI's findings ask before they are told again.
 type StoryHandled struct {
 	Open, Acknowledged bool

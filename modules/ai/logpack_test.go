@@ -42,11 +42,12 @@ func fullInput() watchInput {
 		due: []LogLine{longLine("due.1", "DUE-LINE")}, around: []LogLine{longLine("ar.1", "AROUND")}, about: []LogLine{longLine("ab.1", "ABOUT")},
 		diary:   []LogDeed{{At: judgeNow, Text: "DIARY anna signed in", Source: "FW-HQ", Ref: "di.1"}},
 		stories: []LogStory{{ID: "st-1", Level: "high", Title: "STORY password guessed", First: judgeNow, Last: judgeNow, Handled: "resolved by a person on 9 Nov", Question: "Was this you?"}},
+		others:  []LogOther{{Level: "high", Title: "OTHER cam1 connected to a listed address", First: judgeNow, Last: judgeNow, Open: true}},
 		earlier: []earlierLook{{fact: "EARLIER break_in about anna"}}, devices: []string{"DEVICE NAS-1, a NAS"},
 	}
 }
 
-var packMarks = []string{"NEWS-FW-HQ-1", "DUE-LINE", "AROUND", "ABOUT", "DIARY anna", "STORY password guessed", "resolved by a person on 9 Nov", "Was this you?", "EARLIER break_in", "DEVICE NAS-1"}
+var packMarks = []string{"NEWS-FW-HQ-1", "DUE-LINE", "AROUND", "ABOUT", "DIARY anna", "STORY password guessed", "resolved by a person on 9 Nov", "Was this you?", "high, open, ", "OTHER cam1", "EARLIER break_in", "DEVICE NAS-1"}
 
 func wantAll(t *testing.T, text string, marks []string) {
 	t.Helper()
@@ -94,6 +95,11 @@ func TestEachPartOfAPackKeepsItsRoomWhenAnotherIsFlooded(t *testing.T) {
 		"stories": func(in *watchInput) {
 			for range 500 {
 				in.stories = append(in.stories, LogStory{ID: "st-f", Level: "medium", Title: "flood " + filler(200)})
+			}
+		},
+		"others": func(in *watchInput) {
+			for range 500 {
+				in.others = append(in.others, LogOther{Level: "medium", Title: "flood " + filler(200)})
 			}
 		},
 		"earlier": func(in *watchInput) {

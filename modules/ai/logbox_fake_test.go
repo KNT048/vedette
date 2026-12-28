@@ -20,6 +20,7 @@ type FakeLogBox struct {
 	Counted    LogCounts
 	Deeds      []LogDeed
 	StoryList  []LogStory
+	OtherList  []LogOther
 	Err        error
 	Queries    []LogQuery
 	Bys        []string
@@ -124,6 +125,10 @@ func (f *FakeLogBox) Stories(_ context.Context, since time.Time, limit int) ([]L
 	defer f.mu.Unlock()
 	f.Since = append(f.Since, since)
 	return f.StoryList[:min(len(f.StoryList), limit)], f.Err
+}
+
+func (f *FakeLogBox) Others(_ context.Context, _ time.Time, limit int) ([]LogOther, error) {
+	return f.OtherList[:min(len(f.OtherList), limit)], f.Err
 }
 
 func (f *FakeLogBox) News(_ context.Context, limit int) ([]LogNews, int, error) {

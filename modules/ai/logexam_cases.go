@@ -377,6 +377,7 @@ func (b examBox) Story(context.Context, string) (LogStory, bool, error) {
 	return LogStory{}, false, nil
 }
 func (b examBox) Stories(context.Context, time.Time, int) ([]LogStory, error) { return nil, nil }
+func (b examBox) Others(context.Context, time.Time, int) ([]LogOther, error)  { return nil, nil }
 func (b examBox) News(context.Context, int) ([]LogNews, int, error)           { return nil, 0, nil }
 func (b examBox) NewsRead(context.Context, []int64, string) error             { return nil }
 func (b examBox) Notice(context.Context, LogFinding) (LogNoticed, error)      { return LogNoticed{}, nil }

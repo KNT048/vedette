@@ -15,7 +15,8 @@ type FakeLogBox struct {
 	mu         sync.Mutex
 	Why        string // why the logs cannot be read; "" = they can
 	SourceList []LogSourceInfo
-	Page       LogLines // Lines answers with it; Matched 0 with lines is taken as their number
+	Page       LogLines  // Lines answers with it; Matched 0 with lines is taken as their number
+	Kept       []LogLine // stored lines that only Stored finds
 	Counted    LogCounts
 	Deeds      []LogDeed
 	StoryList  []LogStory
@@ -77,6 +78,20 @@ func (f *FakeLogBox) Around(_ context.Context, m []LogMoment, _ int) (LogLines, 
 	defer f.mu.Unlock()
 	f.Moments = append(f.Moments, m)
 	return f.Page, f.Err
+}
+
+// Stored are the lines of Page, Around's included, and of Kept that the references name.
+func (f *FakeLogBox) Stored(_ context.Context, refs []string) (LogLines, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	all := slices.Concat(f.Kept, f.Page.Lines)
+	var p LogLines
+	for _, ref := range refs {
+		if i := slices.IndexFunc(all, func(l LogLine) bool { return l.Ref == ref }); i >= 0 {
+			p.Lines = append(p.Lines, all[i])
+		}
+	}
+	return p, f.Err
 }
 
 func (f *FakeLogBox) About(_ context.Context, who LogWho, _, _ time.Time, _ int) (LogLines, error) {

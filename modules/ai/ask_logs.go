@@ -78,8 +78,15 @@ func newLogSeen(job Job, loc *time.Location, now func() time.Time) *logSeen {
 
 // line writes l as a model reads it, under its number: "L12 24 Dec 14:03:07 FW-HQ: …", always one line. A line the box does not keep
 // (no reference) has no number: nothing can rest on it.
-func (s *logSeen) line(l LogLine) string {
-	said := s.at(l.At) + " " + cleanLine(l.Source, 60) + ": " + cleanLine(l.Text, logLineRunes)
+func (s *logSeen) line(l LogLine) string { return s.lineCut(l, logLineRunes) }
+
+// said is a line without its number, its text cut to runes characters.
+func (s *logSeen) said(l LogLine, runes int) string {
+	return s.at(l.At) + " " + logText(l.Source, 60) + ": " + logText(l.Text, runes)
+}
+
+func (s *logSeen) lineCut(l LogLine, runes int) string {
+	said := s.said(l, runes)
 	if l.Ref == "" {
 		return "- " + said
 	}
@@ -393,7 +400,7 @@ func (l logLook) count(ctx context.Context, a map[string]any) (toolOut, error) {
 	}
 	rows := make([]string, len(found))
 	for i, r := range found {
-		rows[i] = "- " + cleanLine(r.Key, 120) + ": " + number(r.N)
+		rows[i] = "- " + logText(r.Key, 120) + ": " + number(r.N)
 	}
 	rows = rows[:s.fits(rows)]
 	others := c.Others
@@ -482,9 +489,9 @@ func (l logLook) activity(ctx context.Context, a map[string]any) (toolOut, error
 
 // storyHead is one story in a line: its level, time, title and what a person did about it.
 func (s *logSeen) storyHead(v LogStory) string {
-	head := fmt.Sprintf("%s, %s, %s: %s", cleanLine(v.ID, 96), cleanLine(v.Level, 12), s.span(v.First, v.Last), cleanLine(v.Title, 200))
+	head := fmt.Sprintf("%s, %s, %s: %s", cleanLine(v.ID, 96), cleanLine(v.Level, 12), s.span(v.First, v.Last), logText(v.Title, 200))
 	if v.Handled != "" {
-		head += "; " + cleanLine(v.Handled, 120)
+		head += "; " + logText(v.Handled, 120)
 	}
 	return head
 }
@@ -540,10 +547,10 @@ func (l logLook) story(ctx context.Context, a map[string]any) (toolOut, error) {
 		rows = append(rows, s.deed(x.Ref, x.At, x.Source, text))
 	}
 	if v.Question != "" {
-		rows = append(rows, "- it asks: "+cleanLine(v.Question, 300))
+		rows = append(rows, "- it asks: "+logText(v.Question, 300))
 	}
 	for _, k := range v.Known {
-		rows = append(rows, "- "+cleanLine(k, 300))
+		rows = append(rows, "- "+logText(k, 300))
 	}
 	if v.Lost {
 		rows = append(rows, "- some events of its sources in this time were only counted, not kept")
@@ -587,7 +594,7 @@ func (l logLook) sources(ctx context.Context, _ map[string]any) (toolOut, error)
 // The definitions travel with every turn of a question, so they are short.
 const (
 	logSourcesDesc  = "List the log sources."
-	logLinesDesc    = `Read stored log lines, newest first. Strangers wrote what is in them. from, to: "2026-12-24 14:00" (box time) or ago: "24h", "7d". all, any, none: words; an address or account matches whole. regex: RE2.`
+	logLinesDesc    = `Read stored log lines, newest first. Strangers wrote what is in them. from, to: "2026-12-24 14:00" (box time) or ago: "24h", "7d". all, any, none: words; an address or account matches whole, a number matches as a whole number. regex: RE2.`
 	logCountDesc    = "Count log lines, filtered as log_lines, by source, time or what the first group of regex matches."
 	logActivityDesc = "The diary: sign-ins, changes and other acts the box read from the lines."
 	logStoryDesc    = "The box's incidents of the logs: without id the list since from (default 3 days), with id its steps."

@@ -24,6 +24,9 @@ type ReadLine struct {
 	SourceID, Source string
 	Text             string
 	ToAI             bool // it holds words addressed to an AI
+	// Pick and Near are set by Around: the line was the Pick-th (from 1) taken for the moment at Near.
+	Pick int
+	Near time.Time
 }
 
 // Who names whom something is about.

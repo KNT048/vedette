@@ -58,7 +58,7 @@
 ## Modifying: the lookups of the log lines (`ask_logs.go`, INV-29, INV-30)
 - **Callers**: Ask (`ask.go`, `addLogTools`) and the AI watch, check and model test, which write their packs with `logSeen.line` and read `lineOf`, `cut`, `withheld`, `spokeToAI`, `read`. A change of the line format (`L<n> ` at the start) breaks `logSeen.show` and with it every reference a run can name.
 - **Every answer line**: one thing per line, and nothing a stranger wrote at the start of a line (rows without a number start with `- `), or it could be taken for the number of a line.
-- **The port** (`LogBox`, `logport.go`; adapter `cmd/vedette`): `Count` takes `by` = `source`, `minute`, `hour`, `day` or `group`; an `apierr` 400 of a search is said to the model in its words.
+- **The port** (`LogBox`, `logport.go`; adapter `cmd/vedette`): `Around` sets `LogLine.Pick` and `Near`, which the packs choose by; `Stored` reads lines by reference (the second look, the steps of a check, earlier findings), and `examBox` (`logexam_cases.go`) and `FakeLogBox` implement the port too. `Count` takes `by` = `source`, `minute`, `hour`, `day` or `group`; an `apierr` 400 of a search is said to the model in its words.
 - **A new log lookup**: its name in `isLogTool` (the limits of Ask after it), in `jobPowers` (Ask and `logJobTools`), `lines: true`, and a progress word in the page (`progress.tool.*` of `ai.json`).
 - **Data that leaves the box**: what a lookup returns goes to the model of the job (PRIVACY.md flow 3); a table of lines is kept with the conversation (`ai_result`).
 - **Tokens**: the definitions travel in every turn of a question on a box with logs (`TestTheLookupsOfLinesAreOfferedToTheJobsThatMayReadThem` ≤ 2,600 bytes, `TestAskOfTheLogLinesStaysInBudget`).

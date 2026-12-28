@@ -271,6 +271,19 @@ func (s *Service) storyInput(ctx context.Context, story LogStory) (checkInput, e
 		}
 		in.around, in.cut = p.Lines, partial(p)
 	}
+	var refs []string
+	for _, x := range story.Steps {
+		if x.Ref != "" {
+			refs = append(refs, x.Ref)
+		}
+	}
+	if len(refs) > 0 {
+		p, err := box.Stored(ctx, refs)
+		if err != nil {
+			return fail(err)
+		}
+		in.own = p.Lines
+	}
 	if who = devices.outsiders(who); len(who.Addresses)+len(who.Accounts) > 0 {
 		p, err := box.About(ctx, who, story.First.Add(-time.Hour), now, aboutMost)
 		if err != nil {
@@ -307,16 +320,19 @@ func (s *Service) runSecondLook(ctx context.Context, r logRun) error {
 	if err != nil {
 		return fmt.Errorf("ai: read the lines of a finding: %w", err)
 	}
+	// The lines of the finding are read by their references: Around keeps one of each shape only.
+	cited, err := s.cfg.Logs.Stored(ctx, refs)
+	if err != nil {
+		return fmt.Errorf("ai: read the lines of a finding: %w", err)
+	}
 	devices, err := s.devicesHere(ctx)
 	if err != nil {
 		return err
 	}
-	in := checkInput{now: now, cut: partial(p), devices: s.masked(ctx, devices.attacked()), head: []string{
+	in := checkInput{now: now, cut: partial(p), cited: cited.Lines, devices: s.masked(ctx, devices.attacked()), head: []string{
 		"A first look at the logs raised this: it may be " + noticedPhrase[res.What] + "."}}
 	for _, l := range p.Lines {
-		if slices.Contains(refs, l.Ref) {
-			in.cited = append(in.cited, l)
-		} else {
+		if !slices.Contains(refs, l.Ref) {
 			in.around = append(in.around, l)
 		}
 	}

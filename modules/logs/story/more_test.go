@@ -405,6 +405,14 @@ func TestQuestions(t *testing.T) {
 			t.Fatal("not kept")
 		}
 	})
+	t.Run("a scan that goes on is counted alike in the sentence and the step", func(t *testing.T) {
+		more := scanRow(mins(5), inside)
+		more.ID, more.Targets = 1, 40
+		s := newSite(t).feed(scanRow(0, inside), more).only()
+		if !strings.Contains(s.What, "tried 40 devices") || !strings.Contains(s.Steps[0].Text, "tried 40 devices") {
+			t.Fatalf("%q, step %q", s.What, s.Steps[0].Text)
+		}
+	})
 	t.Run("an open question waits thirty days for its answer", func(t *testing.T) {
 		s := newSite(t).feed(scanRow(0, inside))
 		id := s.only().ID

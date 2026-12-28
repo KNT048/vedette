@@ -1074,6 +1074,9 @@ func (e *Engine) scan(a actor, r *Row) {
 	step.Tell = step.Tell || back || high && newKind
 	e.raise(s, lv, Head{Why: why, Kind: kindScan, Account: a.account, Address: a.addr, Source: r.SourceID,
 		N: r.Targets, Outside: outside}, r)
+	if h := &s.State.Head; h.Why == whyScan && h.Address == a.addr { // a scan that goes on: the sentence counts what its step counts
+		h.N = max(h.N, r.Targets)
+	}
 	if !outside {
 		q := a
 		q.addr = from

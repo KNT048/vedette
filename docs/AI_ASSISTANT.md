@@ -169,6 +169,7 @@ Settings → AI → Models; on by default, also on a box that had a model before
   personal-data hook masks email addresses, phone numbers and device secrets (passwords, hashes, SNMP communities, keys) and stops a
   call whose text holds an ID number, unless an administrator turns it off. Log lines are the exception: they are full of numbers and
   names, so only their secrets are masked, the built-in checks do not read them, and the company's own rules read them line by line.
+  An email address or an account name in a question stays too while the AI may read log lines: it is what the lines are searched for.
 - **Labels**: every AI answer names its model, profile and tokens and carries "AI-generated, needs a person to confirm". The model
   never writes a link: it cites numbered references the box offers.
 - **Buttons under an answer of Ask AI.** An answer may end with up to 3 buttons for things Vedette does itself: scan a device again,

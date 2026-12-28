@@ -42,6 +42,28 @@ var readFirewall = call("log_lines", `{"from":"7d","sources":["FW-HQ"],"any":["l
 
 const signedIn = "Two sign-ins to FW-HQ came from outside this week.\n\nbackup-svc from 198.51.100.23 today at 01:00 and admin from 203.0.113.7 two days before."
 
+// A question about the logs keeps the names it asks about: they are what the lines are searched for. Everything else is treated as always.
+func TestAQuestionAboutTheLogsKeepsTheNamesItAsksAbout(t *testing.T) {
+	a := readsTheLogs(t)
+	const asked = "Did anna@acme.example sign in from outside? Call me on 0912 345 678"
+	sent := func() string {
+		a.fake.play(turn{text: "No line shows it."})
+		got := a.ask(asked, 200, "")
+		msg := a.fake.lastRequest(t).Messages[0].Text
+		if q := got["question"].(string); !strings.Contains(msg, q) || strings.Contains(msg, "0912") {
+			t.Fatalf("stored %q, sent %q", q, msg)
+		}
+		return msg
+	}
+	if msg := sent(); !strings.Contains(msg, "Did anna@acme.example sign in") {
+		t.Errorf("sent %q", msg)
+	}
+	a.want("PUT", "/ai/config", "admin", `{"tier":"med","monthly_budget":1000000,"redact_pii":true,"logs_ai":false}`, 200, "")
+	if msg := sent(); strings.Contains(msg, "anna@") {
+		t.Errorf("with reading log lines switched off: %q", msg)
+	}
+}
+
 func toolsOffered(r provider.Request) string { return strings.Join(names(r.Tools), " ") }
 
 func TestAskWhoSignedInToTheFirewallFromOutside(t *testing.T) {

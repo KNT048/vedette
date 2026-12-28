@@ -332,7 +332,8 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 	id, now := store.NewID("ask"), s.cfg.Clock()
 	hooks := s.harness.Load().runner
 	hctx, cancel := context.WithTimeout(ctx, s.hookTimeout())
-	pre, herr := hooks.Run(hctx, BeforeAI, q)
+	logs := s.logsForAsk(ctx)
+	pre, herr := hooks.runQuestion(hctx, q, logs)
 	cancel()
 	if herr != nil || pre.Outcome == OutcomeBlocked || pre.Outcome == OutcomeHeld {
 		msg := pre.Text
@@ -368,7 +369,7 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 	if read {
 		ts.seen.quoteTurns(earlier)
 	}
-	if s.logsForAsk(ctx) {
+	if logs {
 		ts.addLogTools(s.cfg.Logs, ts.seen)
 		task += askLogsTask
 	}
@@ -399,7 +400,7 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 	actions := []AskAction{}
 	sctx := store.Detach(ctx) // the check of the answer runs after the tokens are spent, also when the person has gone
 	_, err = s.RunJob(ctx, JobSpec{
-		Job: JobAskMyData, Actor: actor, Task: task, Question: personQuestion(sent), tools: ts, Data: data, KnowledgeQuery: knowledge, AnswerWhenBlocked: true, MaxTokens: askMaxTokens,
+		Job: JobAskMyData, Actor: actor, Task: task, Question: personQuestion(sent), aboutLogs: logs, tools: ts, Data: data, KnowledgeQuery: knowledge, AnswerWhenBlocked: true, MaxTokens: askMaxTokens,
 		Summary: "Answered a question",
 		Check: func(text string) error {
 			var perr error

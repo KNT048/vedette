@@ -32,6 +32,8 @@ type JobSpec struct {
 	// only way untrusted text reaches the prompt, between the per-call markers (INV-21).
 	Question Instruction
 	Data     []DataBlock
+	// aboutLogs: the question may be about who did what in the log lines, so the names in it are not masked (HookRunner.runQuestion).
+	aboutLogs bool
 	// KnowledgeQuery is the text the documents of the knowledge base are searched with (S-AI-7); "" = the question and the data.
 	KnowledgeQuery string
 	knowledge      *knowCall // the passages a caller retrieved already; nil = RunJob retrieves
@@ -250,8 +252,8 @@ func detached(ctx context.Context) (context.Context, context.CancelFunc) {
 }
 
 // guard runs the before_ai hooks on the question and on every data block, separately, so a mask never touches the markers around
-// them; a block of public text the box fetched itself (DataBlock.public) goes through the customer's own hooks only, the question always
-// through all of them. A block of log lines is read line by line (checkLines): a line a hook stops is left out and counted in withheld,
+// them; a block of public text the box fetched itself (DataBlock.public) goes through the customer's own hooks only, the question through
+// all of them, but for the names in one that may be about the logs (runQuestion). A block of log lines is read line by line (checkLines): a line a hook stops is left out and counted in withheld,
 // never a stop. Any other block, hold or failed run stops the call (fail closed): nothing is sent. stop says which part was stopped (the question,
 // or the data from a named source) and why; matched is set when a hook matched it (a rephrase or a change of the hook helps), not
 // when the hooks could not run; late when they could not finish in time (they decided nothing: the same call may pass later).
@@ -259,12 +261,8 @@ func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (q
 	// The same deadline as the after_ai pass, for the whole pass: a hook that cannot finish is a block (fail closed).
 	ctx, cancel := context.WithTimeout(ctx, s.hookTimeout())
 	defer cancel()
-	run := func(text, where string, public bool) (string, bool) {
-		check := func() (HookResult, error) { return hooks.Run(ctx, BeforeAI, text) }
-		if public { // text the box fetched itself from a public source: the customer's own hooks only (DataBlock.public)
-			check = func() (HookResult, error) { return hooks.runPublic(ctx, text) }
-		}
-		r, err := check()
+	run := func(text, where string, check func(context.Context, string) (HookResult, error)) (string, bool) {
+		r, err := check(ctx, text)
 		if errors.Is(err, ErrHookInputTooLarge) {
 			stop = "The text of " + where + " is too long to check against the hooks, so it was not sent."
 			return "", false
@@ -280,7 +278,10 @@ func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (q
 		}
 		return r.Text, true
 	}
-	q, ok := run(string(spec.Question), "the question", false)
+	all := func(ctx context.Context, text string) (HookResult, error) { return hooks.Run(ctx, BeforeAI, text) }
+	q, ok := run(string(spec.Question), "the question", func(ctx context.Context, text string) (HookResult, error) {
+		return hooks.runQuestion(ctx, text, spec.aboutLogs)
+	})
 	if !ok {
 		return "", nil, dedupe(names), 0, stop, matched, late
 	}
@@ -301,7 +302,11 @@ func (s *Service) guard(ctx context.Context, hooks *HookRunner, spec JobSpec) (q
 			data = append(data, d)
 			continue
 		}
-		t, ok := run(d.Text, fmt.Sprintf("the data sent with it (%s)", clipRunes(cleanLine(d.Source, 80), 80)), d.public)
+		check := all
+		if d.public { // text the box fetched itself from a public source: the customer's own hooks only (DataBlock.public)
+			check = hooks.runPublic
+		}
+		t, ok := run(d.Text, fmt.Sprintf("the data sent with it (%s)", clipRunes(cleanLine(d.Source, 80), 80)), check)
 		if !ok {
 			return "", nil, dedupe(names), 0, stop, matched, late
 		}

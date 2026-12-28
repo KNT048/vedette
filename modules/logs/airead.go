@@ -93,6 +93,9 @@ func (s *Service) newReader(ctx context.Context) (*reader, error) {
 func (r *reader) source(id string) string { return orID(r.names[id], id) }
 
 func (r *reader) knownName(name string) bool {
+	if _, domain, ok := strings.Cut(name, "@"); ok && !strings.Contains(domain, ".") && strings.ContainsAny(domain, "0123456789!#$%&*+") {
+		return false // "Admin@123" is not admin of a domain
+	}
 	n := signature.NormAccount(name)
 	return n == "" || r.known[n] || signature.CommonName(n)
 }

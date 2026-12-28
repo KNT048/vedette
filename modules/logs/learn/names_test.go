@@ -33,7 +33,7 @@ func TestNamesInFindsAllOfWhatStandsWhereANameGoes(t *testing.T) {
 		`gated: login denied user=anna`:                                             {"anna"},
 		`gated: user=mọt_cái src=45.9.1.1`:                                          {"mọt_cái"},
 		`gated: password accepted (user=anna) from 45.9.1.1`:                        {"anna"},
-		`gated: users=3 user=45.9.1.1 username=admin`:                               nil,
+		`gated: users=3 user=45.9.1.1 username=admin`:                               {"admin"},
 		`gated: uid=0 admin=true login=failed user=unknown account=locked`:          nil,
 		`gated: evt=login: denied`:                                                  nil,
 		`gated: evt=login name=zoe peer=45.9.1.1`:                                   {"zoe"},
@@ -54,6 +54,24 @@ func TestNamesInFindsAllOfWhatStandsWhereANameGoes(t *testing.T) {
 		`WEB/5/LOGIN: zoe@acme.example logged in from 45.9.1.1`:                     {"zoe@acme.example"},
 		`imap-login: Disconnected (auth failed): user=<zoe@acme.example>`:           {"zoe@acme.example"},
 		`{\'status\': 2, \'user\': \'zoe\'}`:                                        {"zoe"},
+		// what people type for a password is no word of the device's
+		`gated: login failed user=Welcome@1 src=45.9.1.1`:              {"Welcome@1"},
+		`gated: login failed user=Password1 login=Admin@1 acct=true`:   {"Password1", "Admin@1"},
+		`gated: login failed user="Pass-1" who=password uid=Welcome`:   {"Pass-1", "password", "Welcome"},
+		`gated: login=pass user=zoe src=45.9.1.1`:                      {"zoe"},
+		`gated: login=logged_out admin=yes user=New-Password`:          {"New-Password"},
+		`vsftpd: [zoe] FAIL LOGIN: Client "45.9.1.1"`:                  nil,
+		`gated: user="---" account=<unknown> login="*****" name: ;`:    nil,
+		`gated: message="User 'zoe' turned away" user=admin "logid=7"`: {"zoe", "admin"},
+		// a letter with another length in small letters
+		`Login failed. İ User: Hunter2pw from 45.9.1.1`:                    {"Hunter2pw"},
+		`logon failed TargetUserName=Hunter2pw site=İstanbul src=45.9.1.1`: {"Hunter2pw"},
+		// several words without quotes, up to where the device marks the end
+		`Login failed. User: Correct Horse Battery, IP: 45.9.1.1`: {"Correct Horse Battery"},
+		"Account Name:\t\tTran Van An\t\tAccount Domain:\t\tCORP": {"Tran Van An"},
+		`filterlog: login failed;user:Hunter2 pw;ip:45.9.1.1`:     {"Hunter2 pw"},
+		`gated: User: zoe logged command: show run`:               {"zoe"},
+		`gated: auth failed user=zoe from 45.9.1.1`:               {"zoe"},
 		// "key: value" and sentences with a field in them
 		`evt: login_bad usr: S3cret! src: 45.9.1.1`:                         {"S3cret!"},
 		`login: <hess@lol.fr> from 45.9.1.1, user: [zoe]`:                   {"hess@lol.fr", "zoe"},

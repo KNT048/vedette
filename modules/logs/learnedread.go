@@ -5,10 +5,10 @@ package logs
 
 import (
 	"context"
-	"maps"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/knt048/vedette/modules/logs/learn"
 	"github.com/knt048/vedette/modules/logs/signature"
@@ -97,10 +97,17 @@ func (m *missedLines) note(differs string, l rawLine) {
 	of[differs] = l
 }
 
-func (m *missedLines) of(source string) []rawLine {
+// of are those that came after a moment, oldest first.
+func (m *missedLines) of(source string, after time.Time) []rawLine {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return slices.Collect(maps.Values(m.by[source]))
+	return slices.SortedFunc(func(yield func(rawLine) bool) {
+		for _, l := range m.by[source] {
+			if l.at.After(after) && !yield(l) {
+				return
+			}
+		}
+	}, inTime)
 }
 
 func (m *missedLines) forget(source string) {

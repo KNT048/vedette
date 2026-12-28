@@ -26,16 +26,13 @@ const (
 // typed there. A word every device writes (an outcome, "true") is none, nor is an address. A name in the middle of a sentence is not found.
 func NamesIn(line string) []string {
 	var out, only []string
-	add := func(to *[]string, v string) {
-		if _, isAddress := signature.ParseAddr(v); !isAddress && len(*to) < maxNames && !noValue(v) && !ownWords(v) && !slices.Contains(*to, v) {
+	add := func(to *[]string, key, v string) {
+		if _, isAddress := signature.ParseAddr(v); !isAddress && len(*to) < maxNames && !noValue(v) && !saysOutcome(key, v) && !slices.Contains(*to, v) {
 			*to = append(*to, v)
 		}
 	}
 	toNext := strings.Contains(line, "CEF:") || strings.Contains(line, "LEEF:") // there a value goes on up to the next field
-	low := strings.ToLower(line)
-	if len(low) != len(line) { // a letter whose small form is longer: the places would not be the same
-		low = line
-	}
+	low := lowerASCII(line)
 	before := "" // the word before, with nothing but one separator between
 	for i := 0; i < len(low); {
 		if !wordByte(low[i]) {
@@ -50,7 +47,7 @@ func NamesIn(line string) []string {
 			end++
 		}
 		word := low[i:end]
-		strong := slices.Contains(nameWords, word) || slices.ContainsFunc(nameEnds, func(n string) bool { return strings.HasSuffix(word, n) })
+		strong := isNameWord(word)
 		if strong { // "user_name", "user id"
 			for _, more := range []string{"name", "id"} {
 				if rest := low[end:]; len(rest) > len(more) && strings.IndexByte(" _.-", rest[0]) >= 0 && strings.HasPrefix(rest[1:], more) && (len(rest) == len(more)+1 || !wordByte(rest[len(more)+1])) {
@@ -64,7 +61,8 @@ func NamesIn(line string) []string {
 			before, i = word, end
 			continue
 		}
-		at, how := valueStart(line, end, strong)
+		isValue := i > 0 && (low[i-1] == '=' || low[i-1] == ':') // user=admin "logid=7"
+		at, how := valueStart(line, end, strong && !isValue)
 		if at < 0 {
 			before, i = word, end
 			continue
@@ -72,14 +70,13 @@ func NamesIn(line string) []string {
 		v, to := valueAt(line, at, toNext, how)
 		key := low[i:end]
 		switch {
-		case how == byQuotes && startsField(v): // user=admin "logid=7"
 		case strong || bare:
-			if !digits(v) || !strings.HasSuffix(key, "id") && !strings.HasSuffix(key, "s") { // a number of its own, or of how many
-				add(&out, v)
+			if len(v) > 5 || !digits(v) || !strings.HasSuffix(key, "id") && !strings.HasSuffix(key, "s") { // a number of its own, or of how many
+				add(&out, key, v)
 			}
 		default:
 			if !slices.Contains(thingWords, before) {
-				add(&only, v)
+				add(&only, key, v)
 			}
 			to = end // what stands behind "name" may be a key itself: <Data Name='TargetUserName'>
 		}
@@ -89,6 +86,11 @@ func NamesIn(line string) []string {
 		return only
 	}
 	return out
+}
+
+// isNameWord says whether a word in small letters names a field for an account.
+func isNameWord(word string) bool {
+	return slices.Contains(nameWords, word) || slices.ContainsFunc(nameEnds, func(n string) bool { return strings.HasSuffix(word, n) })
 }
 
 // How a value is tied to its key.
@@ -136,16 +138,21 @@ func valueStart(line string, end int, quotes bool) (int, string) {
 	return -1, ""
 }
 
-// startsField says whether a text begins with "key=".
-func startsField(s string) bool {
-	key, _ := keyAt(s, 0, false)
-	return key != "" && (s[0] >= 'a' && s[0] <= 'z' || s[0] >= 'A' && s[0] <= 'Z')
+// isNext says whether what stands behind a key and a space is the next field, so that the key has no value: "ruser= rhost=192.0.2.7",
+// "Login: user=<anna>". Behind a colon it can also be a name with a "=" in it.
+func isNext(rest, how string) bool {
+	key, at := keyAt(rest, 0, false)
+	if len(key) < 2 || digits(key[:1]) {
+		return false
+	}
+	return how == bySpace || isNameWord(lowerASCII(key)) || slices.Contains(bareWords, lowerASCII(key)) || strings.EqualFold(key, "name") || at >= len(rest) ||
+		strings.IndexByte(" \"'<[(", rest[at]) >= 0 || addrEnd(rest, at) > at
 }
 
-// nextField is where the next field begins behind a value, at the separator before it; -1 when none follows.
-func nextField(s string) int {
+// nextField is where the next field begins behind a value, at the separator before it, which is one of these; -1 when none follows.
+func nextField(s, separators string) int {
 	for i := 0; i < len(s); i++ {
-		if strings.IndexByte(" \t,;|", s[i]) < 0 {
+		if strings.IndexByte(separators, s[i]) < 0 {
 			continue
 		}
 		j := i + 1
@@ -194,7 +201,7 @@ func valueAt(line string, i int, toNext bool, how string) (string, int) {
 		}
 		return "", i
 	}
-	if (how == bySpace || how == byColon) && startsField(rest) { // "ruser= rhost=192.0.2.7": the field is empty
+	if (how == bySpace || how == byColon) && isNext(rest, how) {
 		return "", i
 	}
 	switch rest[0] {
@@ -212,10 +219,12 @@ func valueAt(line string, i int, toNext bool, how string) (string, int) {
 	case '(':
 		return upTo(")", 1)
 	case '{':
-		return "", i + 1
+		if in := strings.TrimLeft(rest[1:], " "); in == "" || strings.IndexByte(`"'\}`, in[0]) >= 0 { // an object: its members are looked at
+			return "", i + 1
+		}
 	}
-	next := nextField(rest)
 	if toNext {
+		next := nextField(rest, " \t")
 		end := len(rest)
 		if tab := strings.IndexByte(rest, '\t'); tab >= 0 {
 			end = tab
@@ -225,14 +234,22 @@ func valueAt(line string, i int, toNext bool, how string) (string, int) {
 		}
 		return strings.TrimSpace(rest[:end]), i + end
 	}
+	next := nextField(rest, " \t,;|")
 	end := strings.IndexAny(rest, " \t")
 	if end < 0 {
 		end = len(rest)
 	}
 	if next >= 0 && next < end { // "user=anna,src=192.0.2.7": a separator ends the value only where another field, or nothing, follows
 		end = next
-	} else if next > end && end > 0 && how != byColon && strings.IndexByte(",;|", rest[end-1]) < 0 && !deviceWords(rest[end:next]) {
-		end = next // "user=Correct Horse Battery src=192.0.2.7"
+	} else {
+		// "user=Correct Horse Battery src=192.0.2.7": the words up to the next field, or up to a tab, are the name's too.
+		tab := strings.IndexByte(rest, '\t')
+		if tab >= 0 && (next < 0 || tab < next) {
+			next = tab
+		}
+		if next > end && end > 0 && strings.IndexByte(",;|", rest[end-1]) < 0 && (next == tab && !strings.Contains(rest[:next], "=") || !deviceWords(rest[end:next])) {
+			end = next
+		}
 	}
 	v := strings.TrimRight(rest[:end], ",;|:")
 	for v != "" && strings.IndexByte(`)]}>"'`, v[len(v)-1]) >= 0 && strings.IndexByte(v, opener(v[len(v)-1])) < 0 {
@@ -256,23 +273,51 @@ func opener(closer byte) byte {
 }
 
 var (
-	// plainWords are the values of a flag, levels and the words of an act: never a name.
-	plainWords = []string{"true", "false", "yes", "no", "null", "none", "unknown", "enabled", "disabled", "0", "1", "open", "close", "closed", "start", "started", "stop",
-		"stopped", "end", "ended", "new", "add", "added", "create", "created", "delete", "deleted", "update", "updated", "change", "changed", "logout", "logoff", "signout",
-		"out", "off", "logged", "signed", "disconnected", "command", "info", "notice", "warning", "debug", "alert"}
+	// flagWords are the values of a flag, levels and the words of an act: never a name.
+	flagWords = []string{"true", "false", "yes", "no", "null", "none", "unknown", "enabled", "disabled", "open", "close", "closed", "start", "started", "stop", "stopped", "end",
+		"ended", "add", "added", "create", "created", "delete", "deleted", "update", "updated", "change", "changed", "logout", "logoff", "signout", "off", "out", "logged", "signed",
+		"disconnected", "command", "info", "notice", "warning", "debug", "alert"}
 	// thingWords stand before a name that is not that of a person.
 	thingWords = []string{"computer", "host", "device", "server", "machine", "node", "site", "tenant", "domain", "group", "role", "rule", "policy", "profile", "layer", "zone",
 		"interface", "network", "service", "program", "process", "file", "folder", "share", "job", "task", "event", "package", "app", "application", "product", "log", "printer"}
+	// typedWords are words of an outcome or of any sign-in that people also take for a password.
+	typedWords = []string{"welcome", "pass", "good", "new", "password", "admin", "administrator", "operator", "user", "username", "account", "name"}
 )
+
+// saysOutcome says whether what stands in a field for a name is no name but an outcome, a flag or an act, in plain words of a device
+// ("login=failed", "admin=true"), or nothing at all ("---"). "Welcome@1" and "password" are what people type.
+func saysOutcome(key, v string) bool {
+	if v = bare(v); v == "0" || v == "1" || len(words(v)) == 0 {
+		return true
+	}
+	if strings.IndexFunc(v, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && !strings.ContainsRune(" _.-:", r)
+	}) >= 0 {
+		return false
+	}
+	says := false
+	for _, w := range words(v) {
+		if !ownWord(w) {
+			return false
+		}
+		says = says || !slices.Contains(typedWords, w) || w == "pass" && strings.HasPrefix(key, "log")
+	}
+	return says
+}
 
 // ownWord says whether a word is one that devices write of a sign-in.
 func ownWord(w string) bool {
-	return slices.Contains(plainWords, w) || slices.Contains(commonWords, w) || slices.Contains(acceptedWords, w) || slices.Contains(mayFail, w) || speaksOfFailure(w)
+	return slices.Contains(flagWords, w) || slices.Contains(commonWords, w) || slices.Contains(acceptedWords, w) || slices.Contains(mayFail, w) || speaksOfFailure(w)
 }
 
-// ownWords says whether a value is made of such words alone.
-func ownWords(v string) bool {
-	return !slices.ContainsFunc(words(v), func(w string) bool { return !ownWord(w) })
+func lowerASCII(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
 }
 
 // deviceWords says whether the words behind a value are the device's own, not the rest of a name: there are many, or among them a word of a
@@ -281,6 +326,8 @@ func deviceWords(s string) bool {
 	ws := strings.Fields(s)
 	return len(ws) >= maxNameWords || slices.ContainsFunc(ws, func(w string) bool {
 		_, isAddress := signature.ParseAddr(strings.Trim(w, "[](),;"))
-		return isAddress || digits(strings.Trim(w, "[](),;:")) || strings.ContainsAny(w, "=\"[]()") || slices.ContainsFunc(words(w), ownWord)
+		return isAddress || digits(strings.Trim(w, "[](),;:")) || strings.ContainsAny(w, "=\"[]()") || slices.ContainsFunc(words(w), func(w string) bool {
+			return ownWord(w) && w != "a" && w != "an" // "Tran Van An"
+		})
 	})
 }

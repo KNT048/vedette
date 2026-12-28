@@ -455,17 +455,35 @@ func TestLearned_AFirstRefusalInTheSameWordsIsLearned(t *testing.T) {
 	for i := range 12 { // more lines than are searched for the newest ones, before the refused sign-in and behind it
 		g.feedAll(g.src, flood)
 		if i == 5 {
-			g.feedAll(g.src, []string{line("root", "45.9.1.1", 401)})
+			g.feedAll(g.src, []string{line("root7", "45.9.1.1", 401)})
 		}
 		g.advance(time.Second)
 	}
 	g.feedAll(g.src, []string{line("anna", "192.168.10.23", 200)})
-	if len(g.of("root")) != 0 || len(g.due()) != 1 {
-		t.Fatalf("read %v, due %v", g.of("root"), g.due())
+	if len(g.of("root7")) != 0 || len(g.due()) != 1 {
+		t.Fatalf("read %v, due %v", g.of("root7"), g.due())
 	}
+	if got := label(401, false); len(got) != 1 {
+		t.Fatalf("%d of the refused sign-ins are in the pack", len(got))
+	}
+	// Older lines that nothing reads, of the same shape, do not take its place.
+	for i := range 20 {
+		g.feedAll(g.src, []string{line(fmt.Sprintf("guest%d", i), fmt.Sprintf("192.168.10.%d", 100+i), 403)})
+	}
+	g.feedAll(g.src, []string{line("root7", "45.9.1.1", 401)})
+	if got := label(401, false); len(got) != 1 {
+		t.Fatalf("%d of the refused sign-ins are in the pack beside others", len(got))
+	}
+	// A week later nothing of it leaves the box any more, and it is no reason to ask.
+	g.advance(8 * 24 * time.Hour)
+	g.feedAll(g.src, []string{line("anna", "192.168.10.23", 200)})
+	if got := append(label(401, false), label(403, false)...); len(got) != 0 || len(g.due()) != 0 {
+		t.Fatalf("a week later: %d of these lines in the pack, due %v", len(got), g.due())
+	}
+	g.feedAll(g.src, []string{line("root7", "45.9.1.1", 401)})
 	learnAndUse(401, false)
-	g.feedAll(g.src, []string{line("root", "45.9.1.1", 401)})
-	if rows := g.of("root"); len(rows) != 1 || rows[0].OK || !rows[0].Taught {
+	g.feedAll(g.src, []string{line("root7", "45.9.1.1", 401)})
+	if rows := g.of("root7"); len(rows) != 1 || rows[0].OK || !rows[0].Taught {
 		t.Fatalf("not read: %+v", rows)
 	}
 	g.advance(2 * 24 * time.Hour)
@@ -526,6 +544,62 @@ func TestLearned_NamesAreHiddenInAPackAndPutBack(t *testing.T) {
 	})
 	if len(got) != 1 || got[0].Account != "zoe" || got[0].Object != "eve" {
 		t.Fatalf("%+v", got)
+	}
+}
+
+// Whatever somebody types where the name goes, and however the device writes that field, no piece of it is in what a model reads: neither in a
+// pack nor, in a line that says it failed, in what the watch reads.
+func TestLearned_NoPieceOfATypedPasswordIsInAPack(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	r, err := g.svc.newReader(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	typed := []string{"Welcome@1", "P@ssw0rd!", "Summer2024;", "Winter,2026", "Pa<ss>w0rd", "x=y=zebra", "p(a)rrot", "pipe|word", "100%sure", "#1daddy", "qwertz", "Abc.123.def",
+		"MậtKhẩu1", "İstanbul34", "Straße!9", "rock'n'roll", "semi;colon", "a:b:cat", "[brick]7", "{curly}8", "C++rules", "~tilde~", "star*fish", "back`tick", "Sommer-2026", "und_er9",
+		"12345678", "correct.horse.battery", "$ecret$", "ends)", "ends]", "ends>", "ends:", "Admin@123", "Root@Home", "logged!in", "true1", "Tr0ub4dor&3"}
+	words := []string{"Correct Horse Battery", "my dog, Rex", "two  spaces", "tab stop now"}
+	for _, format := range []struct {
+		line   string
+		spaces bool // it can hold several words
+	}{
+		{"act=shut user=%s peer=45.9.1.1", false}, {`act=shut user="%s" peer=45.9.1.1`, true}, {"act=shut peer=45.9.1.1 srcuser=%s", false}, {"login turned away; user=%s; peer=45.9.1.1", false},
+		{"act=shut,TargetUserName=%s,peer=45.9.1.1", false}, {"act=shut|login=%s|peer=45.9.1.1|x=1", false}, {"evt: shut usr: %s peer: 45.9.1.1", false}, {"User: %s, IP: 45.9.1.1, turned away", false},
+		{`{"event":"shut","user":"%s","ip":"45.9.1.1"}`, true}, {`{"event": "shut", "who": {"name": "%s"}, "ip": "45.9.1.1"}`, true}, {"turned away user '%s' at 45.9.1.1", true},
+		{"turned away User <%s> IP <45.9.1.1>", false}, {"turned away user [%s] at 45.9.1.1", false}, {"CEF:0|Brill|Portal|4.2|101|Turned away|3|suser=%s src=45.9.1.1", true},
+		{"<User>%s</User><Ip>45.9.1.1</Ip>", false}, {"Account Name:\t\t%s\t\tAccount Domain:\t\tOFFICE", true},
+		{"<Data Name='TargetUserName'>%s</Data><Data Name='IpAddress'>45.9.1.1</Data>", false}, {"LEEF:1.0|Brill|Portal|4.2|101|usrName=%s\tsrc=45.9.1.1\tres=shut", true},
+		{"pam: shut; logname= uid=0 tty= ruser= rhost=45.9.1.1  user=%s", false}, {`msg="{\"user\":\"%s\",\"ip\":\"45.9.1.1\"}"`, true},
+		{"Users: %s, Source IP: 45.9.1.1, Computer name: pc-7, Action: shut", false}, {"rejected : local database : user = %s : user IP = 45.9.1.1", false},
+		{"%%WEB/5/LOGIN: %s was turned away at 45.9.1.1", false}, {"[45.9.1.1] login=%s", false}, {"name=%s ip=45.9.1.1 act=shut", false},
+	} {
+		all := typed
+		if format.spaces {
+			all = slices.Concat(typed, words)
+		}
+		for _, text := range all {
+			if q := strings.IndexAny(text, `'"`); q >= 0 && (strings.Contains(format.line, "'%s'")) || strings.ContainsAny(text, ">]") && strings.ContainsAny(format.line, "<[") {
+				continue // the device itself would have to say where such a value ends
+			}
+			line := gateHead + strings.Replace(format.line, "%s", text, 1)
+			failed := strings.Replace(line, gateHead, gateHead+"login failed. ", 1)
+			read := []string{standFor(MaskLine(line), r.packNames(g.src.ID, line))}
+			if text != "Root@Home" { // of a line that says it failed, an account with its domain is shown
+				read = append(read, r.masked(g.src.ID, failed))
+			}
+			for _, got := range read {
+				for i := 0; i+3 <= len(text); i++ {
+					if piece := text[i : i+3]; strings.Contains(got, piece) && !strings.Contains(gateHead+format.line+unnamed+"login failed", piece) {
+						t.Errorf("%q of %q is left: %s", piece, text, got)
+						break
+					}
+				}
+				if !strings.Contains(got, "45.9.1.1") && strings.Contains(line, "45.9.1.1") {
+					t.Errorf("the address is hidden: %s", got)
+				}
+			}
+		}
 	}
 }
 

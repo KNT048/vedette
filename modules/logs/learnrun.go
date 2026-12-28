@@ -119,7 +119,7 @@ func (s *Service) isDue(ctx context.Context, src sourceRow, row learnedRow) (fir
 	if len(row.used) == 0 || last.IsZero() { // others read them: nothing is missed
 		return first, false, nil
 	}
-	if slices.ContainsFunc(s.missed.of(src.ID), func(l rawLine) bool { return l.at.After(last) }) {
+	if since := now.Add(-learnWindow); len(s.missed.of(src.ID, later(last, since))) > 0 {
 		return first, true, nil
 	}
 	due, err = s.newWords(ctx, src, last)
@@ -225,7 +225,7 @@ func (s *Service) candidates(ctx context.Context, r *reader, src sourceRow) ([]r
 	if err != nil {
 		return nil, err
 	}
-	all = append(append(all, newest...), s.missed.of(src.ID)...)
+	all = append(append(all, newest...), s.missed.of(src.ID, now.Add(-learnWindow))...)
 	slices.SortFunc(all, inTime)
 	had := map[string]bool{}
 	out := all[:0]
@@ -308,6 +308,13 @@ func aboutSignin(lines []rawLine, n int) []rawLine {
 
 func inTime(a, b rawLine) int { return cmp.Or(a.at.Compare(b.at), cmp.Compare(a.id, b.id)) }
 
+func later(a, b time.Time) time.Time {
+	if a.After(b) {
+		return a
+	}
+	return b
+}
+
 // LabelPack are the lines of a source to label, a few of each kind; those since a moment (zero: none) stand first.
 func (s *Service) LabelPack(ctx context.Context, source string, since time.Time) (LabelPack, error) {
 	src, err := s.toLearn(ctx, source)
@@ -336,12 +343,19 @@ func (s *Service) LabelPack(ctx context.Context, source string, since time.Time)
 			return out, err
 		}
 	}
+	out.Since = len(first)
+	// What the rules in use nearly read is what the source is learned again for: it stands before the choice of the others.
 	had := map[string]bool{}
 	for _, l := range first {
 		had[l.text] = true
 	}
+	for _, l := range s.missed.of(src.ID, s.now().Add(-learnWindow)) {
+		if !had[l.text] && s.forPack(r, src, l) {
+			had[l.text] = true
+			first = append(first, l)
+		}
+	}
 	rest := aboutSignin(packed(slices.DeleteFunc(all, func(l rawLine) bool { return had[l.text] })), learn.PackSize-len(first))
-	out.Since = len(first)
 	size := 0
 	for _, l := range append(first, rest...) {
 		line := r.line(l.id, l.at, l.source, l.text)
@@ -369,7 +383,10 @@ func (s *Service) LabelPack(ctx context.Context, source string, since time.Time)
 // password is often typed where the name goes. So whatever stands in a field for one is hidden, unless it is an account known here.
 func (r *reader) packNames(source, raw string) []string {
 	_, names := r.maskedNames(source, raw)
-	names = append(names, slices.DeleteFunc(learn.NamesIn(raw), r.knownName)...)
+	names = append(names, slices.DeleteFunc(learn.NamesIn(raw), func(v string) bool {
+		_, domain, at := strings.Cut(v, "@")
+		return r.knownName(v) && (!at || strings.Contains(domain, ".")) // "Admin@Home" may be what somebody typed
+	})...)
 	slices.SortFunc(names, longestFirst)
 	return slices.Compact(names)
 }

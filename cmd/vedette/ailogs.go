@@ -11,61 +11,65 @@ import (
 // aiLogs is what the AI reads of the logs and how it hands a finding back to them (ai.LogBox); nil without a logs.db. The two modules
 // never import each other, so this translates one set of types into the other and adds no rule of its own.
 func aiLogs(d *deps) ai.LogBox {
-	if s := logsService(*d); s != nil {
-		return aiLogBox{s}
+	if d.LogsDB == nil {
+		return nil
 	}
-	return nil
+	return aiLogBox{d}
 }
 
-type aiLogBox struct{ s *logs.Service }
+// aiLogBox builds nothing of its own: the logs service is made on the first call, from a copy of the deps, and the ai module is made
+// before they are all set.
+type aiLogBox struct{ d *deps }
 
-func (b aiLogBox) Ready(ctx context.Context) (string, error) { return b.s.Ready(ctx) }
+func (b aiLogBox) svc() *logs.Service { return logsService(*b.d) }
+
+func (b aiLogBox) Ready(ctx context.Context) (string, error) { return b.svc().Ready(ctx) }
 
 func (b aiLogBox) Sources(ctx context.Context) ([]ai.LogSourceInfo, error) {
-	list, err := b.s.ReadSources(ctx)
+	list, err := b.svc().ReadSources(ctx)
 	return translated(list, func(x logs.ReadSource) ai.LogSourceInfo { return ai.LogSourceInfo(x) }), err
 }
 
 func (b aiLogBox) Lines(ctx context.Context, q ai.LogQuery) (ai.LogLines, error) {
-	p, err := b.s.LinesFor(ctx, logs.LineQuery(q))
+	p, err := b.svc().LinesFor(ctx, logs.LineQuery(q))
 	return aiLogPage(p), err
 }
 
 func (b aiLogBox) Count(ctx context.Context, q ai.LogQuery, by string) (ai.LogCounts, error) {
-	c, err := b.s.CountLines(ctx, logs.LineQuery(q), by)
+	c, err := b.svc().CountLines(ctx, logs.LineQuery(q), by)
 	return ai.LogCounts{Rows: translated(c.Rows, func(r logs.CountRow) ai.LogCount { return ai.LogCount(r) }),
 		Others: c.Others, Total: c.Total, From: c.From, To: c.To, Cut: c.Cut, NotSaved: c.NotSaved}, err
 }
 
 func (b aiLogBox) Around(ctx context.Context, moments []ai.LogMoment, limit int) (ai.LogLines, error) {
-	p, err := b.s.Around(ctx, translated(moments, func(m ai.LogMoment) logs.Moment {
+	p, err := b.svc().Around(ctx, translated(moments, func(m ai.LogMoment) logs.Moment {
 		return logs.Moment{SourceID: m.SourceID, Who: logs.Who(m.Who), At: m.At}
 	}), limit)
 	return aiLogPage(p), err
 }
 
 func (b aiLogBox) About(ctx context.Context, who ai.LogWho, from, to time.Time, limit int) (ai.LogLines, error) {
-	p, err := b.s.About(ctx, logs.Who(who), from, to, limit)
+	p, err := b.svc().About(ctx, logs.Who(who), from, to, limit)
 	return aiLogPage(p), err
 }
 
 func (b aiLogBox) Activity(ctx context.Context, who ai.LogWho, from, to time.Time, limit int) ([]ai.LogDeed, error) {
-	list, err := b.s.Deeds(ctx, logs.Who(who), from, to, limit)
+	list, err := b.svc().Deeds(ctx, logs.Who(who), from, to, limit)
 	return translated(list, func(x logs.Deed) ai.LogDeed { return ai.LogDeed(x) }), err
 }
 
 func (b aiLogBox) Story(ctx context.Context, id string) (ai.LogStory, bool, error) {
-	v, ok, err := b.s.ReadStory(ctx, id)
+	v, ok, err := b.svc().ReadStory(ctx, id)
 	return aiLogStory(v), ok, err
 }
 
 func (b aiLogBox) Stories(ctx context.Context, since time.Time, limit int) ([]ai.LogStory, error) {
-	list, err := b.s.ReadStories(ctx, since, limit)
+	list, err := b.svc().ReadStories(ctx, since, limit)
 	return translated(list, aiLogStory), err
 }
 
 func (b aiLogBox) News(ctx context.Context, limit int) ([]ai.LogNews, int, error) {
-	list, waiting, err := b.s.News(ctx, limit)
+	list, waiting, err := b.svc().News(ctx, limit)
 	return translated(list, func(n logs.News) ai.LogNews {
 		return ai.LogNews{ID: n.ID, Kind: n.Kind, SourceID: n.SourceID, Source: n.Source, At: n.At, Text: n.Text, Count: n.Count,
 			Line: ai.LogLine(n.Line), Who: ai.LogWho(n.Who)}
@@ -73,11 +77,11 @@ func (b aiLogBox) News(ctx context.Context, limit int) ([]ai.LogNews, int, error
 }
 
 func (b aiLogBox) NewsRead(ctx context.Context, ids []int64, run string) error {
-	return b.s.NewsRead(ctx, ids, run)
+	return b.svc().NewsRead(ctx, ids, run)
 }
 
 func (b aiLogBox) Notice(ctx context.Context, f ai.LogFinding) (ai.LogNoticed, error) {
-	told, err := b.s.Notice(ctx, logs.Finding(f))
+	told, err := b.svc().Notice(ctx, logs.Finding(f))
 	return ai.LogNoticed(told), err
 }
 

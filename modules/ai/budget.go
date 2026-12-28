@@ -275,7 +275,7 @@ const (
 	nightLooks    = 3 // of the looks of a day, kept for the night
 	dayHour       = 7 // the day of looks starts at 07:00 of the box, its night at 20:00
 	nightHour     = 20
-	// personRunsAnHour is how many runs (Look now, Check now) people may ask for in an hour; they are not of the shares.
+	// personRunsAnHour is how many runs (Look now, Check now, Learn now) people may ask for in an hour; they are not of the shares.
 	personRunsAnHour = 6
 	// defaultLookTokens is what a look is taken to cost until the box measured its own.
 	defaultLookTokens = 50_000
@@ -387,7 +387,7 @@ func (s *Service) logAllowance(ctx context.Context, kind string, byPerson bool) 
 	if byPerson {
 		var n int
 		var first sql.NullString
-		if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), min(created_at) FROM ai_log_run WHERE asked_by <> '' AND kind IN ('watch', 'check') AND created_at > ?`, FormatTS(now.Add(-time.Hour))).Scan(&n, &first); err != nil {
+		if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), min(created_at) FROM ai_log_run WHERE asked_by <> '' AND kind IN ('watch', 'check', 'learn') AND created_at > ?`, FormatTS(now.Add(-time.Hour))).Scan(&n, &first); err != nil {
 			return a, fmt.Errorf("ai: count the runs people asked for: %w", err)
 		}
 		if n >= personRunsAnHour {

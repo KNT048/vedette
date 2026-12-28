@@ -17,7 +17,7 @@ import (
 )
 
 // The kinds of run: a look at what is new, a second run that looks for the harmless explanation of a finding, the check of an incident,
-// and the test of a model.
+// and the test of a model. The run that learns to read a device is runLearn (loglearn.go).
 const (
 	runWatch   = "watch"
 	runConfirm = "confirm"
@@ -185,7 +185,7 @@ func (s *Service) claimLogRun(ctx context.Context, may func(logRun) bool) (logRu
 	now := s.cfg.Clock()
 	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT `+logRunCols+` FROM ai_log_run WHERE state = 'waiting' AND (due_at <= ? OR due_at > ?)
 		AND NOT EXISTS (SELECT 1 FROM ai_log_run WHERE state = 'running')
-		ORDER BY CASE kind WHEN 'test' THEN 0 WHEN 'confirm' THEN 1 WHEN 'check' THEN 3 - urgent ELSE 4 END, due_at, created_at, rowid`,
+		ORDER BY CASE kind WHEN 'test' THEN 0 WHEN 'confirm' THEN 1 WHEN 'check' THEN 3 - urgent WHEN 'learn' THEN 4 + (asked_by = '') ELSE 4 END, due_at, created_at, rowid`,
 		FormatTS(now), FormatTS(now.Add(maxDueAhead)))
 	if err != nil {
 		return logRun{}, false, fmt.Errorf("ai: read the queue of the logs: %w", err)
@@ -239,12 +239,12 @@ func (s *Service) finishLogRun(ctx context.Context, tx *sql.Tx, r logRun) error 
 	return s.purgeLogRuns(ctx, tx)
 }
 
-// jobKinds are the kinds of run a job makes, and jobOfRun the job of a kind.
-func jobKinds(job Job) (string, string) {
+// jobKinds are the kinds of run a job makes (the check has two, the third is one of them again), and jobOfRun the job of a kind.
+func jobKinds(job Job) (string, string, string) {
 	if job == JobLogInvestigate {
-		return runCheck, runConfirm
+		return runCheck, runConfirm, runCheck
 	}
-	return runWatch, runTest
+	return runWatch, runTest, runLearn
 }
 
 func jobOfRun(kind string) Job {
@@ -282,11 +282,11 @@ func (s *Service) noteModel(ctx context.Context, id string, m modelRef) error {
 // try of another model says nothing about this one; a run that ended well, by whichever model, does. A test of this model that ended
 // well counts for both jobs: the check has no test of its own, and a model that just answered in time is no longer known as too slow.
 func lastTry(ctx context.Context, q queryer, job Job, m modelRef) (string, error) {
-	a, b := jobKinds(job)
+	a, b, c := jobKinds(job)
 	var reason string
 	err := q.QueryRowContext(ctx, `SELECT reason FROM ai_log_run WHERE finished_at IS NOT NULL
-		AND (kind IN (?, ?) AND (profile = ? AND model = ? OR state = 'done' AND kind <> 'test') OR kind = 'test' AND state = 'done' AND profile = ? AND model = ?)
-		ORDER BY finished_at DESC, rowid DESC LIMIT 1`, a, b, m.profile, m.model, m.profile, m.model).Scan(&reason)
+		AND (kind IN (?, ?, ?) AND (profile = ? AND model = ? OR state = 'done' AND kind <> 'test' AND (kind <> 'learn' OR model <> '')) OR kind = 'test' AND state = 'done' AND profile = ? AND model = ?)
+		ORDER BY finished_at DESC, rowid DESC LIMIT 1`, a, b, c, m.profile, m.model, m.profile, m.model).Scan(&reason)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("ai: read the last try of %s: %w", job, err)
 	}

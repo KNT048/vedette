@@ -36,6 +36,7 @@ type storyStep struct {
 	Key      string `json:"key"`
 	At       string `json:"at"`
 	Until    string `json:"until"`
+	News     string `json:"news"` // when what is new in it was told, when that is later than At
 	N        int    `json:"n"`
 	Type     string `json:"type"`
 	Level    string `json:"level"`
@@ -59,6 +60,9 @@ type storyQuestion struct {
 	Source   string `json:"source,omitempty"`
 	Class    string `json:"class,omitempty"`
 	What     string `json:"what,omitempty"` // noticed: what the AI thinks it is
+	Level    string `json:"level,omitempty"`
+	// IfNot is what to do once the person answered no, one a line, in the words the story will use.
+	IfNot string `json:"if_not,omitempty"`
 }
 
 // askNoticed is the question of a story that only what the AI noticed made serious: "is this expected?".
@@ -131,6 +135,9 @@ func (s *Service) readStory(data any) (storyState, error) {
 		if t.Until != "" {
 			t.Until = fixTS(t.Until, now)
 		}
+		if t.News != "" {
+			t.News = fixTS(t.News, now)
+		}
 		if t.LineAt != "" {
 			t.LineAt = fixTS(t.LineAt, now)
 		}
@@ -163,6 +170,10 @@ func (s *Service) readStory(data any) (storyState, error) {
 				q.Class = ""
 			}
 			q.What = clipOr(q.What, 40)
+			q.IfNot = clipOr(q.IfNot, maxIncidentText)
+			if !Severity(q.Level).Valid() {
+				q.Level = ""
+			}
 		}
 	}
 	return e, nil
@@ -204,6 +215,9 @@ func readAccess(ctx context.Context, q dbtx, where string, args ...any) (r acces
 // answered says whether a person answered the question yes or no: unsure is a mark, the question stays open.
 func answered(answer string) bool { return answer == AnswerYes || answer == AnswerNo }
 
+// newsAt is when a step was news: what a person resolved before that they have not seen, however old its line is.
+func (t *storyStep) newsAt() string { return max(t.At, t.News) }
+
 // words is what an incident says of a state: the story's own, or, once an earlier incident of the story was resolved at cut, those of
 // the most serious (of equals the newest) step after it, so what was handled is not told again.
 type words struct {
@@ -220,10 +234,10 @@ func storyWords(e storyState, cut string) words {
 	var best *storyStep
 	for i := range e.Steps {
 		t := &e.Steps[i]
-		if t.At <= cut || Severity(t.Level).rank() < Medium.rank() {
+		if t.newsAt() <= cut || Severity(t.Level).rank() < Medium.rank() {
 			continue
 		}
-		if best == nil || Severity(t.Level).rank() > Severity(best.Level).rank() || t.Level == best.Level && t.At >= best.At {
+		if best == nil || Severity(t.Level).rank() > Severity(best.Level).rank() || t.Level == best.Level && t.newsAt() >= best.newsAt() {
 			best = t
 		}
 	}
@@ -297,11 +311,14 @@ func (s *Service) openAccess(ctx context.Context, tx *sql.Tx, e storyState, key,
 	w := storyWords(e, cut)
 	first := e.First
 	if cut != "" {
+		earliest := ""
 		for _, t := range e.Steps {
-			if t.At > cut {
-				first = t.At
-				break
+			if at := t.newsAt(); at > cut && (earliest == "" || at < earliest) {
+				earliest = at
 			}
+		}
+		if earliest != "" {
+			first = earliest
 		}
 	}
 	if hold {
@@ -356,7 +373,8 @@ func (s *Service) updateAccess(ctx context.Context, tx *sql.Tx, cur accessRow, e
 	w := storyWords(e, cut)
 	rose := w.severity.rank() > cur.severity.rank()
 	if w.severity.rank() >= cur.severity.rank() {
-		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = ?, link = ?, account = ?, address = ? WHERE id = ?`,
+		// after a no the incident keeps what it said to do: a state from before the answer still asks whether it was them
+		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = CASE WHEN answer = 'no' THEN action ELSE ? END, link = ?, account = ?, address = ? WHERE id = ?`,
 			string(w.severity), w.title, w.what, w.action, e.Link, nullable(w.account), nullable(w.address), cur.id); err != nil {
 			return fmt.Errorf("notify: update the incident of a story: %w", err)
 		}
@@ -437,7 +455,7 @@ func (s *Service) saveState(ctx context.Context, tx *sql.Tx, id string, e storyS
 			added = append(added, t)
 		}
 		var told any // a step an earlier incident of the story already showed is not told again
-		if cut != "" && t.At <= cut {
+		if cut != "" && t.newsAt() <= cut {
 			told = cut
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, detail, account, address, source_id, source, line, line_at, activity, told_at, sent_at)

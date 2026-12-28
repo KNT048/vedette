@@ -2571,7 +2571,7 @@ CREATE TABLE logs_known (
     address    TEXT NOT NULL CHECK (length(address) <= 45),
     until_at   TEXT NOT NULL CHECK (until_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     created_at TEXT NOT NULL CHECK (created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
-    created_by TEXT NOT NULL CHECK (length(created_by) BETWEEN 1 AND 320),
+    created_by TEXT NOT NULL CHECK (length(created_by) BETWEEN 1 AND 320), level INTEGER NOT NULL DEFAULT 2,
     UNIQUE (kind, source_id, who, address)
 );
 

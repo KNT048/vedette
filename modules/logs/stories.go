@@ -450,7 +450,7 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 		}
 	}
 	for i, x := range v.Steps {
-		step := StoryStep{Key: x.Key, At: store.FormatTS(x.At), Until: formatOrNone(x.Until), N: x.N, Type: x.Type, Level: level(x.Level), Text: x.Text, Detail: x.Detail,
+		step := StoryStep{Key: x.Key, At: store.FormatTS(x.At), Until: formatOrNone(x.Until), News: formatOrNone(x.News), N: x.N, Type: x.Type, Level: level(x.Level), Text: x.Text, Detail: x.Detail,
 			Account: x.Account, Address: addrText(x.Address), SourceID: x.SourceID, Line: lineRef(x.Line, x.SourceID, x.LineAt), LineAt: formatOrNone(x.LineAt), Tell: x.Tell}
 		if x.SourceID != "" {
 			step.Source = w.Source(x.SourceID).Name
@@ -461,7 +461,11 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 		w.fail(s.learnedRows(ctx, v, ev.Steps))
 	}
 	if q := v.Question; q != nil {
-		ev.Question = &StoryQuestion{Kind: q.Kind, Account: q.Account, Address: addrText(q.Address), SourceID: q.SourceID, Class: q.Class, What: q.What}
+		ev.Question = &StoryQuestion{Kind: q.Kind, Account: q.Account, Address: addrText(q.Address), SourceID: q.SourceID, Class: q.Class, What: q.What,
+			IfNot: strings.Join(story.DeniedActions(w, *q), "\n")}
+		if q.Kind == story.AskNoticed {
+			ev.Question.Level = level(v.Level)
+		}
 		if q.SourceID != "" {
 			ev.Question.Source = w.Source(q.SourceID).Name
 		}
@@ -511,7 +515,7 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 			}
 			if err := exec(`INSERT INTO logs_story (id, kind, key, opened_at, last_at, level, rev, state) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT (id) DO UPDATE SET last_at = excluded.last_at, level = excluded.level, rev = excluded.rev, state = excluded.state`,
-				v.ID, v.Kind, clip(v.Key, 200), store.FormatTS(v.First), store.FormatTS(v.Last), int(v.Level), v.Rev, string(state)); err != nil {
+				v.ID, v.Kind, clip(v.Key, 200), store.FormatTS(v.First), store.FormatTS(v.Latest()), int(v.Level), v.Rev, string(state)); err != nil {
 				return err
 			}
 		}
@@ -644,7 +648,7 @@ func (s *Service) answered(ctx context.Context, e events.Event) error {
 	if a.Answer == story.AnswerYes && a.Remember != "" {
 		switch {
 		case q.Kind == story.AskScan && addr.IsValid():
-			if err := s.remember(ctx, a.By, knownScan, "", "", addr); err != nil {
+			if err := s.remember(ctx, a.By, knownScan, "", "", addr, story.LevelNone); err != nil {
 				return err
 			}
 		case q.Kind == story.AskSignin && q.Account != "":
@@ -653,7 +657,7 @@ func (s *Service) answered(ctx context.Context, e events.Event) error {
 				from = netip.Addr{}
 			}
 			if a.Remember == "account" || from.IsValid() {
-				if err := s.remember(ctx, a.By, knownSignin, q.SourceID, q.Account, from); err != nil {
+				if err := s.remember(ctx, a.By, knownSignin, q.SourceID, q.Account, from, story.LevelNone); err != nil {
 					return err
 				}
 			}

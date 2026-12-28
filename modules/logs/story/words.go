@@ -36,7 +36,8 @@ func stepKey(a actor, r *Row) string {
 // addStep puts a row into the steps of a story, joined to the step it repeats, and returns the step.
 func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	key := stepKey(a, r)
-	if isChange(r.Type) && !s.State.Closed.IsZero() && r.At.After(s.State.Closed) {
+	told := e.toldAt(r)
+	if (isChange(r.Type) && r.At.After(s.State.Closed) || r.Type == RowNoticed && told.After(s.State.Closed)) && !s.State.Closed.IsZero() {
 		key += "-" + strconv.FormatInt(s.State.Closed.Unix(), 36) // done again after a person dealt with it: told as what it is
 	}
 	if k, ok := routineKey(a, r); ok && len(s.State.Routines) < maxRoutine && !slices.Contains(s.State.Routines, k) {
@@ -113,7 +114,10 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	}
 
 	if news {
-		weigh(s, lv, r.At)
+		weigh(s, lv, told)
+		if told.After(st.At) {
+			st.News = told
+		}
 	}
 
 	at, _ := slices.BinarySearchFunc(s.Steps, st.At, func(x Step, t time.Time) int {
@@ -142,6 +146,19 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 		}
 	}
 	return &s.Steps[at]
+}
+
+// toldAt is when what a row says is news: a finding when the box was told, however old its line is, an event that waited when its wait
+// was over, anything else when it was received.
+func (e *Engine) toldAt(r *Row) time.Time {
+	at := r.At
+	if r.Noticed != nil && r.Noticed.Told.After(at) {
+		at = r.Noticed.Told
+	}
+	if e.released.After(at) {
+		at = e.released
+	}
+	return at
 }
 
 // weigh notes when something of LevelMedium or higher last happened. It goes by what is new: the sign-in a person said is theirs, seen
@@ -333,8 +350,15 @@ func (e *Engine) describe(s *Story) {
 	}
 	fix := []string{"If this was not you: change " + password + " now.",
 		"Switch on two-step sign-in, or close this sign-in to the internet.", "Check what was changed on " + src + "."}
-	if undo[worst.Kind] != "" {
-		fix[1] = undo[worst.Kind]
+	// An address of the internet is no computer that could be stopped.
+	undone := func(kind string) string {
+		if kind == kindStops && ofInternet(e.w, h.Address) {
+			return "Close the access it came through and check that your backups are still there."
+		}
+		return undo[kind]
+	}
+	if u := undone(worst.Kind); u != "" {
+		fix[1] = u
 	}
 
 	var title, what string
@@ -343,9 +367,10 @@ func (e *Engine) describe(s *Story) {
 	case whyNoticed:
 		title, what, action = noticedHead(e.w, h)
 	case whyUnexpected:
-		title, _, action = noticedHead(e.w, h)
+		title, _, _ = noticedHead(e.w, h)
 		title = "You said this is not expected: " + strings.TrimSuffix(title, " (noticed by the AI)")
 		what = "Treat it as an intruder."
+		action = DeniedActions(e.w, Question{Kind: AskNoticed, What: h.Object, Account: h.Account, Address: h.Address, SourceID: h.Source})
 	case whyGuessed:
 		what = fmt.Sprintf("%s was accepted after %s wrong passwords. That is what a guessed password looks like.", signIn, atLeast(h.N))
 		action = fix
@@ -392,7 +417,7 @@ func (e *Engine) describe(s *Story) {
 	case whyStops:
 		title = person + " " + phrase(worst) + " on " + src
 		what = meaning[kindStops] + " Several were removed or stopped within ten minutes."
-		action = []string{undo[kindStops], "If this was not planned work, change the password of " + account + "."}
+		action = []string{undone(kindStops), "If this was not planned work, change the password of " + account + "."}
 	case whyScan:
 		from := addrName(e.w, h.Address)
 		title = from + " is trying the other devices on your network"
@@ -421,7 +446,7 @@ func (e *Engine) describe(s *Story) {
 	case whyDenied:
 		title = "You said this was not you: " + person + " on " + src
 		what = "Treat it as an intruder."
-		action = []string{"Change the password of " + account + " now.", "Check what was changed on " + src + ".", "Tell your IT provider."}
+		action = DeniedActions(e.w, Question{Kind: h.Object, Account: h.Account, Address: h.Address, SourceID: h.Source})
 	case whyLearned:
 		title = "Do you know all of these sign-ins on " + src + "?"
 		what = "These signed in from the internet while the box was learning what is usual. Somebody who was there first would look usual too."
@@ -453,8 +478,8 @@ func (e *Engine) describe(s *Story) {
 		first := "If this was not you or your IT provider: change " + password + "."
 		action = []string{first}
 		for _, k := range s.State.Kinds {
-			if len(action) < 3 && undo[k.Kind] != "" {
-				action = append(action, undo[k.Kind])
+			if u := undone(k.Kind); len(action) < 3 && u != "" {
+				action = append(action, u)
 			}
 		}
 	}

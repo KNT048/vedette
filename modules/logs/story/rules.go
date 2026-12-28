@@ -156,7 +156,9 @@ func (e *Engine) feed(r Row) {
 			for _, h := range removed {
 				e.unhold(h)
 				h.Row.Action = signature.ActionChanged
+				e.released = r.At // told now, with what ended its wait
 				e.apply(h.Row)
+				e.released = time.Time{}
 			}
 			r.Action = signature.ActionChanged
 		}
@@ -330,10 +332,12 @@ func (e *Engine) raise(s *Story, lv Level, h Head, r *Row) {
 		had = s.State.Ruled
 	}
 	takes := s.State.AI && s.State.Head.Why == whyNoticed && lv >= LevelMedium
+	// What a person said takes the head at its level and keeps it: a later rule of the same level does not ask whether it was them.
+	said := func(why string) bool { return why == whyDenied || why == whyUnexpected }
 	switch {
 	case lv == LevelNone || lv < had && !takes:
 		return
-	case lv == had && !takes && (kindRank(h.Kind) <= kindRank(s.State.Head.Kind) || s.State.Head.Why == whyDenied):
+	case lv == had && !takes && !said(h.Why) && (kindRank(h.Kind) <= kindRank(s.State.Head.Kind) || said(s.State.Head.Why)):
 		return
 	}
 	rose := lv > had
@@ -1262,7 +1266,14 @@ func (e *Engine) answer(a actor, r *Row) {
 		}
 		e.addStep(s, a, &row, lv)
 		if value == AnswerNo {
-			e.raise(s, lv, Head{Why: whyDenied, Account: s.Account, Address: s.Address, Source: s.Source}, r)
+			account, address, source := asked.Account, asked.Address, asked.SourceID
+			if account == "" && !address.IsValid() {
+				account, address = s.Account, s.Address
+			}
+			if source == "" {
+				source = s.Source
+			}
+			e.raise(s, lv, Head{Why: whyDenied, Account: account, Address: address, Source: source, Object: asked.Kind}, r)
 		}
 	}
 	e.describe(s)

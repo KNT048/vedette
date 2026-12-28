@@ -1,6 +1,7 @@
 package story
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -336,4 +337,88 @@ func firstDifference(want, got string) string {
 		}
 	}
 	return "one is longer"
+}
+
+// told is what the box was told at a time about a line received at another.
+func toldAt(line, told time.Duration, source, what string, lv Level, who, from string) Row {
+	r := noticed(line, source, what, lv, who, from)
+	r.Noticed.Told = t0.Add(told)
+	return r
+}
+
+// A finding is news when it is told: on an older line than the close of the incident it is still a new step, and what counts as last.
+func TestAFindingToldAfterACloseIsNewsWhateverItsLine(t *testing.T) {
+	s := newSite(t).feed(noticed(0, "fw", "takeover", LevelHigh, "bob", adminAway))
+	closed := noticedAnswer(mins(10), s.only().ID, AnswerClosed)
+	closed.Answer.Asked = ""
+	s.feed(closed, toldAt(mins(1), mins(30), "fw", "takeover", LevelHigh, "bob", adminAway))
+	got := s.only()
+	if len(got.Steps) < 2 || !got.Weighty.Equal(t0.Add(mins(30))) {
+		t.Fatalf("weighty %v, steps %+v", got.Weighty, got.Steps)
+	}
+	i := slices.IndexFunc(got.Steps, func(x Step) bool { return x.At.Equal(t0.Add(mins(1))) })
+	if i < 0 || !got.Steps[i].News.Equal(t0.Add(mins(30))) {
+		t.Errorf("the line keeps its time and the step says when it was told: %+v", got.Steps)
+	}
+}
+
+func TestAnAddressOfTheInternetIsNeverAComputerToDisconnect(t *testing.T) {
+	for what := range noticedKinds {
+		t.Run(what, func(t *testing.T) {
+			s := newSite(t).feed(noticed(0, "fw", what, LevelHigh, "", outside))
+			got := s.only()
+			if !strings.HasPrefix(got.Title, "fw: ") || !strings.Contains(got.Title, ", from "+outside) {
+				t.Errorf("title %q", got.Title)
+			}
+			after := s.feed(noticedAnswer(mins(1), got.ID, AnswerNo)).only()
+			for _, text := range []string{got.Action, after.Action} {
+				if strings.Contains(text, "that computer") || strings.Contains(text, "the computer "+outside) || !strings.Contains(text, "fw") {
+					t.Errorf("action %q", text)
+				}
+			}
+		})
+	}
+}
+
+// What a person said keeps the head: a rule of the same level that follows does not ask whether it was them.
+func TestAfterANoNoLaterRuleAsksWhetherItWasThem(t *testing.T) {
+	s := newSite(t).feed(noticed(0, "fw", "takeover", LevelHigh, "bob", adminAway))
+	s.feed(noticedAnswer(mins(1), s.only().ID, AnswerNo))
+	s.feed(change(mins(2), "fw", signature.EventLoggingOff, "bob", adminAway, ""),
+		change(mins(3), "fw", signature.EventBackupDeleted, "bob", adminAway, "a"),
+		change(mins(4), "fw", signature.EventBackupDeleted, "bob", adminAway, "b"))
+	got := s.only()
+	if strings.Contains(got.Action, "If this was not") || !strings.HasPrefix(got.Title, "You said this is not expected") && !strings.HasPrefix(got.Title, "Someone got into") {
+		t.Errorf("%q: %q", got.Title, got.Action)
+	}
+}
+
+// An event that waited is told when its wait is over: after a person closed the incident meanwhile, it is news to them.
+func TestAnEventThatWaitedPastACloseIsNews(t *testing.T) {
+	s := newSite(t).feed(change(0, "fw", signature.EventAccessOpened, "bob", "10.0.0.9", "vpn"))
+	removed := change(mins(1), "fw", signature.EventLoggingOff, "bob", "10.0.0.9", "")
+	removed.Action = signature.ActionRemoved
+	closed := noticedAnswer(mins(2), s.only().ID, AnswerClosed)
+	closed.Answer.Asked = ""
+	s.feed(removed, closed)
+	if err := s.e.Tick(s.w, t0.Add(mins(30))); err != nil {
+		t.Fatal(err)
+	}
+	s.take()
+	got := s.only()
+	if !got.Weighty.After(t0.Add(mins(2))) {
+		t.Errorf("weighty %v, the close was at %v: %+v", got.Weighty, t0.Add(mins(2)), got.Steps)
+	}
+}
+
+// Somebody on the internet has no computer here to stop.
+func TestBackupsRemovedFromTheInternetDoNotSayToStopAComputer(t *testing.T) {
+	rows := []Row{}
+	for i := range 3 {
+		rows = append(rows, change(mins(i), "esx", signature.EventBackupDeleted, "root", outside, fmt.Sprint("b", i)))
+	}
+	got := newSite(t).feed(rows...).person()
+	if strings.Contains(got.Action, "Stop the computer") {
+		t.Errorf("%q", got.Action)
+	}
 }

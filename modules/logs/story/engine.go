@@ -106,10 +106,12 @@ type Engine struct {
 	marks     []RowMark
 	markAt    map[int64]int
 
-	maxSeq  int64
-	w       World
-	old     bool // the event at hand is older than a day
-	warming bool // loaded rows are replayed: links only, nothing changes
+	maxSeq int64
+	w      World
+	old    bool // the event at hand is older than a day
+	// released is when the wait of the event at hand was over; zero when it did not wait.
+	released time.Time
+	warming  bool // loaded rows are replayed: links only, nothing changes
 }
 
 // New returns an engine with nothing in it.
@@ -239,7 +241,7 @@ func (e *Engine) Tick(w World, now time.Time) error {
 		if s.Question != nil {
 			life = askKeep // it takes no new steps, and waits for the answer
 		}
-		if _, changed := e.dirty[id]; !changed && now.Sub(s.Last) > life {
+		if _, changed := e.dirty[id]; !changed && now.Sub(s.Latest()) > life {
 			e.forget(s)
 		}
 	}
@@ -445,8 +447,9 @@ func (e *Engine) release(upto, now time.Time) {
 	slices.SortStableFunc(due, func(a, b *Hold) int { return a.Due.Compare(b.Due) })
 	for _, h := range due {
 		e.unhold(h)
-		e.old = now.Sub(h.Row.At) > oldRow
+		e.old, e.released = now.Sub(h.Row.At) > oldRow, h.Due
 		e.apply(h.Row)
+		e.released = time.Time{}
 	}
 }
 

@@ -144,9 +144,9 @@ func TestKnown_RememberedListedAndForgotten(t *testing.T) {
 		}
 	}
 	a := netip.MustParseAddr("2001:db8:1:2::1")
-	must(e.svc.remember(ctx, "op@acme.example", knownSignin, src.ID, `OFFICE\Anna`, a))
-	must(e.svc.remember(ctx, "op@acme.example", knownSignin, src.ID, `OFFICE\Anna`, a))
-	must(e.svc.remember(ctx, "op@acme.example", knownScan, src.ID, "", netip.MustParseAddr("192.168.10.1")))
+	must(e.svc.remember(ctx, "op@acme.example", knownSignin, src.ID, `OFFICE\Anna`, a, story.LevelNone))
+	must(e.svc.remember(ctx, "op@acme.example", knownSignin, src.ID, `OFFICE\Anna`, a, story.LevelNone))
+	must(e.svc.remember(ctx, "op@acme.example", knownScan, src.ID, "", netip.MustParseAddr("192.168.10.1"), story.LevelNone))
 	known := func(kind, who, addr string) bool {
 		t.Helper()
 		y, err := e.svc.isKnown(ctx, kind, src.ID, who, netip.MustParseAddr(addr))
@@ -156,7 +156,7 @@ func TestKnown_RememberedListedAndForgotten(t *testing.T) {
 	if !known(knownSignin, "anna", "2001:db8:1:2::9") || known(knownSignin, "bo", "2001:db8:1:2::9") || known(knownSignin, "anna", "45.9.1.1") || !known(knownScan, "", "192.168.10.1") {
 		t.Fatal("wrong answer")
 	}
-	must(e.svc.remember(ctx, "op@acme.example", knownSignin, src.ID, "bo", netip.Addr{}))
+	must(e.svc.remember(ctx, "op@acme.example", knownSignin, src.ID, "bo", netip.Addr{}, story.LevelNone))
 	if y, err := e.svc.isKnown(ctx, knownSignin, src.ID, "bo", netip.Addr{}); err != nil || !y || known(knownSignin, "bo", "45.9.1.1") {
 		t.Fatal("any address is asked for by no address", y, err)
 	}

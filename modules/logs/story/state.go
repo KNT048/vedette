@@ -34,6 +34,8 @@ type State struct {
 	// of the story can be higher, and that difference teaches nothing and alarms nothing.
 	AI    bool  `json:"ai,omitempty"`
 	Ruled Level `json:"ruled,omitempty"`
+	// Raised is what the AI noticed when that made the story more serious than the rules had.
+	Raised string `json:"raised,omitempty"`
 	// AskedAI: the story asked whether what the AI noticed is expected.
 	AskedAI bool `json:"asked_ai,omitempty"`
 	// Closed is when a person last answered or closed the incident: a change done again after it is a step of its own.

@@ -487,6 +487,10 @@ func (e *Engine) describe(s *Story) {
 	if s.State.GotIn && h.Why != whyDenied {
 		title = gotTitle
 	}
+	// The words are the rules'; the level is more than they gave it.
+	if s.State.Raised != "" && s.Level > s.State.Ruled && h.Why != whyNoticed {
+		what = strings.TrimSpace(what + " The AI raised this to " + s.Level.String() + ": " + noticedOpinion(s.State.Raised))
+	}
 	s.Title, s.What, s.Action = cut(capital(title), 200), cut(what, 600), strings.Join(action[:min(len(action), 3)], "\n")
 }
 

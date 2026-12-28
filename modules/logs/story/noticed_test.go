@@ -134,6 +134,27 @@ func TestAFindingAboutAnAccountJoinsTheStoryOfItsSignIn(t *testing.T) {
 	}
 }
 
+// A story of the rules that the AI makes more serious keeps the rules' words and says who raised it and why; once the rules see it as
+// that serious themselves, or a person does, it says so no more.
+func TestAStoryOfTheRulesSaysWhenTheAIRaisedIt(t *testing.T) {
+	s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "anna", adminAway, 0))
+	rules := s.only()
+	s.feed(noticed(mins(10), "srv", "malware", LevelMedium, "anna", ""))
+	if got := s.only(); got.What != rules.What || got.Level != rules.Level {
+		t.Errorf("a finding of the same level says %q", got.What)
+	}
+	s.feed(noticed(mins(20), "srv", "takeover", LevelHigh, "anna", ""), noticed(mins(25), "srv", "data_leaving", LevelMedium, "anna", ""))
+	want := rules.What + " The AI raised this to high: it thinks that an account may have been taken over. No rule confirms it, and it can be wrong."
+	raised := s.only()
+	if raised.Title != rules.Title || raised.Level != LevelHigh || raised.What != want {
+		t.Errorf("story %q at %v says %q", raised.Title, raised.Level, raised.What)
+	}
+	s.feed(change(mins(30), "fw", signature.EventLoggingOff, "anna", adminAway, ""))
+	if got := s.only(); got.Level < LevelHigh || strings.Contains(got.What, "The AI") {
+		t.Errorf("the rules at %v say %q", got.Level, got.What)
+	}
+}
+
 // Of several live stories about the account a finding joins the latest, whatever order they are kept in.
 func TestAFindingJoinsTheLatestStoryOfItsAccount(t *testing.T) {
 	for range 20 {

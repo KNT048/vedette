@@ -264,6 +264,9 @@ func (e *Engine) noticed(r *Row) {
 	// A story that was told already says a new finding by itself.
 	step.Tell = step.Tell || !isNew && !known && lv >= LevelMedium
 	if lv >= LevelMedium {
+		if lv > s.State.Ruled {
+			s.State.Raised = n.What
+		}
 		s.Level = max(s.Level, lv)
 		// A higher one takes the head; an equal one only from the source the finding is about, so that its other sources do not.
 		if h := s.State.Head; h.Why == "" || h.Why == whyNoticed && (lv > h.Level || lv == h.Level && (n.About == "" || n.About == r.SourceID)) {
@@ -309,6 +312,15 @@ func (e *Engine) answerNoticed(s *Story, a actor, r *Row) {
 	e.describe(s)
 	e.touch(s)
 	e.mark(r.ID, a.key, s)
+}
+
+// noticedOpinion says what the AI thinks, as what it is: an opinion that no rule confirms.
+func noticedOpinion(what string) string {
+	phrase := NoticedPhrase(what)
+	if phrase == "" {
+		phrase = "something may be wrong"
+	}
+	return "it thinks that " + phrase + ". No rule confirms it, and it can be wrong."
 }
 
 // noticedHead are the title, the why and what to do of a story that a finding heads. It is headed by the account, else the computer

@@ -74,7 +74,7 @@ func WriteProxy(stateDir, root string, p api.ProxySettings) error {
 		}
 		return nil
 	}
-	raw, err := json.Marshal(p)
+	raw, err := json.Marshal(p) //nolint:gosec // G117: the file that keeps it, root's own, 0600
 	if err != nil {
 		return fmt.Errorf("ops: encode the proxy: %w", err)
 	}

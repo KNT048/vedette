@@ -158,12 +158,12 @@ func (r *Router) Current() Config {
 type Trust int
 
 const (
-	// Written: a public site whose name is in the product. It goes through the proxy, with no lookup of its own.
+	// Written is a public site whose name is in the product. It goes through the proxy, with no lookup of its own.
 	Written Trust = iota
-	// Typed: an administrator entered it (a custom feed, a webhook, an identity provider). An address inside the customer's network is
+	// Typed is a name an administrator entered (a custom feed, a webhook, an identity provider). An address inside the customer's network is
 	// reached directly, where the client's own rules judge it as without a proxy.
 	Typed
-	// Found: it came from data (a page a CVE record links). It goes through the proxy only while the box itself can tell that it is a
+	// Found is a name that came from data (a page a CVE record links). It goes through the proxy only while the box itself can tell that it is a
 	// public site: its own DNS says so and TLS runs end to end. Behind a proxy that opens encrypted connections the certificate no longer
 	// proves the name, so a name that leads somewhere else at the proxy could show an inside page as an outside one.
 	Found

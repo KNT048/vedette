@@ -14,7 +14,7 @@ import (
 // Without a proxy the messaging services are reached as before: also one that answers over HTTP/2.
 func TestOutboundClientWithoutAProxySpeaksHTTP2(t *testing.T) {
 	t.Parallel()
-	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Proto) }))
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, r.Proto) })) //nolint:gosec // G705: a test server
 	s.EnableHTTP2 = true
 	s.StartTLS()
 	defer s.Close()

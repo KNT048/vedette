@@ -27,7 +27,7 @@ type proxyHost struct {
 }
 
 func (h *proxyHost) StateProxy(context.Context) (api.ProxySettings, error) { return h.p, h.err }
-func (h *proxyHost) ProxySet(_ context.Context, a api.ProxySetArgs, _, actor string) (api.Run, error) {
+func (h *proxyHost) ProxySet(_ context.Context, a api.ProxySetArgs, _, _ string) (api.Run, error) {
 	h.sets = append(h.sets, a)
 	h.p = a.ProxySettings
 	h.p.ChangedAt = time.Date(2026, 12, 28, 9, 0, 0, 0, time.UTC)

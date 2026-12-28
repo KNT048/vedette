@@ -89,7 +89,7 @@ func TestInternetDownNamesOneCause(t *testing.T) {
 // the address rules.
 func TestPullsThroughTheProxy(t *testing.T) {
 	t.Parallel()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestPullsThroughTheProxy(t *testing.T) {
 		}
 	}()
 	ap := netip.MustParseAddrPort(ln.Addr().String())
-	via, err := outproxy.NewForTest(outproxy.Config{Host: ap.Addr().String(), Port: ap.Port()}, func(_ context.Context, h string) ([]netip.Addr, error) {
+	via, err := outproxy.NewForTest(outproxy.Config{Host: ap.Addr().String(), Port: ap.Port()}, func(context.Context, string) ([]netip.Addr, error) {
 		return []netip.Addr{netip.MustParseAddr("10.1.2.3")}, nil // every typed name is inside
 	})
 	if err != nil {

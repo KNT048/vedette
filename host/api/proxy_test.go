@@ -15,7 +15,7 @@ func TestProxySettingsCheck(t *testing.T) {
 	ok := ProxySettings{Host: "proxy.example.com", Port: 3128}
 	for name, p := range map[string]ProxySettings{
 		"none": {}, "name": ok, "address": {Host: "10.0.0.5", Port: 8080}, "ipv6": {Host: "fd00::5", Port: 8080}, "one label": {Host: "proxy", Port: 1},
-		"sign-in":              {Host: "proxy", Port: 3128, Username: `ACME\svc-box`, Password: `p@:/?#[]%"' é`},
+		"sign-in":              {Host: "proxy", Port: 3128, Username: `ACME\svc-box`, Password: `p@:/?#[]%"' é`}, //nolint:gosec // G101: test data
 		"sign-in, no password": {Host: "proxy", Port: 3128, Username: "box"},
 		"bypass":               {Host: "proxy", Port: 3128, Bypass: []string{"corp.example", "10.0.0.0/8", "192.168.1.9", "fd00::/8"}},
 	} {
@@ -53,7 +53,7 @@ func TestProxySettingsCheck(t *testing.T) {
 // Other programs read the address from an environment file: every character of the password must survive, and none may end the value.
 func TestProxyURLKeepsThePassword(t *testing.T) {
 	t.Parallel()
-	p := ProxySettings{Host: "10.0.0.5", Port: 3128, Username: `ACME\svc`, Password: `a:b@c/d?e#f%g h"$'\é`}
+	p := ProxySettings{Host: "10.0.0.5", Port: 3128, Username: `ACME\svc`, Password: `a:b@c/d?e#f%g h"$'\é`} //nolint:gosec // G101: test data
 	u, err := url.Parse(p.URL())
 	if err != nil {
 		t.Fatal(err)

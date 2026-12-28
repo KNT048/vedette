@@ -39,7 +39,7 @@ type proxyServer struct {
 
 func newProxy(t *testing.T, site string, answer func(*http.Request) string) *proxyServer {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func router(t *testing.T, c Config, names map[string][]netip.Addr) *Router {
 
 func site(t *testing.T) (addr, ca string) {
 	t.Helper()
-	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "site "+r.Proto) }))
+	s := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "site "+r.Proto) })) //nolint:gosec // G705: a test server
 	s.EnableHTTP2 = true
 	s.StartTLS()
 	t.Cleanup(s.Close)
@@ -166,7 +166,7 @@ func TestTunnelReachesTheSiteEndToEnd(t *testing.T) {
 
 func TestTheProxySignIn(t *testing.T) {
 	addr, ca := site(t)
-	const user, pass = "svc:box", "p@ss w%rd\"é" // a colon in the name is the administrator's; the password is sent byte for byte
+	const user, pass = "svc:box", "p@ss w%rd\"é" //nolint:gosec // G101: test data; a colon in the name is the administrator's; the password is sent byte for byte
 	p := newProxy(t, addr, func(r *http.Request) string {
 		if r.Header.Get("Proxy-Authorization") != "Basic "+base64.StdEncoding.EncodeToString([]byte(user+":"+pass)) {
 			return "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Negotiate\r\nProxy-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\n\r\n"
@@ -413,7 +413,7 @@ func TestProbeTakesTheClientsWay(t *testing.T) {
 	asked := make(chan string, 4)
 	p := newProxy(t, "", func(r *http.Request) string { asked <- r.Host; return "HTTP/1.1 503 X\r\n\r\n" })
 	r := router(t, p.config(), map[string][]netip.Addr{"mirror.test.": {netip.MustParseAddr("127.0.0.1")}})
-	inside, err := net.Listen("tcp", "127.0.0.1:0")
+	inside, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}

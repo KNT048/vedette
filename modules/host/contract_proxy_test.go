@@ -49,7 +49,7 @@ func TestContract_Proxy_SetReadAndRemove(t *testing.T) {
 		if err != nil || d.IsDir() || strings.HasPrefix(d.Name(), "proxy.") {
 			return err
 		}
-		if b, err := os.ReadFile(p); err == nil && strings.Contains(string(b), pw) {
+		if b, err := os.ReadFile(p); err == nil && strings.Contains(string(b), pw) { //nolint:gosec // G304: a file of the test's own folder
 			t.Errorf("%s holds the password", p)
 		}
 		return nil

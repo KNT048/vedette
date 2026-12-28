@@ -188,8 +188,8 @@ type DistroWant struct {
 	// investigation" words are kept in every release (Unfixed): the VEX file is the only one that names a triage apart from "needed"
 	// and an Ubuntu Pro pocket's unfixed package, and findings never decides a later release while one of them stands. "" keeps none.
 	Since string
-	// Ended says why the pull that reads the file is over (its context), nil while it goes on; no function: it never is. An archive goes on
-	// unpacking for up to a minute after its last byte came, and then nothing it reads from fails.
+	// Ended says why the file is to be read no further (the box stops), nil while it is; no function: it always is. An archive goes on
+	// unpacking for a minute and more after its last byte came, and then nothing it reads from fails.
 	Ended func() error
 }
 

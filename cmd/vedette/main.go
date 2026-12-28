@@ -46,8 +46,8 @@ import (
 // of vedette-sensor that goes into its heartbeat; an unreleased build is 0.0.0-dev.
 var version = "0.0.0-dev"
 
-// stopWithin is how long a stop takes at most, from the signal until the database is closed: the requests in flight and the jobs have it
-// together. It is less than the 10 seconds after which podman and Docker kill a container that was asked to stop.
+// stopWithin is how long the requests in flight and the jobs have, together, to end after a stop. It is less than the 10 seconds after
+// which podman and Docker kill a container that was asked to stop, so that what follows (the event bus, the database) is closed in order.
 const stopWithin = 8 * time.Second
 
 func main() {

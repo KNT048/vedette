@@ -381,6 +381,34 @@ func TestTwoComputersBehindAnUnknownFirewallAreTwoMatters(t *testing.T) {
 	}
 }
 
+// A server that sends its log is the same device when the log of another one names its address: one incident, headed by it.
+func TestAFindingAboutTheAddressOfASourceIsAboutThatSource(t *testing.T) {
+	e, _, p := storyEnv(t)
+	web := e.addKind("linux-rsyslog", "web01", "192.168.10.20")
+	nas := e.addKind("synology", "NAS", "192.168.10.30")
+	signin := func(from string) string {
+		return `<14>Dec 25 08:00:00 NAS sshd[1]: Accepted password for svc from ` + from + ` port 51000 ssh2`
+	}
+	first := e.notice(finding("run-1", "break_in", "high", e.sent(web, "<14>x: a strange thing happened"), e.sent(web, "<14>x: and another")))
+	if first.Outcome != OutcomeTold || first.Who != "web01" {
+		t.Fatalf("told %+v", first)
+	}
+	e.storyStep()
+	refused := strings.Replace(signin("192.168.10.20"), "Accepted", "Failed", 1)
+	got := e.notice(finding("run-2", "data_leaving", "high", e.sent(nas, refused), e.sent(nas, refused)))
+	if got.Outcome != OutcomeTold || got.Who != "web01" || got.Story != first.Story {
+		t.Fatalf("told %+v, the first is %s", got, first.Story)
+	}
+	e.storyStep()
+	v := p.last(t)
+	if v.Title != "web01: files may be leaving the network (noticed by the AI)" || !strings.Contains(v.What, "2 lines of NAS") || v.Question == nil || v.Question.SourceID != web.ID {
+		t.Errorf("story %q, %q, question %+v", v.Title, v.What, v.Question)
+	}
+	if got := e.notice(finding("run-3", "data_leaving", "high", e.sent(nas, refused))); got.Outcome != OutcomeKnown {
+		t.Errorf("again: %+v", got)
+	}
+}
+
 // Several people at one device are nobody, but the box still tells them apart: what was done about one finding covers no later one that
 // shows somebody else, and a yes is about that incident alone.
 func TestWhatWasDoneAboutSeveralPeopleCoversNobodyElse(t *testing.T) {

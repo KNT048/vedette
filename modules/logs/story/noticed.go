@@ -1,6 +1,7 @@
 package story
 
 import (
+	"cmp"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -243,6 +244,11 @@ func (e *Engine) noticed(r *Row) {
 	} else {
 		s = e.noticedStory(a, r)
 	}
+	// The device a finding with no person is about: the lines that say so can be another one's.
+	device := r.SourceID
+	if a.account == "" && !a.addr.IsValid() {
+		device = aboutSource(r)
+	}
 	lv := min(n.Level, LevelHigh)
 	isNew := s == nil
 	if isNew {
@@ -268,15 +274,18 @@ func (e *Engine) noticed(r *Row) {
 			s.State.Raised = n.What
 		}
 		s.Level = max(s.Level, lv)
-		// A higher one takes the head; an equal one only from the source the finding is about, so that its other sources do not.
-		if h := s.State.Head; h.Why == "" || h.Why == whyNoticed && (lv > h.Level || lv == h.Level && (n.About == "" || n.About == r.SourceID)) {
-			s.State.Head = Head{Why: whyNoticed, Level: lv, Account: a.account, Address: a.addr, Source: r.SourceID, Object: n.What, N: n.Lines}
+		// A higher one takes the head, and a later one of the same level; of one finding its first source keeps it.
+		if h := s.State.Head; h.Why == "" || h.Why == whyNoticed && (lv > h.Level || lv == h.Level && (n.Run == "" || n.Run != h.Run)) {
+			s.State.Head = Head{Why: whyNoticed, Level: lv, Account: a.account, Address: a.addr, Source: device, Object: n.What, N: n.Lines, Run: n.Run}
+			if device != r.SourceID {
+				s.State.Head.Read = r.SourceID
+			}
 		}
 	}
 	if s.noticedOnly() && s.Level >= LevelMedium && s.Question == nil && !s.State.AskedAI {
 		s.State.AskedAI = true
 		e.asking[s.ID] = true
-		s.Question = &Question{Kind: AskNoticed, Account: a.account, Address: a.addr, SourceID: r.SourceID, What: n.What, At: r.At}
+		s.Question = &Question{Kind: AskNoticed, Account: a.account, Address: a.addr, SourceID: device, What: n.What, At: r.At}
 	}
 	e.done(s, a, r)
 }
@@ -345,7 +354,7 @@ func noticedHead(w World, h Head) (title, what string, action []string) {
 		who = sourceName(w, h.Source)
 	}
 	title = who + ": " + phrase + from + " (noticed by the AI)"
-	what = "The AI read " + lines + " of " + sourceName(w, h.Source) + " and thinks so. No rule confirms it, and it can be wrong."
+	what = "The AI read " + lines + " of " + sourceName(w, cmp.Or(h.Read, h.Source)) + " and thinks so. No rule confirms it, and it can be wrong."
 	return title, what, noticedSteps(h.Object, false, quoted(h.Account), computerAt(w, h.Address), sourceName(w, h.Source))
 }
 

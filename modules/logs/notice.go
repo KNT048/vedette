@@ -410,6 +410,18 @@ func (s *Service) Notice(ctx context.Context, f Finding) (Told, error) {
 		return Told{}, err
 	}
 	is := s.whoOf(ctx, lines, sources, rules)
+	// A device that sends its log is one thing, whether a line comes from it or another device names its address.
+	if is.account == "" && is.address.IsValid() {
+		var theirs []string
+		for _, r := range rows {
+			if r.SenderIP == is.address.String() {
+				theirs = append(theirs, r.ID)
+			}
+		}
+		if len(theirs) == 1 { // several behind one address are nobody
+			about, is.says, is.address = theirs[0], netip.Addr{}, netip.Addr{}
+		}
+	}
 	found := story.Noticed{Story: f.Story, What: what, Level: lv, Run: run, Lines: len(lines), About: about, Told: now,
 		Account: clip(is.account, 64), Addr: is.address, Shows: is.shows}
 	add := make([]story.Row, len(newest))

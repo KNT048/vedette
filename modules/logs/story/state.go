@@ -62,6 +62,8 @@ type Head struct {
 	Account string     `json:"account,omitempty"`
 	Address netip.Addr `json:"address,omitzero"`
 	Source  string     `json:"source,omitempty"` // where the person got in, or where it happened
+	Read    string     `json:"read,omitempty"`   // whyNoticed: the source whose lines say so, when it is another one
+	Run     string     `json:"run,omitempty"`    // whyNoticed: the run that says so
 	Object  string     `json:"object,omitempty"`
 	Class   string     `json:"class,omitempty"`
 	N       int        `json:"n,omitempty"` // wrong passwords, or devices tried

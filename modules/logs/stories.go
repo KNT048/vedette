@@ -426,9 +426,9 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 	ev := StoryEvent{Story: v.ID, Rev: v.Rev, Kind: v.Kind, Level: v.Level.String(), Rose: level(v.Rose), Title: v.Title, What: v.What, Action: v.Action,
 		Account: v.Account, Address: addrText(v.Address), Link: "/logs?view=activity&story=" + v.ID, First: store.FormatTS(v.First), Last: store.FormatTS(v.Last),
 		Weighty: formatOrNone(v.Weighty), Once: v.Once, Devices: []DeviceInfo{}, Steps: make([]StoryStep, len(v.Steps)), MoreSteps: v.MoreSteps}
-	// The devices: the ones that wrote the logs (where it happened), then the computers inside that the person used.
+	// The devices: the one it is about, those that wrote the logs (where it happened), then the computers inside that the person used.
 	var ips []string
-	for _, id := range v.Sources {
+	for _, id := range append([]string{v.Source}, v.Sources...) {
 		if ip := w.sender(id); ip != "" {
 			ips = append(ips, ip)
 		}

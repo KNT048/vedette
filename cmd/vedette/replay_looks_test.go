@@ -299,10 +299,10 @@ var packLineRE = regexp.MustCompile(`(?m)^L\d+ (\d{1,2} \w{3}(?: \d{4})?) (\d\d:
 // siteIndex finds the lines of a site that a line of a pack shows: by source and second, then by what it says.
 type siteIndex map[string][]siteLine
 
-func indexSite(lines []siteLine) siteIndex {
+func indexSite(lines []siteLine, zone *time.Location) siteIndex {
 	ix := siteIndex{}
 	for _, l := range lines {
-		k := strings.ReplaceAll(l.source, " ", "-") + "|" + l.at.UTC().Format("2 Jan 15:04:05")
+		k := strings.ReplaceAll(l.source, " ", "-") + "|" + l.at.In(zone).Format("2 Jan 15:04:05")
 		ix[k] = append(ix[k], l)
 	}
 	return ix
@@ -363,6 +363,7 @@ func readKey(t *testing.T, roots []string, site string) (siteKey, bool) {
 type lookSeen struct {
 	at    time.Time
 	lines map[int]bool
+	text  string
 }
 
 func TestReplayLooks(t *testing.T) {
@@ -396,7 +397,7 @@ func TestReplayLooks(t *testing.T) {
 				}
 			}
 			withDir, start := withHistory(t, dir, days, told)
-			ix := indexSite(readSite(t, dir))
+			var ix siteIndex // built with the box: a pack shows the time of the box's zone
 			var mu sync.Mutex
 			var looks []lookSeen
 			var clock func() time.Time
@@ -406,7 +407,7 @@ func TestReplayLooks(t *testing.T) {
 				defer mu.Unlock()
 				switch {
 				case a.wants("answer_watch"):
-					looks = append(looks, lookSeen{clock(), ix.shown(a.Text)})
+					looks = append(looks, lookSeen{clock(), ix.shown(a.Text), a.Text})
 				case a.wants("answer_check"):
 					checks++
 				}
@@ -416,6 +417,11 @@ func TestReplayLooks(t *testing.T) {
 			built := o.built
 			o.built = func(r *replayer) {
 				clock = r.clock.now
+				zone, err := time.LoadLocation(orgZone(r.s.d)(t.Context()))
+				if err != nil {
+					t.Fatal(err)
+				}
+				ix = indexSite(readSite(t, dir), zone)
 				built(r)
 			}
 			incidents := replay(t, withDir, o)
@@ -466,8 +472,15 @@ func TestReplayLooks(t *testing.T) {
 			}
 			t.Log(b.String())
 			if out := os.Getenv("VEDETTE_REPLAY_OUT"); out != "" {
-				if err := os.WriteFile(filepath.Join(out, site+".looks.txt"), []byte(b.String()), 0o600); err != nil {
-					t.Fatal(err)
+				var packs strings.Builder
+				for i, l := range looks {
+					_, data, _ := strings.Cut(l.text, "\nIt is now ")
+					fmt.Fprintf(&packs, "\n===== look %d at %s, %d lines of the site\nIt is now %s", i+1, l.at.UTC().Format("2 Jan 15:04"), len(l.lines), data)
+				}
+				for name, text := range map[string]string{site + ".looks.txt": b.String(), site + ".packs.txt": packs.String()} {
+					if err := os.WriteFile(filepath.Join(out, name), []byte(text), 0o600); err != nil {
+						t.Fatal(err)
+					}
 				}
 			}
 		})

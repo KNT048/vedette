@@ -170,15 +170,15 @@ func TestAStepToldAfterAResolveOpensAnIncidentWhateverItsLineTime(t *testing.T) 
 	line := e.ts()
 	e.clock.Add(time.Hour)
 	late := e.noticedStep("k2", "high")
-	late["at"], late["news"] = line, e.ts()
+	late["at"], late["news"], late["text"] = line, e.ts(), "Noticed by the AI: a harmful program may be running"
 	// the line is as old as the resolve: only when it was told makes it news
 	e.noticedStory(11, "high", old, late).with("weighty", e.ts()).publish()
 	open := 0
 	for _, i := range e.incidents() {
 		if i.Status == notify.StatusNew {
 			open++
-			if i.FirstSeen != e.ts() {
-				t.Errorf("first seen %v", i.FirstSeen)
+			if i.FirstSeen != e.ts() || i.Title != late["text"] {
+				t.Errorf("first seen %v, title %q", i.FirstSeen, i.Title)
 			}
 		}
 	}

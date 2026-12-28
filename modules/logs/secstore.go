@@ -73,7 +73,9 @@ type secLine struct {
 	source  string
 	at      time.Time
 	ev      signature.Event
-	targets int // of a scan
+	wording string // the signature of the line
+	partial bool   // another line tells the same sign-in with the address
+	targets int    // of a scan
 }
 
 // secAgg is what a batch adds to one row.
@@ -227,7 +229,7 @@ func (c *secCounters) aggregate(lines []secLine) []*secAgg {
 	var out []*secAgg
 	open := map[string]*secAgg{}
 	bySide := map[bool]map[string]*secAgg{false: {}, true: {}} // the open sign-in rows, by outcome
-	for _, l := range lines {
+	for _, l := range sameSignins(lines) {
 		r := story.Row{Event: l.ev, SourceID: l.source, FirstAt: l.at, At: l.at, Count: 1, Targets: l.targets, Who: clip(signature.NormAccount(l.ev.Account), 64)}
 		signin := r.Type == signature.EventSignin
 		if signin {
@@ -242,10 +244,11 @@ func (c *secCounters) aggregate(lines []secLine) []*secAgg {
 		guesses := 0
 		switch {
 		case signin && !r.OK:
+			r.Count = c.adds(tryKey{r.SourceID, r.Who, r.From}, l.wording, r.At)
 			if r.Tried, _ = addName(nil, false, r.Account); len(r.Tried) > 0 {
-				r.TriedN = []int{1}
+				r.TriedN = []int{r.Count}
 			}
-			guesses = c.refused(r.SourceID, r.Who, r.From, r.Tried, r.At, 1)
+			guesses = c.refused(r.SourceID, r.Who, r.From, r.Tried, r.At, r.Count)
 		case signin:
 			c.accepted(&r)
 		}
@@ -353,6 +356,9 @@ func (s *Service) storeEvents(ctx context.Context, tx *sql.Tx, lines []secLine, 
 					seq, wrote = seq+1, true
 					continue
 				}
+			}
+			if r.Count == 0 { // the row before this one tells of the same try in other words
+				continue
 			}
 			if class := quotaClass(r.Event); class != "" {
 				k := quotaKey{secSourceHour{r.SourceID, r.At.Unix() / 3600}, class}

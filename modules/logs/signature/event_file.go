@@ -50,6 +50,9 @@ type EventFile struct {
 	// Programs: every rule names the programs that write its lines (apps), and reads them from a source of any kind: the box cannot know
 	// that "other device" is a Linux machine, but sshd is sshd. One file at most.
 	Programs bool `json:"programs,omitempty"`
+	// NameFirst: a message can begin with what a stranger typed (the guest of a captive portal). A syslog header inside the message is
+	// then no header, but a name.
+	NameFirst bool `json:"name_first,omitempty"`
 	// Skip: a line whose field (a reference) has one of these values is read, is no event and costs no more.
 	Skip map[string][]string `json:"skip,omitempty"`
 	// IDs says where the number of the event is, tried in order: a pattern that starts with ^ and has the group "id" (run on the
@@ -69,13 +72,15 @@ type EventFile struct {
 //	name()            the text in the last parentheses of that value: ui="https(45.9.1.1)"
 //	name|addr         the address in front of ":port:interface" of that value
 //	csv:9             the field of the message read as CSV, counted from 0
-//	cef:name, cef:id  the name and signature id of a CEF or LEEF header; cef:key is a key of its extension
+//	cef:name, cef:id  the name and signature id of a CEF or LEEF header; cef:key is a key of its extension, also cef:key() and
+//	                  cef:key|addr. In such a line every other field reference but app, msgid and sd: has no value
 //	data:Name         a member of the message read as a JSON object
 //	win:Section/Label what stands after "Label:" behind "Section:" in the English text of a Windows event (also inside data:Message);
 //	                  win:/Label when the label stands only once
 //	id, app, msgid    the event number (see ids), the syslog program, the RFC 5424 message id
 //	sd:name           a parameter of the RFC 5424 structured data
 //	cut               "yes" when the line goes on past what the box received
+//	first             the name of the first name=value or name:"value" of the line: which form of line this is
 type EventRule struct {
 	// Type is an event type, "skip" or "conn"; a rule that only says copy has none and marks the event of the rule that wins after it.
 	Type   string `json:"type,omitempty"`
@@ -84,10 +89,12 @@ type EventRule struct {
 	Action string `json:"action,omitempty"`
 	Admin  bool   `json:"admin,omitempty"`
 	// Change: the words of the object decide the type (changeType); Type is settings_changed, which stays when no word says more.
-	Change bool   `json:"change,omitempty"`
-	Copy   bool   `json:"copy,omitempty"`
-	Weight int    `json:"weight,omitempty"`
-	Form   string `json:"form,omitempty"`
+	Change bool `json:"change,omitempty"`
+	Copy   bool `json:"copy,omitempty"`
+	// Partial: the device tells the same sign-in in another line that also says from where.
+	Partial bool   `json:"partial,omitempty"`
+	Weight  int    `json:"weight,omitempty"`
+	Form    string `json:"form,omitempty"`
 
 	Apps []string `json:"apps,omitempty"` // lower-case syslog programs
 	Has  string   `json:"has,omitempty"`  // text the line has: a test for speed, never the anchor of a pattern
@@ -112,6 +119,9 @@ type EventSample struct {
 	Event  *Event      `json:"event,omitempty"`
 	None   bool        `json:"none,omitempty"`
 	Inside *InsideConn `json:"inside,omitempty"`
+	// Stranger is a text of the line that anybody can choose without signing in (a guest's name, the name of a computer, a browser):
+	// the tests put the text of other lines there. The account of a sign-in needs no such mark.
+	Stranger string `json:"stranger,omitempty"`
 }
 
 type condition struct {
@@ -137,6 +147,7 @@ type eventRule struct {
 	like      []likeness
 	on        *fieldRef
 	pattern   *regexp.Regexp
+	inText    bool // the pattern gives the name or the address: they stand in a sentence, not in fields
 	take      []takenField
 }
 
@@ -342,6 +353,8 @@ func compileRule(r EventRule) (*eventRule, error) {
 		return nil, fmt.Errorf("class %q: a sign-in has one of admin, vpn, server, other", r.Class)
 	case r.Action != "" && !slices.Contains(actions, r.Action), r.Action == "" && len(actions) > 0 && !r.Change && !slices.Contains(mayStaySilent, r.Type):
 		return nil, fmt.Errorf("action %q is not one of type %q", r.Action, r.Type)
+	case r.Partial && r.Type != EventSignin:
+		return nil, errors.New("partial goes with a sign-in")
 	case r.Change && r.Type != EventSettings:
 		return nil, errors.New("change goes with type settings_changed")
 	case r.Weight < 0 || r.Weight > 100 || len(r.Form) > 16 || len(r.Has) > 100 || len(r.Apps) > maxConditions:
@@ -402,10 +415,14 @@ func compileRule(r EventRule) (*eventRule, error) {
 		if c.pattern, err = compilePattern(r.Pattern); err != nil {
 			return nil, err
 		}
+		if (r.Type == ruleSkip || r.Type == ruleConn) && len(r.Apps)+len(r.When)+len(r.Like) == 0 && !strings.HasPrefix(flagsRE.ReplaceAllString(r.Pattern, ""), "^") {
+			return nil, errors.New("words anywhere in a line may be a stranger's: a rule that makes the box look away reads a field, or its pattern starts with ^")
+		}
 		for _, g := range c.pattern.SubexpNames() {
 			if g != "" && !slices.Contains(groups, g) {
 				return nil, fmt.Errorf("unknown group %q", g)
 			}
+			c.inText = c.inText || g == "account" || g == "from"
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(r.Take)) {
@@ -480,6 +497,9 @@ func (s *Set) checkSamples(rd *eventReader) error {
 	for i, sample := range rd.file.Samples {
 		if len(sample.Line) == 0 || len(sample.Line) > maxSampleBytes || (sample.Event == nil) != sample.None {
 			return fmt.Errorf("sample %d: a line of at most %d bytes, and either an event or none", i+1, maxSampleBytes)
+		}
+		if !strings.Contains(sample.Line, sample.Stranger) {
+			return fmt.Errorf("sample %d: the stranger's text is not in the line", i+1)
 		}
 		var r Result
 		var used []*eventRule

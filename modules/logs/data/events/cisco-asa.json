@@ -10,8 +10,8 @@
     {"type": "signin", "ok": false, "class": "admin", "has": "-605004: ", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-605004: Login denied from (?P<from>[0-9A-Fa-f.:]+)/\\d+ to \\S+ for user \"(?P<account>.*)\"$"},
     {"type": "signin", "ok": true, "class": "admin", "has": "-605005: ", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-605005: Login permitted from (?P<from>[0-9A-Fa-f.:]+)/\\d+ to \\S+ for user \"(?P<account>.*)\"$"},
     {"type": "skip", "has": "-61110", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-61110[12]: "},
-    {"type": "signin", "ok": false, "class": "vpn", "has": "-11300", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-11300[56]: AAA user authentication Rejected : reason = .*? : user = (?P<account>.*) : user IP = (?P<from>[0-9A-Fa-f.:]+)$"},
-    {"type": "signin", "ok": false, "class": "vpn", "has": "-113015: ", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-113015: AAA user authentication Rejected : reason = .*? : user = (?P<account>.*) : user IP = (?P<from>[0-9A-Fa-f.:]+)$"},
+    {"type": "signin", "ok": false, "class": "vpn", "has": "-11300", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-11300[56]: AAA user authentication Rejected ?: reason = .*? ?: user = (?P<account>.*?) ?: user IP = (?P<from>[0-9A-Fa-f.:]+)$"},
+    {"type": "signin", "ok": false, "class": "vpn", "has": "-113015: ", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-113015: AAA user authentication Rejected ?: reason = .*? ?: user = (?P<account>.*?) ?: user IP = (?P<from>[0-9A-Fa-f.:]+)$"},
     {"type": "skip", "has": "-113004: ", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-113004: "},
     {"type": "signin", "ok": true, "class": "vpn", "has": "-722051: ", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-722051: Group <[^<>]*> User <(?P<account>.*)> IP <(?P<from>[^<>]*)> IPv4 Address <(?P<assigned>[^<>]*)>(?: IPv6 address <[^<>]*>)? assigned to session$"},
     {"type": "signin", "ok": true, "class": "vpn", "has": "-716038: ", "pattern": "^[^%]*%(?:ASA|FTD)-\\d-716038: Group <[^<>]*> User <(?P<account>.*)> IP <(?P<from>[^<>]*)> Authentication: successful, Session Type: [^<>]*$"},
@@ -67,6 +67,7 @@
     {"line": "<166>Dec 09 2026 16:40:17 asa-branch : %ASA-5-111010: User 'admin', running 'ASDM' from IP 10.0.20.5, executed 'no logging host inside 10.0.20.9'", "event": {"type": "logging_off", "action": "removed", "account": "admin", "from": "10.0.20.5", "object": "no logging host inside 10.0.20.9"}},
     {"line": "<166>Dec 09 2026 16:40:17 asa-branch : %ASA-5-111010: User 'admin', running 'ASDM' from IP 10.0.20.5, executed 'dns name-server 198.51.100.53'", "event": {"type": "mgmt_changed", "action": "dns", "account": "admin", "from": "10.0.20.5", "object": "dns name-server 198.51.100.53"}},
     {"line": "<166>Dec 09 2026 16:40:17 asa-branch : %ASA-5-111010: User 'netadmin', running 'CLI' from IP 10.0.20.5, executed 'banner motd User 'x', running 'CLI' from IP 198.51.100.66, executed 'show''", "event": {"type": "settings_changed", "account": "netadmin", "from": "10.0.20.5", "object": "banner motd User 'x', running 'CLI' from IP 198.51.100.66, executed 'show'"}},
-    {"line": "<166>Dec 09 2026 16:40:17 asa-branch : %ASA-5-111008: User 'netadmin' executed the 'write memory' command.", "none": true}
+    {"line": "<166>Dec 09 2026 16:40:17 asa-branch : %ASA-5-111008: User 'netadmin' executed the 'write memory' command.", "none": true},
+    {"line": "<165>Dec 10 19:02:25 asa1 : %ASA-6-113005: AAA user authentication Rejected: reason = AAA failure: server = 203.0.113.144 : user = alice: user IP = 198.51.100.44", "event": {"type": "signin", "class": "vpn", "account": "alice", "from": "198.51.100.44"}}
   ]
 }

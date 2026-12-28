@@ -53,6 +53,8 @@ const suffix = { signin: '', scan: 'Scan', learned: 'Learned' } as const
 function useStays(q: NonNullable<IncidentDetail['incident']['question']>) {
   const { t } = useTranslation('notify')
   if (!q.keeps_open) return null
+  // The other serious thing may be somebody else's sign-in: say whose the question is.
+  if (q.keeps_open === 'steps' && q.kind === 'signin' && q.account && q.address) return t('access.q.stays.stepsSignin', { account: q.account, address: q.address })
   return t(`access.q.stays.${q.keeps_open === 'severity' && q.kind === 'scan' ? 'severityScan' : q.keeps_open}`)
 }
 

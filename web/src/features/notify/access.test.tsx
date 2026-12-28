@@ -85,9 +85,18 @@ describe('notify: incidents of sign-ins and changes', () => {
       ? { ...x, steps: [...x.steps!, { ...x.steps![0]!, key: 'more', type: 'settings_changed', level: 'medium', text: 'it-admin changed DNS' }] }
       : x)))
     await open('in-acc-admin')
-    expect(card()).toHaveTextContent('It stays open: other serious things happened in it.')
+    expect(card()).toHaveTextContent('It stays open: this question is only about it-admin from 198.51.100.77, and other serious things happened in it.')
     await userEvent.click(within(card()).getByRole('button', { name: 'Yes, it was us' }))
     expect(within(await screen.findByRole('dialog')).getAllByRole('radio')).toHaveLength(3)
+  })
+
+  it.each([
+    ['another account', { account: 'bob' }, true],
+    ['the same account written with its domain', { account: 'OFFICE\\IT-Admin' }, false],
+  ])('a second serious sign-in of %s', async (_, other, stays) => {
+    seedAccessIncidents((l) => l.map((x) => (x.id === 'in-acc-admin' ? { ...x, steps: [...x.steps!, { ...x.steps![0]!, key: 'more', ...other }] } : x)))
+    await open('in-acc-admin')
+    expect(card()).toHaveTextContent(stays ? 'only about it-admin from 198.51.100.77' : 'Closes this incident.')
   })
 
   it('the group headings count the rows the search leaves', async () => {

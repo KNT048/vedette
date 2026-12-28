@@ -277,7 +277,7 @@ func TestAQuestionIsAskedOnChannelsThatOnlyTakeHighButNotWhenTheTriggerIsOff(t *
 	e.defaultTriggers()
 	e.story(10, "medium", e.step("k1", "signin", "medium", "admin signed in from 203.0.113.7")).with("question", signinQuestion()).publish()
 	seen := 0
-	wantMessages(t, e.told(&seen), 1, "Was this you or your IT provider?", "signed in from")
+	wantMessages(t, e.told(&seen), 1, "Was this you or your IT provider (admin from 203.0.113.7)?", "signed in from")
 
 	if _, err := e.svc.SaveTriggers(e.ctx(), "admin@acme.example", []notify.Trigger{{ID: "access", On: false, Min: notify.High}}, nil); err != nil {
 		t.Fatal(err)

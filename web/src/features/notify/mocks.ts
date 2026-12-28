@@ -77,10 +77,18 @@ const approvalSends = collection<{ id: string; at: string; send: SendRecord; wha
 type AccessFields = Pick<Incident, 'account' | 'address' | 'rev' | 'more_devices'>
 type StoredQuestion = Omit<NonNullable<Incident['question']>, 'keeps_open' | 'can_remember'>
 interface StoredIncident extends Omit<Incident, 'devices' | 'steps_total' | 'question' | keyof AccessFields>, Partial<AccessFields> { question?: StoredQuestion | null; asset_ids: string[]; steps?: IncidentStep[]; story?: string }
+/** An account as the box compares it: lower case, without the domain. */
+const normAccount = (a: string | null) => (a ?? '').slice((a ?? '').lastIndexOf('\\') + 1).split('@')[0]!.trim().toLowerCase()
+/** Whether the step is what the question asks about (modules/notify asksAbout); the sample addresses are compared as written. */
+function asksAbout(q: StoredQuestion, x: IncidentStep) {
+  if (q.kind === 'scan') return x.type === 'scan' && x.address === q.address
+  if (q.kind === 'learned') return x.type === 'signin'
+  return x.type === 'signin' && (!q.account || normAccount(q.account) === normAccount(x.account))
+    && (!q.address || x.address === q.address) && (!q.source_id || x.source_id === q.source_id)
+}
 /** What a yes does to the incident as it stands, as the box says it (modules/notify yesDoes). */
 function yesDoes(a: StoredIncident, q: StoredQuestion) {
-  const asked = q.kind === 'scan' ? 'scan' : 'signin'
-  const others = (a.steps ?? []).some((x) => x.type !== asked && (x.level === 'medium' || x.level === 'high' || x.level === 'critical'))
+  const others = (a.steps ?? []).some((x) => !asksAbout(q, x) && (x.level === 'medium' || x.level === 'high' || x.level === 'critical'))
   return {
     keeps_open: others ? 'steps' as const : a.severity !== 'medium' ? 'severity' as const : null,
     can_remember: q.kind !== 'learned' && a.severity !== 'high' && a.severity !== 'critical',

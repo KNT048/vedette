@@ -1012,6 +1012,7 @@
       "answeredYesLearned": "{{user}} answered that all of them are known, at {{time}}.",
       "stays": {
         "steps": "It stays open: other serious things happened in it.",
+        "stepsSignin": "It stays open: this question is only about {{account}} from {{address}}, and other serious things happened in it.",
         "severity": "It stays open: this sign-in is serious, so resolve it yourself after a look.",
         "severityScan": "It stays open: this is serious, so resolve it yourself after a look at that computer."
       },

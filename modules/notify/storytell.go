@@ -29,10 +29,27 @@ const (
 // urgentSteps are told at once the first time they happen.
 var urgentSteps = []string{"logging_off", "backup_deleted"}
 
-var questionWords = map[string]string{
-	"signin":  "Was this you or your IT provider? Answer on the incident page.",
-	"scan":    "Is this computer meant to look at the others? Answer on the incident page.",
-	"learned": "Do you know all of these? Answer on the incident page.",
+// words is the question as a message asks it. It names who it is about: the incident may hold what somebody else did.
+func (q storyQuestion) words() string {
+	const answer = " Answer on the incident page."
+	switch q.Kind {
+	case "scan":
+		return "Is this computer" + inBrackets(q.Address) + " meant to look at the others?" + answer
+	case "learned":
+		return "Do you know all of these?" + answer
+	}
+	who := q.Account
+	if q.Address != "" {
+		who = strings.TrimSpace(who + " from " + q.Address)
+	}
+	return "Was this you or your IT provider" + inBrackets(who) + "?" + answer
+}
+
+func inBrackets(s string) string {
+	if s == "" {
+		return ""
+	}
+	return " (" + s + ")"
 }
 
 type keptStep struct {
@@ -141,7 +158,7 @@ func (s *Service) accessNotice(ctx context.Context, tx *sql.Tx, id, noticeID str
 		if err := json.Unmarshal([]byte(r.question), &q); err != nil {
 			return Notice{}, fmt.Errorf("notify: read a question: %w", err)
 		}
-		n.Asks, n.What = true, questionWords[q.Kind]
+		n.Asks, n.What = true, q.words()
 	}
 	return n, nil
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"os"
 	"strconv"
@@ -25,11 +26,11 @@ const learnSource = "src-gw"
 // recorded is a pack of testdata/learn as the logs would give it, and the answer a model gave to it.
 func recorded(t *testing.T, name string) (LogPack, string) {
 	t.Helper()
-	lines, err := os.ReadFile("testdata/learn/" + name + ".txt")
+	lines, err := fs.ReadFile(os.DirFS("testdata/learn"), name+".txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	answer, err := os.ReadFile("testdata/learn/" + name + ".json")
+	answer, err := fs.ReadFile(os.DirFS("testdata/learn"), name+".json")
 	if err != nil {
 		t.Fatal(err)
 	}

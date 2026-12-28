@@ -202,7 +202,7 @@ func (e *example) says(c *Rule) saying {
 	}
 	sentence := len(e.pointed) == 0 && len(c.Text) > 0 // that was pointed into, and is asked word by word: it says what it is about
 	// That refused sign-ins begin otherwise ("Failed login of") does not make a success of all that "Login of" can go on with.
-	points := e.contrast && !(sentence && c.done()) || slices.ContainsFunc(e.pointed, func(w Condition) bool { return tellsResult(w.Key) })
+	points := e.contrast && (!sentence || !c.done()) || slices.ContainsFunc(e.pointed, func(w Condition) bool { return tellsResult(w.Key) })
 	look := func(asked string) (is, sure bool) {
 		ws := words(asked)
 		about := aboutSignin
@@ -245,12 +245,12 @@ type number struct {
 // told takes a text apart: without its numbers ("#"), addresses ("@") and the names of the event, and its numbers. name is what the text
 // is called, for a number that no word stands before.
 func told(name, v, account, object string) (string, []number) {
-	switch {
-	case v == "":
+	switch v {
+	case "":
 		return "", nil
-	case v == account:
+	case account:
 		return "\x01", nil
-	case v == object:
+	case object:
 		return "\x02", nil
 	}
 	who := map[int][2]string{} // where a name begins: what stands for it, and the name

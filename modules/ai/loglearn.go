@@ -201,14 +201,14 @@ func (s *Service) runLearn(ctx context.Context, r logRun) error {
 	source := r.Subject
 	if err := box.Learnable(ctx, source); err != nil {
 		if goneSource(err) {
-			return s.drop(ctx, r, "gone")
+			return s.drop(ctx, r)
 		}
 		return fmt.Errorf("ai: whether a source can be learned: %w", err)
 	}
 	pack, err := box.LabelPack(ctx, source, parseTS(res.Since))
 	if err != nil {
 		if goneSource(err) {
-			return s.drop(ctx, r, "gone")
+			return s.drop(ctx, r)
 		}
 		return fmt.Errorf("ai: read the lines to learn from: %w", err)
 	}

@@ -15,7 +15,7 @@ CREATE TABLE logs_learned (
     tried_at   TEXT,
     decided_at TEXT,
     tries      INTEGER NOT NULL DEFAULT 0 CHECK (tries >= 0),
-    outcome    TEXT    NOT NULL DEFAULT '' CHECK (outcome IN ('', 'ready', 'same', 'nothing', 'unproven', 'no_lines')),
+    outcome    TEXT    NOT NULL DEFAULT '' CHECK (length(outcome) <= 20 AND outcome NOT GLOB '*[^a-z_]*'),
     lines      INTEGER NOT NULL DEFAULT 0 CHECK (lines >= 0),
     like_kind  TEXT    NOT NULL DEFAULT '' CHECK (length(like_kind) <= 64),
     not_like   TEXT    NOT NULL DEFAULT '' CHECK (length(not_like) <= 64),

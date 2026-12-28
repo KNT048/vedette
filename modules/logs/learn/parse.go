@@ -227,6 +227,15 @@ func keyByte(c byte) bool {
 	return c == '_' || c == '-' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
 }
 
+func isKey(s string) bool {
+	for i := range len(s) {
+		if !keyByte(s[i]) {
+			return false
+		}
+	}
+	return s != ""
+}
+
 // object flattens one JSON object: members of members as "a.b"; what stands in an array belongs to no field. Anything behind the object,
 // a broken object or too many members make the line unreadable.
 func (p *parsed) object(s string) bool {
@@ -343,7 +352,7 @@ func (p *parsed) list(d byte) bool {
 			v, i = s[i:i+k], i+k+1
 		}
 		p.fields = append(p.fields, field{key: "#" + strconv.Itoa(p.columns), val: v})
-		if key, val, ok := strings.Cut(v, "="); ok && key != "" && strings.IndexFunc(key, func(r rune) bool { return r > 127 || !keyByte(byte(r)) }) < 0 {
+		if key, val, ok := strings.Cut(v, "="); ok && isKey(key) {
 			p.fields = append(p.fields, field{key: key, val: strings.Trim(val, `"`)})
 		}
 	}
@@ -449,7 +458,7 @@ func colonForm(s string) bool {
 	keys := 0
 	for i := 0; i < len(words); i++ {
 		name, ok := strings.CutSuffix(words[i], ":")
-		if ok && name != "" && strings.IndexFunc(name, func(r rune) bool { return r > 127 || !keyByte(byte(r)) }) < 0 {
+		if ok && isKey(name) {
 			keys++
 			i++ // its value
 		} else if keys == 0 {

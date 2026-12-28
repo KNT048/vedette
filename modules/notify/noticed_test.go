@@ -157,3 +157,53 @@ func TestStoryHandledDoesNotCountWhatTheBoxClosed(t *testing.T) {
 		t.Fatalf("closed by Vedette: %+v", h)
 	}
 }
+
+// A step that was told after the incident was resolved opens the next one, however old its line is.
+func TestAStepToldAfterAResolveOpensAnIncidentWhateverItsLineTime(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	old := e.noticedStep("k1", "high")
+	e.noticedStory(10, "high", old).publish()
+	if _, err := e.svc.HandleIncident(e.ctx(), "admin@acme.example", e.access().ID, notify.StatusResolved, ""); err != nil {
+		t.Fatal(err)
+	}
+	line := e.ts()
+	e.clock.Add(time.Hour)
+	late := e.noticedStep("k2", "high")
+	late["at"], late["news"] = line, e.ts()
+	// the line is as old as the resolve: only when it was told makes it news
+	e.noticedStory(11, "high", old, late).with("weighty", e.ts()).publish()
+	open := 0
+	for _, i := range e.incidents() {
+		if i.Status == notify.StatusNew {
+			open++
+			if i.FirstSeen != e.ts() {
+				t.Errorf("first seen %v", i.FirstSeen)
+			}
+		}
+	}
+	if open != 1 {
+		t.Fatalf("%d open incidents", open)
+	}
+}
+
+// The words for what to do after a no are the story's, and a state from before the answer does not put its own back.
+func TestAfterANoTheIncidentKeepsWhatItSaidToDo(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	q := noticedQuestion()
+	q["if_not"] = "Change the password of admin now and end its sessions.\nTell your IT provider."
+	step := e.noticedStep("k1", "high")
+	e.noticedStory(10, "high", step).with("question", q).publish()
+	if _, err := e.answer(e.access().ID, notify.AnswerNo, "", 10); err != nil {
+		t.Fatal(err)
+	}
+	want := q["if_not"].(string)
+	if i := e.access(); i.Action != want {
+		t.Fatalf("after the no: %q", i.Action)
+	}
+	e.noticedStory(11, "critical", step).with("question", q).with("action", "Ask whoever uses it whether this was them.").publish()
+	if i := e.access(); i.Action != want {
+		t.Errorf("after a state that does not know of the answer: %q", i.Action)
+	}
+}

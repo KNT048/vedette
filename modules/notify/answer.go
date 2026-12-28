@@ -46,10 +46,15 @@ func (s *Service) announceAnswer(ctx context.Context, tx *sql.Tx, id, story, que
 
 // whatToDoNow is the action of an incident a person said is not theirs.
 func whatToDoNow(q storyQuestion) string {
+	// an address of the internet is where something came from, not a computer to disconnect
+	a, err := netip.ParseAddr(q.Address)
+	inside := err == nil && a.Unmap().IsPrivate()
 	switch {
+	case q.IfNot != "":
+		return q.IfNot
 	case q.Kind == askNoticed && q.Account != "":
 		return "Change the password of " + q.Account + " now, end its sessions, and check what it did."
-	case q.Kind == askNoticed && q.Address != "":
+	case q.Kind == askNoticed && inside:
 		return "Disconnect the computer " + q.Address + " from the network and have it checked."
 	case q.Kind == askNoticed:
 		return "Check " + q.Source + " now and ask your IT provider what happened."

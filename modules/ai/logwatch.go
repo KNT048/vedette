@@ -169,7 +169,7 @@ func (s *Service) runFailed(ctx context.Context, r logRun, cause error) error {
 	if _, err := s.retryLogRun(wctx, r.ID, code); err != nil {
 		return err
 	}
-	if code != causeReadsLess {
+	if code != causeReadsLess || r.Kind == runLearn {
 		return nil
 	}
 	return s.queueTests(wctx) // the model is tested again at once: nothing else of it starts before the test says

@@ -177,7 +177,7 @@ func TestCoverage_UpstreamBuildPairsAreDecidedByTheUpstreamRanges(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, _ := pairStates(newDevMatch(a, e.feeds.vulns, now), rows, in)
+	st, _, _ := pairStates(t.Context(), newDevMatch(a, e.feeds.vulns, now), rows, in)
 	for _, c := range []struct {
 		sw, by, cause, detail string
 		affected              bool

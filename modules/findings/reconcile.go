@@ -1221,7 +1221,10 @@ func (s *Service) upsertSplit(ctx context.Context, a Asset, in passInput, read r
 	case last != nil: // counted from the readings the writes were made of (coverage.go)
 		if ci, err := s.causeInputsOf(ctx, last.rows.questions, in.set.cveSetOnce()); err == nil {
 			ci.judge = s.judgeInputsOf(ctx, in.set, ci.rs)
-			d, state := coverOf(dm, last.rows, ci)
+			d, state, err := coverOf(ctx, dm, last.rows, ci)
+			if err != nil { // stopped: the device keeps its last counts
+				return sum, how, err
+			}
 			if s.auditPairs || auditAllPairs {
 				d.unanswered = unansweredPairs(dm, state)
 			}

@@ -1,6 +1,8 @@
 package findings
 
 import (
+	"context"
+	"errors"
 	"maps"
 	"slices"
 	"testing"
@@ -33,7 +35,10 @@ func TestReachability_910_Classes(t *testing.T) {
 	want := map[string]ReachClass{"CVE-2026-0001": ReachNoNVDData, "CVE-2026-0002": ReachNoNVDVersions, "CVE-2026-0003": ReachKeyedVersion,
 		"CVE-2026-0004": ReachKeyedOnly, "CVE-2026-0005": ReachViaNVD, "CVE-2026-0006": ReachNone, "CVE-2026-0007": ReachKeyedVersion,
 		"CVE-2026-0008": ReachKeyedOnly, "CVE-2026-0009": ReachNone, "CVE-2026-0010": ReachKeyedVersion, "CVE-2026-0011": ReachViaNVD}
-	r := Reachability(vulns, []Software{chrome, samba})
+	r, err := Reachability(t.Context(), vulns, []Software{chrome, samba})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if r.Total != len(want) {
 		t.Fatalf("total = %d, want %d", r.Total, len(want))
 	}
@@ -95,5 +100,21 @@ func TestReachability_910_StoreRuns(t *testing.T) {
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_reach_run`); n != reachKeep {
 		t.Errorf("runs kept = %d, want %d", n, reachKeep)
+	}
+}
+
+// The audit of the exploited list and the coverage of one device can compute for a quarter of a minute without reading anything: a stop of
+// the box ends them all the same.
+func TestAStopEndsTheLongComputations(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	chrome := Software{ID: "s-1", Display: "Google Chrome", Vendor: "Google", Product: "Chrome", Version: "118.0", Source: "agent"}
+	vulns := []Vuln{{CVE: "CVE-2026-0001", Vendor: "Google", Product: "Chrome", Affected: []Affected{{CPE: "cpe:2.3:a:google:chrome:*:*:*:*:*:*:*:*"}}}}
+	if _, err := Reachability(ctx, vulns, []Software{chrome}); !errors.Is(err, context.Canceled) {
+		t.Errorf("the audit went on: %v", err)
+	}
+	if _, state, err := coverOf(ctx, newDevMatch(Asset{ID: "a-1", Software: []Software{chrome}}, vulns, uncNow), deviceRows{}, causeInputs{}); !errors.Is(err, context.Canceled) || state != nil {
+		t.Errorf("the coverage went on: %v %v", state, err)
 	}
 }

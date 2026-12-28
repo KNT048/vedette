@@ -157,8 +157,7 @@ describe('logs: learning to read a device', () => {
     const began = Date.now()
     await u.click(await d.findByRole('button', { name: 'Test it' }))
     await d.findByText('Now try to sign in to NAS with a wrong password.')
-    // a line arrives while the test waits
-    sources.update((l) => l.map((s) => (s.id === 'ls-nas' ? { ...s, last_received: new Date(Date.now() + 1000).toISOString() } : s)))
+    // the sample NAS keeps sending lines while the test waits
     await act(() => vi.advanceTimersByTimeAsync(121_000))
     expect(await d.findByText('Lines arrive from NAS, but Vedette cannot read a refused sign-in in them.')).toBeInTheDocument()
     await u.click(d.getByRole('button', { name: /Learn from these lines/ }))

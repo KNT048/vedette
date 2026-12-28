@@ -155,7 +155,9 @@ const BOX_TLS = {
   pem: '-----BEGIN CERTIFICATE-----\nU2FtcGxlIGNlcnRpZmljYXRlIGZvciB0aGUgbW9jayBib3gu\n-----END CERTIFICATE-----\n',
 }
 
-const toSource = (s: Stored): LogSource => {
+const toSource = (stored: Stored): LogSource => {
+  // the sample NAS keeps sending, so that the wrong-password test sees lines arrive that nothing reads
+  const s = stored.id === 'ls-nas' ? { ...stored, last_received: nowIso() } : stored
   const a = assetsStore.get().find((x) => x.ip === s.sender_ip)
   const age = s.last_received ? Date.now() - new Date(s.last_received).getTime() : Infinity
   return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], coverage: { ...coverageOf(s.id, CATALOG[s.kind].events), learned: learnedState(s.id, s.kind) }, ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }

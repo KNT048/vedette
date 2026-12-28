@@ -73,19 +73,29 @@ func TestInstallSh_AptsWordsLeadToTheProxy(t *testing.T) {
 // A box that has a proxy uses it when install.sh runs again without --proxy; vedette-host keeps what it has.
 func TestInstallSh_UsesTheProxyTheBoxHas(t *testing.T) {
 	state := t.TempDir()
-	if err := ops.WriteProxy(state, t.TempDir(), api.ProxySettings{Host: "10.0.0.5", Port: 3128, Username: `ACME\svc`, Password: "a@b c"}); err != nil {
+	if err := ops.WriteProxy(state, t.TempDir(), api.ProxySettings{Host: "10.0.0.5", Port: 3128, Username: `ACME\svc`, Password: "a@b c", Bypass: []string{"corp.example", "10.0.0.0/8"}}); err != nil {
 		t.Fatal(err)
 	}
-	const show = `read_proxy; store_proxy; echo "$PROXY|$PROXY_URL|$PROXY_USER"`
-	fns := []string{"kept_proxy", "read_proxy", "store_proxy"}
+	const show = `read_proxy; store_proxy; echo "$PROXY|$PROXY_URL|$PROXY_USER"; apt_run x; web x`
+	fns := []string{"kept_proxy", "read_proxy", "store_proxy", "apt_run", "web"}
 	env := func(dir string) []string {
-		return []string{"HOST_STATE=" + dir, "PROXY=", "PROXY_URL=", "PROXY_USER=", "PROXY_CA=", "PROXY_PASSWORD_FILE=", "proxy_kept=", "HOST_BIN=false"}
+		return []string{"HOST_STATE=" + dir, "PROXY=", "PROXY_URL=", "PROXY_USER=", "PROXY_CA=", "PROXY_PASSWORD_FILE=", "proxy_kept=", "PROXY_BYPASS=localhost", "HOST_BIN=false"}
 	}
-	out, err := runInstallShFns(t, t.TempDir(), env(state), fns, show)
-	if err != nil || !strings.Contains(out, "using the proxy this box has, 10.0.0.5:3128,") || !strings.HasSuffix(out, "\n10.0.0.5:3128|http://ACME%5Csvc:a%40b%20c@10.0.0.5:3128|kept\n") {
-		t.Errorf("%v: %s", err, out)
+	bin := t.TempDir()
+	for _, p := range []string{"apt-get", "curl"} { // what each gets
+		fakeProgram(t, bin, p, `echo "`+p+` ${https_proxy:-direct} ${no_proxy:-}"`+"\n")
 	}
-	if out, err := runInstallShFns(t, t.TempDir(), env(t.TempDir()), fns, show); err != nil || out != "||\n" {
+	out, err := runInstallShFns(t, bin, env(state), fns, show)
+	const url = `http://ACME%5Csvc:a%40b%20c@10.0.0.5:3128`
+	for _, want := range []string{"using the proxy this box has, 10.0.0.5:3128,", "\n10.0.0.5:3128|" + url + "|kept\n", "\napt-get " + url + " ", "\ncurl " + url + " "} {
+		if err != nil || !strings.Contains(out, want) {
+			t.Errorf("%v: no %q in %s", err, want, out)
+		}
+	}
+	if strings.Count(out, "corp.example") != 2 || strings.Count(out, "10.0.0.0/8") != 2 {
+		t.Errorf("apt and curl do not both get the hosts reached directly: %s", out)
+	}
+	if out, err := runInstallShFns(t, bin, env(t.TempDir()), fns, show); err != nil || out != "||\napt-get direct \ncurl direct \n" {
 		t.Errorf("no proxy: %v: %s", err, out)
 	}
 }

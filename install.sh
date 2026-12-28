@@ -111,6 +111,7 @@ PROXY_CA=
 PROXY_URL=
 proxy_proved=
 proxy_kept=
+PROXY_BYPASS=localhost,127.0.0.1
 tty_state=
 
 say() { printf 'vedette-install: %s\n' "$*"; }
@@ -262,7 +263,7 @@ host_version_ok() {
 apt_run() {
 	( # the proxy's variables end with the command: Vedette's own checks on this machine never use it
 		if [ -n "${PROXY_URL:-}" ]; then # apt's own Acquire::http::Proxy, when there is one, wins over these
-			http_proxy=$PROXY_URL https_proxy=$PROXY_URL no_proxy=localhost,127.0.0.1
+			http_proxy=$PROXY_URL https_proxy=$PROXY_URL no_proxy=$PROXY_BYPASS
 			export http_proxy https_proxy no_proxy
 		fi
 		DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=l NEEDRESTART_SUSPEND=1 apt-get -o DPkg::Lock::Timeout=180 -o Dpkg::Options::=--force-confold -y -q "$@"
@@ -479,18 +480,20 @@ save_runtime_state() {
 # ---- 3. the package --------------------------------------------------------------------------------------------------
 
 # web <curl arguments>: curl over https, through the proxy when there is one
-web() (
-	set -- --proto '=https' --tlsv1.2 "$@"
-	if [ -n "$PROXY_URL" ]; then
-		https_proxy=$PROXY_URL
-		export https_proxy
-		if [ -n "$PROXY_CA" ]; then # beside the system's authorities, not instead of them
-			cat /etc/ssl/certs/ca-certificates.crt "$PROXY_CA" >"$TMP/ca.pem" || exit 77
-			set -- --cacert "$TMP/ca.pem" "$@"
+web() {
+	( # the proxy's variables end with the command
+		set -- --proto '=https' --tlsv1.2 "$@"
+		if [ -n "$PROXY_URL" ]; then
+			https_proxy=$PROXY_URL no_proxy=$PROXY_BYPASS
+			export https_proxy no_proxy
+			if [ -n "$PROXY_CA" ]; then # beside the system's authorities, not instead of them
+				cat /etc/ssl/certs/ca-certificates.crt "$PROXY_CA" >"$TMP/ca.pem" || exit 77
+				set -- --cacert "$TMP/ca.pem" "$@"
+			fi
 		fi
-	fi
-	curl "$@"
-)
+		curl "$@"
+	)
+}
 
 # proxy_hint <curl exit code> <curl's messages> [<the proxy's answer>]: what to do about a download that failed
 proxy_hint() {
@@ -564,6 +567,8 @@ kept_proxy() {
 	PROXY_URL=$(sed -n 's/^https_proxy="\(http:[^"]*\)"$/\1/p' "$HOST_STATE/proxy.env" 2>/dev/null | head -n 1)
 	[ -n "$PROXY_URL" ] || return 0
 	proxy_kept=1
+	kept=$(sed -n 's/^no_proxy="\([^"]*\)"$/\1/p' "$HOST_STATE/proxy.env" | head -n 1)
+	PROXY_BYPASS=${kept:-$PROXY_BYPASS} # Settings > Internet access, "Reached directly"
 	PROXY=${PROXY_URL#http://}
 	case $PROXY in *@*) PROXY_USER=kept PROXY=${PROXY##*@} ;; esac
 	[ ! -s "$HOST_STATE/proxy-ca/proxy.pem" ] || PROXY_CA=$HOST_STATE/proxy-ca/proxy.pem

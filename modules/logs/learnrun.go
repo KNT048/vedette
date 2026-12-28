@@ -27,10 +27,9 @@ const (
 	learnRetry     = 7 * 24 * time.Hour
 	learnRetryMost = 8 * learnRetry
 	packBytes      = 64 << 10
-	packKinds      = 600 // kinds of message a stored line is looked for
-	sinceSpan      = 10 * time.Minute
+	packKinds      = 600              // kinds of message a stored line is looked for
+	sinceSpan      = 10 * time.Minute // how long after a person began to try their line is looked for
 	sinceLines     = 40
-	sinceSearch    = 400
 	learnLines     = 20000 // lines rules are proven on (learn's own bound)
 	maxLabels      = 60
 	learnTime      = 2 * time.Minute
@@ -186,7 +185,7 @@ func (s *Service) candidates(ctx context.Context, r *reader, src sourceRow) ([]r
 		return nil, err
 	}
 	all = append(all, newest...)
-	slices.SortFunc(all, func(a, b rawLine) int { return cmp.Or(a.at.Compare(b.at), cmp.Compare(a.id, b.id)) })
+	slices.SortFunc(all, inTime)
 	had := map[string]bool{}
 	out := all[:0]
 	for _, l := range all {
@@ -217,6 +216,57 @@ func packed(lines []rawLine) []rawLine {
 	return out
 }
 
+// tried are the lines that came while a person tried a wrong password on the device: a few of each kind, so that they are among them
+// though the device wrote much else in that time. all are the candidates, which hold a line of each kind.
+func (s *Service) tried(ctx context.Context, r *reader, src sourceRow, since time.Time, all []rawLine) ([]rawLine, error) {
+	until := since.Add(sinceSpan) // the run may come long after it
+	lines, err := s.newestLines(ctx, `source_id = ? AND ts >= ? AND ts <= ?`, lineSearch, src.ID, store.FormatTS(since), store.FormatTS(until))
+	if err != nil {
+		return nil, err
+	}
+	had := map[string]bool{}
+	var out []rawLine
+	for _, l := range all {
+		if !l.at.Before(since) && !l.at.After(until) {
+			had[l.text] = true
+			out = append(out, l)
+		}
+	}
+	for _, l := range lines {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if !had[l.text] && s.forPack(r, src, l) {
+			had[l.text] = true
+			out = append(out, l)
+		}
+	}
+	slices.SortFunc(out, inTime)
+	return aboutSignin(packed(out), sinceLines), nil
+}
+
+// aboutSignin cuts lines to at most n: those that speak of signing in stay.
+func aboutSignin(lines []rawLine, n int) []rawLine {
+	if len(lines) <= n {
+		return lines
+	}
+	slices.SortStableFunc(lines, func(a, b rawLine) int {
+		x, y := learn.SpeaksOfSignin(a.text), learn.SpeaksOfSignin(b.text)
+		if x == y {
+			return 0
+		}
+		if x {
+			return -1
+		}
+		return 1
+	})
+	lines = lines[:n]
+	slices.SortFunc(lines, inTime)
+	return lines
+}
+
+func inTime(a, b rawLine) int { return cmp.Or(a.at.Compare(b.at), cmp.Compare(a.id, b.id)) }
+
 // LabelPack are the lines of a source to label, a few of each kind; those since a moment (zero: none) stand first.
 func (s *Service) LabelPack(ctx context.Context, source string, since time.Time) (LabelPack, error) {
 	src, err := s.toLearn(ctx, source)
@@ -235,45 +285,21 @@ func (s *Service) LabelPack(ctx context.Context, source string, since time.Time)
 		return out, err
 	}
 	defer release()
-	var first []rawLine // what came while the person tried
-	had := map[string]bool{}
-	if !since.IsZero() {
-		from := s.now().Add(-sinceSpan)
-		if since.After(from) {
-			from = since
-		}
-		lines, err := s.newestLines(ctx, `source_id = ? AND ts >= ?`, sinceSearch, source, store.FormatTS(from))
-		if err != nil {
-			return out, err
-		}
-		for _, l := range lines {
-			if len(first) < sinceLines && !had[l.text] && s.forPack(r, src, l) {
-				had[l.text] = true
-				first = append(first, l)
-			}
-		}
-		slices.Reverse(first)
-	}
 	all, err := s.candidates(ctx, r, src)
 	if err != nil {
 		return out, err
 	}
-	rest := packed(slices.DeleteFunc(all, func(l rawLine) bool { return had[l.text] }))
-	if len(first)+len(rest) > learn.PackSize {
-		// Those that speak of signing in stay.
-		slices.SortStableFunc(rest, func(a, b rawLine) int {
-			x, y := learn.SpeaksOfSignin(a.text), learn.SpeaksOfSignin(b.text)
-			if x == y {
-				return 0
-			}
-			if x {
-				return -1
-			}
-			return 1
-		})
-		rest = rest[:learn.PackSize-len(first)]
-		slices.SortFunc(rest, func(a, b rawLine) int { return cmp.Or(a.at.Compare(b.at), cmp.Compare(a.id, b.id)) })
+	var first []rawLine // what came while the person tried
+	if !since.IsZero() {
+		if first, err = s.tried(ctx, r, src, since, all); err != nil {
+			return out, err
+		}
 	}
+	had := map[string]bool{}
+	for _, l := range first {
+		had[l.text] = true
+	}
+	rest := aboutSignin(packed(slices.DeleteFunc(all, func(l rawLine) bool { return had[l.text] })), learn.PackSize-len(first))
 	out.Since = len(first)
 	size := 0
 	for _, l := range append(first, rest...) {

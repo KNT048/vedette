@@ -468,6 +468,41 @@ func TestLearned_WhatThePackHoldsAndWhenASourceIsDue(t *testing.T) {
 	}
 }
 
+// The line of a person's test stands first, though the device wrote much else in that time and the run comes long after it.
+func TestLearned_ATestIsFoundInAFloodAndLongAfter(t *testing.T) {
+	t.Parallel()
+	g := newGate(t)
+	sent := 0
+	flood := func(also ...string) { // as the box takes it in: a batch each second
+		for range 5 {
+			lines := also
+			for range 600 {
+				sent++
+				lines = append(lines, gateHead+fmt.Sprintf("cat=flow from=192.168.10.%d to=203.0.113.%d bytes=%d", sent%250, sent%199, sent))
+			}
+			g.feedAll(g.src, lines)
+			g.advance(time.Second)
+			also = nil
+		}
+	}
+	since := g.svc.now()
+	flood()
+	flood(gateShut("probe", "192.168.10.50"))
+	g.advance(45 * time.Minute)
+	flood(gateShut("late", "192.168.10.51"))
+	pack, err := g.svc.LabelPack(t.Context(), g.src.ID, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tried := pack.Lines[:pack.Since]
+	if len(tried) > 3 || !slices.ContainsFunc(tried, func(l ReadLine) bool { return strings.Contains(l.Text, "act=shut who=probe") }) {
+		t.Fatalf("%d lines of the test: %+v", len(tried), tried)
+	}
+	if slices.ContainsFunc(tried, func(l ReadLine) bool { return strings.Contains(l.Text, "who=late") }) || len(pointAt(pack)) < 4 {
+		t.Fatalf("the rest of the pack: %+v", pack.Lines[pack.Since:])
+	}
+}
+
 func TestLearned_WhatIsRefused(t *testing.T) {
 	t.Parallel()
 	g := newGate(t)

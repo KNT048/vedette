@@ -65,6 +65,8 @@ type Notice struct {
 	// fields of the webhook payload (kind, devices[]); the text channels do not use them.
 	IncidentKind string
 	DeviceIDs    []string
+	// NewOnly (incidents of kind access): the message lists only the steps no earlier message had named when it was queued.
+	NewOnly bool `json:",omitempty"`
 	// The next three are for the alerts about Vedette's own problems (system.go). IncidentID is the one incident of the
 	// message ("" for a message of several), Only limits it to these channels, After keeps it waiting that long.
 	IncidentID string         `json:",omitempty"`
@@ -81,6 +83,8 @@ type Notice struct {
 	Asks bool `json:",omitempty"`
 	// StepLines are what happened, one line each ("14:05 admin signed in to fw-01 from 203.0.113.7"), at most 6: every channel shows them.
 	StepLines []string `json:",omitempty"`
+	// Steps are the keys of the steps the notice tells: those on its lines and those it only counts.
+	Steps []string `json:",omitempty"`
 }
 
 // Sendable implements INV-2: a vulnerability notice needs at least one matched

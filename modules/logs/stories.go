@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/netip"
 	"runtime/debug"
+	"strconv"
 	"strings"
 	"time"
 
@@ -64,7 +65,8 @@ type secState struct {
 }
 
 // runStories is the job: a pass after every batch with events, and every storyEvery. A failed pass is tried again after a wait that
-// doubles, whatever wakes the loop meanwhile: a busy main database is not asked for every batch that comes in.
+// doubles, whatever wakes the loop meanwhile: a busy main database is not asked for every batch that comes in. When it still fails after
+// two minutes, the run ends with the error.
 func (s *Service) runStories(ctx context.Context) error {
 	s.announceLeftover(ctx)
 	wait := time.Duration(0)
@@ -74,6 +76,8 @@ func (s *Service) runStories(ctx context.Context) error {
 			return ctx.Err()
 		}
 		switch {
+		case err != nil && wait >= storyRetryMax:
+			return err // the job starts again by itself; a run that fails is how the system log hears of it (job.failing)
 		case err != nil:
 			wait = min(max(2*wait, storyRetry), storyRetryMax)
 			s.cfg.Log.WarnContext(ctx, "logs: reading what happened failed; it is tried again", "err", err, "after", wait)
@@ -140,6 +144,11 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 			continue
 		}
 		w.read(r)
+		if r.Type == story.RowReport {
+			if err := reported(ctx, db, &r); err != nil {
+				return false, err
+			}
+		}
 		if err := s.step(ctx, w, r, now); err != nil {
 			return false, err
 		}
@@ -172,6 +181,10 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 	}
 	c.Habits = append(c.Habits, news.uses...)
 	tell, held := s.toTell(&st, c.Stories, now)
+	for _, v := range tell {
+		v.Told = true
+		l.engine.Told(v.ID) // a failed pass drops the engine, so this never outlives a save that did not happen
+	}
 	if err := s.relayStories(ctx, w, tell); err != nil {
 		return false, err
 	}
@@ -182,6 +195,22 @@ func (s *Service) storyPass(ctx context.Context) (more bool, err error) {
 		l.held[id] = v
 	}
 	return more, nil
+}
+
+// reported gives a report the type and time of the row it points at, when that is still stored.
+func reported(ctx context.Context, db *sql.DB, r *story.Row) error {
+	var at string
+	err := db.QueryRowContext(ctx, `SELECT type, at FROM logs_sec_events WHERE id = ?`, r.Report).Scan(&r.ReportedType, &at)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("logs: reading the event a person pointed at: %w", err)
+	}
+	if r.ReportedAt, err = time.Parse(time.RFC3339Nano, at); err != nil {
+		return fmt.Errorf("logs: reading the event a person pointed at: %w", err)
+	}
+	return nil
 }
 
 // step applies one row. Only an error or a panic of the rules counts against the row: a fact that could not be looked up fails the pass
@@ -421,12 +450,15 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 		}
 	}
 	for i, x := range v.Steps {
-		step := StoryStep{Key: x.Key, At: store.FormatTS(x.At), Until: formatOrNone(x.Until), N: x.N, Type: x.Type, Level: level(x.Level), Text: x.Text,
+		step := StoryStep{Key: x.Key, At: store.FormatTS(x.At), Until: formatOrNone(x.Until), N: x.N, Type: x.Type, Level: level(x.Level), Text: x.Text, Detail: x.Detail,
 			Account: x.Account, Address: addrText(x.Address), SourceID: x.SourceID, Line: lineRef(x.Line, x.SourceID, x.LineAt), LineAt: formatOrNone(x.LineAt), Tell: x.Tell}
 		if x.SourceID != "" {
 			step.Source = w.Source(x.SourceID).Name
 		}
 		ev.Steps[i] = step
+	}
+	if v.Kind == story.KindLearned {
+		w.fail(s.learnedRows(ctx, v, ev.Steps))
 	}
 	if q := v.Question; q != nil {
 		ev.Question = &StoryQuestion{Kind: q.Kind, Account: q.Account, Address: addrText(q.Address), SourceID: q.SourceID, Class: q.Class, What: q.What}
@@ -435,6 +467,31 @@ func (s *Service) storyEvent(ctx context.Context, w *world, v *story.Story) Stor
 		}
 	}
 	return ev
+}
+
+// learnedRows gives each address of a learned source its latest row of the diary, the one a person can say "This was not us" about. An
+// address whose rows are no longer kept has none.
+func (s *Service) learnedRows(ctx context.Context, v *story.Story, steps []StoryStep) error {
+	type pair struct {
+		who  string
+		from netip.Addr
+	}
+	latest := map[pair]int64{}
+	for _, source := range v.Sources {
+		rows, err := secRows(ctx, s.cfg.Volume.Reader(), `SELECT `+secColumns+` FROM logs_sec_events WHERE source_id = ? AND type = 'signin' AND ok = 1 ORDER BY at`, source)
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			latest[pair{r.Who, signature.ActorAddr(r.From)}] = r.ID
+		}
+	}
+	for i, p := range v.State.Pairs[:min(len(v.State.Pairs), len(steps))] {
+		if id := latest[pair{p.Who, p.Address}]; id != 0 {
+			steps[i].Activity = strconv.FormatInt(id, 10)
+		}
+	}
+	return nil
 }
 
 // maxStoryDevices is how many devices an event of a story names.
@@ -497,8 +554,8 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 				return err
 			}
 		}
-		for _, m := range c.Rows { // an empty story never erases one the row already has
-			if err := exec(`UPDATE logs_sec_events SET actor = ?1, story = CASE WHEN ?2 = '' THEN story ELSE ?2 END WHERE id = ?3`,
+		for _, m := range c.Rows { // an empty actor or story never erases what the row already has
+			if err := exec(`UPDATE logs_sec_events SET actor = CASE WHEN ?1 = '' THEN actor ELSE ?1 END, story = CASE WHEN ?2 = '' THEN story ELSE ?2 END WHERE id = ?3`,
 				clip(m.Actor, 200), m.Story, m.ID); err != nil {
 				return err
 			}
@@ -529,17 +586,17 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 	return nil
 }
 
-// addHabit adds one sighting to what is stored, the way the rules add it to what they hold (story.Habit.Seen).
+// addHabit applies one use to what is stored, the way the rules apply it to what they hold (story.HabitUse.After).
 func addHabit(ctx context.Context, tx *sql.Tx, u story.HabitUse) error {
 	if u.Who == "" {
 		return nil
 	}
 	who, value := clip(u.Who, 200), clip(u.Value, 120)
-	h, _, err := readHabit(tx.QueryRowContext(ctx, habitSQL, u.Kind, who, value))
-	if err != nil {
+	h, ok, err := readHabit(tx.QueryRowContext(ctx, habitSQL, u.Kind, who, value))
+	if err != nil || !ok && u.Lift != 0 {
 		return err
 	}
-	h = h.Seen(u.At, u.Flags)
+	h = u.After(h)
 	_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO logs_habit (kind, who, value, first_at, last_at, days, flags) VALUES (?, ?, ?, ?, ?, ?, ?)`,
 		u.Kind, who, value, store.FormatTS(h.First), store.FormatTS(h.Last), h.Days, h.Flags)
 	return err
@@ -561,9 +618,9 @@ func readHabit(row *sql.Row) (h story.Habit, ok bool, err error) {
 	return h, true, errors.Join(e1, e2)
 }
 
-// answered is the durable handler of notify.incident.answered. It only puts the answer among the events, once per incident and
-// answer: the loop applies it like any other, so it alone writes stories. What the person asks to have remembered is written here, in
-// the main database, with its audit row.
+// answered is the durable handler of notify.incident.answered. It only puts the answer among the events, once however often it is
+// delivered: the loop applies it like any other, so it alone writes stories. What the person asks to have remembered is written here,
+// in the main database, with its audit row.
 func (s *Service) answered(ctx context.Context, e events.Event) error {
 	var a AnswerEvent
 	if err := events.Decode(e.Data, &a); err != nil {
@@ -605,8 +662,8 @@ func (s *Service) answered(ctx context.Context, e events.Event) error {
 	now := s.ts()
 	ev, _ := cleanEvent(signature.Event{Type: story.RowAnswer, Account: q.Account, From: addr, Class: q.Class})
 	r := story.Row{Event: ev, SourceID: clip(q.SourceID, 64), FirstAt: now, At: now, Count: 1, Who: clip(signature.NormAccount(q.Account), 64),
-		Answer: &story.Answer{Story: clip(a.Story, 96), Value: a.Answer, Remember: a.Remember, By: clip(a.By, 200), Noticed: q.Kind == story.AskNoticed}}
-	key := clip(strings.Join([]string{"ans", a.Incident, a.Answer}, "|"), 200)
+		Answer: &story.Answer{Story: clip(a.Story, 96), Value: a.Answer, Remember: a.Remember, By: clip(a.By, 200), Asked: clip(q.Kind, 16)}}
+	key := clip(strings.Join([]string{"ans", a.Incident, a.Answer, a.At}, "|"), 200)
 	wrote := false
 	err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		var there bool

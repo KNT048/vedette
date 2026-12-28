@@ -36,6 +36,7 @@ type Row struct {
 
 	// Tried are the names of refused sign-ins, at most MaxTried; on an accepted one, those tried from its address before it.
 	Tried     []string
+	TriedN    []int // how often each of Tried was refused, on a refused row
 	MoreTried bool
 	// What came before an accepted sign-in: refused ones from its address, and for its account on its source, in the hour before; how
 	// many of its address in 24 hours, and of its account from the internet in 24 hours. Counted from every line, whatever was stored.
@@ -44,11 +45,14 @@ type Row struct {
 	LineFirst, LineLast int64     // ids of its stored lines; 0: not saved
 	LineAt              time.Time // receive time of LineLast
 
-	Targets int      // RowScan: how many addresses it tried
-	Listed  *Listed  // RowListed
-	Report  int64    // RowReport: the ID of the row it is about; the event fields are copied from it
-	Answer  *Answer  // RowAnswer
-	Noticed *Noticed // RowNoticed
+	Targets int     // RowScan: how many addresses it tried
+	Listed  *Listed // RowListed
+	Report  int64   // RowReport: the ID of the row it is about; the event fields are copied from it
+	// ReportedType and ReportedAt are the type and time of that row, when it is still stored.
+	ReportedType string
+	ReportedAt   time.Time
+	Answer       *Answer  // RowAnswer
+	Noticed      *Noticed // RowNoticed
 }
 
 // MaxTried is how many of the names tried a row keeps.
@@ -79,10 +83,11 @@ type Listed struct {
 // Answer is what a person said about the question of a story.
 type Answer struct {
 	Story    string `json:"story"`
-	Value    string `json:"value"`              // AnswerYes, AnswerNo, AnswerClosed
+	Value    string `json:"value"`              // AnswerYes, AnswerNo, AnswerClosed, AnswerForget
 	Remember string `json:"remember,omitempty"` // with yes: "address", "account", or ""
 	By       string `json:"by,omitempty"`
-	Noticed  bool   `json:"noticed,omitempty"` // it answers the question of what was noticed: nothing is learned from it
+	// Asked is the kind of the question the incident showed, "" when it asked none; who, from where and on which source are in the row.
+	Asked string `json:"asked,omitempty"`
 }
 
 // Values of an answer.
@@ -90,6 +95,7 @@ const (
 	AnswerYes    = "yes"
 	AnswerNo     = "no"
 	AnswerClosed = "closed" // the incident was resolved without answering
+	AnswerForget = "forget" // a "yes" of before is taken back: no story, the next sign-in or look around is asked about again
 )
 
 // Level is how serious something is.
@@ -142,6 +148,8 @@ type Story struct {
 
 	// Once: a story that is told once and, when a person closed it, not again.
 	Once bool `json:"once,omitempty"`
+	// Told: the story was handed out to be told at least once, so there is an incident a row can link to. The loop sets it.
+	Told bool `json:"told,omitempty"`
 
 	Sources []string     `json:"sources"`          // log sources, in the order they joined (at most MaxSources)
 	Inside  []netip.Addr `json:"inside,omitempty"` // inside computers the person used (at most MaxSources)
@@ -169,6 +177,7 @@ type Step struct {
 	Type     string     `json:"type"`
 	Level    Level      `json:"level"` // how serious it is by itself; below LevelMedium it only says how the rest came about
 	Text     string     `json:"text"`
+	Detail   string     `json:"detail,omitempty"` // StepDetail: what exactly, in the device's words
 	Account  string     `json:"account,omitempty"`
 	Address  netip.Addr `json:"address,omitzero"`
 	SourceID string     `json:"source_id,omitempty"`
@@ -213,9 +222,12 @@ type World interface {
 	// Alarmed says whether an open high or critical incident of the last 72 hours is about this inside address, the story except aside.
 	Alarmed(a netip.Addr, except string) bool
 	Habit(kind, who, value string) (Habit, bool)
-	// Known says whether a person said that this is theirs: kind "signin" (who, address) or "scan" (address).
+	// Values are what is still remembered of one kind of habit of somebody (the places an account signed in from, …).
+	Values(kind, who string) []string
+	// Known says whether a person said that this is theirs: kind "signin" (who, address) or "scan" (address). It is about exactly this
+	// address: no address asks whether the account was remembered from anywhere.
 	Known(kind, source, who string, address netip.Addr) bool
-	// Pairs lists who signed in to a source from the internet, the most seen first, at most MaxSteps: what RowLearned asks about.
+	// Pairs lists who signed in to a source from the internet, the rarest first: what RowLearned asks about.
 	Pairs(source string) []Pair
 }
 
@@ -240,15 +252,28 @@ type SourceInfo struct {
 // Kinds of habit: what has been seen before and is therefore ordinary.
 const (
 	HabitPlace   = "place"      // who: the account; value: the place it signed in from
+	HabitRegion  = "region"     // who: Everybody; value: the part of the internet somebody of the site signed in from (region)
+	HabitOutside = "outside"    // who: the account; value: "": it signed in from the internet
 	HabitAdmin   = "adminpair"  // who: account@source; value: the outside address an administrator used
 	HabitPair    = "okpair"     // who: account@source; value: any address it signed in from
 	HabitExport  = "export"     // who: account@source; value: the address the settings were downloaded from
 	HabitScan    = "scanday"    // who: the address; value: ""
-	HabitDestroy = "destroyday" // who: account@source; value: the hour of the day
+	HabitDestroy = "destroyday" // who: account@source; value: the hour of the day, and "hour/size" for how much was removed in a run that began then
 	HabitService = "service"    // who: account@source; value: the command
 	HabitDoor    = "door"       // who: the source; value: ""
 	HabitLearned = "learned"    // who: the source; value: "": its RowLearned was written
+	HabitBlamed  = "blamed"     // who: an address of the internet; value: "": it was part of a high or critical story, or a person refused it
 )
+
+// Everybody is who a habit of the whole site is about.
+const Everybody = "everybody"
+
+// HabitRef names a habit.
+type HabitRef struct {
+	Kind  string `json:"kind"`
+	Who   string `json:"who"`
+	Value string `json:"value"`
+}
 
 // Habit is how often something was seen.
 type Habit struct {
@@ -257,9 +282,9 @@ type Habit struct {
 	Flags       int
 }
 
-// Flags of a habit.
+// Flags of a habit. A later one of HabitNo and HabitYes takes the place of the earlier.
 const (
-	HabitInHigh = 1 << iota // it was part of a high or critical story
+	HabitInHigh = 1 << iota // in doubt: it was part of a high or critical story, or a person took their "yes" back
 	HabitNo                 // a person said it was not them
 	HabitYes                // a person said it was them
 )
@@ -278,18 +303,31 @@ func (h Habit) Seen(at time.Time, flags int) Habit {
 	if at.Before(h.First) {
 		h.First = at
 	}
+	if flags&HabitNo != 0 {
+		h.Flags &^= HabitYes
+	}
 	h.Flags |= flags
 	return h
+}
+
+// After is the habit after one use of it.
+func (u HabitUse) After(h Habit) Habit {
+	if u.Lift != 0 {
+		h.Flags &^= u.Lift
+		return h
+	}
+	return h.Seen(u.At, u.Flags)
 }
 
 // utcDay numbers the days of the calendar.
 func utcDay(t time.Time) int64 { return t.Unix() / 86400 }
 
-// HabitUse is one sighting to add to a habit.
+// HabitUse is one sighting to add to a habit, or with Lift the flags to take from one that is there: no sighting.
 type HabitUse struct {
 	Kind, Who, Value string
 	At               time.Time
 	Flags            int
+	Lift             int
 }
 
 // Link ties what is seen now to who is behind it.

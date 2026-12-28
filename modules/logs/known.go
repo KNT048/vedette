@@ -90,9 +90,10 @@ func (s *Service) isExpected(ctx context.Context, what, account string, address 
 	return yes, nil
 }
 
-// isKnown says whether a person said that this is theirs: a sign-in of who at the source from the address, or a scan by the address.
+// isKnown says whether a person said that this is theirs: a sign-in of who at the source from exactly this address (none: from
+// anywhere), or a scan by the address.
 func (s *Service) isKnown(ctx context.Context, kind, source, who string, address netip.Addr) (bool, error) {
-	q := `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ? AND kind = 'signin' AND source_id = ? AND who = ? AND address IN ('', ?))`
+	q := `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ? AND kind = 'signin' AND source_id = ? AND who = ? AND address = ?)`
 	args := []any{store.FormatTS(s.now()), source, who, knownAddr(address)}
 	if kind == knownScan {
 		q = `SELECT EXISTS (SELECT 1 FROM logs_known WHERE until_at > ? AND kind = 'scan' AND address = ?)`
@@ -164,17 +165,49 @@ func (s *Service) Known(ctx context.Context) ([]KnownItem, error) {
 	return out, nil
 }
 
-// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again.
+// ForgetKnown removes one of them (DELETE /logs/known/{id}): the next time it is asked about again. What was remembered may have become
+// usual to the rules meanwhile, so the loop is told that it is not: first, so that a failure between the two databases can be repeated.
 func (s *Service) ForgetKnown(ctx context.Context, user, id string) error {
+	var kind, source, who, account, address string
+	err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT kind, source_id, who, account, address FROM logs_known WHERE id = ?`, id).Scan(&kind, &source, &who, &account, &address)
+	if errors.Is(err, sql.ErrNoRows) {
+		return apierr.New(404, "not_found", "No such entry.")
+	}
+	if err != nil {
+		return fmt.Errorf("logs: forgetting: %w", err)
+	}
+	if err := s.takeBack(ctx, source, who, account, address); err != nil {
+		return err
+	}
 	return s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
-		var kind, account, address string
-		err := tx.QueryRowContext(ctx, `DELETE FROM logs_known WHERE id = ? RETURNING kind, account, address`, id).Scan(&kind, &account, &address)
-		if errors.Is(err, sql.ErrNoRows) {
-			return apierr.New(404, "not_found", "No such entry.")
-		}
+		res, err := tx.ExecContext(ctx, `DELETE FROM logs_known WHERE id = ?`, id)
 		if err != nil {
 			return fmt.Errorf("logs: forgetting: %w", err)
 		}
+		if n, err := res.RowsAffected(); err != nil || n == 0 {
+			return errors.Join(err, apierr.New(404, "not_found", "No such entry."))
+		}
 		return s.cfg.Audit.Append(ctx, tx, audit.Entry{User: user, Action: "logs.known_delete", Target: kind, Detail: fmt.Sprintf("account %q, address %s", account, address)})
 	})
+}
+
+// takeBack puts among the events that a "yes" no longer holds: for the address, or without one for all the account signed in from.
+func (s *Service) takeBack(ctx context.Context, source, who, account, address string) (err error) {
+	var addr netip.Addr
+	if address != "" {
+		if addr, err = netip.ParseAddr(address); err != nil {
+			return fmt.Errorf("logs: forgetting: %w", err)
+		}
+	}
+	now := s.ts()
+	r := story.Row{Event: signature.Event{Type: story.RowAnswer, Account: account, From: addr}, SourceID: source, FirstAt: now, At: now, Count: 1, Who: who,
+		Answer: &story.Answer{Value: story.AnswerForget}}
+	err = s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
+		_, _, err := insertSecRow(ctx, tx, r)
+		return err
+	})
+	if err == nil {
+		s.wakeStories()
+	}
+	return err
 }

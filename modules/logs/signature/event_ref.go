@@ -3,6 +3,7 @@ package signature
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"strconv"
 	"strings"
 
@@ -26,6 +27,7 @@ const (
 	refApp
 	refMsgID
 	refSD
+	refCut
 )
 
 type fieldRef struct {
@@ -46,6 +48,8 @@ func parseRef(s string) (fieldRef, error) {
 		return fieldRef{kind: refApp}, nil
 	case "msgid":
 		return fieldRef{kind: refMsgID}, nil
+	case "cut":
+		return fieldRef{kind: refCut}, nil
 	}
 	if prefix, rest, ok := strings.Cut(s, ":"); ok {
 		if rest == "" || len(rest) > 100 {
@@ -107,6 +111,7 @@ type line struct {
 	low          string
 	cut          bool // the JSON object was cut or broken
 	usedData     bool // an event was read from it
+	beyond       bool // the line goes on past what was received
 }
 
 func newLine(raw string) *line {
@@ -292,6 +297,8 @@ func (l *line) value(rd *eventReader, r fieldRef) (v string, ok, dup bool) {
 		return l.env.MsgID, l.env.MsgID != "", false
 	case refSD:
 		return find(l.structured(), r.name)
+	case refCut:
+		return "yes", l.beyond, false
 	}
 	return "", false, false
 }
@@ -432,21 +439,97 @@ func extension(s string) (map[string]string, map[string]bool) {
 
 const maxMembers = 200
 
-// members reads the message as a JSON object, one member after the other: what stands before a cut or an error counts.
+// members reads the named data of an event: a JSON object, the XML of Windows, or the structured data that NXLog writes the fields of a
+// Windows event in.
 func (l *line) members() map[string]string {
 	if l.jsonRead {
 		return l.data
 	}
 	l.jsonRead = true
-	s := strings.TrimLeft(l.text, " \t")
-	if s == "" || s[0] != '{' {
-		return nil
+	switch s := strings.TrimLeft(l.text, " \t"); {
+	case s == "":
+	case s[0] == '{':
+		l.readJSON(s)
+	case strings.HasPrefix(s, "<Event") || strings.HasPrefix(s, "<?xml"):
+		l.readXML(s)
+	default:
+		if _, ok, _ := find(l.structured(), "EventID"); ok {
+			for _, p := range l.structured() {
+				l.member(p.key, p.val)
+			}
+		}
 	}
+	return l.data
+}
+
+// member keeps a named value, and notes a name that comes twice with two values.
+func (l *line) member(name, val string) {
+	if l.data == nil {
+		l.data, l.dataDup = map[string]string{}, map[string]bool{}
+	}
+	if old, seen := l.data[name]; !seen {
+		l.data[name] = val
+	} else if old != val {
+		l.dataDup[name] = true
+	}
+}
+
+// readXML reads the event number, the channel, who cleared a log, the provider (as SourceName) and every <Data Name="x"> of a Windows event
+// in XML. A name or a value of a stranger is escaped there: it cannot write an element.
+func (l *line) readXML(s string) {
+	for _, tag := range []string{"EventID", "Channel", "SubjectUserName"} {
+		if i := strings.Index(s, "<"+tag); i >= 0 {
+			if open := strings.IndexByte(s[i:], '>'); open >= 0 {
+				if end := strings.Index(s[i+open:], "</"+tag+">"); end > 0 {
+					l.member(tag, strings.TrimSpace(html.UnescapeString(s[i+open+1:i+open+end])))
+				}
+			}
+		}
+	}
+	if _, rest, ok := strings.Cut(s, "<Provider Name="); ok {
+		if v, _, ok := xmlQuoted(rest); ok {
+			l.member("SourceName", v)
+		}
+	}
+	for range maxMembers {
+		_, rest, ok := strings.Cut(s, "<Data Name=")
+		if !ok {
+			break
+		}
+		name, rest, ok := xmlQuoted(rest)
+		if !ok {
+			break
+		}
+		s = rest
+		if strings.HasPrefix(s, "/>") {
+			continue
+		}
+		val, rest, ok := strings.Cut(strings.TrimPrefix(s, ">"), "</Data>")
+		if !ok {
+			break
+		}
+		l.member(name, html.UnescapeString(val))
+		s = rest
+	}
+	l.cut = !strings.Contains(l.text, "</Event>")
+}
+
+// xmlQuoted reads the attribute value that s starts with, in either kind of quote.
+func xmlQuoted(s string) (v, rest string, ok bool) {
+	if s == "" || s[0] != '"' && s[0] != '\'' {
+		return "", s, false
+	}
+	v, rest, ok = strings.Cut(s[1:], s[:1])
+	return html.UnescapeString(v), rest, ok
+}
+
+// readJSON reads the message as a JSON object, one member after the other: what stands before a cut or an error counts.
+func (l *line) readJSON(s string) {
 	l.data, l.dataDup = map[string]string{}, map[string]bool{}
 	i := skipSpace(s, 1)
 	for n := 0; n < maxMembers; n++ {
 		if i < len(s) && s[i] == '}' {
-			return l.data
+			return
 		}
 		name, next, ok := jsonString(s, i)
 		if i = skipSpace(s, next); !ok || i >= len(s) || s[i] != ':' {
@@ -476,11 +559,7 @@ func (l *line) members() map[string]string {
 			break
 		}
 		if keep {
-			if old, seen := l.data[name]; !seen {
-				l.data[name] = val
-			} else if old != val {
-				l.dataDup[name] = true
-			}
+			l.member(name, val)
 		}
 		i = skipSpace(s, i)
 		if i < len(s) && s[i] == ',' {
@@ -488,12 +567,11 @@ func (l *line) members() map[string]string {
 			continue
 		}
 		if i < len(s) && s[i] == '}' {
-			return l.data
+			return
 		}
 		break
 	}
 	l.cut = true
-	return l.data
 }
 
 func skipSpace(s string, i int) int {
@@ -541,25 +619,30 @@ func skipNested(s string, i int) (int, bool) {
 
 const maxWindowsValue = 256
 
-// windows reads "Label: value" of the English text of a Windows event. The section, or the label when there is none, stands exactly once:
-// a second one was written by a name, and which is the device's is not known.
+// windows reads "Label: value" of the English text of a Windows event. A stranger writes the account and the workstation name, nothing else,
+// so a label is taken by its place in the event's own order (labelPlace): what he writes into those two cannot move it.
 func (l *line) windows(section, label string) (string, bool, bool) {
 	s := l.text
-	if m, has := l.members()["Message"]; has {
+	if m, has := l.members()["Message"]; has { // a member is whole, or it is not there
 		l.usedData = true
 		s = m
+	} else if t := strings.TrimLeft(s, " \t"); strings.HasPrefix(t, "{") || strings.HasPrefix(t, "<") {
+		return "", false, false // JSON or XML: its fields are named, and a label here is what a value says
+	} else if l.beyond && afterNames[label] {
+		return "", false, false
 	}
 	from := 0
 	if section != "" {
+		// A section stands before the workstation name; one that stands only behind it was written by that name.
 		i, n := labelAt(s, section+":")
-		if n != 1 {
-			return "", false, n > 1
+		if ws, has := labelAt(s, "Workstation Name:"); n == 0 || has > 0 && i > ws {
+			return "", false, false
 		}
 		from = i + len(section) + 1
 	}
-	i, n := labelAt(s[from:], label+":")
-	if n == 0 || section == "" && n > 1 {
-		return "", false, n > 1
+	i, dup := labelPlace(s[from:], section, label)
+	if i < 0 {
+		return "", false, dup
 	}
 	v := strings.TrimLeft(s[from+i+len(label)+1:], " \t")
 	if j := strings.IndexAny(v, "\t\r\n"); j >= 0 {
@@ -568,7 +651,64 @@ func (l *line) windows(section, label string) (string, bool, bool) {
 	if j := strings.Index(v, "  "); j >= 0 {
 		v = v[:j]
 	}
-	return v[:min(len(v), maxWindowsValue)], true, false
+	v = v[:min(len(v), maxWindowsValue)]
+	// Some agents write each run of white space as one space: then only the next label says where a value ends.
+	if strings.IndexByte(v, ':') >= 0 {
+		for _, next := range windowsLabels {
+			if j, n := labelAt(v, next); n > 0 {
+				v = v[:j]
+			}
+		}
+	}
+	return strings.TrimRight(v, " "), true, false
+}
+
+// afterNames are the labels that stand behind a name the client writes. A line that goes on past what was received may show one that
+// the name wrote and not the device's own, so none of them counts.
+var afterNames = map[string]bool{"Source Network Address": true, "Source Port": true, "Client Address": true, "Client Port": true, "Error Code": true}
+
+// windowsLabels are what may follow a value that the rules of data/events/windows.json take from the text of an event.
+var windowsLabels = []string{"Security ID:", "Account Name:", "Account Domain:", "Domain Name:", "Logon ID:", "Logon GUID:", "Linked Logon ID:", "Network Account Name:",
+	"Restricted Admin Mode:", "Virtual Account:", "New Logon:", "Account For Which Logon Failed:", "Failure Information:", "Process Information:", "Network Information:",
+	"Source Network Address:", "Source Port:", "Client Address:", "Client Port:", "Additional Information:", "Service Information:", "Service Name:", "Service File Name:",
+	"Source Workstation:", "Member:", "Group:", "Group Name:", "Group Domain:", "New Account:", "Target Account:", "Attributes:", "Task Name:", "Task Content:", "Error Code:",
+	"Audit Policy Change:", "Category:", "Subcategory:", "Changes:", "Additional Trigger:", "Caller Computer Name:", "Detailed Authentication Information:", "Certificate Information:"}
+
+// labelPlace says where the label of a value stands, -1 when nowhere. In a section the first one counts. Without one: the logon type stands
+// before anything a stranger writes, an address is the last one that its port follows, the error code of an NTLM check comes after the
+// workstation name, and any other label counts only when it stands once; dup: which one is the device's is not known.
+func labelPlace(s, section, label string) (at int, dup bool) {
+	first, n := labelAt(s, label+":")
+	switch {
+	case n == 0:
+		return -1, false
+	case section != "" || label == "Logon Type":
+		return first, false
+	case label == "Source Network Address":
+		return beforeItsPort(s, label+":", "Source Port:")
+	case label == "Client Address":
+		return beforeItsPort(s, label+":", "Client Port:")
+	case label == "Error Code":
+		return strings.LastIndex(s, label+":"), false
+	case n > 1:
+		return -1, true
+	}
+	return first, false
+}
+
+// beforeItsPort returns where the last label stands whose value, one word, is followed by port.
+func beforeItsPort(s, label, port string) (at int, dup bool) {
+	for end := len(s); ; {
+		i := strings.LastIndex(s[:end], label)
+		if i < 0 {
+			return -1, true
+		}
+		v := strings.TrimLeft(s[i+len(label):], " \t\r\n")
+		if j := strings.IndexAny(v, " \t\r\n"); j >= 0 && strings.HasPrefix(strings.TrimLeft(v[j:], " \t\r\n"), port) {
+			return i, false
+		}
+		end = i
+	}
 }
 
 // labelAt returns where label first stands at the start of a word, and how often it does.
@@ -596,7 +736,8 @@ func (l *line) structured() []kvPair {
 		return l.sd
 	}
 	l.sdRead = true
-	if l.env.Format != listen.FormatRFC5424 {
+	// A line that goes on past what was received may end inside its structured data: it is then no header the parser knows.
+	if l.env.Format != listen.FormatRFC5424 && (!l.beyond || !starts5424(l.full)) {
 		return nil
 	}
 	s := l.full
@@ -622,6 +763,9 @@ func (l *line) structured() []kvPair {
 				break
 			}
 			k := closingQuote(s, j+1)
+			if l.beyond && k >= len(s) { // half a value
+				break
+			}
 			v := s[j+2 : k]
 			if strings.IndexByte(v, '\\') >= 0 {
 				v = strings.NewReplacer(`\"`, `"`, `\]`, `]`, `\\`, `\`).Replace(v)
@@ -635,6 +779,12 @@ func (l *line) structured() []kvPair {
 		s = s[i+1:]
 	}
 	return l.sd
+}
+
+// starts5424 says whether a line starts as RFC 5424 does: "<pri>1 ".
+func starts5424(s string) bool {
+	i := strings.IndexByte(s, '>')
+	return i > 1 && i <= 4 && s[0] == '<' && strings.HasPrefix(s[i+1:], "1 ")
 }
 
 // eventID finds the number of the event: the ids of the file in order, then the opening sentence.

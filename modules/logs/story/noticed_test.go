@@ -26,7 +26,7 @@ func belongs(at time.Duration, source, story string) Row {
 
 func noticedAnswer(at time.Duration, story, value string) Row {
 	r := row(at, "fw", RowAnswer)
-	r.Answer = &Answer{Story: story, Value: value, By: "admin@acme.example", Noticed: true}
+	r.Answer = &Answer{Story: story, Value: value, By: "admin@acme.example", Asked: AskNoticed}
 	return r
 }
 
@@ -141,6 +141,25 @@ func TestAnAILevelNeverMakesASignInSuspicious(t *testing.T) {
 	}
 }
 
+// What the AI noticed puts no address and nobody in doubt, not even when the rules make the same story serious later.
+func TestWhatIsNoticedPutsNobodyInDoubt(t *testing.T) {
+	s := newSite(t).feed(noticed(0, "fw", "takeover", LevelHigh, "bob", outside))
+	blamed := func(addr string) bool {
+		h, _ := s.w.Habit(HabitBlamed, addr, "")
+		return h.Flags&HabitInHigh != 0
+	}
+	if blamed(outside) {
+		t.Error("a finding alone puts its address in doubt")
+	}
+	s = newSite(t).feed(noticed(0, "fw", "takeover", LevelMedium, "bob", adminAway))
+	also := belongs(mins(1), "fw", s.only().ID)
+	also.From = ip(outside)
+	s.feed(also, change(mins(2), "fw", signature.EventLoggingOff, "bob", adminAway, ""))
+	if st := s.only(); st.Level < LevelHigh || !blamed(adminAway) || blamed(outside) {
+		t.Errorf("level %v, the address of the rules' step in doubt %t, that of the finding %t", st.Level, blamed(adminAway), blamed(outside))
+	}
+}
+
 func TestAnAILevelIsNoAlarmForAnotherStory(t *testing.T) {
 	// A story of the rules at medium that a finding raises to high holds a computer: a change from that computer by somebody else is
 	// not critical for it, as it would be if the rules had raised the story.
@@ -188,7 +207,7 @@ func TestTheFirstRuleStepTakesOverFromWhatWasNoticed(t *testing.T) {
 	if got.ID != id {
 		t.Fatalf("another story: %v", titles(s.all()))
 	}
-	if strings.Contains(got.Title, "noticed") || !strings.Contains(got.Title, "opened new access") {
+	if strings.Contains(got.Title, "noticed") || !strings.Contains(got.Title, "opened or changed access") {
 		t.Errorf("title %q", got.Title)
 	}
 	if got.Level < LevelHigh {

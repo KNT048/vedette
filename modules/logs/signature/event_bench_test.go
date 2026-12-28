@@ -2,8 +2,8 @@ package signature
 
 import (
 	"bufio"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -15,13 +15,14 @@ var benchKinds = []string{"fortigate", "paloalto", "sophos", "sonicwall", "pfsen
 // sender, raw line), split into the lines that are traffic (a connection or a flow) and the rest.
 func benchLines(b *testing.B) map[string][]string {
 	b.Helper()
-	files, _ := filepath.Glob(filepath.Join(os.Getenv("VEDETTE_BENCH_LINES"), "*", "lines.tsv"))
+	sites := os.DirFS(os.Getenv("VEDETTE_BENCH_LINES"))
+	files, _ := fs.Glob(sites, "*/lines.tsv")
 	if os.Getenv("VEDETTE_BENCH_LINES") == "" || len(files) == 0 {
 		b.Skip("VEDETTE_BENCH_LINES names no folder with */lines.tsv")
 	}
 	out, seen := map[string][]string{}, map[string]bool{}
 	for _, name := range files {
-		f, err := os.Open(name)
+		f, err := sites.Open(name)
 		if err != nil {
 			b.Fatal(err)
 		}

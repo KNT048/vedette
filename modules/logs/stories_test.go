@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/knt048/vedette/core/events"
@@ -324,6 +326,9 @@ func TestStories_MediumStoriesAreLimitedADay(t *testing.T) {
 	if n := count(t, e.vol, `SELECT medium_count FROM logs_sec_state`); n != 2 {
 		t.Fatalf("medium stories of the day = %d", n)
 	}
+	if v, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "24h"}); err != nil || v.Held != 1 {
+		t.Fatalf("held today = %d, %v: a story nobody is told of is said on the page", v.Held, err)
+	}
 	e = e.restarted(p)
 	e.ingest(src, fortiNewAdmin("boss", "198.51.100.12", "support2"))
 	e.storyStep()
@@ -335,6 +340,67 @@ func TestStories_MediumStoriesAreLimitedADay(t *testing.T) {
 	e.storyStep()
 	if len(p.ids()) != 3 {
 		t.Fatalf("a new day: %v", p.ids())
+	}
+}
+
+// Only a story that was told is an incident a row of the diary can link to, also once the story is gone.
+func TestStories_OnlyToldStoriesAreLinked(t *testing.T) {
+	t.Parallel()
+	e, src, p := storyEnv(t)
+	e.svc.mediumCap = 1
+	e.ingest(src, fortiSignin("admin", "203.0.113.11", true), fortiSignin("boss", "198.51.100.12", true))
+	e.storyStep()
+	linked := func() (out []string) {
+		t.Helper()
+		v, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "7d"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, it := range v.Items {
+			if it.Story != nil {
+				out = append(out, *it.Story)
+			}
+		}
+		return out
+	}
+	if got := linked(); len(got) != 1 || got[0] != p.ids()[0] {
+		t.Fatalf("linked %v, told %v", got, p.ids())
+	}
+	e.advance(4 * 24 * time.Hour)
+	if _, err := e.svc.Purge(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_story`); n != 0 {
+		t.Fatalf("%d stories after their three days", n)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE story = ?`, p.ids()[0]); n == 0 {
+		t.Fatal("the told story lost its mark")
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE story <> ''`); n != 1 {
+		t.Fatalf("%d marks: a story nobody was told of keeps none", n)
+	}
+}
+
+// "This was not us" leads to the incident from the row that was pointed at.
+func TestStories_TheReportedRowCarriesTheIncident(t *testing.T) {
+	t.Parallel()
+	e, src, p := storyEnv(t)
+	e.ingest(src, fortiSignin("marta", "192.168.10.30", true))
+	e.storyStep()
+	v, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "24h"})
+	if err != nil || len(v.Items) != 1 || v.Items[0].Story != nil {
+		t.Fatalf("%+v, %v", v.Items, err)
+	}
+	if err := e.svc.NotUs(t.Context(), "anna@acme.example", v.Items[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	e.storyStep()
+	v, err = e.svc.Activity(t.Context(), ActivityQuery{Window: "24h", Type: "signin"})
+	if err != nil || len(v.Items) != 1 || v.Items[0].Story == nil || *v.Items[0].Story != p.last(t).Story {
+		t.Fatalf("%+v, %v", v.Items, err)
+	}
+	if n := count(t, e.vol, `SELECT count(*) FROM logs_sec_events WHERE type = 'signin' AND actor <> ''`); n != 1 {
+		t.Fatal("the row lost whose it is")
 	}
 }
 
@@ -357,6 +423,17 @@ func TestStories_ALearnedSourceIsAskedAboutOnce(t *testing.T) {
 	ev := p.last(t)
 	if ev.Kind != story.KindLearned || ev.Question == nil || ev.Question.Kind != story.AskLearned || ev.Question.Source != "FW-HQ" {
 		t.Fatalf("event = %+v", ev)
+	}
+	// the address can be pointed at: its step names the row of the diary that "This was not us" takes
+	if len(ev.Steps) != 1 || ev.Steps[0].Activity == "" {
+		t.Fatalf("steps = %+v", ev.Steps)
+	}
+	if err := e.svc.NotUs(t.Context(), "anna@acme.example", ev.Steps[0].Activity); err != nil {
+		t.Fatal(err)
+	}
+	e.storyStep()
+	if ev := p.last(t); ev.Kind != story.KindActor || ev.Level != "critical" {
+		t.Fatalf("after pointing at the address: %+v", ev)
 	}
 }
 
@@ -396,6 +473,77 @@ func TestStories_AnAnswerIsAppliedOnce(t *testing.T) {
 	known, err := e.svc.isKnown(t.Context(), knownSignin, src.ID, "admin", netip.MustParseAddr(outsider))
 	if err != nil || !known {
 		t.Fatalf("remembered = %v, %v", known, err)
+	}
+}
+
+// What a person said is theirs is asked about again once they take it back, for one address and for an account known from anywhere.
+func TestStories_ForgettingAsksAgain(t *testing.T) {
+	t.Parallel()
+	for _, remember := range []string{"address", "account"} {
+		t.Run(remember, func(t *testing.T) {
+			e, src, p := storyEnv(t)
+			e.svc.learn = time.Minute
+			e.ingest(src, fortiSignin("marta", "192.168.10.30", true)) // the source is read, and learned
+			e.storyStep()
+			e.advance(time.Hour)
+			asks := func() (n int) {
+				for _, v := range p.got {
+					if v.Question != nil && v.Question.Kind == story.AskSignin {
+						n++
+					}
+				}
+				return n
+			}
+			signin := func() {
+				e.ingest(src, fortiSignin("admin", outsider, true))
+				e.storyStep()
+				e.advance(3 * time.Minute)
+				e.storyStep()
+			}
+			signin()
+			if asks() == 0 {
+				t.Fatalf("the first sign-in: %+v", p.got)
+			}
+			var asked StoryEvent
+			for _, v := range p.got {
+				if v.Question != nil && v.Question.Kind == story.AskSignin {
+					asked = v
+				}
+			}
+			if err := e.svc.answered(t.Context(), events.Event{Name: EventIncidentAnswered, Data: AnswerEvent{Incident: "in-1", Story: asked.Story, Answer: story.AnswerYes, Remember: remember, By: "anna@acme.example",
+				Question: StoryQuestion{Kind: story.AskSignin, Account: "admin", Address: outsider, SourceID: src.ID}}}); err != nil {
+				t.Fatal(err)
+			}
+			e.storyStep()
+			e.advance(4 * 24 * time.Hour)
+			p.got = nil
+			for range 9 { // long enough to become usual by itself
+				signin()
+				e.advance(24 * time.Hour)
+			}
+			if asks() != 0 {
+				t.Fatalf("remembered, and asked: %+v", p.got)
+			}
+			known, err := e.svc.Known(t.Context())
+			if err != nil || len(known) != 1 {
+				t.Fatalf("known = %+v, %v", known, err)
+			}
+			if err := e.svc.ForgetKnown(t.Context(), "anna@acme.example", known[0].ID); err != nil {
+				t.Fatal(err)
+			}
+			e.storyStep()
+			if len(p.got) != 0 {
+				t.Fatalf("forgetting told of %+v", p.got)
+			}
+			if err := e.svc.ForgetKnown(t.Context(), "anna@acme.example", known[0].ID); err == nil {
+				t.Error("forgotten twice")
+			}
+			e.advance(4 * 24 * time.Hour)
+			signin()
+			if asks() == 0 {
+				t.Fatalf("not asked again: %+v", p.got)
+			}
+		})
 	}
 }
 
@@ -498,7 +646,7 @@ func TestScanIsNotedFromTheFifteenthAddress(t *testing.T) {
 	t.Parallel()
 	var s scans
 	conn := func(i int) signature.InsideConn {
-		return signature.InsideConn{Src: netip.MustParseAddr("192.168.10.9"), Dst: netip.AddrFrom4([4]byte{192, 168, 11, byte(i)})}
+		return signature.InsideConn{Src: netip.MustParseAddr("192.168.10.9"), Dst: netip.MustParseAddr("192.168.11." + strconv.Itoa(i))}
 	}
 	for i := 1; i < scanTargets; i++ {
 		if n := s.note(conn(i), t0); n != 0 {
@@ -550,6 +698,20 @@ func TestDetectLeavesReadSourcesToTheStories(t *testing.T) {
 	if len(p.events()) != 0 || len(e.digest().New) != 1 {
 		t.Fatalf("events %+v", p.events())
 	}
+}
+
+// A loop that cannot go on ends its run with the error, so that the system log can tell of it, instead of trying for ever unseen.
+func TestStories_AFailureThatLastsEndsTheRun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, src, _ := storyEnv(t)
+		e.svc.cfg.Facts = func(context.Context) (Facts, error) { return Facts{}, errors.New("inventory is gone") }
+		e.guessedIn(src, outsider)
+		start := time.Now()
+		err := e.svc.runStories(t.Context())
+		if took := time.Since(start); err == nil || !strings.Contains(err.Error(), "inventory is gone") || took < time.Minute || took > 5*time.Minute {
+			t.Fatalf("after %v: %v", took, err)
+		}
+	})
 }
 
 // The loop keeps up: a backlog of two thousand stored events is read in full passes, one straight after the other.

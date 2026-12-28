@@ -616,7 +616,6 @@ func shadowRuledOut(in swInfo, v Vuln, key []identity, isWin bool) *gateShadow {
 // agent reports, the record names the flaw on those systems alone: a ProofOtherPlatform of the CVE record's format, under the same
 // rules as NVD's and refused for an exploited CVE as well.
 func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
-	in = in.exact() // a further stem of the line's names proves nothing
 	g := &gateShadow{producer: prodRanges}
 	f := FormatNVDCPE
 	if v.RangesFrom != "" {
@@ -685,7 +684,7 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 		} else {
 			everyApart = false
 		}
-		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || runsOn || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
+		if _, ok := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib); !ok || runsOn || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue // a row of another edition, system or architecture: a statement about another build
 		}
 		vn, _ := c.Vendor.Literal()
@@ -712,27 +711,9 @@ func rangeProofs(in swInfo, v Vuln, key []identity) *gateShadow {
 	for ref, rs := range ranges {
 		branched[ref] = !oneReleaseLine(rs)
 	}
-	// majors: the rows name the product's lines by their major: at least two of its ranges have a start and an end, and each such range
-	// starts at the first release of a major and leaves that major's first minor line (15.0 to 15.19 beside 16.0 to 16.15; 116.0 to
-	// 140.17.0 beside 141.0 to 153.4.0). A range from inside a major (16.6.0 to 16.6.2), one that stays on its first minor line
-	// (onFirstMinor: 16.0.0 to 16.0.8, a fix on the line 16.0, says nothing of 16.1 and later) or one with two starts leaves the
-	// product's lines at two numbers.
-	bounded := map[ProductRef]int{} // the ranges with a start and an end, per product
-	inside := map[ProductRef]bool{} // a product with such a range that names no major
-	for _, x := range rows {
-		r := x.af.Range
-		st, to := rangeStarts(r), cmp.Or(r.EndExcl, r.EndIncl)
-		if len(st) == 0 || to == "" || x.aside {
-			continue
-		}
-		bounded[x.ref]++
-		if len(st) > 1 || !firstOfAMajor(st[0]) || onFirstMinor(st[0], to, r.EndExcl == "") {
-			inside[x.ref] = true
-		}
-	}
 	majors := map[ProductRef]bool{}
-	for ref, n := range bounded {
-		majors[ref] = n >= 2 && !inside[ref]
+	for ref, rs := range ranges {
+		majors[ref] = namesMajors(rs)
 	}
 	listed := map[ProductRef]*VersionSet{} // a complete list's affected versions, per product
 	listedBy := map[ProductRef]ProofSource{}
@@ -1116,6 +1097,26 @@ func rangeStarts(r VersionRange) []string {
 	return out
 }
 
+// namesMajors says a product's ranges name its lines by their major: at least two of them have a start and an end, and each such range
+// starts at the first release of a major and leaves that major's first minor line (15.0 to 15.19 beside 16.0 to 16.15; 116.0 to
+// 140.17.0 beside 141.0 to 153.4.0). A range from inside a major (16.6.0 to 16.6.2), one that stays on its first minor line
+// (onFirstMinor: 16.0.0 to 16.0.8, a fix on the line 16.0, says nothing of 16.1 and later) or one with two starts leaves the
+// product's lines at two numbers.
+func namesMajors(rs []VersionRange) bool {
+	bounded := 0
+	for _, r := range rs {
+		st, to := rangeStarts(r), cmp.Or(r.EndExcl, r.EndIncl)
+		if len(st) == 0 || to == "" {
+			continue
+		}
+		if len(st) > 1 || !firstOfAMajor(st[0]) || onFirstMinor(st[0], to, r.EndExcl == "") {
+			return false
+		}
+		bounded++
+	}
+	return bounded >= 2
+}
+
 // onFirstMinor says a range from the first release of a major stays on that major's first minor line: it ends below the next minor
 // line, or at its first release when the end is excluded (16.0.0 to 16.0.8, 16.0.0 before 16.1.0). Only for releases of three numbers
 // or more: where a release has two (16.0 to 16.1), the second counts the major's releases, not minor lines. An end that cannot be
@@ -1277,7 +1278,7 @@ func lineAfterFix(in swInfo, v Vuln, key []identity) ([]Proof, []ProductRef) {
 		if mine, _, _ := entryFor(c, af, in, key); !mine || rowOfAnotherRelease(c, af.Range, in.ver) {
 			continue
 		}
-		if _, ok := in.install.judge(c, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
+		if _, ok := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib); !ok || in.install.unspoken(c, af.Range, in.cpe, in.hasCPE, sib) {
 			continue
 		}
 		if _, elsewhere := in.runsElsewhere(af, c, &v); elsewhere {

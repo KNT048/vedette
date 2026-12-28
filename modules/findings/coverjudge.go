@@ -214,7 +214,7 @@ func judgeOf(s Software, in swInfo, related bool, probe Vuln, ji judgeInputs) st
 		return UnjudgedDistroNative
 	}
 	identified := in.hasCPE || s.AIProduct != nil || related ||
-		len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) > 0
+		len(aliasesOf(s.Vendor, s.Product)) > 0
 	switch {
 	case s.Guess:
 		return UnjudgedVersionMissing

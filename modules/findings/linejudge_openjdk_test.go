@@ -57,8 +57,8 @@ func vendorDeb(pkg, version, full, maint string) Software {
 }
 
 // The OpenJDK advisories decide the builds of OpenJDK's source by their trains: a version up to a train's newest affected release is
-// affected, one past it fixed for the builds numbered as OpenJDK numbers (Corretto puts its build in the fourth number: never fixed by
-// them), a train the advisory names and the CVE does not mark not affected, a train it does not name nothing. Oracle's own build and a
+// affected, one past it fixed for the builds numbered as OpenJDK numbers (Corretto puts its build in the fourth number: fixed when the release
+// before it is past), a train the advisory names and the CVE does not mark not affected, a train it does not name nothing. Oracle's own build and a
 // build no name tells are not theirs to decide, nor a distribution's own package; a version written with fewer numbers than the
 // release it is compared with decides nothing.
 func TestLineJudge_OpenJDKAdvisories(t *testing.T) {
@@ -84,6 +84,11 @@ func TestLineJudge_OpenJDKAdvisories(t *testing.T) {
 		{"Microsoft deb 17.0.21: fixed", vbNoble, vendorDeb("msopenjdk-17", "17.0.21", "17.0.21-1", "microsoft.com"), rows, lineFixed, outNotAffected},
 		{"Corretto deb 17.0.20.8: past by its number, never fixed by OpenJDK's", vbNoble,
 			vendorDeb("java-17-amazon-corretto-jdk", "17.0.20.8", "1:17.0.20.8-1", "amazon.com"), rows, lineNone, outNone},
+		{"Corretto deb 17.0.21.10: the release before its build is past 17.0.20.1: fixed", vbNoble,
+			vendorDeb("java-17-amazon-corretto-jdk", "17.0.21.10", "1:17.0.21.10-1", "amazon.com"), rows, lineFixed, outNotAffected},
+		{"Corretto deb 17.0.21.10 beside the out-of-band 17.0.21.0.3: its build is not that number", vbNoble,
+			vendorDeb("java-17-amazon-corretto-jdk", "17.0.21.10", "1:17.0.21.10-1", "amazon.com"), oob, lineNone, outNone},
+		{"Corretto 8 on Windows 1.8.0.514, update 514: fixed", "", javaRow("Amazon Corretto 8", "1.8.0.514"), rows, lineFixed, outNotAffected},
 		{"Corretto deb 17.0.19.7: affected", vbNoble, vendorDeb("java-17-amazon-corretto-jdk", "17.0.19.7", "1:17.0.19.7-1", "amazon.com"), rows, lineAffected, outMatch},
 		{"Temurin on Windows 17.0.20 (17.0.20.1+1 shown as 17.0.20): nothing", "", javaRow("Eclipse Temurin JDK with Hotspot 17.0.20.1+1 (x64)", "17.0.20"), rows, lineNone, outNone},
 		{"Temurin on Windows 17.0.19: affected", "", javaRow("Eclipse Temurin JDK with Hotspot 17.0.19+10 (x64)", "17.0.19"), rows, lineAffected, outMatch},

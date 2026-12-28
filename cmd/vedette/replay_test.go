@@ -88,14 +88,14 @@ func TestReplaySites(t *testing.T) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
 			t.Parallel()
 			got := replayAccount(replay(t, dir, replayOptions{}))
-			golden := filepath.Join(dir, "golden.txt")
+			site := folder(t, dir)
 			if *updateGolden {
-				if err := os.WriteFile(golden, []byte(got), 0o600); err != nil {
+				if err := site.WriteFile("golden.txt", []byte(got), 0o600); err != nil {
 					t.Fatal(err)
 				}
 				return
 			}
-			want, err := os.ReadFile(golden)
+			want, err := site.ReadFile("golden.txt")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -113,7 +113,7 @@ func TestReplayOfABoxThatStartsAgain(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			dir := filepath.Join("testdata", "sites", name)
-			want, err := os.ReadFile(filepath.Join(dir, "golden.txt"))
+			want, err := folder(t, dir).ReadFile("golden.txt")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -151,15 +151,26 @@ func TestReplayRecordedSites(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(out, filepath.Base(dir)+".json"), raw, 0o600); err != nil {
+			if err := folder(t, out).WriteFile(filepath.Base(dir)+".json", raw, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(filepath.Join(out, filepath.Base(dir)+".txt"), []byte(replayAccount(incidents)), 0o600); err != nil {
+			if err := folder(t, out).WriteFile(filepath.Base(dir)+".txt", []byte(replayAccount(incidents)), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			t.Logf("%s: %d incidents in %s", filepath.Base(dir), len(incidents), time.Since(start).Round(time.Second))
 		})
 	}
+}
+
+// folder is a folder whose files are read and written by their name.
+func folder(t *testing.T, dir string) *os.Root {
+	t.Helper()
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = root.Close() })
+	return root
 }
 
 // replayer is one box that is being told the lines of a site.
@@ -174,7 +185,6 @@ type replayer struct {
 	batch      []logs.Line
 	batchNos   []int
 	mirror     []logs.MirrorItem
-	mirrorNos  []int
 	batchStart time.Time
 	lastLine   int64          // the id of the last stored line
 	lines      map[int64]int  // id of a stored line -> its number in the file
@@ -194,13 +204,14 @@ var replayMirrorVerbs = map[string]string{" looked up ": "dns", " opened a TLS c
 
 func replay(t *testing.T, dir string, o replayOptions) []replayIncident {
 	t.Helper()
-	f, err := os.Open(filepath.Join(dir, "lines.tsv"))
+	files := folder(t, dir)
+	f, err := files.Open("lines.tsv")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = f.Close() }()
 	var site replaySite
-	raw, err := os.ReadFile(filepath.Join(dir, "inventory.json"))
+	raw, err := files.ReadFile("inventory.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,7 +299,7 @@ func replay(t *testing.T, dir string, o replayOptions) []replayIncident {
 	r.flush()
 	r.passTime(r.clock.now().Add(replayAfterEnd))
 	if p := os.Getenv("VEDETTE_REPLAY_DEBUG"); p != "" {
-		r.dump(filepath.Join(p, filepath.Base(dir)+".events"))
+		r.dump(folder(t, p), filepath.Base(dir)+".events")
 	}
 	return r.incidents()
 }
@@ -364,7 +375,6 @@ func (r *replayer) flaw(asset string) {
 	r.t.Helper()
 	r.s.idle()
 	if err := r.s.d.DB.Write(r.t.Context(), func(tx *sql.Tx) error {
-		const stamp = "2026-01-01T00:00:00.000Z"
 		_, err := tx.ExecContext(r.t.Context(), `INSERT INTO fnd_finding (id, asset_id, cve, detected, basis, verified, range_origin, fix_kind, fix_key, state, urgency, urgency_at, first_seen, last_seen, updated_at)
 			VALUES (?1, ?2, 'CVE-2026-0001', 0, 'replay', 'no', 'replay', 'none', 'replay', 'open', 2, ?3, ?3, ?3, ?3)`, "fd-replay-"+asset, asset, "2026-01-01T00:00:00.000Z")
 		return err
@@ -476,8 +486,8 @@ func (r *replayer) incidents() []replayIncident {
 	r.t.Helper()
 	main, volume := r.s.d.DB.Reader(), r.s.d.LogsDB.Reader()
 	type row struct {
-		in                  replayIncident
-		story, what, target string
+		in          replayIncident
+		story, what string
 	}
 	var found []row
 	r.rows(main, `SELECT id, kind, title, severity, first_seen, last_seen, ifnull(account, ''), ifnull(address, ''), ifnull(question, ''), ifnull(story, ''), what FROM notify_incident
@@ -500,7 +510,7 @@ func (r *replayer) incidents() []replayIncident {
 	out := make([]replayIncident, 0, len(found))
 	for _, x := range found {
 		in := x.in
-		r.rows(main, `SELECT at, type, level, text FROM notify_incident_step WHERE incident_id = ? ORDER BY at, rowid`, func(q *sql.Rows) error {
+		r.rows(main, `SELECT at, type, level, text || ifnull(' [' || detail || ']', '') FROM notify_incident_step WHERE incident_id = ? ORDER BY at, rowid`, func(q *sql.Rows) error {
 			var st replayStep
 			err := q.Scan(&st.At, &st.Type, &st.Level, &st.Text)
 			in.steps = append(in.steps, st)
@@ -628,7 +638,7 @@ func lineDiff(want, got string) string {
 }
 
 // dump writes every stored event with its story, to find out why a site reads as it does.
-func (r *replayer) dump(path string) {
+func (r *replayer) dump(into *os.Root, name string) {
 	r.t.Helper()
 	var b strings.Builder
 	r.rows(r.s.d.LogsDB.Reader(), `SELECT at, type, ok, class, account, from_ip, object, count, line_first, actor, story, detail, source_id FROM logs_sec_events ORDER BY seq`, func(q *sql.Rows) error {
@@ -652,7 +662,7 @@ func (r *replayer) dump(path string) {
 		fmt.Fprintf(&b, "story %s key=%q %s..%s level=%d\n", id, key, first[5:19], last[5:19], level)
 		return err
 	})
-	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
+	if err := into.WriteFile(name, []byte(b.String()), 0o600); err != nil {
 		r.t.Fatal(err)
 	}
 }

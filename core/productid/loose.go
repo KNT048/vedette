@@ -24,6 +24,10 @@ var looseCompanyWords = map[string]bool{
 	"lp": true, "llp": true, "labs": true, "lab": true, "project": true, "team": true, "studio": true, "studios": true,
 	"solutions": true, "corporate": true, "ind": true, "industry": true, "enterprises": true, "com": true, "org": true, "net": true,
 	"de": true, "cv": true, "bhd": true, "sdn": true, "zrt": true, "aps": true, "gmbh": true, "kg": true, "ug": true, "ulc": true,
+	"ev": true, "spol": true, "pvt": true, "private": true, "lda": true, "slu": true, "ou": true,
+	// who writes an open project's programs, after the project's name ("The Chromium Authors")
+	"author": true, "authors": true, "developer": true, "developers": true, "development": true, "contributor": true,
+	"contributors": true, "maintainers": true, "community": true,
 }
 
 func looseCompanyWord(w string) bool { return companyWords[w] || looseCompanyWords[w] }
@@ -33,7 +37,7 @@ func looseCompanyWord(w string) bool { return companyWords[w] || looseCompanyWor
 // never to be the end of a brand by chance (no "net", "com" or "labs": fortinet).
 var joinedSuffixes = []string{"industries", "industry", "corporate", "electronics", "electronic", "communications", "communication",
 	"telecommunications", "international", "holdings", "project", "group", "enterprises", "solutions", "digital", "semiconductor",
-	"intelligent", "information", "mobile"}
+	"intelligent", "information", "mobile", "authors", "developers", "contributors", "maintainers"}
 
 // keyCache memoises a pure key function of names the lists repeat (a few thousand makers and listed products); past maxCachedKeys
 // entries a key is computed and not kept, so a stream of odd names cannot grow it.
@@ -65,8 +69,9 @@ var makerKeys, makerBrands, looseKeys keyCache
 // MakerKey is the one comparison key of a maker's name: two names whose keys are equal are one maker (SameMaker also reads a whole-word
 // run of a longer legal name). It reads the organisation of a certificate subject ("CN=…, O=Microsoft Corporation, …"), drops an
 // e-mail address or a parenthesised note, a version written after the name ("Net-SNMP 5.5.0"), trailing company and legal-form words
-// ("Zabbix SIA", "Bytedance Pte. Ltd."), places and kinds of company (MakerBrand), and maps the reviewed spellings of one maker to one
-// (makerClasses: hp and Hewlett Packard Enterprise). "" for no name.
+// ("Zabbix SIA", "Bytedance Pte. Ltd."), also written with dots ("Acme s.r.o.", "Acme A/S"), a "The" in front, places and kinds of
+// company (MakerBrand), and maps the reviewed spellings of one maker to one (makerClasses: hp and Hewlett Packard Enterprise). "" for
+// no name.
 func MakerKey(vendor string) string {
 	return makerKeys.get(vendor, func() string { return makerKey(vendor) })
 }
@@ -98,7 +103,7 @@ func makerKey(vendor string) string {
 	if i := classOf(n); i >= 0 {
 		return makerClasses[i][0]
 	}
-	ws := makerWords(v)
+	ws := withoutLegalForm(makerWords(v))
 	for len(ws) > 1 && (looseCompanyWord(ws[len(ws)-1]) || allDigits(ws[len(ws)-1])) {
 		ws = ws[:len(ws)-1]
 	}
@@ -127,10 +132,26 @@ func makerKey(vendor string) string {
 		}
 		b = s
 	}
+	if rest, ok := strings.CutPrefix(b, "the"); ok && len(rest) >= 5 { // "The Foreman" loses its first word above; a list writes "theforeman"
+		b = rest
+	}
 	if i := classOf(b); i >= 0 {
 		return makerClasses[i][0]
 	}
 	return b
+}
+
+// withoutLegalForm is the words of a maker's name without a legal form written with dots or a slash at its end: two or more single
+// letters there are one ("s.r.o.", "S.p.A.", "B.V.", "L.L.C.", "A/S"), when a word stays before them.
+func withoutLegalForm(ws []string) []string {
+	n := len(ws)
+	for n > 1 && len(ws[n-1]) == 1 && !allDigits(ws[n-1]) {
+		n--
+	}
+	if len(ws)-n < 2 {
+		return ws
+	}
+	return ws[:n]
 }
 
 func allDigits(w string) bool {

@@ -27,8 +27,8 @@ func TestParseCPEs_ReadsNamesAndJavaOnceAndAgainWhenChanged(t *testing.T) {
 			}
 		}
 	}
-	if vs[1].Affected[0].parsed.names.vendor != "paloaltonetworks" {
-		t.Errorf("vendor read as %q", vs[1].Affected[0].parsed.names.vendor)
+	if vs[1].Affected[0].parsed.names.list.Vendor != "paloaltonetworks" {
+		t.Errorf("vendor read as %q", vs[1].Affected[0].parsed.names.list.Vendor)
 	}
 	// an entry whose rows were narrowed (the matcher's own copies) reads its rows, not what ParseCPEs read of the whole list
 	narrowed := vs[0]

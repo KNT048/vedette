@@ -59,7 +59,7 @@ type AnomalyEvent struct {
 	Title    string       `json:"title"`    // one English sentence, at most 200 characters
 	What     string       `json:"what"`     // the signatures with their counts and one example line
 	Action   string       `json:"action"`   // what to do
-	Severity string       `json:"severity"` // low for a new kind of line, medium for a spike
+	Severity string       `json:"severity"` // low
 	Devices  []DeviceInfo `json:"devices"`  // the inventory devices that match (may be empty)
 	// Link opens the lines on the Logs page (links.go); "" or "/logs" when there is nothing to narrow to.
 	Link string `json:"link,omitempty"`
@@ -357,16 +357,17 @@ func itemID(a anomaly) string {
 	return hex.EncodeToString(h[:6])
 }
 
-// NewMessagesTarget is the target of the event of a source's new kinds of message: the same every time, so notify counts them up in
-// one incident while it is open.
+// NewMessagesTarget is the target of the event of what is unusual in a source's messages: the same every time, so notify counts them
+// up in one incident while it is open.
 const NewMessagesTarget = "new messages"
 
-// newShown is how many of the new kinds of message the event names: the newest.
-const newShown = 3
+// anomaliesShown is how many of them the event names.
+const anomaliesShown = 3
 
-// detect tells of new kinds of message on the sources Vedette cannot read changes from: what such a source does is otherwise seen
-// nowhere but on the digest page. One low event per source, at most one an hour, naming the newest; all of them count as told. A
-// source whose changes are read opens nothing here (the stories do), and the digest keeps every new kind and spike of every source.
+// detect tells of new kinds of message, and of one that comes far more often than usual, on the sources Vedette cannot read changes
+// from: what such a source does is otherwise seen nowhere but on the digest page. One low event per source, at most one an hour, naming
+// the newest; all of them count as told. A source whose changes are read opens nothing here (the stories do), and the digest keeps
+// every new kind and spike of every source.
 // It runs only as the job "anomaly", which core/jobs does not start while the module is off (SYS-5).
 func (s *Service) detect(ctx context.Context) error {
 	now := s.now().UTC()
@@ -384,7 +385,7 @@ func (s *Service) detect(ctx context.Context) error {
 	}
 	bySource := map[string][]anomaly{}
 	for _, a := range found {
-		if a.Kind == "new" && s.reads(names[a.SourceID].Kind) != signature.ReadsChanges {
+		if s.reads(names[a.SourceID].Kind) != signature.ReadsChanges {
 			bySource[a.SourceID] = append(bySource[a.SourceID], a)
 		}
 	}
@@ -408,14 +409,28 @@ func (s *Service) detectSource(ctx context.Context, now time.Time, src sourceRow
 	if err != nil || recent {
 		return err
 	}
-	items = slices.DeleteFunc(items, func(a anomaly) bool { return sent[sentKey(a.Signature, store.FormatTS(a.First))] })
+	ref := func(a anomaly) string { // a kind of message is new once, a spike is told once a day
+		if a.Kind == "new" {
+			return store.FormatTS(a.First)
+		}
+		return now.Format("2006-01-02")
+	}
+	items = slices.DeleteFunc(items, func(a anomaly) bool { return sent[sentKey(a.Kind, a.Signature, ref(a))] })
 	if len(items) == 0 {
 		return nil
 	}
-	slices.SortFunc(items, func(a, b anomaly) int { return cmp.Or(b.First.Compare(a.First), rank(a, b)) })
-	sigs := make([]string, min(len(items), newShown))
-	for i := range sigs {
-		sigs[i] = items[i].Signature
+	slices.SortFunc(items, func(a, b anomaly) int { // the newest first, then what grew most
+		return cmp.Or(strings.Compare(a.Kind, b.Kind), b.First.Compare(a.First), rank(a, b))
+	})
+	news := slices.IndexFunc(items, func(a anomaly) bool { return a.Kind != "new" })
+	if news < 0 {
+		news = len(items)
+	}
+	shown := slices.Clone(items[:min(news, anomaliesShown-min(len(items)-news, 1))]) // a spike is not hidden behind many new kinds
+	shown = append(shown, items[news:min(len(items), news+anomaliesShown-len(shown))]...)
+	sigs := make([]string, len(shown))
+	for i, a := range shown {
+		sigs[i] = a.Signature
 	}
 	det, err := s.detailsOf(ctx, src.ID, sigs, now)
 	if err != nil {
@@ -423,28 +438,39 @@ func (s *Service) detectSource(ctx context.Context, now time.Time, src sourceRow
 	}
 	// notify refuses a "what" of more than 1,000 characters, so the text is built from parts that each have a budget.
 	var what strings.Builder
-	for i, sig := range sigs {
-		what.WriteString(clipRunes(fmt.Sprintf("New: %s (%d lines)", sig, items[i].Count), 200) + "\n")
+	for _, a := range shown {
+		text := fmt.Sprintf("New: %s (%d lines)", clipRunes(a.Signature, 160), a.Count)
+		if a.Kind != "new" {
+			text = fmt.Sprintf("Far more than usual: %s (%d lines in 24 hours, usually %g a day)", clipRunes(a.Signature, 110), a.Count, a.Base)
+		}
+		what.WriteString(clipRunes(text, 200) + "\n")
 	}
-	if more := len(items) - len(sigs); more > 0 {
+	if more := len(items) - len(shown); more > 0 {
 		fmt.Fprintf(&what, "and %d more.\n", more)
 	}
 	first := det[sigs[0]]
 	if first.sample != "" {
 		what.WriteString("Example line: " + clipRunes(first.sample, 300))
 	}
+	title := " sent messages it has not sent before"
+	if news == 0 {
+		title = " sent far more messages of one kind than usual"
+		if len(items) > 1 {
+			title = " sent far more messages of some kinds than usual"
+		}
+	}
 	ev := AnomalyEvent{Source: clipRunes(src.Name, MaxEventKey), Target: NewMessagesTarget, Severity: "low",
-		Title:   clipRunes(src.Name+" sent messages it has not sent before", MaxEventTitle),
+		Title:   clipRunes(src.Name, MaxEventTitle-len(title)) + title,
 		What:    clipRunes(strings.TrimSpace(what.String()), MaxEventText),
 		Action:  "Open Logs, search for this device, and check that the change is expected.",
 		Devices: s.devicesOf(ctx, src), Link: s.sourceLink(ctx, src.ID, cmp.Or(first.dest, searchPiece(sigs[0], first.sample)))}
 	if err := s.cfg.Events.Relay(ctx, events.Event{Name: EventAnomalyDetected, Data: ev}); err != nil {
-		return fmt.Errorf("logs: announcing new messages: %w", err) // not recorded: the next pass tries again
+		return fmt.Errorf("logs: announcing unusual messages: %w", err) // not recorded: the next pass tries again
 	}
 	return s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		for _, a := range items {
 			if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO logs_anomaly_sent (source_id, kind, signature, ref, target, sent_at, bounded) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-				src.ID, a.Kind, a.Signature, store.FormatTS(a.First), NewMessagesTarget, store.FormatTS(now), flag(a.Bounded)); err != nil {
+				src.ID, a.Kind, a.Signature, ref(a), NewMessagesTarget, store.FormatTS(now), flag(a.Bounded)); err != nil {
 				return fmt.Errorf("logs: recording an announcement: %w", err)
 			}
 		}
@@ -453,22 +479,22 @@ func (s *Service) detectSource(ctx context.Context, now time.Time, src sourceRow
 }
 
 // sentKey is the key of what logs_anomaly_sent holds in the map of readSent.
-func sentKey(sig, ref string) string { return sig + "\x00" + ref }
+func sentKey(kind, sig, ref string) string { return kind + "\x00" + sig + "\x00" + ref }
 
-// readSent reads the new kinds of message told for a source, and whether an event of it went out after since.
+// readSent reads what was told of a source's messages, and whether an event of it went out after since.
 func (s *Service) readSent(ctx context.Context, source string, since time.Time) (sent map[string]bool, recent bool, err error) {
-	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT signature, ref, target, sent_at FROM logs_anomaly_sent WHERE source_id = ? AND kind = 'new'`, source)
+	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT kind, signature, ref, target, sent_at FROM logs_anomaly_sent WHERE source_id = ? AND kind IN ('new', 'spike')`, source)
 	if err != nil {
 		return nil, false, fmt.Errorf("logs: reading what was announced: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	sent = map[string]bool{}
 	for rows.Next() {
-		var sig, ref, target, at string
-		if err := rows.Scan(&sig, &ref, &target, &at); err != nil {
+		var kind, sig, ref, target, at string
+		if err := rows.Scan(&kind, &sig, &ref, &target, &at); err != nil {
 			return nil, false, fmt.Errorf("logs: reading what was announced: %w", err)
 		}
-		sent[sentKey(sig, ref)] = true
+		sent[sentKey(kind, sig, ref)] = true
 		recent = recent || target == NewMessagesTarget && at > store.FormatTS(since)
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
@@ -480,11 +506,6 @@ func (s *Service) readSent(ctx context.Context, source string, since time.Time) 
 // devicesOf returns the inventory device that sends the log of a source (nil Inventory or a failed read: none; the event is still worth sending).
 func (s *Service) devicesOf(ctx context.Context, src sourceRow) []DeviceInfo {
 	return s.devicesByIP(ctx, []string{src.SenderIP}, nil)
-}
-
-// devicesAt is the device that has one more address, without those already in have.
-func (s *Service) devicesAt(ctx context.Context, ip string, have []DeviceInfo) []DeviceInfo {
-	return s.devicesByIP(ctx, []string{ip}, have)
 }
 
 func (s *Service) devicesByIP(ctx context.Context, ips []string, have []DeviceInfo) []DeviceInfo {

@@ -198,6 +198,22 @@ func TestAuthFail_ProgramFirstWordIsNotSshd(t *testing.T) {
 	}
 }
 
+// A Linux machine that was added as "other device" is read like any other: guessing, and somebody who got in.
+func TestAuthFail_ALinuxMachineAddedAsOtherDevice(t *testing.T) {
+	t.Parallel()
+	e, _, p := authEnv(t)
+	generic := e.addKind("syslog-generic", "Web-server", "192.168.10.200")
+	for i := range 6 {
+		e.ingest(generic, fmt.Sprintf("<38>Nov  9 10:00:00 web01 sshd[2411]: Failed password for root from %s port 4100%d ssh2", attacker, i))
+	}
+	e.ingest(generic, "<38>Nov  9 10:00:09 web01 sshd[2411]: Accepted password for root from "+attacker+" port 41100 ssh2")
+	e.storyStep()
+	ev := p.last(t)
+	if ev.Kind != "actor" || ev.Level != "high" && ev.Level != "critical" || ev.Address != attacker || ev.Account != "root" {
+		t.Fatalf("story = %+v", ev)
+	}
+}
+
 // A sign-in after guessing whose story the main database refused is told once it is back, once.
 func TestAuthFail_AnAcceptedLoginNotRelayedIsAnnouncedLaterOnce(t *testing.T) {
 	t.Parallel()

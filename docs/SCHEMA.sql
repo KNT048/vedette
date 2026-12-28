@@ -1999,6 +1999,7 @@ CREATE TABLE notify_incident_step (
     type        TEXT    NOT NULL CHECK (length(type) BETWEEN 1 AND 40 AND type NOT GLOB '*[^a-z_]*'),
     level       TEXT    NOT NULL CHECK (level IN ('', 'low', 'medium', 'high', 'critical')),
     text        TEXT    NOT NULL CHECK (length(text) BETWEEN 1 AND 400),
+    detail      TEXT    CHECK (length(detail) <= 200),
     account     TEXT,
     address     TEXT,
     source_id   TEXT,
@@ -2007,6 +2008,7 @@ CREATE TABLE notify_incident_step (
     line_at     TEXT,
     activity    TEXT,
     told_at     TEXT,
+    sent_at     TEXT,
     PRIMARY KEY (incident_id, key)
 );
 

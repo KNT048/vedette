@@ -41,7 +41,7 @@ func (s *Service) coverage(ctx context.Context, sources []sourceRow) (map[string
 			continue
 		}
 		if class == quotaLines {
-			c.Events24h, c.Unread24h = kept, over
+			c.Events24h = kept
 		} else {
 			c.Over24h += over
 		}
@@ -52,7 +52,7 @@ func (s *Service) coverage(ctx context.Context, sources []sourceRow) (map[string
 	}
 	latest := func(into **time.Time, q string, args ...any) error {
 		var at string
-		err := vol.QueryRowContext(ctx, `SELECT at FROM logs_sec_events WHERE `+q+` ORDER BY at DESC LIMIT 1`, args...).Scan(&at) //nolint:gosec // q is a constant; every value is bound
+		err := vol.QueryRowContext(ctx, `SELECT at FROM logs_sec_events WHERE `+q+` ORDER BY at DESC LIMIT 1`, args...).Scan(&at)
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil
 		}

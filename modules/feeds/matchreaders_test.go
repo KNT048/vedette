@@ -78,8 +78,8 @@ func TestMatchReaders(t *testing.T) {
 		t.Errorf("the ESXi row does not read in its scheme")
 	}
 	row, ok := got[2].MatchRow()
-	if !ok || row.CPE != "cpe:2.3:*:paloalto:panos:*:*:*:*:*:*:*:*" || row.StartIncl != "11.1.0" || row.EndExcl != "11.1.5" {
-		t.Errorf("record row of a product the catalogue files do not list, as the matcher reads it: %+v %v", row, ok) // the line answers to it (recordIdentity)
+	if !ok || row.CPE != "cpe:2.3:*:paloaltonetworks:pan-os:*:*:*:*:*:*:*:*" || row.StartIncl != "11.1.0" || row.EndExcl != "11.1.5" {
+		t.Errorf("record row of a catalogue product whose maker it writes otherwise, as the matcher reads it: %+v %v", row, ok)
 	}
 	if row, ok := (Range{Origin: OriginCNA, Vendor: "jenkinsproject", Product: "jenkins", EndExcl: "2.500"}).MatchRow(); !ok || row.CPE != "cpe:2.3:*:jenkins:jenkins:*:*:*:*:*:*:*:*" {
 		t.Errorf("record row of a catalogue product: %+v %v", row, ok) // by the product's NVD name

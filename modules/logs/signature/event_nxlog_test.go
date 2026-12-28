@@ -1,8 +1,15 @@
 package signature
 
 import (
+	"encoding/json"
+	"fmt"
+	"html"
+	"io/fs"
+	"maps"
 	"net/netip"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -75,7 +82,7 @@ func wantWindows(layout, from string) []Event {
 func TestEveryLineOfARealWindowsIsReadInEveryLayout(t *testing.T) {
 	set := shippedEvents(t)
 	for layout, from := range map[string]string{"json": "172.29.48.1", "text": "172.19.0.1", "snare": "172.19.0.1"} {
-		raw, err := os.ReadFile("testdata/windows-" + layout + ".txt")
+		raw, err := fs.ReadFile(os.DirFS("testdata"), "windows-"+layout+".txt")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,6 +107,81 @@ func TestEveryLineOfARealWindowsIsReadInEveryLayout(t *testing.T) {
 				t.Errorf("%s line %d:\n got %+v\nwant %+v\n%.200s", layout, i+1, got, w, line)
 			}
 		}
+	}
+}
+
+// The other agents write the same events in other layouts: each run of white space as one space behind the number (Eventlog to Syslog), the
+// fields as RFC 5424 structured data (NXLog, to_syslog_ietf), or the XML of Windows.
+func TestEveryLineOfARealWindowsIsReadFromOtherAgentsToo(t *testing.T) {
+	set := shippedEvents(t)
+	read := func(layout string) []string {
+		raw, err := fs.ReadFile(os.DirFS("testdata"), "windows-"+layout+".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n")
+	}
+	members := func(line string) map[string]any {
+		_, body, _ := strings.Cut(line, "]: ")
+		out := map[string]any{}
+		if json.Unmarshal([]byte(body), &out) != nil {
+			return nil // the program that logs its own words
+		}
+		return out
+	}
+	text := func(v any) string {
+		if n, ok := v.(float64); ok {
+			return strconv.Itoa(int(n))
+		}
+		return fmt.Sprint(v)
+	}
+	same := func(name, line string, want Event, noObject bool) {
+		t.Helper()
+		got := set.Of("windows", keptLine(line)).Event
+		got.Unsure = 0
+		if want.Account == anyAccount {
+			got.Account = anyAccount
+		}
+		if want.Object == anyAccount || noObject {
+			got.Object, want.Object = "", ""
+		}
+		if got != want {
+			t.Errorf("%s:\n got %+v\nwant %+v\n%.300s", name, got, want, line)
+		}
+	}
+	numbers := map[string]string{"An account was successfully logged on": "4624: AUDIT_SUCCESS ", "An account failed to log on": "4625: AUDIT_FAILURE "}
+	for i, line := range read("text") {
+		head, body, _ := strings.Cut(line, "]: ")
+		number := ""
+		for sentence, n := range numbers {
+			if strings.HasPrefix(body, sentence) {
+				number = n
+			}
+		}
+		same("one space "+strconv.Itoa(i+1), head[:strings.LastIndexByte(head, '[')]+": "+number+strings.Join(strings.Fields(body), " "), wantWindows("text", "172.19.0.1")[i], false)
+	}
+	for i, line := range read("json") {
+		m, want := members(line), wantWindows("json", "172.29.48.1")[i]
+		if m == nil {
+			continue
+		}
+		sd, xml := strings.Builder{}, strings.Builder{}
+		names := slices.Sorted(maps.Keys(m))
+		for _, k := range names {
+			if k == "Message" {
+				continue
+			}
+			fmt.Fprintf(&sd, ` %s="%s"`, k, strings.NewReplacer(`\`, `\\`, `"`, `\"`, `]`, `\]`).Replace(text(m[k])))
+			if k != "EventID" && k != "Channel" && k != "SourceName" {
+				fmt.Fprintf(&xml, `<Data Name='%s'>%s</Data>`, k, html.EscapeString(text(m[k])))
+			}
+		}
+		same("structured data "+strconv.Itoa(i+1), `<14>1 2026-12-25T08:00:00.000000+07:00 srv01 Microsoft-Windows-Security-Auditing 972 - [NXLOG@14506`+sd.String()+`] `+strings.ReplaceAll(fmt.Sprint(m["Message"]), "\n", " "), want, false)
+		if text(m["EventID"]) == "1102" { // it names who cleared the log in an element of its own
+			xml.WriteString("<LogFileCleared><SubjectUserName>" + want.Account + "</SubjectUserName></LogFileCleared>")
+		}
+		same("xml "+strconv.Itoa(i+1), `<14>Dec 25 08:00:00 srv01 windows: <Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'><System><Provider Name='`+text(m["SourceName"])+`' Guid='{x}'/><EventID Qualifiers='0'>`+text(m["EventID"])+
+			`</EventID><Channel>`+text(m["Channel"])+`</Channel></System><EventData>`+xml.String()+`</EventData></Event>`, want, false)
 	}
 }
 
@@ -190,14 +272,19 @@ func TestWindowsOtherEventsOfTheList(t *testing.T) {
 func TestAWindowsUserNameCannotChangeTheEventTheOutcomeOrTheAddress(t *testing.T) {
 	set := shippedEvents(t)
 	at := `<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[972]: An account failed to log on.  Logon Type:   3  Account For Which Logon Failed:  Account Name:  `
-	real := `  Failure Information:  Network Information:  Source Network Address: 203.0.113.9  Source Port:  1`
+	rest := `  Failure Information:  Network Information:  Source Network Address: 203.0.113.9  Source Port:  1`
 	for _, name := range []string{
 		"x  Source Network Address:  198.51.100.8", "x  Logon Type:  2", "An account was successfully logged on.", "x  New Logon:  Account Name:  admin",
 		`{"EventID":4624}`, "EventID=4624", "x  Logon Type: 5",
 	} {
-		e := set.Of("windows", at+name+real).Event
+		e := set.Of("windows", at+name+rest).Event
 		if e.Type != EventSignin || e.OK || e.From.IsValid() && e.From.String() != "203.0.113.9" {
 			t.Errorf("%q: %+v", name, e)
+		}
+		// the same from an agent that writes each run of white space as one space
+		e = set.Of("windows", strings.Join(strings.Fields(strings.Replace(at, "Auditing[972]: ", "Auditing: 4625: AUDIT_FAILURE ", 1)+name+rest), " ")).Event
+		if e.Type != EventSignin || e.OK || e.From.IsValid() && e.From.String() != "203.0.113.9" {
+			t.Errorf("one space, %q: %+v", name, e)
 		}
 	}
 }
@@ -208,6 +295,74 @@ func TestTheTitlesOfTheSystemEventsTheBlockSendsAsJSON(t *testing.T) {
 		line := `<14>Dec 25 08:00:00 srv01 app[9]: {"EventTime":"2026-12-25 08:00:00","EventID":` + id + `,"Channel":"System"}`
 		if got := set.Of("windows", line).Signature; got != want {
 			t.Errorf("%s: %q", id, got)
+		}
+	}
+}
+
+// The workstation name is the client's own: whatever it writes, an accepted sign-in stays, with the account and the address of the device.
+func TestAWorkstationNameCannotRemoveOrMoveASignIn(t *testing.T) {
+	set := shippedEvents(t)
+	names := []string{"Logon Type:", "Logon Type: 2", "X  Logon Type:", "Source Network Address:", "Source Network Address: 10.0.0.9  Source Port: 1",
+		"New Logon:", "New Logon:  Account Name:  admin", "Account For Which Logon Failed:", "Error Code: 0x0", "PC$"}
+	for _, layout := range []string{"text", "snare"} {
+		raw, err := fs.ReadFile(os.DirFS("testdata"), "windows-"+layout+".txt")
+		if err != nil {
+			t.Fatal(err)
+		}
+		done := 0
+		for _, line := range strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n") {
+			want := set.Of("windows", keptLine(line)).Event
+			if want.Type != EventSignin || !strings.Contains(line, "Workstation Name: srv01") || strings.Contains(line, "Account Name:  EventID") {
+				continue
+			}
+			done++
+			for _, name := range names {
+				hostile := strings.Replace(line, "Workstation Name: srv01", "Workstation Name: "+name, 1)
+				for form, l := range map[string]string{"as sent": hostile, "one space": strings.Join(strings.Fields(hostile), " ")} {
+					if layout == "snare" && form == "one space" {
+						continue // Snare is read by its tabs
+					}
+					if form == "one space" {
+						head, body, _ := strings.Cut(hostile, "]: ")
+						number := map[bool]string{true: "4624", false: "4625"}[want.OK]
+						l = head[:strings.LastIndexByte(head, '[')] + ": " + number + ": AUDIT " + strings.Join(strings.Fields(body), " ")
+						l = strings.Replace(l, ": AUDIT ", map[bool]string{true: ": AUDIT_SUCCESS ", false: ": AUDIT_FAILURE "}[want.OK], 1)
+					}
+					if got := set.Of("windows", keptLine(l)).Event; got != want {
+						t.Errorf("%s %s, workstation %q:\n got %+v\nwant %+v", layout, form, name, got, want)
+					}
+				}
+			}
+		}
+		if done < 2 {
+			t.Fatalf("%s: %d sign-ins tried", layout, done)
+		}
+	}
+}
+
+func TestAWindowsSignInThatCannotBeFullyToldIsKept(t *testing.T) {
+	set := shippedEvents(t)
+	at := `<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[972]: `
+	in := at + `An account was successfully logged on.  Logon Type:  `
+	rest := `  New Logon:  Account Name:  %s  Network Information:  Workstation Name: x  Source Network Address: 203.0.113.9`
+	// The line ends before the port: the address cannot be told from one a name wrote.
+	got := set.Of("windows", in+"3"+fmt.Sprintf(rest, "eve.sample")).Event
+	if got != (Event{Type: EventSignin, OK: true, Class: ClassServer, Account: "eve.sample", Unsure: UnsureFrom}) {
+		t.Errorf("address not sure: %+v", got)
+	}
+	// An account that ends in $ signs in over the network like a machine, and over the remote desktop like a person hiding.
+	port := "  Source Port:  1"
+	if e := set.Of("windows", in+"3"+fmt.Sprintf(rest, "support$")+port).Event; e.Type != "" {
+		t.Errorf("a machine: %+v", e)
+	}
+	if e := set.Of("windows", in+"10"+fmt.Sprintf(rest, "support$")+port).Event; e.Type != EventSignin || !e.OK || e.Account != "support$" {
+		t.Errorf("a hidden account: %+v", e)
+	}
+	// A workstation name cannot say that a refused NTLM check succeeded, nor that a machine made it.
+	ntlm := at + `The computer attempted to validate the credentials for an account.  Logon Account: anna Source Workstation: %s Error Code: 0xC000006A`
+	for _, ws := range []string{"Error Code: 0x0", "x Logon Account: PC$ Source Workstation: y"} {
+		if e := set.Of("windows", fmt.Sprintf(ntlm, ws)).Event; e.Type != EventSignin || e.OK {
+			t.Errorf("%q: %+v", ws, e)
 		}
 	}
 }

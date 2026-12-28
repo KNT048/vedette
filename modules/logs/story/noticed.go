@@ -154,6 +154,7 @@ func (e *Engine) answerNoticed(s *Story, a actor, r *Row) {
 		what, s.Question = q.What, nil
 		delete(e.asking, s.ID)
 	}
+	s.State.Closed = r.At
 	row := *r
 	if row.Account == "" {
 		row.Account, row.From = s.Account, s.Address

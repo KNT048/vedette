@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/observe"
@@ -23,26 +22,18 @@ import (
 // (inv_recog_dismissed) or Edit first. Nothing in this file or its tables is read by findings, matching, scan policy, a device's kind,
 // exposure, mitigation or an AI context: TestRecogIsReadByNoMatchingCode holds it.
 
-var (
-	defaultRecog     *recog.Set
-	defaultRecogOnce sync.Once
-)
-
-// recogSet is the fingerprint data: the one the Config gave, else the embedded data, loaded once (every pattern compiled at the
-// first call, which New makes). nil when the embedded data does not load: suggestions are then off and the box says so in its log.
+// recogSet is the fingerprint data: the one the Config gave, else the embedded data the process shares (recog.Shared, every pattern
+// compiled at the first call, which New makes). nil when the embedded data does not load: suggestions are then off and the box says
+// so in its log.
 func (s *Service) recogSet() *recog.Set {
 	if s.recog != nil {
 		return s.recog
 	}
-	defaultRecogOnce.Do(func() {
-		set, err := recog.Load()
-		if err != nil {
-			s.log.Error("inventory: the Recog fingerprint data did not load; suggestions are off", "error", err)
-			return
-		}
-		defaultRecog = set
-	})
-	return defaultRecog
+	set, err := recog.Shared()
+	if err != nil {
+		s.log.Error("inventory: the Recog fingerprint data did not load; suggestions are off", "error", err)
+	}
+	return set
 }
 
 // RecogEnabled says whether texts are read and suggestions shown (the setting recog.enabled; on until an admin turns it off).

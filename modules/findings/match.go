@@ -251,7 +251,7 @@ type memoRows struct {
 	winList []Vuln
 	sws     []Software
 	infos   []swInfo
-	keys    [][]string
+	keys    []rowNames
 }
 
 // rowsDerived counts newDevMatch's derivations of a device's rows (TestGate_ManyGoneFindingsReadTheRowsOnce).
@@ -1084,7 +1084,7 @@ type devMatch struct {
 	now       time.Time
 	sws       []Software
 	infos     []swInfo
-	keys      [][]string     // rowKeys of each row
+	keys      []rowNames     // rowKeys of each row
 	named     []map[int]bool // #910: per row, the entries whose NVD list may name it
 	allRows   []int
 	namedRows map[int][]int // entry -> the rows its NVD list may name, in row order
@@ -1108,7 +1108,7 @@ type devMatch struct {
 // ownRow is a row the AI identified as its own names alone read it: its reading, its KEV keys and the entries NVD's list may name it in.
 type ownRow struct {
 	info  swInfo
-	keys  []string
+	keys  rowNames
 	named map[int]bool
 	// numbering: whether the row's version is of the chosen product's numbering (aiNumbering), computed once; 0 until then.
 	numbering int8
@@ -1154,7 +1154,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 	vulns = withASABounds(vulns) // every reader of an entry's rows below (the match, the closing gate) reads the same bounds
 	var sws []Software
 	var infos []swInfo
-	var keys [][]string
+	var keys []rowNames
 	if m := a.memo; m != nil && m.rows != nil && sameList(m.rows.winList, winList) {
 		// the same device and list read again (the closing gate, one gone finding at a time): its rows' readings, copied (the gate
 		// marks its own copy, and an AI key is appended to the outer keys)
@@ -1167,24 +1167,31 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		}
 		sws = deviceSoftware(a) // its rows, and the network OS it states with its version
 		infos = make([]swInfo, len(sws))
-		keys = make([][]string, len(sws))
+		keys = make([]rowNames, len(sws))
 		for i, s := range sws {
 			infos[i] = rowInfo(s, ra)
 			if d, ok := winDevice(infos[i]); ok {
 				infos[i].winNamed = winNamed(winList, d.rel.Product) // the whole list, so both Reconcile writes agree
 				infos[i].winBuild = winBuildMonth(winList, d)        // From the whole list, never a part of it
 			}
-			keys[i] = rowKeys(s)
+			keys[i] = rowKeys(s, infos[i])
 		}
 		host := edgeHostOf(a, infos) // Whether Edge Legacy may still be on the device's Windows
 		for i := range infos {
 			infos[i].edgeHost = host
 		}
+		setBeside(sws, infos)
+		for i := range keys {
+			if keys[i].further != nil {
+				keys[i].further = infos[i].further // with the lines beside it
+			}
+		}
 		if m := a.memo; m != nil {
 			m.rows = &memoRows{winList: winList, sws: sws, infos: slices.Clone(infos), keys: slices.Clone(keys)}
 		}
 	}
-	named := nvdCandidates(sws, vulns)
+	further := furtherCandidates(furtherOf(infos), vulns)
+	named := withCandidates(ownCandidates(sws, vulns), further)
 	distroCandidates(infos, vulns, named)
 	var own []*ownRow
 	for i, s := range sws {
@@ -1196,9 +1203,9 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		}
 		plain := s
 		plain.AIProduct = nil
-		own[i] = &ownRow{info: infos[i].unchosen(), keys: keys[i], named: nvdCandidates([]Software{plain}, vulns)[0]}
+		own[i] = &ownRow{info: infos[i].unchosen(), keys: keys[i], named: withCandidates(ownCandidates([]Software{plain}, vulns), further[i:i+1])[0]}
 		if k := s.AIProduct.Kev; k != "" { // an exploited-list entry the AI chose reaches the row by the entry's own key
-			keys[i] = append(slices.Clip(keys[i]), productid.NormalizeKey(k))
+			keys[i].keys = append(slices.Clip(keys[i].keys), productid.NormalizeKey(k))
 		}
 	}
 	allRows := make([]int, len(sws))
@@ -1346,15 +1353,6 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 	}
 	fromMatch := false
 	q, quiet := quieted(a, s, info, v, keyed, nm, held, m, out, now)
-	if quiet && info.hasShort() { // a further stem only opens: where a rule opens nothing, the row reads as its own names alone read it
-		keys := d.keys[i]
-		if d.own != nil && d.own[i] != nil && !byAI {
-			keys = d.own[i].keys
-		}
-		info, keyed = info.exact(), keyedBy(ownKeys(keys), ek)
-		m, out = matchOne(a, s, info, v, keyed, key, nm, now)
-		q, quiet = quieted(a, s, info, v, keyed, nm, held, m, out, now)
-	}
 	if quiet {
 		// a rule of what the match no longer opens: ruled out with its sentence, no question, no finding, no proof (silence.go); the
 		// pair is listed for a person's answer to an earlier question of it
@@ -1975,20 +1973,21 @@ func betterMatch(m, best Match) bool {
 
 // keyedTo reports whether the software's KEV keys match the entry: its key, or for "Multiple Products" its vendor, each as the one
 // product of one maker however the list and the line spell it (productid.LooseKey: the line "Fortinet Technologies Inc|FortiOS" is
-// CISA's "Fortinet|FortiOS").
-func keyedTo(s Software, v Vuln) bool {
+// CISA's "Fortinet|FortiOS"), or one of its further names. in is the line as the matcher reads it.
+func keyedTo(s Software, in swInfo, v Vuln) bool {
 	if v.Vendor == "" && v.Product == "" || len(s.KevKeys) == 0 {
 		return false // a catalogue CVE on no exploited list has no key
 	}
-	return keyedBy(rowKeys(s), keyOf(v))
+	return keyedBy(rowKeys(s, in), keyOf(v))
 }
 
 // entryKey is an entry's exploited-list key as keyedTo compares it, normalised once: its key, or for "Multiple Products" its vendor's
 // prefix. none: no row can be keyed to it (a catalogue CVE on no list, a vendor or product holding the key separator).
 type entryKey struct {
 	none, multi bool
-	key         string // productid.Key of vendor and product, or of the vendor alone for "Multiple Products"
-	loose       string // productid.LooseKey of vendor and product, or MakerKey + "|" for "Multiple Products"; "" for none
+	key         string               // productid.Key of vendor and product, or of the vendor alone for "Multiple Products"
+	loose       string               // productid.LooseKey of vendor and product, or MakerKey + "|" for "Multiple Products"; "" for none
+	list        productid.ListedName // vendor and product for a line's further names; empty for "Multiple Products"
 }
 
 func keyOf(v Vuln) entryKey {
@@ -2002,14 +2001,15 @@ func keyOf(v Vuln) entryKey {
 		}
 		return k
 	}
-	return entryKey{key: productid.Key(v.Vendor, v.Product), loose: productid.LooseKey(v.Vendor, v.Product)}
+	return entryKey{key: productid.Key(v.Vendor, v.Product), loose: productid.LooseKey(v.Vendor, v.Product), list: productid.ListedNameOf(v.Vendor, v.Product)}
 }
 
 // looseMark starts a row key that is a productid.LooseKey (rowKeys), so it is compared only with an entry's loose key.
 const looseMark = "\x00"
 
-// rowKeys is the row's KEV keys normalised as keyedTo compares them, then each one's productid.LooseKey (marked looseMark).
-func rowKeys(s Software) []string {
+// rowKeys is the row's KEV keys normalised as keyedTo compares them, then each one's productid.LooseKey (marked looseMark), and the row's
+// further names, as in holds them.
+func rowKeys(s Software, in swInfo) rowNames {
 	out := make([]string, len(s.KevKeys), 2*len(s.KevKeys))
 	for i, k := range s.KevKeys {
 		out[i] = productid.NormalizeKey(k)
@@ -2019,28 +2019,28 @@ func rowKeys(s Software) []string {
 			out = append(out, looseMark+l)
 		}
 	}
-	return append(out, shortKeys(s)...)
+	n := rowNames{keys: out}
+	if len(out) > 0 { // a line without a key is keyed to nothing, by any name
+		n.further = in.further
+	}
+	return n
 }
 
 // keyedBy is keyedTo on a row's keys and an entry's key normalised once (rowKeys, keyOf).
-func keyedBy(keys []string, k entryKey) bool {
+func keyedBy(keys rowNames, k entryKey) bool {
 	if k.none {
 		return false
 	}
-	for _, x := range keys {
+	for _, x := range keys.keys {
 		l, loose := strings.CutPrefix(x, looseMark)
 		switch {
-		case shortKeyed(x):
-			if !k.multi && k.loose != "" && x[len(shortMark):] == k.loose {
-				return true
-			}
 		case !loose && k.multi && strings.HasPrefix(x, k.key) || !loose && !k.multi && x == k.key:
 			return true
 		case loose && k.loose != "" && (k.multi && strings.HasPrefix(l, k.loose) || !k.multi && l == k.loose):
 			return true
 		}
 	}
-	return false
+	return !k.multi && keys.further.reaches(&k.list)
 }
 
 // trustedReading says whether a row's version may make a finding of a CVE on no exploited list: the device's agent, a person, the
@@ -2251,12 +2251,28 @@ func distroBuilt(in swInfo) bool {
 
 // nvdCandidates is, per row of sws, the entries of vulns whose NVD list names a vendor the row is known by (rowVendors): the only
 // ones viaNVD can read for it. One pass over the list, so the matcher does not read every entry for every row.
-func nvdCandidates(sws []Software, vulns []Vuln) []map[int]bool {
+func nvdCandidates(sws []Software, infos []swInfo, vulns []Vuln) []map[int]bool {
+	return withCandidates(ownCandidates(sws, vulns), furtherCandidates(furtherOf(infos), vulns))
+}
+
+// ownCandidates are nvdCandidates by the rows' own names, without their further ones (furtherCandidates).
+func ownCandidates(sws []Software, vulns []Vuln) []map[int]bool {
 	vendors := make([][]string, len(sws))
 	for i, s := range sws {
 		vendors[i] = rowVendors(s)
 	}
 	return withNamedCandidates(sws, vulns, withMakerCandidates(sws, vulns, nvdCandidatesOf(vendors, vulns)))
+}
+
+// withCandidates adds the entries of more to those of out, row by row.
+func withCandidates(out, more []map[int]bool) []map[int]bool {
+	for i, m := range more {
+		if out[i] == nil && len(m) > 0 {
+			out[i] = make(map[int]bool, len(m))
+		}
+		maps.Copy(out[i], m)
+	}
+	return out
 }
 
 // nvdCandidatesOf is nvdCandidates for rows whose vendors (rowVendors) are already known.
@@ -2386,7 +2402,7 @@ func rowVendors(s Software) []string {
 	if r := productid.NormVendor(s.Vendor); r != n.vendor { // a CVE record's range of a product the catalogue does not list
 		out = append(out, r)
 	}
-	for _, a := range cpeAliases[n] {
+	for _, a := range aliasesOf(s.Vendor, s.Product) {
 		out = append(out, a.vendor)
 	}
 	for _, a := range s.AIProduct.ids() {
@@ -2914,9 +2930,14 @@ func agentSummary(name string, s Software, in swInfo, v Vuln, within VersionRang
 type swInfo struct {
 	cpe    CPE
 	hasCPE bool
-	ver    string     // the version, or the CPE's when the software has none
+	ver    string     // the version, or the CPE's when the software has none; of a package its maker built, the release it holds (PackageRelease)
 	given  bool       // ver says something about the version (versionGiven); it may still be unreadable
 	ids    []identity // the software's own names: inventory vendor/product and its aliases (cpeAliases)
+	// further: its further names (nameforms.go), read as a loose name (identity.fold) of each list name they reach; nil in a reading by
+	// the own names alone.
+	further *lineNames
+	// reviewed: its names with the products the reviewed table says it is not, kept when further is set aside
+	reviewed *productid.Names
 	// os and osVer: the device's operating system as an NVD product ("canonical:ubuntu_linux", "26.04.1"), when known.
 	os    identity
 	osVer string
@@ -2996,6 +3017,16 @@ func (in swInfo) pkgBuilt() bool {
 	return in.packaged || in.personPkg != "" && (linuxDistro(in.osName) != "" || pkgReleaseText(in.personPkg))
 }
 
+// vendorPackage says agent row s on a device whose OS is osName is a package another party than the distribution built (upstreamBuild) and the
+// device's package manager does not say otherwise: a version without the distribution's marks may still be from its archive.
+func vendorPackage(osName string, s Software) bool {
+	if !s.Packaged || s.builtBy() != "agent" || s.PkgOrigin == PkgOriginDistribution {
+		return false
+	}
+	_, upstream := distroBuild(osName, s)
+	return upstream
+}
+
 // build is the build row in is of, the one the matcher reads a distribution's data for and the closing gate reads every proof against
 // (installationOf), so that a proof the match decided on speaks for the installation it decided. A distribution's package (pkgBuilt)
 // is that distribution's build of one release: an agent's package row, of the distribution and release its data is asked for
@@ -3046,16 +3077,24 @@ func (in swInfo) shownPkg() string {
 
 // distroBuild is the distribution whose data judges an agent's packaged row s on a device whose OS is osName: nil when the feeds supply
 // none for that OS. upstream is true for a package the distribution did not build (a vendor's or PPA's .deb, a native package; or one
-// the device's package manager says another party's archive gave, whatever its version looks like): its upstream product, judged by
+// the device's package manager says another party's archive gave, whatever its version looks like; on an OS without data only the latter,
+// and only of a builder that is no distribution): its upstream product, judged by
 // the upstream ranges like a program, never by the distribution's word on its own build of the same source (d is then nil).
 func distroBuild(osName string, s Software) (d *distroData, upstream bool) {
 	if d = distroOfOS(osName); d == nil {
-		return nil, false
+		return nil, s.PkgOrigin == PkgOriginVendor && !distributionBuilt(s)
 	}
 	if upstreamPackage(d, s) {
 		return nil, true
 	}
 	return d, false
+}
+
+// distributionBuilt says some distribution built packaged row s though the device's package manager names another builder than the device's
+// own: a derivative takes its parent's packages ("Ubuntu" on Linux Mint), an enterprise system Fedora's extra ones, and such a build may
+// carry fixes under an older upstream release.
+func distributionBuilt(s Software) bool {
+	return productid.DistributionName(cmp.Or(s.Meta.Archive, s.Meta.Vendor)) || ubuntuMarkRE.MatchString(s.PkgVersion) || debianMarkRE.MatchString(s.PkgVersion)
 }
 
 // upstreamPackage says another party than distribution d built packaged row s (distroBuild): the one place that decides it, derived at
@@ -3084,6 +3123,7 @@ func newSWInfo(s Software, osName string) swInfo {
 	if in.ver == "" && in.hasCPE {
 		in.ver, _ = in.cpe.Version.Literal()
 	}
+	in.ver = javaUpdate(s, in.ver)
 	in.given = versionGiven(in.ver)
 	in.channel = productid.PreReleaseChannel(s.Display, s.Vendor+" "+s.Product)
 	in.banner = s.Banner
@@ -3096,6 +3136,7 @@ func newSWInfo(s Software, osName string) swInfo {
 		switch d, upstream := distroBuild(osName, s); {
 		case upstream:
 			in.packaged, in.pkgVer, in.pkgSrc, in.pkgOrigin, in.pkgMaint, in.upstreamBuild = false, "", "", "", "", true
+			in.ver = versionscheme.PackageRelease(in.ver)
 		case d != nil:
 			in.pkgDistro, in.pkgRel = d, d.rel(osName)
 			if sv := s.Meta.SourceVersion; comparesSource(d, in.pkgSrc, in.pkgVer, sv) {
@@ -3114,9 +3155,13 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 		// the loose name of the raw names (which keep the maker's words apart) and of the normalised ones
 		in.ids = withFold(withFold(in.ids, s.Vendor, s.Product), n.vendor, n.product)
-		for _, a := range cpeAliases[n] { // the catalogue's NVD names of the product fold too
+		for _, a := range aliasesOf(s.Vendor, s.Product) { // the catalogue's NVD names of the product fold too
 			if !a.prefix && !a.record {
 				in.ids = withFold(in.ids, a.vendor, a.product)
+				if len(cpeAliases[n]) == 0 { // another spelling of the catalogue's name: a CVE record is filed under these (feeds MatchName)
+					a.record = true
+					in.ids = append(in.ids, a)
+				}
 			}
 		}
 	}
@@ -3126,17 +3171,22 @@ func newSWInfo(s Software, osName string) swInfo {
 		}
 	}
 	in.program, in.firmwareLine = programLine(s, in), firmwareLine(s, in)
-	in.ids = withShort(in.ids, s, in)
+	if s.builtBy() == "agent" && !in.packaged { // the release, without the commit it was built from (buildMark)
+		if rel, mark := buildMark(foldCase(in.ver)); mark != "" && !buildDay(mark) { // a day orders two builds: it stays
+			in.ver = in.ver[:len(rel)]
+		}
+	}
+	if in.further = furtherNames(s, in.upstreamBuild && s.PkgOrigin != PkgOriginDistribution); in.further != nil { // vendorPackage
+		_, reads := parseVersion(in.ver)
+		in.further.ver, in.further.reads = in.ver, reads && in.given
+		in.reviewed = in.further.Names
+	}
 	in.ids = append(in.ids, s.AIProduct.ids()...)
 	// after the names: only the Linux kernel's reading is ever one
 	in.runningUpstream = s.Source == "agent" && !s.Packaged && s.PkgOrigin == PkgOriginUpstream && slices.Contains(in.ids, linuxKernel)
 	in.winOnly = winBuildOnlyOf(s, in)
 	return in
 }
-
-// own is the row's reading by its own exact names: without the product the AI chose for it (Software.AIProduct) and without the
-// further stems of its names.
-func (in swInfo) own() swInfo { return in.unchosen().exact() }
 
 // unchosen is the row's reading without the product the AI chose for it: what the line's own names decide.
 func (in swInfo) unchosen() swInfo {
@@ -3217,7 +3267,7 @@ func nvdOthersOnly(in swInfo, v Vuln) string {
 // name the line's extends (NVD's shorter or family name: "widget" for "widget_server_pro") or that names one of the line's products
 // under another vendor (a rename or a merger: "sun:jre" for Oracle's Java). Otherwise "", false: no proof, as before.
 func othersNamed(s Software, in swInfo, v Vuln) (string, bool) {
-	if !in.hasCPE && len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) == 0 {
+	if !in.hasCPE && len(aliasesOf(s.Vendor, s.Product)) == 0 {
 		return "", false
 	}
 	ids := in.ids
@@ -3310,7 +3360,7 @@ func pinnedInside(in swInfo, v Vuln, key []identity) (r VersionRange, editions s
 		if ar.asideOf(af) {
 			continue // a record row across lines beside a fix of the version's own line: it says nothing of this version
 		}
-		c, applies := in.install.judge(c, in.cpe, in.hasCPE, sib)
+		c, applies := in.install.judge(c, af.Range, in.cpe, in.hasCPE, sib)
 		if !applies {
 			continue // a row about another build than the line's (install attributes)
 		}
@@ -3765,8 +3815,6 @@ type identity struct {
 	// the line's CPE with its part, already reads. A row only such a name reaches is read as kindfold.go says.
 	fold bool
 	from string
-	// short: a fold identity of a further stem of the line's names (nameforms.go): it only opens.
-	short bool
 }
 
 // recordIdentity is a software's own names as a CVE record's product key is written (feeds' RecordProductKey: "Palo Alto Networks",
@@ -3779,7 +3827,8 @@ func (i identity) ok() bool { return i.vendor != "" && i.product != "" }
 
 func (i identity) matches(vendor, product string) bool {
 	if i.fold {
-		return i.foldMatches(vendor, product)
+		l := productid.ListedNameOf(vendor, product)
+		return i.foldMatches(&l)
 	}
 	if i.vendor != vendor {
 		return false
@@ -3875,6 +3924,9 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 	} else if schemeClash(r, ver) {
 		t = Unknown // "2016" against "16.0.1", "1607" against "10.0.14393": two ways of writing versions
 	} else if c.Update.Kind == Any {
+		if !exact {
+			ver = javaPlain(r, ver)
+		}
 		t = r.Contains(ver)
 		if t == No && exact {
 			t = looseExact(r, ver)
@@ -3888,7 +3940,7 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 	if t == Yes && !versionKnown(ver) {
 		t = Unknown // "all versions" does not make an unknown version a version match
 	}
-	if exact && t != Yes && c.Update.Kind == Any && sameVersionText(r.StartIncl, ver) {
+	if exact && t != Yes && c.Update.Kind == Any && sameVersionText(r.StartIncl, ver) && !netFramework(c) {
 		t = Yes // the exact version NVD lists, character for character: Cisco "15.2(4)m3" needs no ordering
 	}
 	if t = pinnedAttrs(c, sw, hasSW, t); t == No {
@@ -3898,10 +3950,14 @@ func evalAffected(c CPE, r VersionRange, ver string, sw CPE, hasSW bool) (Tri, V
 }
 
 // releaseRule is the first of the rules that read which release of its product an NVD row names (an Office edition, a SQL Server
-// release) against the software version: No when the row names another release than the version's. ok is false when no rule
-// applies. evalAffected reads rows through it, and the closing gate applies a row only to the release it names (rowOfAnotherRelease).
+// release, a release of .NET Framework) against the software version: No when the row names another release than the version's, or names
+// one alone that says nothing of an installation. ok is false when no rule applies. evalAffected reads rows through it, and the closing
+// gate applies a row only to the release it names (rowOfAnotherRelease).
 func releaseRule(c CPE, r VersionRange, exact bool, ver string) (Tri, bool) {
 	if t, ok := officeEdition(c, r, exact, ver); ok {
+		return t, true
+	}
+	if t, ok := frameworkRelease(c, r, exact, ver); ok {
 		return t, true
 	}
 	return sqlServerRelease(c, r, exact, ver)
@@ -4085,6 +4141,8 @@ type speakIndex struct {
 	// byName: those a by-name statement's product names (namedBy), read when an entry first names it; own: the rows by their product
 	// name, lower case (a description's statement holds it)
 	byProduct, byName, own map[string][]int
+	// further: the rows by the index keys of their further names (productid.Names.Keys)
+	further map[string][]int
 	// always: the rows any entry may reach (a prefix name, a CPE whose vendor or product is a pattern); win: the Windows release
 	// rows (an entry naming Windows or a component its monthly update services reaches them); java: the rows read in Java's version
 	// scheme (NVD's rows of Oracle's Java SE reach every one)
@@ -4111,7 +4169,7 @@ func (d *devMatch) speakIndex() *speakIndex {
 		return d.speak
 	}
 	x := &speakIndex{byKey: map[string][]int{}, byPkg: map[string][]int{}, byProduct: map[string][]int{}, byName: map[string][]int{},
-		own: map[string][]int{}, products: make([]*productid.Product, len(d.infos))}
+		own: map[string][]int{}, further: map[string][]int{}, products: make([]*productid.Product, len(d.infos))}
 	add := func(k string, i int) {
 		if l := x.byKey[k]; len(l) == 0 || l[len(l)-1] != i {
 			x.byKey[k] = append(l, i)
@@ -4143,6 +4201,11 @@ func (d *devMatch) speakIndex() *speakIndex {
 				continue
 			}
 			add(id.vendor+"\x00"+id.product, i) // a loose name under its maker key and stem: speakRows looks a row up that way too
+		}
+		if in.further != nil {
+			for _, k := range in.further.Keys() {
+				x.further[k] = append(x.further[k], i)
+			}
 		}
 		if always {
 			x.always = append(x.always, i)
@@ -4185,6 +4248,19 @@ func (d *devMatch) speakRows(v Vuln) bool {
 			d.speakAt[i] = gen
 		}
 	}
+	loose := func(l *productid.ListedName) {
+		mark(x.byKey[l.Maker+"\x00"+l.Stem]) // a line's loose name (identity.fold)
+		if len(x.further) == 0 {
+			return
+		}
+		for _, k := range l.Keys() {
+			for _, i := range x.further[k] {
+				if d.speakAt[i] != gen && d.infos[i].further.reaches(l) {
+					d.speakAt[i] = gen
+				}
+			}
+		}
+	}
 	mark(x.always)
 	for _, r := range v.Schemed {
 		mark(x.byProduct[r.Product])
@@ -4222,7 +4298,7 @@ func (d *devMatch) speakRows(v Vuln) bool {
 		if wk := productid.WithoutKind(cp); wk != cp { // the row's product without its kind word
 			mark(x.byKey[cv+"\x00"+wk])
 		}
-		mark(x.byKey[productid.MakerKey(cv)+"\x00"+productid.ProductStem(cp, cv)]) // a line's loose name (identity.fold)
+		loose(c.listName())
 		if !winNamed && winNamesWindows(c) {
 			winNamed = true
 			mark(x.win)
@@ -4241,7 +4317,7 @@ func (d *devMatch) speakRows(v Vuln) bool {
 		if wk := productid.WithoutKind(cp); wk != cp {
 			mark(x.byKey[cv+"\x00"+wk])
 		}
-		mark(x.byKey[productid.MakerKey(cv)+"\x00"+productid.ProductStem(cp, cv)])
+		loose(c.listName())
 	}
 	for _, f := range v.Distro {
 		mark(x.byPkg[f.Distro+"|"+f.Package])

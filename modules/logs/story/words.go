@@ -5,6 +5,7 @@ import (
 	"hash/fnv"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,8 +27,8 @@ func stepKey(a actor, r *Row) string {
 	}
 	h := fnv.New64a()
 	for _, p := range parts {
-		h.Write([]byte(p))
-		h.Write([]byte{0})
+		_, _ = h.Write([]byte(p))
+		_, _ = h.Write([]byte{0})
 	}
 	return fmt.Sprintf("s%016x", h.Sum64())
 }
@@ -35,6 +36,12 @@ func stepKey(a actor, r *Row) string {
 // addStep puts a row into the steps of a story, joined to the step it repeats, and returns the step.
 func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	key := stepKey(a, r)
+	if isChange(r.Type) && !s.State.Closed.IsZero() && r.At.After(s.State.Closed) {
+		key += "-" + strconv.FormatInt(s.State.Closed.Unix(), 36) // done again after a person dealt with it: told as what it is
+	}
+	if k, ok := routineKey(a, r); ok && len(s.State.Routines) < maxRoutine && !slices.Contains(s.State.Routines, k) {
+		s.State.Routines = append(s.State.Routines, k)
+	}
 	if s.State.Seen == nil {
 		s.State.Seen = map[string]*StepRows{}
 	}
@@ -95,12 +102,18 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	if !r.FirstAt.IsZero() && r.FirstAt.Before(st.At) {
 		st.At = r.FirstAt
 	}
-	st.N, st.Text, st.Level = joined.Count, text, max(st.Level, lv)
+	// The same sign-in seen again is one more line of a step, not something new, unless it is worse than before.
+	news := i < 0 || lv > st.Level || r.Type != signature.EventSignin
+	st.N, st.Text, st.Detail, st.Level = joined.Count, text, StepDetail(joined), max(st.Level, lv)
 	if st.N > 1 && r.At.After(st.At) {
 		st.Until = r.At
 	}
 	if r.LineLast != 0 && !r.LineAt.Before(st.LineAt) {
 		st.Line, st.LineAt = r.LineLast, r.LineAt
+	}
+
+	if news {
+		weigh(s, lv, r.At)
 	}
 
 	at, _ := slices.BinarySearchFunc(s.Steps, st.At, func(x Step, t time.Time) int {
@@ -131,6 +144,14 @@ func (e *Engine) addStep(s *Story, a actor, r *Row, lv Level) *Step {
 	return &s.Steps[at]
 }
 
+// weigh notes when something of LevelMedium or higher last happened. It goes by what is new: the sign-in a person said is theirs, seen
+// again, is one more line of a step that was serious once, and opens nothing after its incident was closed.
+func weigh(s *Story, lv Level, at time.Time) {
+	if lv >= LevelMedium && at.After(s.Weighty) {
+		s.Weighty = at
+	}
+}
+
 // pairText is the step of the story that asks about who signed in while a source was learned.
 func pairText(p Pair, n Names) string {
 	who := quoted(p.Who)
@@ -141,32 +162,91 @@ func pairText(p Pair, n Names) string {
 	return cut(who+" signed in from "+addrName(n, p.From)+" on "+days, 300)
 }
 
-// phrase is what a kind of sensitive step did, for a title.
-func phrase(k Kind) string {
-	switch k.Kind {
-	case kindStops:
-		return "deleted backups or stopped virtual machines"
-	case kindLogs:
-		return "switched off logging"
-	case kindAccount:
-		if k.Plain {
+// maxDeeds is how many different things of one kind a title names.
+const maxDeeds = 3
+
+// deed says in words what a row did, for a title: only what its line says.
+func deed(r *Row) string {
+	switch r.Type {
+	case signature.EventVMOff:
+		return "stopped virtual machines"
+	case signature.EventSnapshotRemoved:
+		return "removed snapshots"
+	case signature.EventBackupDeleted:
+		if r.Action == signature.ActionMachine {
+			return "deleted virtual machines"
+		}
+		return "deleted backups"
+	case signature.EventAccountAdded:
+		if !r.Admin && !adminName.MatchString(r.Object) {
 			return "added an account"
 		}
 		return "added an administrator"
-	case kindRights:
+	case signature.EventAccountRights:
+		switch r.Action {
+		case signature.ActionGranted:
+			return "gave administrator rights"
+		case signature.ActionReset:
+			return "set a new administrator password"
+		case signature.ActionRemoved:
+			return "removed an administrator"
+		case signature.ActionRoot:
+			return "took administrator rights"
+		}
 		return "changed administrator rights"
-	case kindExport:
-		return "downloaded the settings"
-	case kindAccess:
-		return "opened new access"
-	case kindMgmt:
-		return "changed DNS or remote management"
-	case kindScript:
-		return "added a scheduled job"
-	case kindScan:
+	case RowScan:
 		return "tried the other devices on your network"
-	case kindMoved:
-		return "changed where logs go"
+	}
+	return deedOnce(r)
+}
+
+// deedOnce is a change that reads the same in a title and in a step.
+func deedOnce(r *Row) string {
+	switch r.Type {
+	case signature.EventAccessOpened:
+		switch r.Action {
+		case signature.ActionAdded:
+			return "opened new access"
+		case signature.ActionChanged:
+			return "changed what can be reached from outside"
+		}
+		return "opened or changed access from outside"
+	case signature.EventConfigExported:
+		return "downloaded the settings"
+	case signature.EventLoggingOff:
+		switch r.Action {
+		case signature.ActionCleared:
+			return "deleted the logs"
+		case signature.ActionRemoved:
+			return "removed a log server"
+		case signature.ActionAdded:
+			return "added a log server"
+		case signature.ActionChanged:
+			return "changed where logs go"
+		}
+		return "switched off logging"
+	case signature.EventMgmtChanged:
+		switch r.Action {
+		case signature.ActionDNS:
+			return "changed the DNS servers"
+		case signature.ActionManage:
+			return "changed remote management"
+		}
+		return "changed DNS or remote management"
+	case signature.EventScriptAdded:
+		return "added a scheduled job"
+	case signature.EventSettings:
+		return "changed settings"
+	}
+	return ""
+}
+
+// phrase is what was done of a kind, for a title.
+func phrase(k Kind) string {
+	if n := len(k.Did); n > 1 {
+		return strings.Join(k.Did[:n-1], ", ") + " and " + k.Did[n-1]
+	} else if n == 1 {
+		return k.Did[0]
 	}
 	return "changed something"
 }
@@ -215,9 +295,10 @@ func (e *Engine) describe(s *Story) {
 	default:
 		person = "Someone"
 	}
-	account := "the account"
+	// The line may not name the account: then it is "someone" who signed in, and "the account that signed in" to act on.
+	account, who, signIn, admin := "the account that signed in", "Someone", "A sign-in", "An administrator"
 	if name != "" {
-		account = name
+		account, who, signIn, admin = name, name, "A sign-in as "+name, "Administrator "+name
 	}
 
 	var worst Kind
@@ -235,6 +316,9 @@ func (e *Engine) describe(s *Story) {
 	and := ""
 	if worst.Kind != "" {
 		and = " and " + phrase(worst)
+		if len(worst.Did) > 1 {
+			and = ", " + phrase(worst)
+		}
 		if worst.Source != entry {
 			and += " on " + sourceName(e.w, worst.Source)
 		}
@@ -243,7 +327,11 @@ func (e *Engine) describe(s *Story) {
 	if s.State.Public {
 		gotTitle = "Someone got into " + sourceName(e.w, entry) + " from the internet" + and
 	}
-	fix := []string{"If this was not you: change the password of " + account + " now.",
+	password := "the password of " + account
+	if in := s.State.EntryWho; in != "" && h.Account != "" && in != signature.NormAccount(h.Account) {
+		password = "the passwords of " + quoted(in) + " and " + account // the person came in with one and went on with the other
+	}
+	fix := []string{"If this was not you: change " + password + " now.",
 		"Switch on two-step sign-in, or close this sign-in to the internet.", "Check what was changed on " + src + "."}
 	if undo[worst.Kind] != "" {
 		fix[1] = undo[worst.Kind]
@@ -259,38 +347,50 @@ func (e *Engine) describe(s *Story) {
 		title = "You said this is not expected: " + strings.TrimSuffix(title, " (noticed by the AI)")
 		what = "Treat it as an intruder."
 	case whyGuessed:
-		what = fmt.Sprintf("A sign-in as %s was accepted after %d wrong passwords. That is what a guessed password looks like.", account, h.N)
+		what = fmt.Sprintf("%s was accepted after %s wrong passwords. That is what a guessed password looks like.", signIn, atLeast(h.N))
 		action = fix
 	case whySlow:
 		title = gotTitle
 		what = fmt.Sprintf("%s signed in from a new address after %d wrong passwords over the last day. Somebody who guesses slowly looks like this.",
-			capital(account), h.N)
+			who, h.N)
 		action = fix
 	case whyMistyped:
-		title = account + " signed in to " + src + " after wrong passwords" + and
-		what = fmt.Sprintf("A sign-in was accepted after %d wrong passwords, from an address this account uses. Most likely a typing mistake.", h.N)
+		title = who + " signed in to " + src + " after wrong passwords" + and
+		what = fmt.Sprintf("A sign-in was accepted after %s wrong passwords, from where this account usually signs in. Most likely a typing mistake.", atLeast(h.N))
 		action = []string{"If this was not you, change the password of " + account + "."}
 	case whyAdmin:
-		title = "Administrator " + account + " signed in to " + src + " from the internet" + and
+		title = admin + " signed in to " + src + " from the internet" + and
 		what = "Only you or your IT provider should be able to do that."
 		if e.w.Source(h.Source).AtRisk {
 			what = "This device has a flaw that attackers are using now. " + what
 		}
 		action = fix
 	case whyPlace:
-		title = account + " signed in to " + src + " from a new place" + and
-		what = "This account has not signed in from this part of the internet before. A stolen password is used like this."
+		title = who + " signed in to " + src + " from a new place" + and
+		what = "Nobody here has signed in from this part of the internet before. A stolen password is used like this."
+		action = fix
+	case whyFirst:
+		title = who + " signed in to " + src + " from the internet for the first time" + and
+		what = "This account was not used from outside before. An account that nobody watches is a good one to steal."
+		action = fix
+	case whyAway:
+		title = who + " signed in to " + src + " from the internet after a long time" + and
+		what = "This account was not used from outside for a month or more. An account that nobody watches is a good one to steal."
+		action = fix
+	case whyAgain:
+		title = who + " signed in to " + src + " from the address of an earlier incident" + and
+		what = "This address was part of a serious incident in the last three months."
 		action = fix
 	case whyPlaceOther:
-		title = "Someone signed in to " + src + " from a new place and then with another account" + and
-		what = "After a sign-in from a new place, the same visitor used a second account."
+		title = "Someone signed in to " + src + " and then with another account" + and
+		what = "After a sign-in that is unusual for the first account, the same visitor used a second one."
 		action = fix
 	case whyPlaceGuess:
-		title = "Someone who signed in from a new place is guessing passwords on " + src
-		what = "After a sign-in from a new place, the same visitor started trying passwords."
+		title = "Someone who signed in from the internet is guessing passwords on " + src
+		what = "After a sign-in that is unusual for its account, the same visitor started trying passwords."
 		action = []string{"Change the passwords of the accounts on " + src + ".", "Close this sign-in to the internet until you know who it was."}
 	case whyStops:
-		title = person + " deleted backups or stopped virtual machines on " + src
+		title = person + " " + phrase(worst) + " on " + src
 		what = meaning[kindStops] + " Several were removed or stopped within ten minutes."
 		action = []string{undo[kindStops], "If this was not planned work, change the password of " + account + "."}
 	case whyScan:
@@ -325,6 +425,9 @@ func (e *Engine) describe(s *Story) {
 	case whyLearned:
 		title = "Do you know all of these sign-ins on " + src + "?"
 		what = "These signed in from the internet while the box was learning what is usual. Somebody who was there first would look usual too."
+		if s.MoreSteps > 0 {
+			what += fmt.Sprintf(" %d more are not in this list: the most unusual are shown.", s.MoreSteps)
+		}
 		action = []string{"Say yes if all of them are you or your IT provider.", "Otherwise mark the one that is not yours."}
 	default: // a sensitive change
 		title = person + " " + phrase(worst) + " on " + sourceName(e.w, worst.Source)
@@ -347,7 +450,7 @@ func (e *Engine) describe(s *Story) {
 			what = "Two different sensitive changes came one after the other."
 		}
 		what = strings.TrimSpace(what + " " + strings.Join(all[:min(len(all), 3)], " "))
-		first := "If this was not you or your IT provider: change the password of " + account + "."
+		first := "If this was not you or your IT provider: change " + password + "."
 		action = []string{first}
 		for _, k := range s.State.Kinds {
 			if len(action) < 3 && undo[k.Kind] != "" {
@@ -360,6 +463,14 @@ func (e *Engine) describe(s *Story) {
 		title = gotTitle
 	}
 	s.Title, s.What, s.Action = cut(capital(title), 200), cut(what, 600), strings.Join(action[:min(len(action), 3)], "\n")
+}
+
+// atLeast says a number of wrong passwords: the counters of an hour stop at gotInAfter.
+func atLeast(n int) string {
+	if n <= gotInAfter {
+		return strconv.Itoa(gotInAfter) + " or more"
+	}
+	return strconv.Itoa(n)
 }
 
 // capital starts a sentence, unless it starts with a name from a log or an address.

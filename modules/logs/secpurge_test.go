@@ -20,7 +20,7 @@ func TestPurge_EventsLiveAsLongAsTheirSourceKeepsAndGoWithIt(t *testing.T) {
 	e.feed(gone, okLine("anna", "45.9.1.1"), 1)
 	purge := func() int {
 		t.Helper()
-		if _, err := e.svc.Purge(ctx); err != nil {
+		if _, err := e.svc.Purge(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		return len(e.events())
@@ -53,7 +53,7 @@ func TestPurge_AnUnreadEventStaysADayAndRefusedOnesGoFirstOverTheLimit(t *testin
 	e.feed(src, refusedLine("a", "45.9.1.2"), 1)
 	purge := func() []story.Row {
 		t.Helper()
-		if _, err := e.svc.Purge(ctx); err != nil {
+		if _, err := e.svc.Purge(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		return e.events()
@@ -97,6 +97,30 @@ func TestPurge_WhatTheRulesKeepIsBounded(t *testing.T) {
 	}
 }
 
+// A story whose question is open waits thirty days for the answer.
+func TestPurge_AnOpenQuestionIsKeptLonger(t *testing.T) {
+	t.Parallel()
+	e, _ := secEnv(t)
+	ctx := t.Context()
+	at := store.FormatTS(e.svc.now())
+	if err := e.svc.volumeExec(ctx, `INSERT INTO logs_story (id, kind, key, opened_at, last_at, level, rev, state) VALUES
+		('asks', 'actor', 'a', '`+at+`', '`+at+`', 2, 1, '{"question":{"kind":"scan"}}'), ('not', 'actor', 'b', '`+at+`', '`+at+`', 2, 1, '{}')`); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		after time.Duration
+		left  int
+	}{{4 * 24 * time.Hour, 1}, {27 * 24 * time.Hour, 0}} {
+		e.advance(c.after)
+		if _, err := e.svc.Purge(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if n := count(t, e.vol, `SELECT count(*) FROM logs_story`); n != c.left {
+			t.Fatalf("%d stories, want %d", n, c.left)
+		}
+	}
+}
+
 func TestMigrations_AnOldVolumeGetsTheEvents(t *testing.T) {
 	t.Parallel()
 	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "logs.db"), slog.New(slog.DiscardHandler))
@@ -113,6 +137,7 @@ func TestMigrations_AnOldVolumeGetsTheEvents(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// migrates on purpose: the test is about the migration
 	if err := store.Migrate(t.Context(), db, "logs", VolumeMigrations); err != nil {
 		t.Fatal(err)
 	}

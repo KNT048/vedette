@@ -28,12 +28,11 @@ const kept = {
 /** What Vedette reads from the lines of a source besides connections: sign-ins, changes, or nothing it knows by name. */
 export const SourceReads = z.enum(['changes', 'signins', 'none'])
 export const SourceCoverage = z.object({
-  reads: SourceReads.describe('changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words; none = the lines are stored and searched, nothing in them is read as an event'),
+  reads: SourceReads.describe('changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event'),
   signin_at: iso.nullable().describe('The latest accepted sign-in read from this source; null when none was seen'),
   refused_at: iso.nullable().describe('The latest refused sign-in read from this source'),
   change_at: iso.nullable().describe('The latest change of settings, accounts or logging read from this source'),
   events_24h: z.number().int().min(0).describe('Lines read as an event in the last 24 hours'),
-  unread_24h: z.number().int().min(0).describe('Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows'),
   over_24h: z.number().int().min(0).describe('Events of the last 24 hours that were counted and not kept one by one: the source sent more than a day may hold'),
 })
 
@@ -184,6 +183,7 @@ export const ActivityItem = z.object({
   type: z.string().regex(/^[a-z_]{1,40}$/).describe('What it is: signin, signout, session, account_added, account_rights, settings_changed, access_opened, config_exported, logging_off, mgmt_changed, script_added, service_installed, vm_off, snapshot_removed, backup_deleted, listed, scan. An open vocabulary'),
   ok: z.boolean().nullable().describe('signin: accepted (true) or refused; null for the others'),
   text: z.string().describe('One plain sentence, written by the box from the fields; never a raw line'),
+  detail: z.string().nullable().describe('What exactly was done, as the device wrote it (a setting, a command, a name): text of the line, plain and on one line. null when the sentence says it already, or nothing more is known'),
   account: z.string().nullable(), address: z.string().nullable().describe('Where the person came from, never the device that sent the log'),
   device: z.object({ id: z.string(), name: z.string() }).nullable().describe('The one inventory device with that address'),
   source_id: z.string(), source_name: z.string(),
@@ -193,7 +193,8 @@ export const ActivityItem = z.object({
   weighty: z.boolean().describe('It matters by itself: a new administrator, logging switched off, settings downloaded'),
   reported: z.boolean().describe('A person said that this was not them'),
 })
-export const ActivityResponse = z.object({ items: z.array(ActivityItem), total: z.number().int().min(0) })
+export const ActivityResponse = z.object({ items: z.array(ActivityItem), total: z.number().int().min(0),
+  held_today: z.number().int().min(0).describe('Less serious stories of today that are only in this list: past 100 in a day they are not made incidents. Serious ones always are') })
 export const LinesResponse = z.object({ items: z.array(LogEvent).describe('The stored lines whose id, source and time all match; a line that is no longer kept is left out') })
 /** What a person said is theirs: it is not asked about again until it runs out. */
 export const KnownItem = z.object({

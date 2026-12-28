@@ -38,10 +38,14 @@ const (
 	MaxSamples        = 8
 	// GenericProfile is the Result.Profile of a line read by the template miner.
 	GenericProfile = "generic"
+	// CutMark ends a line that is not all there.
+	CutMark = " ...[cut]"
 
-	maxScan  = 4096 // bytes of a line that a rule looks at (lines are stored at 2 KiB; this is the bound for a caller that passes more)
-	maxValue = 48   // bytes of a plain key=value value in a signature
-	maxPairs = 256  // key=value pairs looked at in one line
+	maxScan      = 4096                 // bytes of a line that a rule looks at (lines are stored at 2 KiB; this is the bound for a caller that passes more)
+	maxEventScan = 8<<10 + len(CutMark) // of the whole line, as far as the listener takes it
+
+	maxValue = 48  // bytes of a plain key=value value in a signature
+	maxPairs = 256 // key=value pairs looked at in one line
 
 	maxRemoteMatches = 8 // matches of one remote pattern that are looked at
 )
@@ -170,6 +174,7 @@ type Set struct {
 	profiles []*profile
 	byKind   map[string]*profile
 	events   map[string]*eventReader // by device kind; nil until LoadEvents
+	programs *eventReader            // reads the lines of its programs from a source of any kind
 }
 
 // Result is what Of makes of a line.
@@ -548,13 +553,26 @@ func (s *Set) Kinds() []string {
 
 // Of returns the signature of a line from a device of the given kind, and what the line says happened. It never fails.
 func (s *Set) Of(kind, line string) Result {
-	r, _ := s.of(kind, line)
+	r, _ := s.of(kind, line, false)
+	return r
+}
+
+// OfCut is Of for a line of which only the start is kept: the signature and the addresses come from kept, which is what is stored, and
+// what happened from full, the same line as far as it was received; beyond says that the line went on past that.
+func (s *Set) OfCut(kind, kept, full string, beyond bool) Result {
+	r := s.signatureOf(kind, newLine(strings.ToValidUTF8(clip(kept, maxScan), "?")))
+	if s.events != nil {
+		l := newLine(strings.ToValidUTF8(clip(full, maxEventScan), "?"))
+		l.beyond = beyond
+		s.readEvent(kind, l, &r)
+	}
 	return r
 }
 
 // of is Of that also returns the event rules that read the line, for the check of their samples.
-func (s *Set) of(kind, raw string) (Result, []*eventRule) {
+func (s *Set) of(kind, raw string, beyond bool) (Result, []*eventRule) {
 	l := newLine(strings.ToValidUTF8(clip(raw, maxScan), "?"))
+	l.beyond = beyond
 	r := s.signatureOf(kind, l)
 	if s.events == nil {
 		return r, nil

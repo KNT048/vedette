@@ -84,7 +84,7 @@ func TestVendorObjectReachesTheAnswerAndTheStoredCopy(t *testing.T) {
 	if err != nil || res.Reason != "ok" || res.Answer == nil || res.Answer.OS != "FortiOS 7.4.13" {
 		t.Fatalf("%v %+v", err, res)
 	}
-	if w.count(`SELECT count(*) FROM sa_probe WHERE shape = 'snmp' AND flags LIKE '%one more GET of up to 3%'`) != 1 {
+	if w.count(`SELECT count(*) FROM sa_probe WHERE shape = 'snmp' AND flags LIKE '%one more GET of up to 6 %'`) != 1 {
 		t.Error("the probe row does not name the second GET")
 	}
 	if w.count(`SELECT count(*) FROM sa_snmp_device WHERE asset_id = 'a-sw' AND json_extract(answer, '$.vendor."1.3.6.1.4.1.12356.101.4.1.1.0"') = 'v7.4.13,build2933,260929 (GA.M)'`) != 1 {

@@ -2,6 +2,7 @@ package signature
 
 import (
 	"encoding/json"
+	"io/fs"
 	"net/netip"
 	"os"
 	"strings"
@@ -34,7 +35,7 @@ func TestTheMakersWithAFileOfTheirOwnAreReadForChanges(t *testing.T) {
 
 func TestANameWrittenByAStrangerNeverSuppliesTheAddress(t *testing.T) {
 	set := shippedEvents(t)
-	real := netip.MustParseAddr("203.0.113.9")
+	device := netip.MustParseAddr("203.0.113.9")
 	for name, c := range map[string]struct{ kind, line string }{
 		"mikrotik failed login": {"mikrotik",
 			"<131>Dec  9 01:18:04 gw system,error,critical login failure for user a from 8.8.8.8 via ssh from 203.0.113.9 via ssh"},
@@ -68,8 +69,8 @@ func TestANameWrittenByAStrangerNeverSuppliesTheAddress(t *testing.T) {
 			"<14>Dec  7 10:36:20 UniFi CEF:0|Ubiquiti|UniFi Network|9.3.33|544|Admin Accessed UniFi Network|1|UNIFIadmin=a src=8.8.8.8 src=203.0.113.9 msg=a accessed UniFi Network."},
 	} {
 		ev := set.Of(c.kind, c.line).Event
-		if ev.From.IsValid() && ev.From != real {
-			t.Errorf("%s: from %s, want %s or none (%+v)", name, ev.From, real, ev)
+		if ev.From.IsValid() && ev.From != device {
+			t.Errorf("%s: from %s, want %s or none (%+v)", name, ev.From, device, ev)
 		}
 		refused := name != "ivanti browser" && name != "openvpn name" && name != "esxi client name" && name != "unifi name"
 		if refused && ev.OK {
@@ -89,7 +90,7 @@ func TestAHostileNameInPlaceOfAnyAccountChangesNeitherAddressNorOutcome(t *testi
 	}
 	for _, name := range []string{"sshd", "openvpn-as", "pfsense", "mikrotik", "watchguard", "unifi", "synology", "qnap", "esxi", "proxmox",
 		"netscaler", "ivanti"} {
-		raw, err := os.ReadFile("../data/events/" + name + ".json")
+		raw, err := fs.ReadFile(os.DirFS("../data/events"), name+".json")
 		if err != nil {
 			t.Fatal(err)
 		}

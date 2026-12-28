@@ -40,6 +40,7 @@ type storyStep struct {
 	Type     string `json:"type"`
 	Level    string `json:"level"`
 	Text     string `json:"text"`
+	Detail   string `json:"detail"`
 	Account  string `json:"account"`
 	Address  string `json:"address"`
 	SourceID string `json:"source_id"`
@@ -147,6 +148,7 @@ func (s *Service) readStory(data any) (storyState, error) {
 		if t.Text == "" {
 			t.Text = t.Type
 		}
+		t.Detail = clipOr(strings.TrimSpace(t.Detail), maxObject)
 		t.Account, t.Address = clipOr(t.Account, maxAccount), clipOr(t.Address, maxAccount)
 		t.SourceID, t.Source, t.Line = clipOr(t.SourceID, 96), clipOr(t.Source, maxObject), clipOr(t.Line, maxObject)
 		t.Activity = clipOr(t.Activity, 64)
@@ -205,9 +207,9 @@ func answered(answer string) bool { return answer == AnswerYes || answer == Answ
 // words is what an incident says of a state: the story's own, or, once an earlier incident of the story was resolved at cut, those of
 // the most serious (of equals the newest) step after it, so what was handled is not told again.
 type words struct {
-	severity                   Severity
-	title, what, action        string
-	account, address, question string
+	severity            Severity
+	title, what, action string
+	account, address    string
 }
 
 func storyWords(e storyState, cut string) words {
@@ -237,12 +239,6 @@ func storyWords(e storyState, cut string) words {
 	w.severity, w.title, w.what, w.account, w.address = sev, clip(best.Text, 200), newSinceText, best.Account, best.Address
 	return w
 }
-
-// keptOpen is added to the description of an incident a person said yes about that stays open.
-const keptOpen = "You said the sign-in was yours. It stays open because more happened than that: look at the steps."
-
-// keptExpected is the same for a yes about what the AI noticed.
-const keptExpected = "You said it is expected. It stays open because more happened than that: look at the steps."
 
 // storyEvent is the handler of logs.story.changed.
 func (s *Service) storyEvent(ctx context.Context, data any) error {
@@ -360,13 +356,6 @@ func (s *Service) updateAccess(ctx context.Context, tx *sql.Tx, cur accessRow, e
 	w := storyWords(e, cut)
 	rose := w.severity.rank() > cur.severity.rank()
 	if w.severity.rank() >= cur.severity.rank() {
-		if cur.answer == AnswerYes {
-			note := keptOpen
-			if questionKind(cur.question) == askNoticed {
-				note = keptExpected
-			}
-			w.what = appendLine(w.what, note)
-		}
 		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = ?, link = ?, account = ?, address = ? WHERE id = ?`,
 			string(w.severity), w.title, w.what, w.action, e.Link, nullable(w.account), nullable(w.address), cur.id); err != nil {
 			return fmt.Errorf("notify: update the incident of a story: %w", err)
@@ -409,7 +398,7 @@ func (s *Service) updateAccess(ctx context.Context, tx *sql.Tx, cur accessRow, e
 		}
 	}
 	if cur.firstRun {
-		if !(rose && w.severity.rank() >= High.rank()) && !asked {
+		if (!rose || w.severity.rank() < High.rank()) && !asked {
 			return nil // the summary tells it
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET first_run = 0, summary_id = NULL WHERE id = ?`, cur.id); err != nil {
@@ -451,13 +440,13 @@ func (s *Service) saveState(ctx context.Context, tx *sql.Tx, id string, e storyS
 		if cut != "" && t.At <= cut {
 			told = cut
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, account, address, source_id, source, line, line_at, activity, told_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		if _, err := tx.ExecContext(ctx, `INSERT INTO notify_incident_step (incident_id, key, at, until, count, type, level, text, detail, account, address, source_id, source, line, line_at, activity, told_at, sent_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			ON CONFLICT (incident_id, key) DO UPDATE SET at = excluded.at, until = excluded.until, count = max(count, excluded.count), type = excluded.type,
-				level = excluded.level, text = excluded.text, account = excluded.account, address = excluded.address, source_id = excluded.source_id,
+				level = excluded.level, text = excluded.text, detail = excluded.detail, account = excluded.account, address = excluded.address, source_id = excluded.source_id,
 				source = excluded.source, line = excluded.line, line_at = excluded.line_at, activity = excluded.activity`,
-			id, t.Key, t.At, nullable(t.Until), t.N, t.Type, t.Level, t.Text, nullable(t.Account), nullable(t.Address), nullable(t.SourceID), nullable(t.Source),
-			nullable(t.Line), nullable(t.LineAt), nullable(t.Activity), told); err != nil {
+			id, t.Key, t.At, nullable(t.Until), t.N, t.Type, t.Level, t.Text, nullable(t.Detail), nullable(t.Account), nullable(t.Address), nullable(t.SourceID), nullable(t.Source),
+			nullable(t.Line), nullable(t.LineAt), nullable(t.Activity), told, told); err != nil {
 			return nil, fmt.Errorf("notify: save a step: %w", err)
 		}
 	}

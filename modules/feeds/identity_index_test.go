@@ -132,35 +132,9 @@ func vendorsOf(a IdentityAnswer) []string {
 	return out
 }
 
-// Hosts are one owner's when they share the registrable domain under the Public Suffix List, both sections: a vendor's repository
-// host and its company domain under another top-level domain are two owners as far as names tell; a private suffix (github.io) is a
-// suffix like com; an address, a suffix and what is not a DNS name have none.
-func TestRegistrableDomain_FollowsThePublicSuffixList(t *testing.T) {
+// An address of a CNA or a package is read by its registrable domain (productid.RegistrableDomain): an e-mail address, an http(s) link.
+func TestAddressDomain(t *testing.T) {
 	t.Parallel()
-	for host, want := range map[string]string{
-		"repo.mongodb.org":         "mongodb.org",
-		"www.mongodb.org":          "mongodb.org",
-		"mongodb.com":              "mongodb.com",
-		"downloads.mongodb.com":    "mongodb.com",
-		"pkg.acme.example":         "acme.example",
-		"Packages.Acme.Example.":   "acme.example",
-		"widget.acme.co.uk":        "acme.co.uk",
-		"acme.github.io":           "acme.github.io",
-		"docs.acme.github.io":      "acme.github.io",
-		"github.io":                "",
-		"co.uk":                    "",
-		"com":                      "",
-		"192.0.2.10":               "",
-		"localhost":                "",
-		"":                         "",
-		"acme widget.example":      "",
-		"xn--bcher-kva.example":    "xn--bcher-kva.example",
-		"ppa.launchpadcontent.net": "launchpadcontent.net",
-	} {
-		if got := registrableDomain(host); got != want {
-			t.Errorf("registrableDomain(%q) = %q, want %q", host, got, want)
-		}
-	}
 	if mailRegistrable("MongoDB Packaging <packaging@mongodb.com>") != "mongodb.com" || urlRegistrable("http://www.mongodb.org") != "mongodb.org" ||
 		urlRegistrable("ftp://acme.example/x") != "" || mailRegistrable("acme.example") != "" {
 		t.Error("address forms")

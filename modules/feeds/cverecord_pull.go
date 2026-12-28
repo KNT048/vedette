@@ -152,7 +152,8 @@ const (
 	// with other letter case (cnaSpelling): "21.2r3-s8" beside Juniper's "21.2R3-S8" made two fix steps of one release.
 	// "ranges-27" reads an entry that names a product by the words of one of its own NVD CPE names ("Juniper Networks" "Junos":
 	// o:juniper:junos) as that product (core/productid ByRangeName), so its versions are read in the product's version scheme.
-	recordReader = "ranges-27"
+	// "ranges-28" reads Junos OS Evolved's versions in Junos's version scheme (a product of the catalogue now): its records kept no version.
+	recordReader = "ranges-28"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 	// recordCopiesMark marks a cursor of a whole list read with the current reader while stored records an older reader read are left

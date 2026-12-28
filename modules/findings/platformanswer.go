@@ -216,9 +216,6 @@ func platformAnswersFor(a Asset, s Software, in swInfo, v Vuln, key []identity, 
 		in2 := in
 		in2.install = installFor(s2, a, in.ver)
 		m, out := judge(a, s2, in2, v, key, now)
-		if out != outMatch && out != outQuestion && in2.hasShort() { // a further stem never tells that a system is not affected
-			m, out = judge(a, s2, in2.exact(), v, key, now)
-		}
 		switch {
 		case out == outMatch && (aged(v, now) && !confirmedMatch(m) || !versionBacked(m)) && !v.scanDecides():
 			// the product name alone (or an old CVE without version evidence): no finding, the CVE stays "could not be checked"

@@ -47,6 +47,9 @@ type EventFile struct {
 	Source  string   `json:"source"` // where the format is documented
 	Kinds   []string `json:"kinds"`
 	Include []string `json:"include,omitempty"`
+	// Programs: every rule names the programs that write its lines (apps), and reads them from a source of any kind: the box cannot know
+	// that "other device" is a Linux machine, but sshd is sshd. One file at most.
+	Programs bool `json:"programs,omitempty"`
 	// Skip: a line whose field (a reference) has one of these values is read, is no event and costs no more.
 	Skip map[string][]string `json:"skip,omitempty"`
 	// IDs says where the number of the event is, tried in order: a pattern that starts with ^ and has the group "id" (run on the
@@ -72,6 +75,7 @@ type EventFile struct {
 //	                  win:/Label when the label stands only once
 //	id, app, msgid    the event number (see ids), the syslog program, the RFC 5424 message id
 //	sd:name           a parameter of the RFC 5424 structured data
+//	cut               "yes" when the line goes on past what the box received
 type EventRule struct {
 	// Type is an event type, "skip" or "conn"; a rule that only says copy has none and marks the event of the rule that wins after it.
 	Type   string `json:"type,omitempty"`
@@ -152,6 +156,7 @@ type eventReader struct {
 	openings []opening
 	rules    []*eventRule // its own, then the included ones
 	own      int
+	programs map[string]bool // the programs its rules name, when they hold for a source of any kind
 }
 
 // LoadEvents adds the event files (*.json of dir in fsys) to the set. An error names the file: a rule whose own samples do not give what
@@ -162,6 +167,7 @@ func (s *Set) LoadEvents(fsys fs.FS, dir string) error {
 		return fmt.Errorf("signature: reading event files: %w", err)
 	}
 	var readers []*eventReader
+	var programs *eventReader
 	byID, byKind := map[string]*eventReader{}, map[string]*eventReader{}
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".json") {
@@ -179,6 +185,12 @@ func (s *Set) LoadEvents(fsys fs.FS, dir string) error {
 			return fmt.Errorf("signature: event file %s has the id %q of %s", e.Name(), rd.file.ID, other.name)
 		}
 		byID[rd.file.ID] = rd
+		if rd.programs != nil {
+			if programs != nil {
+				return fmt.Errorf("signature: event files %s and %s both read programs of every kind", programs.name, rd.name)
+			}
+			programs = rd
+		}
 		for _, k := range rd.file.Kinds {
 			if other := byKind[k]; other != nil {
 				return fmt.Errorf("signature: event file %s: kind %q is already read by %s", e.Name(), k, other.name)
@@ -199,11 +211,11 @@ func (s *Set) LoadEvents(fsys fs.FS, dir string) error {
 			rd.rules = append(rd.rules, other.rules[:other.own]...)
 		}
 	}
-	before := s.events
-	s.events = byKind
+	before, beforePrograms := s.events, s.programs
+	s.events, s.programs = byKind, programs
 	for _, rd := range readers {
 		if err := s.checkSamples(rd); err != nil {
-			s.events = before
+			s.events, s.programs = before, beforePrograms
 			return fmt.Errorf("signature: event file %s: %w", rd.name, err)
 		}
 	}
@@ -280,18 +292,35 @@ func compileEventFile(f EventFile) (*eventReader, error) {
 		}
 		c.number = i + 1
 		rd.rules = append(rd.rules, c)
+		if f.Programs {
+			if len(c.apps) == 0 {
+				return nil, fmt.Errorf("rule %d: a file of programs names them in every rule", i+1)
+			}
+			if rd.programs == nil {
+				rd.programs = map[string]bool{}
+			}
+			for _, a := range c.apps {
+				rd.programs[a] = true
+			}
+		}
 	}
 	return rd, nil
 }
 
 // eventTypes says for every type a rule may give which actions it takes.
 var eventTypes = map[string][]string{
-	EventSignin: nil, EventSignout: nil, EventSession: nil, EventAccountAdded: nil, EventSettings: nil, EventAccessOpened: nil,
-	EventConfigExported: nil, EventMgmtChanged: nil, EventScriptAdded: nil, EventServiceAdded: nil, EventVMOff: nil,
-	EventSnapshotRemoved: nil, EventBackupDeleted: nil, ruleSkip: nil, ruleConn: nil,
+	EventSignin: nil, EventSignout: nil, EventSession: nil, EventAccountAdded: nil, EventSettings: nil,
+	EventConfigExported: nil, EventScriptAdded: nil, EventServiceAdded: nil, EventVMOff: nil,
+	EventSnapshotRemoved: nil, ruleSkip: nil, ruleConn: nil,
 	EventLoggingOff:    {ActionCleared, ActionOff, ActionRemoved, ActionAdded, ActionChanged},
 	EventAccountRights: {ActionGranted, ActionReset, ActionRemoved, ActionChanged, ActionRoot},
+	EventAccessOpened:  {ActionAdded, ActionChanged},
+	EventMgmtChanged:   {ActionDNS, ActionManage},
+	EventBackupDeleted: {ActionMachine},
 }
+
+// mayStaySilent are the types whose action a rule leaves out when the line does not say it.
+var mayStaySilent = []string{EventAccessOpened, EventMgmtChanged, EventBackupDeleted}
 
 var (
 	textGroups = []string{"account", "from", "object", "group", "assigned"}
@@ -311,7 +340,7 @@ func compileRule(r EventRule) (*eventRule, error) {
 	case r.Type == EventSignin && !slices.Contains([]string{ClassAdmin, ClassVPN, ClassServer, ClassOther}, r.Class),
 		r.Type != EventSignin && r.Type != EventSignout && r.Class != "":
 		return nil, fmt.Errorf("class %q: a sign-in has one of admin, vpn, server, other", r.Class)
-	case r.Action != "" && !slices.Contains(actions, r.Action), r.Action == "" && len(actions) > 0 && !r.Change:
+	case r.Action != "" && !slices.Contains(actions, r.Action), r.Action == "" && len(actions) > 0 && !r.Change && !slices.Contains(mayStaySilent, r.Type):
 		return nil, fmt.Errorf("action %q is not one of type %q", r.Action, r.Type)
 	case r.Change && r.Type != EventSettings:
 		return nil, errors.New("change goes with type settings_changed")
@@ -455,7 +484,7 @@ func (s *Set) checkSamples(rd *eventReader) error {
 		var r Result
 		var used []*eventRule
 		if len(rd.file.Kinds) > 0 {
-			r, used = s.of(rd.file.Kinds[0], sample.Line)
+			r, used = s.of(rd.file.Kinds[0], sample.Line, strings.HasSuffix(sample.Line, CutMark))
 		} else { // a file that is only included: its own rules
 			used = rd.read(newLine(sample.Line), &r)
 		}

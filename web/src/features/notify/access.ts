@@ -42,7 +42,7 @@ export function providerText(t: T, d: IncidentDetail, link: string) {
     ...(a.account ? [t('access.it.account', { account: a.account })] : []),
     ...(a.address ? [t('access.it.from', { address: a.address })] : []),
     ...(source ? [t('access.it.seenBy', { source })] : []),
-    ...(steps.length ? ['', t('access.it.steps'), ...steps.map((s) => `- ${fmtDateTime(s.at)}: ${s.text}`)] : []),
+    ...(steps.length ? ['', t('access.it.steps'), ...steps.map((s) => `- ${fmtDateTime(s.at)}: ${s.text}${s.detail ? ` [${s.detail}]` : ''}`)] : []),
     '', t('access.it.ask'), t('access.it.link', { link }),
   ].join('\n')
 }

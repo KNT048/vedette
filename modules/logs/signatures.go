@@ -73,22 +73,25 @@ type sigBatch struct {
 	commit *pendingUpdate          // what storeAddrs leaves in memory once the batch is stored
 	conns  map[connKey]connObs     // the connections the lines are about, the first line of each
 	events []secLine               // what the lines say happened, in receive order
-	unread map[secSourceHour]int   // the lines of a source whose format is known that nothing could read
 }
 
 // tally turns a batch of sanitized lines (in receive order) into counter increments. kinds maps a declared source id to its device
 // kind and senders to the address it sends from. never says whether an address is one that is never counted (the box, its gateway, a decoy). Pure: no database (the memo makes a
 // flood of identical lines cost one signature, not one per line).
 func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, keep []Line, never func(netip.Addr) bool) sigBatch {
-	type memoKey struct{ kind, text string }
+	type memoKey struct {
+		kind, text, full string
+		beyond           bool
+	}
 	memo := map[memoKey]signature.Result{}
-	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}, unread: map[secSourceHour]int{}}
+	b := sigBatch{daily: map[dailyKey]*dailyVal{}, bucket: map[bucketKey]*bucketVal{}, addrs: map[bucketKey]addrGroup{}, commit: &pendingUpdate{}, conns: map[connKey]connObs{}}
 	for i, l := range keep {
 		kind := kinds[l.SourceID]
-		r, ok := memo[memoKey{kind, l.Text}]
+		key := memoKey{kind, l.Text, l.full, l.beyond}
+		r, ok := memo[key]
 		if !ok {
-			r = s.read(kind, l.Text)
-			memo[memoKey{kind, l.Text}] = r
+			r = s.readLine(kind, l)
+			memo[key] = r
 		}
 		mined := !r.Bounded
 		if ev, ok := cleanEvent(r.Event); ok {
@@ -96,8 +99,6 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 				ev.From = netip.Addr{}
 			}
 			b.events = append(b.events, secLine{line: i, source: l.SourceID, at: l.At, ev: ev})
-		} else if !r.Read && s.reads(kind) == signature.ReadsChanges {
-			b.unread[secSourceHour{l.SourceID, l.At.Unix() / 3600}]++
 		}
 		if c := r.Inside; c.Dst.IsValid() && !never(c.Src) {
 			if n := s.scanned(c, l.At); n > 0 {
@@ -142,6 +143,14 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 		}
 	}
 	return b
+}
+
+// readLine is what a line says: its signature from the text that is stored, what happened from all of it.
+func (s *Service) readLine(kind string, l Line) signature.Result {
+	if l.full == "" {
+		return s.read(kind, l.Text)
+	}
+	return s.sigs.OfCut(kind, l.Text, l.full, l.beyond)
 }
 
 func sampleOf(text string) string {

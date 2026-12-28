@@ -9,21 +9,21 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/store"
-	"github.com/knt048/vedette/modules/logs/story"
 )
 
 // Bounds of the stored events and of what the rules keep about them (INV-26). Ingest never counts rows: the purge job enforces them.
 const (
-	secKeepMax   = 30 * 24 * time.Hour // the longest an event lives, whatever its source keeps
-	secUnreadMin = 24 * time.Hour      // the youngest an event the rules have not read can be removed
-	maxSecRows   = 300000
-	maxStories   = 2000
-	storyKeep    = 72 * time.Hour // after its last step
-	maxLinks     = 10000
-	linkKeep     = 72 * time.Hour
-	maxHabits    = 20000
-	habitKeep    = 90 * 24 * time.Hour
-	quotaKeep    = 8 * 24 * time.Hour
+	secKeepMax    = 30 * 24 * time.Hour // the longest an event lives, whatever its source keeps
+	secUnreadKeep = 24 * time.Hour      // the youngest an event the rules have not read can be removed
+	maxSecRows    = 300000
+	maxStories    = 2000
+	storyKeep     = 72 * time.Hour      // after its last step
+	askKeep       = 30 * 24 * time.Hour // the same while its question is open
+	maxLinks      = 10000
+	linkKeep      = 72 * time.Hour
+	maxHabits     = 20000
+	habitKeep     = 90 * 24 * time.Hour
+	quotaKeep     = 8 * 24 * time.Hour
 )
 
 // purgeEvents applies the bounds: an event lives as long as its source keeps lines, at most 30 days, and goes with its source; past
@@ -43,7 +43,7 @@ func (s *Service) purgeEvents(ctx context.Context, pol map[string]namedPolicy) e
 	if err != nil {
 		return err
 	}
-	young := store.FormatTS(now.Add(-secUnreadMin))
+	young := store.FormatTS(now.Add(-secUnreadKeep))
 	for _, id := range sources {
 		keep := secKeepMax
 		if p, ok := pol[id]; ok {
@@ -98,7 +98,7 @@ func (s *Service) deleteEvents(ctx context.Context, want int, where string, args
 		}
 		// Nothing to delete takes no writer.
 		var some bool
-		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_sec_events WHERE `+where+`)`, args...).Scan(&some); err != nil { //nolint:gosec // where is a constant; every value is bound
+		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_sec_events WHERE `+where+`)`, args...).Scan(&some); err != nil {
 			return total, fmt.Errorf("logs: purging events: %w", err)
 		}
 		if !some {
@@ -106,7 +106,7 @@ func (s *Service) deleteEvents(ctx context.Context, want int, where string, args
 		}
 		var gone int64
 		if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
-			res, err := tx.ExecContext(ctx, `DELETE FROM logs_sec_events WHERE id IN (SELECT id FROM logs_sec_events WHERE `+where+` ORDER BY id LIMIT ?)`, append(append([]any{}, args...), n)...) //nolint:gosec // as above
+			res, err := tx.ExecContext(ctx, `DELETE FROM logs_sec_events WHERE id IN (SELECT id FROM logs_sec_events WHERE `+where+` ORDER BY id LIMIT ?)`, append(append([]any{}, args...), n)...) //nolint:gosec // generated placeholders only
 			if err != nil {
 				return err
 			}
@@ -128,15 +128,17 @@ func (s *Service) deleteEvents(ctx context.Context, want int, where string, args
 // one at once when the table is full: deleting it here would lose it.
 func (s *Service) purgeRuleState(ctx context.Context, now time.Time) error {
 	ts := func(d time.Duration) string { return store.FormatTS(now.Add(-d)) }
-	// A story below medium was never an incident: its rows lose the mark with it, so no page links to one that does not exist.
-	const gone = `SELECT id FROM logs_story WHERE last_at < ? UNION ALL SELECT id FROM (SELECT id FROM logs_story ORDER BY level DESC, last_at DESC LIMIT -1 OFFSET ?)`
+	// A story that was never told is no incident: its rows lose the mark with it, so no page links to one that does not exist. A story
+	// whose question is open waits longer for the answer.
+	const gone = `SELECT id FROM logs_story WHERE last_at < ? AND (json_extract(state, '$.question') IS NULL OR last_at < ?)
+		UNION ALL SELECT id FROM (SELECT id FROM logs_story ORDER BY level DESC, last_at DESC LIMIT -1 OFFSET ?)`
 	err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
 		for _, q := range []struct {
 			sql  string
 			args []any
 		}{
-			{`UPDATE logs_sec_events SET story = '' WHERE story <> '' AND story IN (SELECT id FROM logs_story WHERE level < ? AND id IN (` + gone + `))`, []any{story.LevelMedium, ts(storyKeep), maxStories}},
-			{`DELETE FROM logs_story WHERE id IN (` + gone + `)`, []any{ts(storyKeep), maxStories}},
+			{`UPDATE logs_sec_events SET story = '' WHERE story <> '' AND story IN (SELECT id FROM logs_story WHERE json_extract(state, '$.told') IS NOT 1 AND id IN (` + gone + `))`, []any{ts(storyKeep), ts(askKeep), maxStories}},
+			{`DELETE FROM logs_story WHERE id IN (` + gone + `)`, []any{ts(storyKeep), ts(askKeep), maxStories}},
 			{`DELETE FROM logs_link WHERE at < ?`, []any{ts(linkKeep)}},
 			{`DELETE FROM logs_link WHERE (kind, key) IN (SELECT kind, key FROM logs_link ORDER BY at DESC LIMIT -1 OFFSET ?)`, []any{maxLinks}},
 			{`DELETE FROM logs_habit WHERE last_at < ?`, []any{ts(habitKeep)}},
@@ -174,14 +176,14 @@ func (s *Service) purgeKnown(ctx context.Context, now time.Time, declared map[st
 		args = append(args, deleted...)
 	}
 	var some bool
-	if err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_known WHERE `+where+`)`, args...).Scan(&some); err != nil { //nolint:gosec // generated placeholders only
+	if err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_known WHERE `+where+`)`, args...).Scan(&some); err != nil {
 		return fmt.Errorf("logs: purging what is known: %w", err)
 	}
 	if !some {
 		return nil
 	}
 	if err := s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `DELETE FROM logs_known WHERE `+where, args...) //nolint:gosec // as above
+		_, err := tx.ExecContext(ctx, `DELETE FROM logs_known WHERE `+where, args...) //nolint:gosec // generated placeholders only
 		return err
 	}); err != nil {
 		return fmt.Errorf("logs: purging what is known: %w", err)
@@ -190,8 +192,8 @@ func (s *Service) purgeKnown(ctx context.Context, now time.Time, declared map[st
 }
 
 // texts reads a query of one text column.
-func texts(ctx context.Context, db querier, q string) (out []string, err error) {
-	rows, err := db.QueryContext(ctx, q)
+func texts(ctx context.Context, db querier, q string, args ...any) (out []string, err error) {
+	rows, err := db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("logs: reading: %w", err)
 	}

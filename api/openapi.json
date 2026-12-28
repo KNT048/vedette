@@ -95540,6 +95540,13 @@
                             "type": "string",
                             "description": "One plain sentence, written by the box from the fields; never a raw line"
                           },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of the line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "account": {
                             "type": [
                               "string",
@@ -95619,6 +95626,7 @@
                           "type",
                           "ok",
                           "text",
+                          "detail",
                           "account",
                           "address",
                           "device",
@@ -95637,11 +95645,18 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "held_today": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Less serious stories of today that are only in this list: past 100 in a day they are not made incidents. Serious ones always are"
                     }
                   },
                   "required": [
                     "items",
-                    "total"
+                    "total",
+                    "held_today"
                   ],
                   "additionalProperties": false
                 }
@@ -97302,7 +97317,7 @@
                                   "signins",
                                   "none"
                                 ],
-                                "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words; none = the lines are stored and searched, nothing in them is read as an event"
+                                "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
                               },
                               "signin_at": {
                                 "anyOf": [
@@ -97349,12 +97364,6 @@
                                 "maximum": 9007199254740991,
                                 "description": "Lines read as an event in the last 24 hours"
                               },
-                              "unread_24h": {
-                                "type": "integer",
-                                "minimum": 0,
-                                "maximum": 9007199254740991,
-                                "description": "Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows"
-                              },
                               "over_24h": {
                                 "type": "integer",
                                 "minimum": 0,
@@ -97368,7 +97377,6 @@
                               "refused_at",
                               "change_at",
                               "events_24h",
-                              "unread_24h",
                               "over_24h"
                             ],
                             "additionalProperties": false
@@ -98113,7 +98121,7 @@
                             "signins",
                             "none"
                           ],
-                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words; none = the lines are stored and searched, nothing in them is read as an event"
+                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
                         },
                         "signin_at": {
                           "anyOf": [
@@ -98160,12 +98168,6 @@
                           "maximum": 9007199254740991,
                           "description": "Lines read as an event in the last 24 hours"
                         },
-                        "unread_24h": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows"
-                        },
                         "over_24h": {
                           "type": "integer",
                           "minimum": 0,
@@ -98179,7 +98181,6 @@
                         "refused_at",
                         "change_at",
                         "events_24h",
-                        "unread_24h",
                         "over_24h"
                       ],
                       "additionalProperties": false
@@ -98642,7 +98643,7 @@
                             "signins",
                             "none"
                           ],
-                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only, in general words; none = the lines are stored and searched, nothing in them is read as an event"
+                          "description": "changes = sign-ins and changes of settings and accounts; signins = sign-ins only; none = the lines are stored and searched, nothing in them is read as an event"
                         },
                         "signin_at": {
                           "anyOf": [
@@ -98689,12 +98690,6 @@
                           "maximum": 9007199254740991,
                           "description": "Lines read as an event in the last 24 hours"
                         },
-                        "unread_24h": {
-                          "type": "integer",
-                          "minimum": 0,
-                          "maximum": 9007199254740991,
-                          "description": "Lines of the last 24 hours that nothing in Vedette could read, for a source whose format it knows"
-                        },
                         "over_24h": {
                           "type": "integer",
                           "minimum": 0,
@@ -98708,7 +98703,6 @@
                         "refused_at",
                         "change_at",
                         "events_24h",
-                        "unread_24h",
                         "over_24h"
                       ],
                       "additionalProperties": false
@@ -101775,6 +101769,25 @@
                                         "type": "null"
                                       }
                                     ]
+                                  },
+                                  "keeps_open": {
+                                    "anyOf": [
+                                      {
+                                        "type": "string",
+                                        "enum": [
+                                          "steps",
+                                          "severity"
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                  },
+                                  "can_remember": {
+                                    "type": "boolean",
+                                    "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
                                   }
                                 },
                                 "required": [
@@ -101786,7 +101799,9 @@
                                   "class",
                                   "answer",
                                   "answered_by",
-                                  "answered_at"
+                                  "answered_at",
+                                  "keeps_open",
+                                  "can_remember"
                                 ],
                                 "additionalProperties": false
                               },
@@ -102242,6 +102257,25 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
                                 }
                               },
                               "required": [
@@ -102253,7 +102287,9 @@
                                 "class",
                                 "answer",
                                 "answered_by",
-                                "answered_at"
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
                               ],
                               "additionalProperties": false
                             },
@@ -102405,6 +102441,13 @@
                           "text": {
                             "type": "string"
                           },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "account": {
                             "type": [
                               "string",
@@ -102452,6 +102495,7 @@
                           "type",
                           "level",
                           "text",
+                          "detail",
                           "account",
                           "address",
                           "source_id",
@@ -102880,6 +102924,25 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
                                 }
                               },
                               "required": [
@@ -102891,7 +102954,9 @@
                                 "class",
                                 "answer",
                                 "answered_by",
-                                "answered_at"
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
                               ],
                               "additionalProperties": false
                             },
@@ -103043,6 +103108,13 @@
                           "text": {
                             "type": "string"
                           },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "account": {
                             "type": [
                               "string",
@@ -103090,6 +103162,7 @@
                           "type",
                           "level",
                           "text",
+                          "detail",
                           "account",
                           "address",
                           "source_id",
@@ -103135,7 +103208,7 @@
     "/notify/incidents/{id}/answer": {
       "post": {
         "operationId": "notify_post_notify_incidents_id_answer",
-        "summary": "Answer the question of an incident of kind access. yes closes it when nothing else in it is serious (and may remember the sign-in for 90 days), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)",
+        "summary": "Answer the question of an incident of kind access. yes closes it unless question.keeps_open says why not (and remembers the sign-in for 90 days when asked and question.can_remember), no makes it critical, unsure only marks it. 409 no_question, already_resolved, or changed (more has happened since the person opened it: the incident of now comes with it)",
         "tags": [
           "notify"
         ],
@@ -103531,6 +103604,25 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "keeps_open": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "steps",
+                                        "severity"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "Why a yes does not close the incident: other steps of medium or higher happened in it, or it is serious enough that a person closes it after a look; null when a yes closes it"
+                                },
+                                "can_remember": {
+                                  "type": "boolean",
+                                  "description": "Whether a yes can be remembered (remember in the answer); false for a serious incident and for the list of a learned source"
                                 }
                               },
                               "required": [
@@ -103542,7 +103634,9 @@
                                 "class",
                                 "answer",
                                 "answered_by",
-                                "answered_at"
+                                "answered_at",
+                                "keeps_open",
+                                "can_remember"
                               ],
                               "additionalProperties": false
                             },
@@ -103694,6 +103788,13 @@
                           "text": {
                             "type": "string"
                           },
+                          "detail": {
+                            "description": "What exactly was done, as the device wrote it (a setting, a command, a name): text of a log line, plain and on one line. null when the sentence says it already, or nothing more is known",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "account": {
                             "type": [
                               "string",
@@ -103741,6 +103842,7 @@
                           "type",
                           "level",
                           "text",
+                          "detail",
                           "account",
                           "address",
                           "source_id",

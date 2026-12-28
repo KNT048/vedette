@@ -347,7 +347,14 @@ func (w *world) Known(kind, source, who string, address netip.Addr) bool {
 	return yes
 }
 
-// Pairs lists who signed in to a source from the internet, the most seen first.
+// Values are what is still remembered of one kind of habit of somebody.
+func (w *world) Values(kind, who string) []string {
+	out, err := texts(w.ctx, w.s.cfg.Volume.Reader(), `SELECT value FROM logs_habit WHERE kind = ? AND who = ?`, kind, clip(who, 200))
+	w.fail(err)
+	return out
+}
+
+// Pairs lists who signed in to a source from the internet, the rarest first.
 func (w *world) Pairs(source string) []story.Pair {
 	rows, err := secRows(w.ctx, w.s.cfg.Volume.Reader(), `SELECT `+secColumns+` FROM logs_sec_events WHERE source_id = ? AND type = 'signin' AND ok = 1 ORDER BY at`, source)
 	if err != nil {
@@ -376,7 +383,7 @@ func (w *world) Pairs(source string) []story.Pair {
 		out = append(out, *p)
 	}
 	slices.SortFunc(out, func(a, b story.Pair) int {
-		return cmp.Or(cmp.Compare(b.Days, a.Days), strings.Compare(a.Who, b.Who), a.From.Compare(b.From))
+		return cmp.Or(cmp.Compare(a.Days, b.Days), strings.Compare(a.Who, b.Who), a.From.Compare(b.From))
 	})
-	return out[:min(len(out), story.MaxSteps)]
+	return out
 }

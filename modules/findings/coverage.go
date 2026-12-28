@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 )
 
@@ -936,7 +935,7 @@ func identityOf(s Software, in swInfo, linked bool) string {
 	switch {
 	case in.hasCPE || in.pkgBuilt():
 		return IdentityStated
-	case len(cpeAliases[identity{vendor: productid.Norm(s.Vendor), product: productid.Norm(s.Product)}]) > 0:
+	case len(aliasesOf(s.Vendor, s.Product)) > 0:
 		return IdentityCatalogue
 	case s.AIProduct != nil:
 		return s.AIProduct.method()

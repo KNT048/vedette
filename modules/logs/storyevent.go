@@ -7,7 +7,7 @@ const (
 	// EventStoryChanged is the state of a story of medium or higher after it changed. It is relayed at least once and may be handed again;
 	// the newest rev is the newest state.
 	EventStoryChanged = "logs.story.changed"
-	// EventIncidentAnswered is notify's: a person answered the question of an incident, or the incident was closed without an answer.
+	// EventIncidentAnswered is notify's: a person answered the question of an incident, or the incident of a story was closed.
 	EventIncidentAnswered = "notify.incident.answered"
 )
 
@@ -46,6 +46,7 @@ type StoryStep struct {
 	Type    string `json:"type"`
 	Level   string `json:"level,omitempty"` // "" for a step that is only how the rest came about
 	Text    string `json:"text"`
+	Detail  string `json:"detail,omitempty"` // what exactly was done, as the device wrote it: a stranger's text, plain and on one line
 	Account string `json:"account,omitempty"`
 	Address string `json:"address,omitempty"`
 	// SourceID and Source are the log source; Line and LineAt name the stored line that shows the step (lineRef; "" when it was not saved).
@@ -76,7 +77,8 @@ type AnswerEvent struct {
 	Answer   string `json:"answer"`             // yes | no | closed
 	Remember string `json:"remember,omitempty"` // with yes: address | account
 	By       string `json:"by"`
-	// Question is the question that was answered, as the incident showed it.
+	At       string `json:"at"` // when; an incident that was opened again can be closed again
+	// Question is the question that was answered, as the incident showed it; empty when it asked none.
 	Question StoryQuestion `json:"question"`
 }
 

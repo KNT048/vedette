@@ -52,7 +52,7 @@ func Reachability(vulns []Vuln, rows []Software) ReachReport {
 	for i, s := range sws {
 		infos[i] = newSWInfo(s, "")
 	}
-	named := nvdCandidates(sws, vulns)
+	named := nvdCandidates(sws, infos, vulns)
 	r := ReachReport{Counts: map[ReachClass]int{}, CVEs: map[ReachClass][]string{}, Class: make(map[string]ReachClass, len(vulns))}
 	for vi, v := range vulns {
 		if !ValidCVE(v.CVE) || r.Class[v.CVE] != "" {
@@ -84,7 +84,7 @@ func reachClass(sws []Software, infos []swInfo, named []map[int]bool, vi int, v 
 	keyed, via := false, false
 	for i, s := range sws {
 		switch {
-		case keyedTo(s, v):
+		case keyedTo(s, infos[i], v):
 			if versionNamed(infos[i], v) {
 				return ReachKeyedVersion
 			}

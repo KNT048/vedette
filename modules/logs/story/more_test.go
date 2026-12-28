@@ -30,13 +30,15 @@ func TestStopsAndDeletions(t *testing.T) {
 	nightly := func(days_ ...int) func(*box) {
 		return func(b *box) {
 			for _, d := range days_ {
-				b.seen(HabitUse{Kind: HabitDestroy, Who: "svc-backup@esx", Value: "8", At: t0.Add(-days(d))})
+				b.seen(HabitUse{Kind: HabitDestroy, Who: "svc-backup@esx", Value: "8/2", At: t0.Add(-days(d))})
 			}
 		}
 	}
 	runRules(t, []ruleCase{
-		{name: "three backups deleted", level: LevelHigh, title: "deleted backups or stopped virtual machines on esx",
+		{name: "three backups deleted", level: LevelHigh, title: "root deleted backups on esx",
 			rows: three(signature.EventBackupDeleted, "root", inside, 0)},
+		{name: "machines stopped, then a backup deleted", level: LevelHigh, title: "root stopped virtual machines and deleted backups on esx",
+			rows: append(three(signature.EventVMOff, "root", inside, 0)[:2], stop(mins(3), signature.EventBackupDeleted, "root", inside, "nightly"))},
 		{name: "two are housekeeping", rows: three(signature.EventBackupDeleted, "root", inside, 0)[:2]},
 		{name: "one an hour is not many", rows: []Row{
 			stop(0, signature.EventBackupDeleted, "root", inside, "a"), stop(hour(1), signature.EventBackupDeleted, "root", inside, "b"),
@@ -100,7 +102,9 @@ func TestScanOfTheNetwork(t *testing.T) {
 			b.seen(HabitUse{Kind: HabitScan, Who: inside, At: t0.Add(-days(2))})
 			b.seen(HabitUse{Kind: HabitScan, Who: inside, At: t0.Add(-days(1))})
 		}},
-		{name: "after somebody came in through the VPN", level: LevelCritical, rows: []Row{
+		{name: "after somebody came in through the VPN", level: LevelCritical, world: func(b *box) {
+			b.cameFrom("anna", outside, t0.Add(-days(9)))
+		}, rows: []Row{
 			func() Row {
 				r := accepted(0, "fw", "vpn", "anna", outside, 0)
 				r.Assigned = ip(inside)
@@ -120,6 +124,19 @@ func TestWhoIsBehindALine(t *testing.T) {
 		st := s.person()
 		if st.Address.String() != outside || st.Level != LevelCritical || !strings.Contains(st.Title, "from the internet") {
 			t.Fatalf("got %v %v %q", st.Address, st.Level, st.Title)
+		}
+		// whoever it is holds both passwords
+		if !strings.Contains(st.Action, "change the passwords of anna and root") {
+			t.Fatalf("what to do: %q", st.Action)
+		}
+	})
+	t.Run("the number of wrong passwords is the real one, also past where the counter of the hour stops", func(t *testing.T) {
+		for n, want := range map[int]string{5: "after 5 or more wrong passwords", 41: "after 41 wrong passwords"} {
+			in := accepted(0, "fw", "vpn", "anna", outside, 5)
+			in.RefusedAddrDay = n
+			if st := newSite(t).feed(in).person(); !strings.Contains(st.What, want) {
+				t.Errorf("%d: %q", n, st.What)
+			}
 		}
 	})
 	t.Run("a VPN address that goes to somebody else is no longer the first person", func(t *testing.T) {
@@ -333,16 +350,32 @@ func TestQuestions(t *testing.T) {
 		r.Answer = &Answer{Story: st.ID, Value: value, By: "owner@example.com"}
 		return r
 	}
-	t.Run("yes ends the question and makes the pair ordinary", func(t *testing.T) {
+	t.Run("a remembered yes ends the question for good", func(t *testing.T) {
 		s := newSite(t).feed(admin(0, "admin", outside))
 		st := s.only()
 		s.feed(answer(st, mins(5), AnswerYes))
 		if got := s.only(); got.Question != nil || got.Level != LevelMedium {
 			t.Fatalf("%v %v", got.Question, got.Level)
 		}
+		s.w.known[[4]string{AskSignin, "fw", "admin", outside}] = true // what "do not ask again" writes
 		s.feed(admin(days(5), "admin", outside))
 		if len(s.all()) != 1 {
 			t.Fatal(titles(s.all()))
+		}
+	})
+	t.Run("a yes without remembering is asked again", func(t *testing.T) {
+		s := newSite(t).feed(admin(0, "admin", outside))
+		s.feed(answer(s.only(), mins(5), AnswerYes), admin(days(10), "admin", outside))
+		if len(s.all()) != 2 || open(s) != 1 {
+			t.Fatal(titles(s.all()))
+		}
+	})
+	t.Run("the same sign-in after a yes is nothing new", func(t *testing.T) {
+		s := newSite(t).feed(admin(0, "admin", outside))
+		st := s.only()
+		s.feed(answer(st, mins(5), AnswerYes), admin(mins(20), "admin", outside))
+		if got := s.only(); !got.Weighty.Equal(st.Weighty) || got.Steps[0].N != 2 {
+			t.Fatalf("weighty %v, was %v; steps %+v", got.Weighty, st.Weighty, got.Steps)
 		}
 	})
 	t.Run("no makes it critical for good", func(t *testing.T) {
@@ -364,12 +397,45 @@ func TestQuestions(t *testing.T) {
 			t.Fatalf("%v %v", got.Question, got.Level)
 		}
 	})
-	t.Run("an answer to a story that is gone still counts", func(t *testing.T) {
+	t.Run("a no to a story that is gone still counts", func(t *testing.T) {
 		r := account(row(0, "fw", RowAnswer), "admin")
-		r.From, r.Answer = ip(outside), &Answer{Story: "st-old-a1", Value: AnswerYes}
+		r.From, r.Answer = ip(outside), &Answer{Story: "st-old-a1", Value: AnswerNo, Asked: AskSignin}
 		s := newSite(t).feed(r)
-		if h, _ := s.w.Habit(HabitAdmin, "admin@fw", outside); h.Flags&HabitYes == 0 || len(s.all()) != 0 {
-			t.Fatal("not remembered")
+		if h, _ := s.w.Habit(HabitAdmin, "admin@fw", outside); h.Flags&HabitNo == 0 || len(s.all()) != 0 {
+			t.Fatal("not kept")
+		}
+	})
+	t.Run("a scan that goes on is counted alike in the sentence and the step", func(t *testing.T) {
+		more := scanRow(mins(5), inside)
+		more.ID, more.Targets = 1, 40
+		s := newSite(t).feed(scanRow(0, inside), more).only()
+		if !strings.Contains(s.What, "tried 40 devices") || !strings.Contains(s.Steps[0].Text, "tried 40 devices") {
+			t.Fatalf("%q, step %q", s.What, s.Steps[0].Text)
+		}
+	})
+	t.Run("an open question waits thirty days for its answer", func(t *testing.T) {
+		s := newSite(t).feed(scanRow(0, inside))
+		id := s.only().ID
+		tick := func(at time.Duration) {
+			if err := s.e.Tick(s.w, t0.Add(at)); err != nil {
+				t.Fatal(err)
+			}
+			s.take()
+		}
+		tick(days(29))
+		r := row(days(29), "", RowAnswer)
+		r.Answer = &Answer{Story: id, Value: AnswerNo}
+		s.feed(r)
+		if h, _ := s.w.Habit(HabitScan, inside, ""); h.Flags&HabitNo == 0 || s.stories[id].Level != LevelCritical {
+			t.Fatalf("the late no was lost: %+v", s.stories[id])
+		}
+		u := newSite(t).feed(scanRow(0, inside))
+		id = u.only().ID
+		if err := u.e.Tick(u.w, t0.Add(days(31))); err != nil {
+			t.Fatal(err)
+		}
+		if u.e.stories[id] != nil {
+			t.Fatal("kept for ever")
 		}
 	})
 }
@@ -615,9 +681,9 @@ func history() []Row {
 	removed := change(mins(14), "nas", signature.EventLoggingOff, "admin", inside, "")
 	removed.Action = signature.ActionRemoved
 	add(removed)
-	copy_ := change(mins(15), "esx", signature.EventAccessOpened, "admin", "", "p")
-	copy_.Copy = true
-	add(copy_)
+	dup := change(mins(15), "esx", signature.EventAccessOpened, "admin", "", "p")
+	dup.Copy = true
+	add(dup)
 	for i := range 3 {
 		add(change(mins(16+i), "esx", signature.EventBackupDeleted, "root", inside2, fmt.Sprintf("vm%d", i)))
 	}
@@ -830,7 +896,7 @@ func TestWhoIsNamedForAChangeAfterComingFromTheInternet(t *testing.T) {
 		t.Fatalf("%q", st.Title)
 	}
 	s = newSite(t).feed(accepted(0, "fw", "admin", "admin", outside, 0), change(mins(2), "fw", signature.EventAccessOpened, "admin", outside, "x"))
-	if st := s.person(); st.Title != "admin opened new access on fw from the internet" {
+	if st := s.person(); st.Title != "admin opened or changed access from outside on fw from the internet" {
 		t.Fatalf("%q", st.Title)
 	}
 }
@@ -846,7 +912,9 @@ func TestASessionQuietForHoursDoesNotHideWhoIsThereNow(t *testing.T) {
 }
 
 func TestASignInWithoutAddressIsNotGivenOne(t *testing.T) {
-	s := newSite(t).feed(accepted(0, "srv", "server", "anna", outside, 0), accepted(mins(5), "srv", "admin", "anna", "", 0),
+	s := newSite(t)
+	s.w.cameFrom("anna", outside, t0.Add(-days(9)))
+	s.feed(accepted(0, "srv", "server", "anna", outside, 0), accepted(mins(5), "srv", "admin", "anna", "", 0),
 		refused(mins(6), "srv", "server", "anna", "", 9))
 	for _, st := range s.all() {
 		if st.Kind == KindActor || st.Address.IsValid() {
@@ -879,12 +947,43 @@ func TestEveryRowHasItsSentence(t *testing.T) {
 		"Nguyễn signed in from 192.168.1.20 on fw":                         accepted(0, "fw", "", "Nguyễn", inside, 0),
 		"admin from 192.168.1.20 added the account bob on fw":              change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob"),
 		"admin changed settings on fw (address not in the line)":           change(0, "fw", signature.EventSettings, "admin", "", "x"),
-		"Someone from 192.168.1.20 removed a snapshot of vm1 on esx":       change(0, "esx", signature.EventSnapshotRemoved, "", inside, "vm1"),
+		"Someone from 192.168.1.20 removed a snapshot on esx":              change(0, "esx", signature.EventSnapshotRemoved, "", inside, "vm1"),
 		"192.168.1.20 tried 15 devices inside the network, seen on mirror": scanRow(0, inside),
 	}
 	for want, r := range rows {
 		if got := text(r); got != want {
 			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	// What exactly was done stands beside the sentence, unless the sentence says it.
+	for want, r := range map[string]Row{
+		"":                          change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob"),
+		"Edit firewall.vip mail":    change(0, "fw", signature.EventAccessOpened, "admin", inside, "Edit firewall.vip mail"),
+		"bob; rm -rf /":             change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob; rm -rf /"),
+		"/usr/bin/curl http://x sh": change(0, "fw", signature.EventScriptAdded, "admin", inside, "/usr/bin/curl http://x\nsh"),
+	} {
+		if got := StepDetail(r); got != want {
+			t.Errorf("detail %q, want %q", got, want)
+		}
+	}
+	// A title and a step name what the line says, and both things when it does not say which.
+	did := func(typ, action string) string {
+		r := change(0, "fw", typ, "admin", inside, "x")
+		r.Action = action
+		return strings.TrimSuffix(strings.TrimPrefix(text(r), "admin from 192.168.1.20 "), " on fw")
+	}
+	for want, a := range map[string][2]string{
+		"opened new access":                        {signature.EventAccessOpened, signature.ActionAdded},
+		"changed what can be reached from outside": {signature.EventAccessOpened, signature.ActionChanged},
+		"opened or changed access from outside":    {signature.EventAccessOpened, ""},
+		"changed the DNS servers":                  {signature.EventMgmtChanged, signature.ActionDNS},
+		"changed remote management":                {signature.EventMgmtChanged, signature.ActionManage},
+		"deleted the logs":                         {signature.EventLoggingOff, signature.ActionCleared},
+		"deleted the virtual machine x":            {signature.EventBackupDeleted, signature.ActionMachine},
+		"deleted a backup or snapshot":             {signature.EventBackupDeleted, ""},
+	} {
+		if got := did(a[0], a[1]); got != want {
+			t.Errorf("%v: %q, want %q", a, got, want)
 		}
 	}
 	types := []string{signature.EventSignin, signature.EventSignout, signature.EventSession, signature.EventAccountAdded,
@@ -898,5 +997,502 @@ func TestEveryRowHasItsSentence(t *testing.T) {
 		if got := text(r); got == "" || !strings.Contains(got, "a device") && typ != RowListed && typ != RowAnswer {
 			t.Errorf("%s: %q", typ, got)
 		}
+	}
+}
+
+// A line that does not name the account still makes sentences: "someone" did it, and there is an account to act on.
+func TestASignInThatNamesNobodyReadsWell(t *testing.T) {
+	guessed := accepted(mins(1), "srv", "server", "", outside, 6)
+	s := newSite(t).feed(refused(0, "srv", "server", "", outside, 6), guessed)
+	st := s.person()
+	if st.What != "A sign-in was accepted after 6 wrong passwords. That is what a guessed password looks like." && st.What != "A sign-in was accepted after 5 or more wrong passwords. That is what a guessed password looks like." {
+		t.Errorf("what = %q", st.What)
+	}
+	if !strings.HasPrefix(st.Action, "If this was not you: change the password of the account that signed in now.") {
+		t.Errorf("action = %q", st.Action)
+	}
+	s = newSite(t).feed(accepted(0, "fw", "admin", "", outside, 0))
+	if st := s.person(); st.Title != "An administrator signed in to fw from the internet" {
+		t.Errorf("title = %q", st.Title)
+	}
+}
+
+func TestPlacesAreCountedFromWhatIsStillRemembered(t *testing.T) {
+	s := newSite(t)
+	for d := range 100 { // the same place every day, long past the time a habit is kept unseen
+		s.feed(accepted(days(d), "fw", "vpn", "anna", outside, 0))
+		s.w.forgets(t0.Add(days(d)))
+	}
+	before := len(s.all())
+	s.feed(accepted(days(101), "fw", "vpn", "anna", outside2, 0))
+	if len(s.all()) != before+1 || s.all()[before].State.Head.Why != whyPlace {
+		t.Fatalf("a stranger after 100 days: %v", titles(s.all()))
+	}
+}
+
+func TestOnlyWhatWasMuchRemovedIsRoutine(t *testing.T) {
+	many := func(s *site, day, n int) {
+		for i := range n {
+			s.feed(stop(days(day)+mins(i)/4, signature.EventVMOff, "root", inside, fmt.Sprintf("vm%d-%d", day, i)))
+		}
+	}
+	lastDay := func(s *site, day int) (l Level) {
+		for _, st := range s.all() {
+			if !st.Last.Before(t0.Add(days(day))) {
+				l = max(l, st.Level)
+			}
+		}
+		return l
+	}
+	for _, c := range []struct {
+		name         string
+		before, then int
+		want         Level
+	}{
+		{"single stops make no routine", 1, 8, LevelHigh},
+		{"a small job does not cover a mass one", 3, 20, LevelHigh},
+		{"a job with a few more than usual", 5, 7, LevelNone},
+		{"a large job again", 30, 31, LevelNone},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newSite(t)
+			many(s, 0, c.before)
+			many(s, 4, c.before)
+			many(s, 8, c.then)
+			if got := lastDay(s, 8); got != c.want {
+				t.Fatalf("%q, want %q: %v", got, c.want, titles(s.all()))
+			}
+		})
+	}
+}
+
+// What a person said was not them is never routine afterwards.
+func TestNotUsReachesTheRoutines(t *testing.T) {
+	report := func(at time.Duration, of Row) Row {
+		r := of
+		r.ID, r.Type, r.Report, r.ReportedType, r.ReportedAt = 0, RowReport, of.ID, of.Type, of.At
+		r.FirstAt, r.At = t0.Add(at), t0.Add(at)
+		return r
+	}
+	job := func(day int) []Row {
+		var out []Row
+		for i := range 3 {
+			out = append(out, stop(days(day)+mins(i), signature.EventVMOff, "root", inside, fmt.Sprintf("vm%d", i)))
+		}
+		return out
+	}
+	root := func(day int) Row {
+		r := change(days(day), "srv", signature.EventAccountRights, "www-data", "", "/bin/bash -c id")
+		r.Action, r.Admin = signature.ActionRoot, true
+		return r
+	}
+	for name, rows := range map[string]func(day int) []Row{"mass stops": job, "a program account": func(day int) []Row { return []Row{root(day)} }} {
+		t.Run(name, func(t *testing.T) {
+			s := newSite(t)
+			first := rows(0)
+			first[0].ID = 100
+			s.feed(first...).feed(rows(4)...)
+			// reported from the diary long after, from the row alone
+			s.feed(report(days(6), first[0]))
+			before := len(s.all())
+			s.feed(rows(12)...)
+			if len(s.all()) != before+1 || s.all()[before].Level < LevelHigh {
+				t.Fatalf("silent after \"not us\": %v", titles(s.all()))
+			}
+			if m := s.marks[100]; m.Story == "" {
+				t.Fatal("the row that was pointed at does not lead to the incident")
+			}
+		})
+	}
+	t.Run("a no refuses what was done in the story", func(t *testing.T) {
+		s := newSite(t).feed(accepted(0, "fw", "admin", "admin", outside, 0),
+			change(mins(3), "fw", signature.EventConfigExported, "admin", outside, ""))
+		r := row(mins(9), "", RowAnswer)
+		r.Answer = &Answer{Story: s.only().ID, Value: AnswerNo}
+		s.feed(r)
+		if h, _ := s.w.Habit(HabitExport, "admin@fw", outside); h.Flags&HabitNo == 0 {
+			t.Fatal("the download stays usual")
+		}
+	})
+}
+
+func TestWhatAPersonRemembered(t *testing.T) {
+	const office = "203.0.113.99"
+	anyAddress := func(b *box) { b.known[[4]string{AskSignin, "fw", "admin", netip.Addr{}.String()}] = true }
+	exact := func(b *box) { b.shared[ip(office)] = true; b.known[[4]string{AskSignin, "fw", "admin", office}] = true }
+	guessed := func(from string) []Row {
+		return []Row{accepted(0, "fw", "admin", "admin", from, 5)}
+	}
+	runRules(t, []ruleCase{
+		{name: "any address: no question of who", world: anyAddress, rows: []Row{accepted(0, "fw", "admin", "admin", outside, 0)}},
+		{name: "any address: a guessed password stays one", world: anyAddress, rows: guessed(outside), level: LevelCritical, ask: AskSignin, title: "got into"},
+		{name: "the office's own shared address", world: exact, rows: []Row{accepted(0, "fw", "admin", "admin", office, 0)}},
+		{name: "behind a shared address a guess stays one", world: exact, rows: guessed(office), level: LevelHigh, ask: AskSignin},
+	})
+}
+
+func TestAYesEndsTheNewPlace(t *testing.T) {
+	s := newSite(t)
+	s.w.cameFrom("anna", "95.1.2.3", t0.Add(-days(9)))
+	s.feed(accepted(0, "fw", "vpn", "anna", outside, 0))
+	r := row(mins(2), "", RowAnswer)
+	r.Answer = &Answer{Story: s.only().ID, Value: AnswerYes}
+	s.feed(r, accepted(mins(5), "srv", "server", "root", outside, 0))
+	if got := s.worst(); got != LevelMedium {
+		t.Fatalf("after a yes, the next account is %q: %v", got, titles(s.all()))
+	}
+}
+
+func TestASignInSeenAgainIsNotNews(t *testing.T) {
+	crit := []Row{refused(0, "fw", "admin", "admin", outside, 6), accepted(mins(1), "fw", "admin", "admin", outside, 6)}
+	s := newSite(t).feed(crit...)
+	was := s.person().Weighty
+	s.feed(accepted(hour(12), "fw", "admin", "admin", outside, 0))
+	if got := s.person(); !got.Weighty.Equal(was) {
+		t.Fatalf("weighty moved to %v", got.Weighty)
+	}
+}
+
+func TestAChangeDoneAgainAfterAnAnswerIsAStepOfItsOwn(t *testing.T) {
+	cleared := func(at time.Duration) Row {
+		r := change(at, "fw", signature.EventLoggingOff, "admin", outside, "")
+		r.Action = signature.ActionCleared
+		return r
+	}
+	s := newSite(t).feed(accepted(0, "fw", "admin", "admin", outside, 0), cleared(mins(1)), cleared(mins(2)))
+	before := s.only()
+	r := row(mins(9), "", RowAnswer)
+	r.Answer = &Answer{Story: before.ID, Value: AnswerClosed}
+	s.feed(r, cleared(mins(20)))
+	got := s.only()
+	if len(got.Steps) != len(before.Steps)+1 || got.Steps[len(got.Steps)-1].N != 1 || !got.Weighty.Equal(t0.Add(mins(20))) {
+		t.Fatalf("steps %+v, weighty %v", got.Steps, got.Weighty)
+	}
+}
+
+func TestTheLearnedListSaysWhatItLeavesOut(t *testing.T) {
+	s := newSite(t)
+	for i := range MaxSteps + 3 {
+		s.w.pairs["fw"] = append(s.w.pairs["fw"], Pair{Who: fmt.Sprintf("u%d", i), From: ip(fmt.Sprintf("203.0.113.%d", i+1)), Habit: Habit{Days: 1}})
+	}
+	s.feed(row(0, "fw", RowLearned))
+	if st := s.only(); st.MoreSteps != 3 || !strings.Contains(st.What, "3 more are not in this list") {
+		t.Fatalf("%d %q", st.MoreSteps, st.What)
+	}
+}
+
+// signedIn is what the box lists of who signed in to a source from the internet.
+func signedIn(rows ...Row) (out []Pair) {
+	for _, r := range rows {
+		out = append(out, Pair{Who: r.Who, From: r.From, Habit: Habit{First: r.At, Last: r.At, Days: 1}})
+	}
+	return out
+}
+
+func TestTheLearnedListLeavesOutWhoWasInSomethingSerious(t *testing.T) {
+	const visitor = "95.1.2.3"
+	in, ops, anna := accepted(0, "fw", "admin", "admin", outside, 0), accepted(days(6), "fw", "vpn", "ops", outside, 0), accepted(days(2), "fw", "vpn", "anna", visitor, 0)
+	learning := func(t *testing.T) *site {
+		s := newSite(t)
+		s.w.sources["fw"] = SourceInfo{Name: "fw", Since: t0.Add(-hour(1)), Network: true}
+		return s.feed(in, change(mins(2), "fw", signature.EventAccountAdded, "admin", outside, "ops"), anna, ops)
+	}
+	asked := func(s *site) (who []string) {
+		for _, st := range s.all() {
+			if st.Kind == KindLearned {
+				for _, p := range st.State.Pairs {
+					who = append(who, p.Who+" "+p.Address.String())
+				}
+			}
+		}
+		return who
+	}
+	t.Run("the rest is asked about", func(t *testing.T) {
+		s := learning(t)
+		s.w.pairs["fw"] = signedIn(in, ops, anna)
+		s.feed(row(days(15), "fw", RowLearned))
+		if got := asked(s); len(got) != 1 || got[0] != "anna "+visitor {
+			t.Fatalf("asks about %v", got)
+		}
+	})
+	t.Run("nobody is left", func(t *testing.T) {
+		s := learning(t)
+		s.w.pairs["fw"] = signedIn(in, ops)
+		s.feed(row(days(15), "fw", RowLearned))
+		if got := asked(s); got != nil {
+			t.Fatalf("asks about %v", got)
+		}
+	})
+	t.Run("an address under an open alarm", func(t *testing.T) {
+		s := learning(t)
+		s.w.pairs["fw"] = signedIn(anna)
+		s.w.alarmed[ip(visitor)] = true
+		s.feed(row(days(15), "fw", RowLearned))
+		if got := asked(s); got != nil {
+			t.Fatalf("asks about %v", got)
+		}
+	})
+	t.Run("a yes keeps the doubt about who became serious while it was asked", func(t *testing.T) {
+		s := learning(t)
+		ben := accepted(days(3), "fw", "admin", "ben", outside2, 0)
+		s.feed(ben)
+		s.w.pairs["fw"] = signedIn(ben, anna)
+		s.feed(row(days(15), "fw", RowLearned))
+		if got := asked(s); len(got) != 2 {
+			t.Fatalf("asks about %v", got)
+		}
+		s.feed(accepted(days(16), "fw", "admin", "ben", outside2, 0), change(days(16)+mins(1), "fw", signature.EventAccountAdded, "ben", outside2, "ops2"))
+		r := row(days(17), "", RowAnswer)
+		for _, st := range s.all() {
+			if st.Kind == KindLearned {
+				r.Answer = &Answer{Story: st.ID, Value: AnswerYes}
+			}
+		}
+		s.feed(r)
+		if h, _ := s.w.Habit(HabitPair, "ben@fw", outside2); h.Flags&HabitYes != 0 {
+			t.Error("the address of a critical incident is ordinary now")
+		}
+		if h, _ := s.w.Habit(HabitPair, "anna@fw", visitor); h.Flags&HabitYes == 0 {
+			t.Error("the other one is not")
+		}
+	})
+}
+
+func TestAPlaceFirstSeenInSomethingSeriousIsNotTheAccounts(t *testing.T) {
+	vpn := func(at time.Duration) Row { return accepted(at, "fw", "vpn", "anna", outside, 0) }
+	for name, since := range map[string]time.Duration{"a source that is known": -days(60), "a source that is being learned": -days(12)} {
+		t.Run(name, func(t *testing.T) {
+			s := newSite(t)
+			s.w.sources["fw"] = SourceInfo{Name: "fw", Since: t0.Add(since), Network: true}
+			s.w.cameFrom("anna", "95.1.2.3", t0.Add(-days(9)))
+			s.feed(vpn(0), change(mins(1), "fw", signature.EventAccountAdded, "anna", outside, "ops"))
+			if got := s.person().Level; got != LevelCritical {
+				t.Fatalf("the act is %v", got)
+			}
+			s.feed(vpn(days(5)))
+			if n := len(s.all()); n != 2 {
+				t.Fatalf("five days later the same address is ordinary: %v", titles(s.all()))
+			}
+		})
+	}
+	t.Run("a place of long ago is told once more, then it is theirs again", func(t *testing.T) {
+		s := newSite(t)
+		s.w.cameFrom("anna", outside, t0.Add(-days(9)))
+		s.feed(vpn(0), change(mins(1), "fw", signature.EventAccountAdded, "anna", outside, "ops"), vpn(days(5)), vpn(days(9)), vpn(days(13)))
+		if n := len(s.all()); n != 2 {
+			t.Fatalf("%v", titles(s.all()))
+		}
+	})
+}
+
+func TestClosingWhatAskedNothingMakesOnlyWhatFollowsNews(t *testing.T) {
+	opened := func(at time.Duration) Row {
+		return change(at, "fw", signature.EventAccessOpened, "admin", inside, "rdp")
+	}
+	s := newSite(t).feed(opened(0))
+	before := s.only()
+	if before.Question != nil {
+		t.Fatal("it asks something")
+	}
+	closed := row(mins(9), "", RowAnswer)
+	closed.Answer = &Answer{Story: before.ID, Value: AnswerClosed}
+	s.feed(closed)
+	if got := s.only(); len(got.Steps) != len(before.Steps) || !got.Weighty.Equal(before.Weighty) || got.State.Answered != "" {
+		t.Fatalf("closing changed the story: %+v", got)
+	}
+	s.feed(opened(mins(20)))
+	if got := s.only(); len(got.Steps) != len(before.Steps)+1 || !got.Weighty.Equal(t0.Add(mins(20))) {
+		t.Fatalf("done again: steps %+v, weighty %v", got.Steps, got.Weighty)
+	}
+}
+
+// A question that was closed without an answer and is answered after all, when the incident was opened again, is about the same as before.
+func TestAnAnswerAfterTheQuestionWasClosed(t *testing.T) {
+	learned := func(s *site) *Story {
+		s.w.pairs["fw"] = signedIn(accepted(0, "fw", "vpn", "anna", outside, 0))
+		return s.feed(row(0, "fw", RowLearned)).only()
+	}
+	for _, c := range []struct {
+		name, value string
+		ask         func(s *site) *Story
+		ref         HabitRef
+		want        int
+	}{
+		{"sign-in, no", AnswerNo, func(s *site) *Story { return s.feed(accepted(0, "fw", "admin", "admin", outside, 0)).only() },
+			HabitRef{HabitAdmin, "admin@fw", outside}, HabitNo},
+		{"scan, no", AnswerNo, func(s *site) *Story { return s.feed(scanRow(0, inside)).only() }, HabitRef{HabitScan, inside, ""}, HabitNo},
+		{"list, yes", AnswerYes, learned, HabitRef{HabitPair, "anna@fw", outside}, HabitYes},
+	} {
+		for _, closedFirst := range []bool{false, true} {
+			t.Run(fmt.Sprint(c.name, " closed first ", closedFirst), func(t *testing.T) {
+				s := newSite(t)
+				st := c.ask(s)
+				q := *st.Question
+				say := func(at time.Duration, value string) {
+					r := account(row(at, q.SourceID, RowAnswer), q.Account)
+					r.From, r.Class, r.Answer = q.Address, q.Class, &Answer{Story: st.ID, Value: value, Asked: q.Kind}
+					s.feed(r)
+				}
+				if closedFirst {
+					say(mins(5), AnswerClosed)
+				}
+				say(mins(9), c.value)
+				if h, _ := s.w.Habit(c.ref.Kind, c.ref.Who, c.ref.Value); h.Flags&c.want == 0 {
+					t.Fatalf("%v is not kept: %+v", c.ref, h)
+				}
+			})
+		}
+	}
+}
+
+// night feeds one run of deletions, one every half minute from the given time of day.
+func night(s *site, day int, from time.Duration, n int) {
+	for i := range n {
+		s.feed(change(days(day)+from+time.Duration(i)*30*time.Second, "nas", signature.EventBackupDeleted, "backup", inside, fmt.Sprintf("job-%d-%d", day, i)))
+	}
+}
+
+func TestANightlyJobIsRoutineWhereverTheHourTurns(t *testing.T) {
+	for _, c := range []struct {
+		name    string
+		n       int
+		from    func(day int) time.Duration // after 08:00 UTC, the start of the test
+		stories int
+	}{
+		{"inside an hour", 20, func(int) time.Duration { return hour(18) }, 1},
+		{"across an hour", 20, func(int) time.Duration { return hour(18) + mins(55) }, 1},
+		{"a few across an hour", 8, func(int) time.Duration { return hour(18) + mins(58) }, 1},
+		{"across midnight", 20, func(int) time.Duration { return hour(15) + mins(55) }, 1},
+		{"a start that wavers about the hour", 20, func(d int) time.Duration { return hour(19) + mins(d%2*2-1) }, 1},
+		{"an hour earlier from the tenth day on", 20, func(d int) time.Duration { return hour(19 - d/10) }, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s := newSite(t)
+			for d := range 15 {
+				night(s, d, c.from(d), c.n)
+			}
+			if got := s.all(); len(got) != c.stories {
+				t.Fatalf("%d stories in 15 nights: %v", len(got), titles(got))
+			}
+		})
+	}
+	t.Run("another time of day is news", func(t *testing.T) {
+		s := newSite(t)
+		for d := range 6 {
+			night(s, d, hour(18), 20)
+		}
+		before := len(s.all())
+		night(s, 9, hour(4), 20)
+		if n := len(s.all()); n != before+1 {
+			t.Fatalf("%d stories, %d before", n, before)
+		}
+	})
+}
+
+func TestAFalseAlarmDoesNotFollowThePerson(t *testing.T) {
+	const home = "27.72.1.1"
+	// Somebody whose first sign-in came after wrong passwords signs in every day; every question is answered the same way.
+	run := func(t *testing.T, answer string, from func(day int) string) (stories, questions int) {
+		s := newSite(t)
+		s.w.cameFrom("anna", "95.1.2.3", t0.Add(-days(9)))
+		s.feed(refused(0, "fw", "vpn", "anna", from(0), 5), accepted(mins(5), "fw", "vpn", "anna", from(0), 5))
+		if got := s.person(); got.Level != LevelCritical || got.Question == nil {
+			t.Fatalf("the first day: %v", titles(s.all()))
+		}
+		for d := range 40 {
+			at := days(d) + hour(1)
+			if d > 0 {
+				s.feed(accepted(at, "fw", "vpn", "anna", from(d), 0))
+			}
+			for _, st := range s.all() {
+				if q := st.Question; q != nil {
+					questions++
+					r := account(row(at+mins(2), q.SourceID, RowAnswer), q.Account)
+					r.From, r.Class, r.Answer = q.Address, q.Class, &Answer{Story: st.ID, Value: answer, Asked: q.Kind}
+					s.feed(r)
+				}
+			}
+		}
+		for _, st := range s.all() {
+			if st.Kind == KindActor {
+				stories++
+			}
+		}
+		return stories, questions
+	}
+	fixed := func(int) string { return home }
+	moving := func(d int) string { return fmt.Sprintf("27.72.%d.%d", d+1, d+1) }
+	for name, c := range map[string]struct {
+		answer             string
+		from               func(int) string
+		stories, questions int
+	}{
+		"yes, the same address":       {AnswerYes, fixed, 1, 1},
+		"yes, a new address each day": {AnswerYes, moving, 1, 1},
+		"closed without an answer":    {AnswerClosed, fixed, 2, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if stories, questions := run(t, c.answer, c.from); stories > c.stories || questions > c.questions {
+				t.Fatalf("%d stories and %d questions in 40 days", stories, questions)
+			}
+		})
+	}
+	t.Run("a no stays", func(t *testing.T) {
+		if stories, _ := run(t, AnswerNo, fixed); stories < 5 {
+			t.Fatalf("%d stories in 40 days about a place that was refused", stories)
+		}
+	})
+}
+
+func TestWhatWasRememberedAndTakenBackIsAskedAgain(t *testing.T) {
+	for _, class := range []string{"admin", "vpn"} {
+		for _, anywhere := range []bool{true, false} {
+			t.Run(fmt.Sprint(class, " any address ", anywhere), func(t *testing.T) {
+				s := newSite(t)
+				s.w.cameFrom("bob", "95.1.2.3", t0.Add(-days(40)))
+				known := [4]string{AskSignin, "fw", "bob", netip.Addr{}.String()}
+				if !anywhere {
+					known[3] = outside
+				}
+				s.w.known[known] = true
+				for d := range 20 {
+					s.feed(accepted(days(d), "fw", class, "bob", outside, 0))
+				}
+				if n := len(s.all()); n != 0 {
+					t.Fatalf("while remembered: %v", titles(s.all()))
+				}
+				delete(s.w.known, known)
+				r := account(row(days(20), "fw", RowAnswer), "bob")
+				r.Answer = &Answer{Value: AnswerForget}
+				if !anywhere {
+					r.From = ip(outside)
+				}
+				s.feed(r, accepted(days(21), "fw", class, "bob", outside, 0))
+				if got := s.only(); got.Question == nil || got.Question.Kind != AskSignin {
+					t.Fatalf("after it was taken back: %v", titles(s.all()))
+				}
+			})
+		}
+	}
+}
+
+func TestWrongPasswordsFromAnAddressLongInUseAreTyping(t *testing.T) {
+	daily := func(class string) *site {
+		s := newSite(t)
+		s.w.cameFrom("anna", outside, t0.Add(-days(30)))
+		for d := range 9 {
+			s.feed(accepted(days(d), "fw", class, "anna", outside, 0))
+		}
+		return s
+	}
+	s := daily("vpn")
+	s.feed(refused(days(10), "fw", "vpn", "anna", outside, 6), accepted(days(10)+mins(5), "fw", "vpn", "anna", outside, 6))
+	if got := s.worst(); got != LevelMedium {
+		t.Fatalf("typing it wrong is %v: %v", got, titles(s.all()))
+	}
+	s = daily("vpn")
+	s.feed(refused(days(10), "fw", "admin", "anna", outside, 6), accepted(days(10)+mins(5), "fw", "admin", "anna", outside, 6))
+	if got := s.worst(); got != LevelCritical {
+		t.Fatalf("administering from there for the first time, after guessing, is %v", got)
 	}
 }

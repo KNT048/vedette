@@ -36,6 +36,7 @@ function Sentence({ r, story }: { r: ActivityItem; story: string }) {
   return (
     <div className="grid justify-items-start gap-0.5">
       <span className={r.weighty || r.reported ? 'font-medium text-ink [overflow-wrap:anywhere]' : '[overflow-wrap:anywhere]'}>{r.text}</span>
+      {r.detail ? <span className="font-mono text-caption text-muted [overflow-wrap:anywhere]"><span className="sr-only">{t('activity.detail')} </span>{r.detail}</span> : null}
       {r.weighty || r.reported || r.device || (r.story && !story) ? (
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
           {r.reported ? <Tag tone="danger">{t('activity.reported')}</Tag> : r.weighty ? <Tag tone="warn">{t('activity.important')}</Tag> : null}
@@ -57,6 +58,7 @@ function RowDrawer({ row, onClose, onNotUs }: { row: ActivityItem | null; onClos
   const facts = [
     { label: t('activity.row.when'), value: <span className="tabular-nums">{when}</span> },
     { label: t('activity.row.source'), value: row.source_name },
+    ...(row.detail ? [{ label: t('activity.row.detail'), value: <span className="font-mono text-meta [overflow-wrap:anywhere]">{row.detail}</span> }] : []),
     ...(row.account ? [{ label: t('activity.row.account'), value: <span className="[overflow-wrap:anywhere]">{row.account}</span> }] : []),
     ...(row.address ? [{ label: t('activity.row.address'), value: row.address }] : []),
     ...(row.device ? [{ label: t('activity.row.device'), value: <Link to={`/devices/${row.device.id}`} className="link">{row.device.name}</Link> }] : []),
@@ -147,6 +149,7 @@ export function ActivityView({ sources }: { sources: { id: string; name: string 
           </Select>
         </ListToolbar>
       )}
+      {!story && q.data?.held_today ? <p className="mb-3 text-sm text-muted">{t('activity.held', { count: q.data.held_today })}</p> : null}
       <QueryState query={keepRows(q)}>
         {(d) => (
           <DataTable settling={q.isPlaceholderData} caption={t('activity.caption')} data={d.items} columns={columns} pageSize={PAGE} urlKey="activity" fillColumn="what"

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"fmt"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -17,24 +18,47 @@ import (
 // another. Only new rows count: lines that join a row cost nothing. A scan, a listed destination and what a person says have none.
 const (
 	quotaRefused  = "refused"
-	quotaAccepted = "accepted" // accepted sign-ins, sessions and sign-outs
+	quotaAccepted = "accepted" // accepted sign-ins
+	quotaSessions = "sessions" // VPN sessions and sign-outs
 	quotaPlain    = "plain"    // changes of settings
 	quotaWeighty  = "weighty"
-	// quotaLines is not a quota: kept counts the lines read as an event, over the lines nothing could read.
+	// quotaLines is not a quota: kept counts the lines read as an event.
 	quotaLines = "lines"
 	// refusedReserve is the room past the refused quota that only an address with several refusals gets: the one worth a row.
 	refusedReserve  = 200
 	refusedForExtra = 5
+	// acceptedReserve is the room past the accepted quota for a sign-in from the internet, and once more for one that came after refusals
+	// of its address or account: however many sign-ins of a program there are, the one of an intruder is stored.
+	acceptedReserve = 500
 )
 
-var secQuota = map[string]int{quotaRefused: 500, quotaAccepted: 1000, quotaPlain: 500, quotaWeighty: 500}
+var secQuota = map[string]int{quotaRefused: 500, quotaAccepted: 1000, quotaSessions: 500, quotaPlain: 500, quotaWeighty: 500}
+
+// secRoom is how many new rows of its class the source may have in the hour when a comes.
+func secRoom(class string, a *secAgg) int {
+	room := secQuota[class]
+	switch {
+	case class == quotaRefused && a.guesses >= refusedForExtra:
+		room += refusedReserve
+	case class == quotaAccepted:
+		if a.row.From.IsValid() && internetAddr(a.row.From) {
+			room += acceptedReserve
+		}
+		if max(a.row.RefusedAddr, a.row.RefusedWho) >= refusedForExtra {
+			room += acceptedReserve
+		}
+	}
+	return room
+}
 
 func quotaClass(e signature.Event) string {
 	switch {
 	case e.Type == signature.EventSignin && !e.OK:
 		return quotaRefused
-	case e.Type == signature.EventSignin || e.Type == signature.EventSignout || e.Type == signature.EventSession:
+	case e.Type == signature.EventSignin:
 		return quotaAccepted
+	case e.Type == signature.EventSignout || e.Type == signature.EventSession:
+		return quotaSessions
 	case e.Type == signature.EventSettings:
 		return quotaPlain
 	case signature.Weighty(e.Type) && e.Type != story.RowScan:
@@ -117,8 +141,8 @@ func foldPrefix(ok bool, source string, from netip.Addr) string {
 }
 
 // foldKey is what rows of the same thing share: refused sign-ins per source, class and address (else account) and 5 minutes,
-// accepted ones per source, class, account, address and hour, sessions per source, account, address handed out and hour, scans per
-// address and hour. Everything else is one row per line.
+// accepted ones per source, class, account, address and hour, sessions per source, account, address handed out and hour, sign-outs per
+// source, account, address and hour, scans per address and hour. Everything else is one row per line.
 func foldKey(r story.Row) string {
 	hour := r.At.Unix() / 3600
 	assigned := ""
@@ -137,6 +161,8 @@ func foldKey(r story.Row) string {
 		return clip(fmt.Sprintf("%s%s|%d|%s", foldPrefix(false, r.SourceID, r.From), r.Class, r.At.Unix()/bucketSeconds, who), 200)
 	case signature.EventSession:
 		return clip(fmt.Sprintf("s|%s|%d|%s|%s", r.SourceID, hour, assigned, r.Who), 200)
+	case signature.EventSignout:
+		return clip(fmt.Sprintf("o|%s|%d|%s|%s", r.SourceID, hour, foldPrefix(true, "", r.From), r.Who), 200)
 	case story.RowScan:
 		return clip(fmt.Sprintf("n|%s|%d", signature.ActorAddr(r.From), hour), 200)
 	}
@@ -149,6 +175,22 @@ func named(r *story.Row) {
 	if len(r.Tried) == 1 && !r.MoreTried {
 		r.Account = r.Tried[0]
 		r.Who = clip(signature.NormAccount(r.Account), 64)
+	}
+}
+
+// addTried adds the names tried in b to those of a, and how often each was.
+func addTried(a *story.Row, b story.Row) {
+	for i, n := range b.Tried {
+		a.Tried, a.MoreTried = addName(a.Tried, a.MoreTried, n)
+		if i >= len(b.TriedN) {
+			continue
+		}
+		at := slices.IndexFunc(a.Tried, func(o string) bool { return signature.NormAccount(o) == signature.NormAccount(n) })
+		if at < 0 {
+			continue
+		}
+		a.TriedN = append(a.TriedN, make([]int, max(0, at+1-len(a.TriedN)))...)
+		a.TriedN[at] += b.TriedN[i]
 	}
 }
 
@@ -172,9 +214,7 @@ func join(a *story.Row, b story.Row) {
 	a.RefusedAddr, a.RefusedWho = max(a.RefusedAddr, b.RefusedAddr), max(a.RefusedWho, b.RefusedWho)
 	a.RefusedAddrDay, a.RefusedWhoDay = max(a.RefusedAddrDay, b.RefusedAddrDay), max(a.RefusedWhoDay, b.RefusedWhoDay)
 	a.MoreTried = a.MoreTried || b.MoreTried
-	for _, n := range b.Tried {
-		a.Tried, a.MoreTried = addName(a.Tried, a.MoreTried, n)
-	}
+	addTried(a, b)
 	if a.Type == signature.EventSignin && !a.OK {
 		named(a)
 	}
@@ -202,7 +242,9 @@ func (c *secCounters) aggregate(lines []secLine) []*secAgg {
 		guesses := 0
 		switch {
 		case signin && !r.OK:
-			r.Tried, _ = addName(nil, false, r.Account)
+			if r.Tried, _ = addName(nil, false, r.Account); len(r.Tried) > 0 {
+				r.TriedN = []int{1}
+			}
 			guesses = c.refused(r.SourceID, r.Who, r.From, r.Tried, r.At, 1)
 		case signin:
 			c.accepted(&r)
@@ -245,16 +287,13 @@ type closeKey struct {
 // storeEvents writes what the lines of a batch say happened, in the batch's own transaction: one upsert per row, one write per
 // source and class of quota, one step of the change counter. ids are the ids of the stored lines by their place in the batch (0: not
 // saved). It reports whether a row was written.
-func (s *Service) storeEvents(ctx context.Context, tx *sql.Tx, lines []secLine, unread map[secSourceHour]int, ids []int64) (wrote bool, err error) {
+func (s *Service) storeEvents(ctx context.Context, tx *sql.Tx, lines []secLine, ids []int64) (wrote bool, err error) {
 	quota := map[quotaKey]*quotaCount{}
 	count := func(k quotaKey) *quotaCount {
 		if quota[k] == nil {
 			quota[k] = &quotaCount{}
 		}
 		return quota[k]
-	}
-	for k, n := range unread {
-		count(quotaKey{k, quotaLines}).over += n
 	}
 	for _, l := range lines {
 		if l.ev.Type != story.RowScan {
@@ -324,11 +363,7 @@ func (s *Service) storeEvents(ctx context.Context, tx *sql.Tx, lines []secLine, 
 						return false, fmt.Errorf("logs: reading the quota of events: %w", err)
 					}
 				}
-				room := secQuota[class]
-				if class == quotaRefused && a.guesses >= refusedForExtra {
-					room += refusedReserve
-				}
-				if q.had+q.kept >= room {
+				if q.had+q.kept >= secRoom(class, a) {
 					q.over += r.Count
 					continue
 				}

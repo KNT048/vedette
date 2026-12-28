@@ -17,7 +17,7 @@ ALTER TABLE notify_incident ADD COLUMN more_steps INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX notify_incident_story_ix ON notify_incident (story) WHERE story IS NOT NULL;
 
 -- The steps of an access incident, in the words of the logs module. level is '' for a step that only says how the rest came about. told_at is
--- when a message that names the step was queued. At most 200 per incident: those of medium or higher stay.
+-- when a message that tells the step was queued, sent_at when one with it went out. At most 200 per incident: those of medium or higher stay.
 CREATE TABLE notify_incident_step (
     incident_id TEXT    NOT NULL REFERENCES notify_incident (id) ON DELETE CASCADE,
     key         TEXT    NOT NULL CHECK (length(key) BETWEEN 1 AND 64),
@@ -27,6 +27,7 @@ CREATE TABLE notify_incident_step (
     type        TEXT    NOT NULL CHECK (length(type) BETWEEN 1 AND 40 AND type NOT GLOB '*[^a-z_]*'),
     level       TEXT    NOT NULL CHECK (level IN ('', 'low', 'medium', 'high', 'critical')),
     text        TEXT    NOT NULL CHECK (length(text) BETWEEN 1 AND 400),
+    detail      TEXT    CHECK (length(detail) <= 200),
     account     TEXT,
     address     TEXT,
     source_id   TEXT,
@@ -35,6 +36,7 @@ CREATE TABLE notify_incident_step (
     line_at     TEXT,
     activity    TEXT,
     told_at     TEXT,
+    sent_at     TEXT,
     PRIMARY KEY (incident_id, key)
 );
 

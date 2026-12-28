@@ -12,7 +12,7 @@ import { KEEP_HOURS } from './contract'
 import { KIND_IDS } from './kinds'
 import { syslogHeader } from './syslog'
 import { SIEM_EVENTS } from './types'
-import type { Digest, IocHit, EventWindow, LogEvent, LogMirror, LogSource, NewItem, Proto, SiemConfig, SiemInput, SourceInput, SourceKind, SourceReads, SourceStorage, SpikeItem, UnknownSender } from './types'
+import type { Digest, IocHit, EventWindow, LogEvent, LogMirror, LogSource, NewItem, Proto, SiemConfig, SiemInput, SourceInput, SourceKind, SourceStorage, SpikeItem, UnknownSender } from './types'
 
 type Stored = Omit<LogSource, 'asset_id' | 'asset_name' | 'asset_via' | 'asset_matches' | 'state' | 'coverage' | 'kept_bytes' | 'oldest_line_at'>
 
@@ -151,12 +151,10 @@ const BOX_TLS = {
   pem: '-----BEGIN CERTIFICATE-----\nU2FtcGxlIGNlcnRpZmljYXRlIGZvciB0aGUgbW9jayBib3gu\n-----END CERTIFICATE-----\n',
 }
 
-// What is read from a kind: a kind that has a profile reads changes too; the general formats read sign-ins in general words.
-const readsOf = (kind: SourceKind): SourceReads => (CATALOG[kind].reads === 'parsed' ? 'changes' : kind === 'syslog-generic' || kind === 'cef-leef' ? 'signins' : 'none')
 const toSource = (s: Stored): LogSource => {
   const a = assetsStore.get().find((x) => x.ip === s.sender_ip)
   const age = s.last_received ? Date.now() - new Date(s.last_received).getTime() : Infinity
-  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], coverage: coverageOf(s.id, readsOf(s.kind)), ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
+  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], coverage: coverageOf(s.id, CATALOG[s.kind].events), ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
 }
 const nameOf = (id: string) => sources.get().find((s) => s.id === id)?.name ?? id
 

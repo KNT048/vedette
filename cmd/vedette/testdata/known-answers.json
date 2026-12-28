@@ -396,7 +396,7 @@
    "truth": "not_affected",
    "fixed": "19.0.2",
    "source": "https://www.sophos.com/en-us/security-advisories/sophos-sa-20220923-sfos-rce",
-   "vedette": "affected",
+   "vedette": "not_affected",
    "pick": "sophos-xg-xgs-firewall"
   },
   {
@@ -418,7 +418,7 @@
    "truth": "not_affected",
    "fixed": "17.9.4a",
    "source": "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-iosxe-webui-privesc-j22SaA4z",
-   "vedette": "affected",
+   "vedette": "not_affected",
    "pick": "cisco-ios-ios-xe-router-or-switch"
   },
   {
@@ -440,7 +440,7 @@
    "truth": "not_affected",
    "fixed": "17.6.6a",
    "source": "https://sec.cloudapps.cisco.com/security/center/content/CiscoSecurityAdvisory/cisco-sa-iosxe-webui-privesc-j22SaA4z",
-   "vedette": "affected",
+   "vedette": "not_affected",
    "pick": "cisco-ios-ios-xe-router-or-switch"
   },
   {
@@ -594,7 +594,7 @@
    "truth": "affected",
    "fixed": "6.49.7",
    "source": "https://cveawg.mitre.org/api/cve/CVE-2023-30799",
-   "vedette": "silent",
+   "vedette": "affected",
    "pick": "mikrotik-routeros"
   },
   {
@@ -1299,7 +1299,7 @@
    "truth": "not_affected",
    "fixed": "16.0.18526.20508",
    "source": "https://cveawg.mitre.org/api/cve/CVE-2025-53770",
-   "vedette": "silent",
+   "vedette": "not_affected",
    "program": "Microsoft Corporation"
   },
   {
@@ -1453,7 +1453,7 @@
    "truth": "not_affected",
    "fixed": "2.426.3",
    "source": "https://www.jenkins.io/security/advisory/2024-01-24/",
-   "vedette": "affected",
+   "vedette": "not_affected",
    "pick": "jenkins"
   },
   {
@@ -1497,7 +1497,7 @@
    "truth": "not_affected",
    "fixed": "10.0.9",
    "source": "https://wiki.zimbra.com/wiki/Zimbra_Releases/10.0.9",
-   "vedette": "silent",
+   "vedette": "not_affected",
    "pick": "zimbra-collaboration"
   },
   {

@@ -30,6 +30,8 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
   const check = useAiCheck(d)
   const denied = a.question?.answer === 'no' && a.status !== 'resolved'
   const todo = a.action.split('\n').filter(Boolean)
+  // the open question of a learned source is what to do: the card says it
+  const asked = a.question?.kind === 'learned' && a.question.answer !== 'yes' && a.question.answer !== 'no'
   const list = todo.length > 1
     ? <ol className="grid list-decimal gap-1 pl-5">{todo.map((x) => <li key={x}>{x}</li>)}</ol>
     : <p>{a.action}</p>
@@ -37,7 +39,7 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
     <>
       <AiCheckLine check={check} />
       {a.question ? <QuestionCard key={a.id} d={d} /> : null}
-      {a.status !== 'resolved' ? (
+      {a.status !== 'resolved' && !asked ? (
         <Part id="todo" title={t(denied ? 'access.doNow' : 'access.do')}>
           {denied ? <div className="rounded-md bg-danger-soft px-3 py-2 text-sm text-ink ring-1 ring-inset ring-exploited-line">{list}</div> : <div className="text-sm text-ink">{list}</div>}
         </Part>
@@ -52,6 +54,15 @@ export function AccessSections({ d, Part }: { d: IncidentDetail; Part: Part }) {
 /** Which question was answered, in words. */
 const suffix = { signin: '', scan: 'Scan', learned: 'Learned', noticed: 'Noticed' } as const
 
+/** Why a yes leaves the incident open, in words; null when it closes it. The box decides (question.keeps_open). */
+function useStays(q: NonNullable<IncidentDetail['incident']['question']>) {
+  const { t } = useTranslation('notify')
+  if (!q.keeps_open) return null
+  // The other serious thing may be somebody else's sign-in: say whose the question is.
+  if (q.keeps_open === 'steps' && q.kind === 'signin' && q.account && q.address) return t('access.q.stays.stepsSignin', { account: q.account, address: q.address })
+  return t(`access.q.stays.${q.keeps_open === 'severity' && q.kind === 'scan' ? 'severityScan' : q.keeps_open}`)
+}
+
 /** The one question of the incident: what each answer does, and what came of it. */
 function QuestionCard({ d }: { d: IncidentDetail }) {
   const { t } = useTranslation('notify')
@@ -65,6 +76,7 @@ function QuestionCard({ d }: { d: IncidentDetail }) {
   const open = a.status !== 'resolved' && q.answer !== 'yes' && q.answer !== 'no'
   const who = { user: q.answered_by ?? '', time: fmtDateTime(q.answered_at) }
   const news = before ? newSince(before, d.steps) : []
+  const stays = useStays(q)
 
   const send = (value: AnswerValue, rev: number, seen: Map<string, number>, remember?: 'address' | 'account') => {
     answer.mutate({ answer: value, seen_rev: rev, ...(remember ? { remember } : {}) }, {
@@ -85,7 +97,7 @@ function QuestionCard({ d }: { d: IncidentDetail }) {
     return (
       <div className="mb-5 mt-4">
         <Notice tone={q.answer === 'no' ? 'danger' : 'off'} className="mb-0" title={t(`access.q.answered${q.answer === 'yes' ? 'Yes' : 'No'}${suffix[q.kind]}`, who)}>
-          {q.answer === 'yes' && a.status !== 'resolved' ? t('access.q.stillOpen') : null}
+          {q.answer === 'yes' && a.status !== 'resolved' ? stays : null}
         </Notice>
       </div>
     )
@@ -110,7 +122,7 @@ function QuestionCard({ d }: { d: IncidentDetail }) {
       {q.answer === 'unsure' ? <p className="text-meta text-ink">{t('access.q.markedUnsure', who)}</p> : null}
       {can ? (
         <ul className="grid gap-2">
-          {choice('yes', t(`access.q.${q.kind}.yes`), t(`access.q.${q.kind}.yesDoes`))}
+          {choice('yes', t(`access.q.${q.kind}.yes`), (q.kind !== 'learned' && stays) || t(`access.q.${q.kind}.yesDoes`))}
           {q.kind === 'learned' ? null : choice('no', t(`access.q.${q.kind}.no`), t(`access.q.${q.kind}.noDoes`))}
           {choice('unsure', t('access.q.unsure'), t('access.q.unsureDoes'))}
         </ul>
@@ -134,8 +146,8 @@ function AnswerDialog({ d, value, mutation, onClose, onSend }: {
   const { t } = useTranslation('notify')
   const q = d.incident.question!
   const who = { account: q.account ?? '', address: q.address ?? '' }
-  // nothing to choose for a list of learned sign-ins, or for what the AI noticed: the box remembers that for 90 days by itself
-  const options: { value: 'address' | 'account' | ''; label: string }[] = value !== 'yes' || q.kind === 'learned' || q.kind === 'noticed' ? []
+  const stays = useStays(q)
+  const options: { value: 'address' | 'account' | ''; label: string }[] = value !== 'yes' || !q.can_remember ? []
     : q.kind === 'scan' ? [{ value: 'address', label: t('access.q.rememberScan') }, { value: '', label: t('access.q.rememberNone') }]
       : [
           ...(q.account && q.address ? [{ value: 'address' as const, label: t('access.q.rememberAddress', who) }] : []),
@@ -145,7 +157,7 @@ function AnswerDialog({ d, value, mutation, onClose, onSend }: {
   const [remember, setRemember] = useState(options[0]?.value ?? '')
   const title = t(`access.q.${value}Title${suffix[q.kind]}`)
   return (
-    <DialogContent title={title} description={value === 'no' ? t('access.q.noBody') : t(`access.q.${q.kind}.yesDoes`)}>
+    <DialogContent title={title} description={value === 'no' ? t('access.q.noBody') : (q.kind !== 'learned' && stays) || t(`access.q.${q.kind}.yesDoes`)}>
       {options.length ? (
         <fieldset className="grid gap-2">
           <legend className="mb-1 text-sm font-medium text-ink">{t('access.q.remember')}</legend>
@@ -206,7 +218,7 @@ function Steps({ d }: { d: IncidentDetail }) {
     <div className="grid gap-2 text-sm">
       <ol aria-label={t('access.stepsList')} className="grid">
         {shown.map((s, i) => (
-          <Step key={s.key} s={s} showSource={sources > 1} day={i === 0 || dayOf(shown[i - 1]!.at) !== dayOf(s.at) ? fmtDate(s.at) : null}
+          <Step key={s.key} s={s} plain={q?.kind === 'learned'} showSource={sources > 1} day={i === 0 || dayOf(shown[i - 1]!.at) !== dayOf(s.at) ? fmtDate(s.at) : null}
             gap={!all && main.gap === i ? main.hidden : 0} onNotUs={points && s.activity ? () => setMeant(s) : undefined} />
         ))}
       </ol>
@@ -218,10 +230,11 @@ function Steps({ d }: { d: IncidentDetail }) {
   )
 }
 
-function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: string | null; gap: number; showSource: boolean; onNotUs?: () => void }) {
+/** `plain`: a list of sign-ins to go through, none of them worse than the others. */
+function Step({ s, plain, day, gap, showSource, onNotUs }: { s: IncidentStep; plain: boolean; day: string | null; gap: number; showSource: boolean; onNotUs?: () => void }) {
   const { t } = useTranslation(['notify', 'logs'])
   const [open, setOpen] = useState(false)
-  const strong = serious(s)
+  const strong = serious(s) && !plain
   const meta = [
     s.until ? t('access.until', { time: fmtTime(s.until) }) : '',
     showSource ? s.source : '',
@@ -230,16 +243,21 @@ function Step({ s, day, gap, showSource, onNotUs }: { s: IncidentStep; day: stri
     <li className="grid gap-1 border-t border-rule py-2 first:border-t-0">
       {gap ? <p className="pb-1 text-meta text-faint">{t('access.gap', { count: gap })}</p> : null}
       {day ? <p className="text-caption font-medium text-faint">{day}</p> : null}
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
         <time dateTime={s.at} title={fmtDateTime(s.at)} className="pt-px text-meta tabular-nums text-faint">{fmtTime(s.at)}</time>
         <div className="grid justify-items-start gap-0.5">
           {strong ? <SeverityChip severity={s.level} /> : null}
-          <p className={cn('[overflow-wrap:anywhere]', strong ? 'font-medium text-ink' : 'text-muted')}>{s.text}</p>
+          <p className={cn('[overflow-wrap:anywhere]', strong ? 'font-medium text-ink' : plain ? 'text-ink' : 'text-muted')}>{s.text}</p>
+          {s.detail ? <p className="font-mono text-meta text-muted [overflow-wrap:anywhere]"><span className="sr-only">{t('access.detail')} </span>{s.detail}</p> : null}
           {meta ? <p className="text-meta text-faint">{meta}</p> : null}
-          {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('logs:lines.label')}</ExpandToggle> : null}
-          {s.line && open ? <StoredLines refs={[s.line]} /> : null}
-          {onNotUs ? <Button size="sm" className="mt-1" aria-label={t('logs:activity.notUs.buttonFor', { text: s.text })} onClick={onNotUs}>{t('logs:activity.notUs.button')}</Button> : null}
         </div>
+        {s.line || onNotUs ? (
+          <div className="col-start-2 flex flex-wrap items-center gap-2 sm:col-start-3 sm:-my-1 sm:self-start">
+            {s.line ? <ExpandToggle open={open} onToggle={() => setOpen((v) => !v)} label={t('access.line.of', { time: fmtTime(s.at) })}>{t('logs:lines.label')}</ExpandToggle> : null}
+            {onNotUs ? <Button size="sm" aria-label={t('logs:activity.notUs.buttonFor', { text: s.text })} onClick={onNotUs}>{t('logs:activity.notUs.button')}</Button> : null}
+          </div>
+        ) : null}
+        {s.line && open ? <div className="col-start-2 mt-1 sm:col-span-2"><StoredLines refs={[s.line]} /></div> : null}
       </div>
     </li>
   )

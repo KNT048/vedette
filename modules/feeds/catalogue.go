@@ -557,13 +557,16 @@ func rangeOrigin(rows []Range) []Range {
 // of the entry that names it; NVD's analysis can narrow or lag the CNA's word, as an exact release where the CNA states a range, or an
 // edition only NVD pins). A CNA row of a product whose list is complete (recordComplete) is the vendor's whole word on the product and
 // also decides "not affected" (VendorList); any other CNA row beside NVD's only ever says "affected" (AffectedOnly). An ADP row
-// beside NVD's is read only for a product neither NVD nor the CNA names (adpBeside), and only ever says "affected".
+// beside NVD's is read only for a product neither NVD nor the CNA names (adpBeside), and only ever says "affected"; without NVD's, an ADP
+// row of a product the CNA names is read on the CNA's systems (onCNASystems).
 func matchRows(rows []Range) []Range {
 	nvd := hasNVD(rows)
 	var adp map[string]Range
 	if nvd {
 		adp = adpBeside(rows)
 		rows = describedAside(rows)
+	} else {
+		rows = onCNASystems(rows)
 	}
 	complete := recordComplete(rows)
 	var out []Range
@@ -625,6 +628,44 @@ func adpBeside(rows []Range) map[string]Range {
 			continue
 		}
 		out[adpID(r)] = r
+	}
+	return out
+}
+
+// onCNASystems is one CVE's record rows with each ADP row that names no system limited to the systems every CNA row of its product is
+// limited to, whoever each says makes the product: the CNA knows where the flaw is, and an ADP that writes the versions anew may leave the
+// system out (a flaw of a language's runtime on Linux and macOS alone would be every Windows computer's).
+func onCNASystems(rows []Range) []Range {
+	if !slices.ContainsFunc(rows, func(r Range) bool { return r.Origin == OriginADP && len(r.Platforms) == 0 }) {
+		return rows
+	}
+	out := make([]Range, 0, len(rows))
+	for _, r := range rows {
+		if r.Origin != OriginADP || len(r.Platforms) > 0 {
+			out = append(out, r)
+			continue
+		}
+		systems, name := []string{}, productid.ListedNameOf(r.Vendor, r.Product)
+		for _, c := range rows {
+			if n := productid.ListedNameOf(c.Vendor, c.Product); c.Origin != OriginCNA || !n.SameProduct(&name) {
+				continue
+			}
+			sys := recordSystem(c)
+			if sys == "" { // the CNA states versions of it on any system
+				systems = nil
+				break
+			}
+			if !slices.Contains(systems, sys) {
+				systems = append(systems, sys)
+			}
+		}
+		if len(systems) == 0 {
+			out = append(out, r)
+		}
+		for _, sys := range systems {
+			r.Platforms = []string{sys}
+			out = append(out, r)
+		}
 	}
 	return out
 }

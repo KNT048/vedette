@@ -74,7 +74,7 @@ func TestYesKeepsOpenWhatARuleAlsoFound(t *testing.T) {
 	if _, err := e.answer(e.access().ID, notify.AnswerYes, "", 10); err != nil {
 		t.Fatal(err)
 	}
-	if i := e.access(); i.Status != notify.StatusNew || !strings.Contains(i.What, "It stays open") || strings.Contains(i.What, "sign-in was yours") {
+	if i := e.access(); i.Status != notify.StatusNew || i.Question == nil || i.Question.KeepsOpen == nil || *i.Question.KeepsOpen != notify.KeptBySteps {
 		t.Fatalf("incident %+v", i)
 	}
 }
@@ -90,7 +90,7 @@ func TestNoMakesAFindingCriticalWithWhatToDo(t *testing.T) {
 	if _, err := e.answer(e.access().ID, notify.AnswerNo, "", 10); err != nil {
 		t.Fatal(err)
 	}
-	if i := e.access(); i.Severity != notify.Critical || !strings.Contains(i.What, "not expected") || !strings.Contains(i.Action, "admin") {
+	if i := e.access(); i.Severity != notify.Critical || !strings.Contains(i.Action, "admin") {
 		t.Fatalf("incident %+v", i)
 	}
 	wantMessages(t, e.told(&seen), 1, "Critical:", "not expected")

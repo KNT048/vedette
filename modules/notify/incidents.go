@@ -306,15 +306,17 @@ func scanSends(rows *sql.Rows) ([]SendView, error) {
 
 const incidentCols = `id, kind, attempt, title, link, severity, what, action, first_seen, last_seen, count, status, handled_by, handled_at, note, resolved_reason, first_run = 1,
 	question, answer, answered_by, answered_at, account, address, story_rev, more_devices,
+	iif(question IS NULL, NULL, (SELECT json_group_array(json_object('type', s.type, 'account', s.account, 'address', s.address, 'source_id', s.source_id))
+		FROM notify_incident_step s WHERE s.incident_id = notify_incident.id AND s.level IN ('medium', 'high', 'critical'))),
 	more_steps + (SELECT count(*) FROM notify_incident_step s WHERE s.incident_id = notify_incident.id)`
 
 func scanIncident(r scanner) (Incident, error) {
 	var i Incident
 	var kind, sev, status string
-	var by, at, note, reason, question, answer, answeredBy, answeredAt, account, address sql.NullString
+	var by, at, note, reason, question, answer, answeredBy, answeredAt, account, address, serious sql.NullString
 	var firstRun bool
 	if err := r.Scan(&i.ID, &kind, &i.Attempt, &i.Title, &i.Link, &sev, &i.What, &i.Action, &i.FirstSeen, &i.LastSeen, &i.Count, &status, &by, &at, &note, &reason, &firstRun,
-		&question, &answer, &answeredBy, &answeredAt, &account, &address, &i.Rev, &i.MoreDevices, &i.StepsTotal); err != nil {
+		&question, &answer, &answeredBy, &answeredAt, &account, &address, &i.Rev, &i.MoreDevices, &serious, &i.StepsTotal); err != nil {
 		return i, err
 	}
 	i.Account, i.Address = ptr(account.String), ptr(address.String)
@@ -322,7 +324,13 @@ func scanIncident(r scanner) (Incident, error) {
 		if err := json.Unmarshal([]byte(question.String), &i.Question); err != nil {
 			return i, fmt.Errorf("notify: read a question: %w", err)
 		}
+		others, err := holdsOthers(question.String, serious.String)
+		if err != nil {
+			return i, err
+		}
 		i.Question.Answer, i.Question.AnsweredBy, i.Question.AnsweredAt = ptr(answer.String), ptr(answeredBy.String), ptr(answeredAt.String)
+		keeps, remembers := yesDoes(i.Question.Kind, Severity(sev), others)
+		i.Question.KeepsOpen, i.Question.CanRemember = ptr(keeps), remembers
 	}
 	i.Kind, i.Severity, i.Status = IncidentKind(kind), Severity(sev), IncidentStatus(status)
 	i.HandledBy, i.HandledAt, i.Note, i.ResolvedReason = ptr(by.String), ptr(at.String), ptr(note.String), ptr(reason.String)
@@ -759,7 +767,7 @@ func lastMessage(ctx context.Context, q dbtx, id string, ch channel.Type) (chann
 
 // readSteps is what happened in an access incident, in order.
 func readSteps(ctx context.Context, q dbtx, id string) ([]Step, error) {
-	rows, err := q.QueryContext(ctx, `SELECT key, at, until, count, type, level, text, account, address, source_id, source, line, activity FROM notify_incident_step
+	rows, err := q.QueryContext(ctx, `SELECT key, at, until, count, type, level, text, detail, account, address, source_id, source, line, activity FROM notify_incident_step
 		WHERE incident_id = ? ORDER BY at, rowid`, id)
 	if err != nil {
 		return nil, fmt.Errorf("notify: read incident steps: %w", err)
@@ -769,7 +777,7 @@ func readSteps(ctx context.Context, q dbtx, id string) ([]Step, error) {
 	for rows.Next() {
 		var t Step
 		var level string
-		if err := rows.Scan(&t.Key, &t.At, &t.Until, &t.Count, &t.Type, &level, &t.Text, &t.Account, &t.Address, &t.SourceID, &t.Source, &t.Line, &t.Activity); err != nil {
+		if err := rows.Scan(&t.Key, &t.At, &t.Until, &t.Count, &t.Type, &level, &t.Text, &t.Detail, &t.Account, &t.Address, &t.SourceID, &t.Source, &t.Line, &t.Activity); err != nil {
 			return nil, fmt.Errorf("notify: read incident steps: %w", err)
 		}
 		t.Level = cmp.Or(Severity(level), Info)

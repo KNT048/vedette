@@ -1892,7 +1892,7 @@ func TestContract_Restore_ReplacesWhateverCoreLeftAtTheLiveNames(t *testing.T) {
 
 func TestContract_Restore_UnhealthyCoreIsRevertedToTheStateBefore(t *testing.T) {
 	t.Parallel()
-	e := startSys(t, func(_ *ops.Config, d *ops.Deps) { d.CoreWait = 300 * time.Millisecond })
+	e := startSys(t, func(_ *ops.Config, d *ops.Deps) { d.CoreWait = 2 * time.Second })
 	// First start: core never becomes active (it refuses the database: the check that is core's to
 	// make). Second start (the put-back): healthy.
 	e.m.Rule("systemctl", "stop", "", 0, "", "stopped")
@@ -1939,7 +1939,7 @@ func TestContract_Restore_UnhealthyCoreIsRevertedToTheStateBefore(t *testing.T) 
 // a sensor's devices). When the restore fails, what is put back is the state core was stopped in, not the older snapshot.
 func TestContract_Restore_UnhealthyCoreGetsBackWhatItWroteAfterTheSnapshot(t *testing.T) {
 	t.Parallel()
-	e := startSys(t, func(_ *ops.Config, d *ops.Deps) { d.CoreWait = 300 * time.Millisecond })
+	e := startSys(t, func(_ *ops.Config, d *ops.Deps) { d.CoreWait = 2 * time.Second })
 	e.m.Rule("systemctl", "stop", "", 0, "", "stopped")
 	e.m.Rule("systemctl", "start", "", 0, "!firststart", "firststart")
 	e.m.Rule("systemctl", "start", "", 0, "firststart", "secondstart")

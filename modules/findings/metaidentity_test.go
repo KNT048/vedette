@@ -29,11 +29,11 @@ const (
 	cveAcmeOut = "CVE-2026-91002" // Widget Server 1.0 before 1.9.9: 2.1.0 is past it
 )
 
-// acmeVendor is the identity index's answer for a package whose maintainer address is at acme.example: the CNA "acme" of "Acme Corp",
+// acmeVendor is the identity index's answer for a package whose maintainer address is at bluewidget.example: the CNA "acme" of "Acme Corp",
 // whose own CVE records name the product "Widget Server" (key widgetserver) and the product "Widget" (key widget, spelled with fit 1 by
 // every package here). The fit and the words left are the index's for the package's name (feeds productFit).
 func acmeVendor(serverFit int, serverLeft []string, widgetLeft []string) MakerVendor {
-	return MakerVendor{CNA: "acme", Organization: "Acme Corp", Signals: []MakerSignal{{"maintainer", "acme.example"}, {"repository", "acme.example"}},
+	return MakerVendor{CNA: "acme", Organization: "Acme Corp", Signals: []MakerSignal{{"maintainer", "bluewidget.example"}, {"repository", "bluewidget.example"}},
 		Products: []MakerProduct{
 			{Vendor: "acme", Product: "widgetserver", Records: 2, Fit: serverFit, Left: serverLeft},
 			{Vendor: "acme", Product: "widget", Records: 1, Fit: 1, Left: widgetLeft},
@@ -46,7 +46,7 @@ func acmeDeb(id, name, version string, meta observe.PkgMeta) Software {
 		PkgSource: name, PkgOrigin: meta.Origin, Meta: meta}
 }
 
-var acmeMeta = observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Acme", Repo: "pkg.acme.example", Maint: "acme.example", Home: "www.acme.example"}
+var acmeMeta = observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Blue", Repo: "pkg.bluewidget.example", Maint: "bluewidget.example", Home: "www.bluewidget.example"}
 
 // acmeWorld is one Ubuntu server with Acme's server package and its documentation package, both from Acme's own repository, and the
 // catalogue's two CVE records of Widget Server (record rows, as feeds gives them: no NVD row).
@@ -62,12 +62,12 @@ func acmeWorld(t *testing.T) (*env, *fakeMakers) {
 	}
 	e.inv.assets = map[string]AssetView{"srv-01": {ID: "srv-01", Name: "srv-01", Hostname: ptr("srv-01"), IP: "192.0.2.20", Kind: "server", Approved: true}}
 	e.inv.match = map[string]Asset{"srv-01": {ID: "srv-01", Name: "srv-01", OS: "Ubuntu 24.04.1 LTS", AgentOS: "Ubuntu 24.04.1 LTS", Software: []Software{
-		acmeDeb("sw-server", "acme-widget-server", "2.1.0", acmeMeta),
-		acmeDeb("sw-doc", "acme-widget-doc", "2.1.0", acmeMeta),
+		acmeDeb("sw-server", "blue-widget-server", "2.1.0", acmeMeta),
+		acmeDeb("sw-doc", "blue-widget-doc", "2.1.0", acmeMeta),
 	}}}
 	fm := &fakeMakers{by: map[string]MakerAnswer{
-		"acme-widget-server": {Vendors: []MakerVendor{acmeVendor(2, nil, []string{"server"})}},
-		"acme-widget-doc":    {Vendors: []MakerVendor{acmeVendor(-1, []string{"widget", "doc"}, []string{"doc"})}},
+		"blue-widget-server": {Vendors: []MakerVendor{acmeVendor(2, nil, []string{"server"})}},
+		"blue-widget-doc":    {Vendors: []MakerVendor{acmeVendor(-1, []string{"widget", "doc"}, []string{"doc"})}},
 	}}
 	e.svc.SetMakers(fm.answer)
 	return e, fm
@@ -92,7 +92,7 @@ func TestMetadataIdentity_TheVendorsPackageGetsItsProduct(t *testing.T) {
 		t.Fatalf("%d open findings of %s on the server package, want 1", n, cveAcmeIn)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveAcmeIn + `' AND verified = 'no' AND json_extract(evidence, '$.identity.method') = 'metadata'
-		AND json_extract(evidence, '$.summary') LIKE '%maintainer address and repository (acme.example) point at Acme Corp%'`); n != 1 {
+		AND json_extract(evidence, '$.summary') LIKE '%maintainer address and repository (bluewidget.example) point at Acme Corp%'`); n != 1 {
 		t.Errorf("%d findings labelled with the metadata identity and its basis, want 1 (suspected)", n)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE software_id = 'sw-doc'`) + e.count(`SELECT count(*) FROM fnd_question`); n != 0 {
@@ -117,7 +117,7 @@ func TestMetadataIdentity_TheVendorsPackageGetsItsProduct(t *testing.T) {
 	if unproven != 1 || notAffected != 0 {
 		t.Errorf("coverage: %d pairs identity_unproven and %d not affected, want the past CVE undecided (1) and none not affected", unproven, notAffected)
 	}
-	if len(fm.asked) == 0 || fm.asked[0].Maint != "acme.example" || fm.asked[0].Repo != "pkg.acme.example" || fm.asked[0].Label != "Acme" {
+	if len(fm.asked) == 0 || fm.asked[0].Maint != "bluewidget.example" || fm.asked[0].Repo != "pkg.bluewidget.example" || fm.asked[0].Label != "Blue" {
 		t.Errorf("queries %+v: want the package's maintainer domain, repository host and archive label", fm.asked)
 	}
 	var id string
@@ -146,12 +146,12 @@ func TestMetadataIdentity_NeverForTheDistributionsBuildNorATie(t *testing.T) {
 			a := e.inv.match["srv-01"]
 			m := acmeMeta
 			m.Origin = observe.OriginDistribution
-			a.Software = []Software{acmeDeb("sw-server", "acme-widget-server", "2.1.0", m)}
+			a.Software = []Software{acmeDeb("sw-server", "blue-widget-server", "2.1.0", m)}
 			e.inv.match["srv-01"] = a
 		}},
 		{"a distribution's release form", func(e *env, _ *fakeMakers) {
 			a := e.inv.match["srv-01"]
-			s := acmeDeb("sw-server", "acme-widget-server", "2.1.0", observe.PkgMeta{Maint: "acme.example"})
+			s := acmeDeb("sw-server", "blue-widget-server", "2.1.0", observe.PkgMeta{Maint: "bluewidget.example"})
 			s.PkgVersion = "2.1.0-1ubuntu2"
 			a.Software = []Software{s}
 			e.inv.match["srv-01"] = a
@@ -159,12 +159,12 @@ func TestMetadataIdentity_NeverForTheDistributionsBuildNorATie(t *testing.T) {
 		{"two vendors", func(_ *env, fm *fakeMakers) {
 			other := MakerVendor{CNA: "beta", Organization: "Beta Inc", Signals: []MakerSignal{{"homepage", "beta.example"}},
 				Products: []MakerProduct{{Vendor: "beta", Product: "widgetserver", Records: 1, Fit: 2}}}
-			fm.by["acme-widget-server"] = MakerAnswer{Vendors: []MakerVendor{acmeVendor(2, nil, []string{"server"}), other}}
+			fm.by["blue-widget-server"] = MakerAnswer{Vendors: []MakerVendor{acmeVendor(2, nil, []string{"server"}), other}}
 		}},
 		{"two products alike", func(_ *env, fm *fakeMakers) {
 			v := acmeVendor(2, nil, []string{"server"})
 			v.Products = append(v.Products, MakerProduct{Vendor: "acmecorp", Product: "widgetserver", Records: 1, Fit: 2})
-			fm.by["acme-widget-server"] = MakerAnswer{Vendors: []MakerVendor{v}}
+			fm.by["blue-widget-server"] = MakerAnswer{Vendors: []MakerVendor{v}}
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -191,7 +191,7 @@ func TestMetadataIdentity_ATieIsTheAIsWithTheVendorsProducts(t *testing.T) {
 	e, fm := acmeWorld(t)
 	v := acmeVendor(2, nil, []string{"server"})
 	v.Products = append(v.Products, MakerProduct{Vendor: "acmecorp", Product: "widgetserver", Records: 1, Fit: 2})
-	fm.by["acme-widget-server"] = MakerAnswer{Vendors: []MakerVendor{v}}
+	fm.by["blue-widget-server"] = MakerAnswer{Vendors: []MakerVendor{v}}
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -202,7 +202,7 @@ func TestMetadataIdentity_ATieIsTheAIsWithTheVendorsProducts(t *testing.T) {
 	server := choose("acme:widgetserver")
 	fi := &fakeIdentifier{products: []CatalogueName{{Vendor: "zeta", Product: "widget_tool", CVEs: 3}}, private: []string{"srv-01"},
 		choose: func(it IdentifyItem) (string, string) {
-			if it.Name != "acme-widget-server" {
+			if it.Name != "blue-widget-server" {
 				return ChoiceNone, "Documentation, not the product."
 			}
 			return server(it)
@@ -214,12 +214,12 @@ func TestMetadataIdentity_ATieIsTheAIsWithTheVendorsProducts(t *testing.T) {
 	var it IdentifyItem
 	for _, r := range fi.sent {
 		for _, x := range r.Items {
-			if x.Name == "acme-widget-server" {
+			if x.Name == "blue-widget-server" {
 				it = x
 			}
 		}
 	}
-	if it.Publisher != "Acme Corp (acme.example)" || len(it.Candidates) < 2 || it.Candidates[0].Product != "acme:widgetserver" || it.Candidates[1].Product != "acmecorp:widgetserver" {
+	if it.Publisher != "Acme Corp (bluewidget.example)" || len(it.Candidates) < 2 || it.Candidates[0].Product != "acme:widgetserver" || it.Candidates[1].Product != "acmecorp:widgetserver" {
 		t.Fatalf("item sent %+v: want the vendor the metadata points at as publisher and its two products first", it)
 	}
 	if !slices.ContainsFunc(it.Candidates, func(c IdentifyCandidate) bool { return c.Product == "acme:widget" }) {
@@ -240,7 +240,7 @@ func TestMetadataIdentity_NotThisProductHoldsForThePackage(t *testing.T) {
 	e, _ := acmeWorld(t)
 	second := e.inv.match["srv-01"]
 	second.ID, second.Name = "srv-02", "srv-02"
-	second.Software = []Software{acmeDeb("sw-server-2", "acme-widget-server", "2.1.0", acmeMeta)}
+	second.Software = []Software{acmeDeb("sw-server-2", "blue-widget-server", "2.1.0", acmeMeta)}
 	e.inv.match["srv-02"] = second
 	e.inv.assets["srv-02"] = AssetView{ID: "srv-02", Name: "srv-02", Hostname: ptr("srv-02"), IP: "192.0.2.21", Kind: "server", Approved: true}
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
@@ -253,7 +253,7 @@ func TestMetadataIdentity_NotThisProductHoldsForThePackage(t *testing.T) {
 	if err := e.db.Reader().QueryRowContext(t.Context(), `SELECT id FROM fnd_finding WHERE software_id = 'sw-server'`).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
-	if err := e.svc.RejectIdentity(t.Context(), id, "it@acme.example"); err != nil {
+	if err := e.svc.RejectIdentity(t.Context(), id, "it@bluewidget.example"); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.count(`SELECT count(*) FROM fnd_finding WHERE cve = '` + cveAcmeIn + `' AND state = 'open'`); n != 0 {
@@ -283,7 +283,7 @@ func TestAIIdentity_ADistributionsNativePackageIsNotTheAIs(t *testing.T) {
 		Affected: []Affected{uncAff("cpe:2.3:o:canonical:ubuntu_linux:*:*:*:*:*:*:*:*", "2.0")}}}
 	native := Software{ID: "sw-meta", Display: "ubuntu-server", Vendor: "ubuntu-server", Product: "ubuntu-server", Version: "1.570.4", Source: "agent",
 		Packaged: true, PkgVersion: "1.570.4", PkgSource: "ubuntu-meta", Meta: observe.PkgMeta{Maint: "lists.ubuntu.com"}}
-	vendor := acmeDeb("sw-vendor", "acme-ubuntu-tools", "1.2.0", observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Acme"})
+	vendor := acmeDeb("sw-vendor", "acme-ubuntu-tools", "1.2.0", observe.PkgMeta{Origin: observe.OriginVendor, Archive: "Blue"})
 	e.inv.assets = map[string]AssetView{"srv-01": {ID: "srv-01", Name: "srv-01", Hostname: ptr("srv-01"), IP: "192.0.2.20", Kind: "server", Approved: true}}
 	e.inv.match = map[string]Asset{"srv-01": {ID: "srv-01", Name: "srv-01", OS: "Ubuntu 26.04 LTS", AgentOS: "Ubuntu 26.04 LTS", Software: []Software{native, vendor}}}
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {

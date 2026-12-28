@@ -11,7 +11,7 @@ import type { ActivityItem, SourceCoverage } from './types'
 vi.setConfig({ testTimeout: 30_000 })
 afterEach(() => { vi.useRealTimers() })
 
-const COVERAGE: SourceCoverage = { reads: 'changes', signin_at: '2026-11-13T10:00:00Z', refused_at: null, change_at: null, events_24h: 41, unread_24h: 3, over_24h: 7 }
+const COVERAGE: SourceCoverage = { reads: 'changes', signin_at: '2026-11-13T10:00:00Z', refused_at: null, change_at: null, events_24h: 41, over_24h: 7 }
 
 /** The box lists three sources, the first with the given coverage. */
 function stubSources(first: Partial<SourceCoverage> = {}, reads: SourceCoverage['reads'][] = ['changes', 'signins', 'none']) {
@@ -30,7 +30,7 @@ async function open(coverage: Partial<SourceCoverage> = {}) {
 }
 
 const row = (over: Partial<ActivityItem>): ActivityItem => ({
-  id: 'ev-9', at: '2026-11-13T10:00:00Z', first_at: '2026-11-13T10:00:00Z', type: 'signin', ok: false, text: 'Somebody tried to sign in as anna from 192.168.10.105 and was refused.',
+  id: 'ev-9', at: '2026-11-13T10:00:00Z', first_at: '2026-11-13T10:00:00Z', type: 'signin', ok: false, text: 'Somebody tried to sign in as anna from 192.168.10.105 and was refused.', detail: null,
   account: 'anna', address: '192.168.10.105', device: null, source_id: 'ls-1', source_name: 'FW-HQ', count: 1, line: null, story: null, weighty: false, reported: false, ...over,
 })
 
@@ -45,7 +45,7 @@ describe('logs: what is read from a source', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const { d } = await open({ over_24h: 7 })
     const value = (label: string) => d.getByText(label).nextElementSibling
-    expect(value('Lines it could not read')).toHaveTextContent('3')
+    expect(screen.queryByText('Lines it could not read')).not.toBeInTheDocument()
     expect(value('Too many to keep one by one')).toHaveTextContent('7')
     expect(value('Read as activity')).toHaveTextContent('41')
     expect(value('Refused sign-in')).toHaveTextContent('Not seen yet')

@@ -21,14 +21,14 @@ type storyAt struct {
 	fields map[string]any
 }
 
-// ts is the clock's time shifted by d, as the logs write times.
-func (e *env) ts(d time.Duration) string {
-	return e.clock.Now().Add(d).UTC().Format("2006-01-02T15:04:05.000Z07:00")
+// ts is the clock's time, as the logs write times.
+func (e *env) ts() string {
+	return e.clock.Now().UTC().Format("2006-01-02T15:04:05.000Z07:00")
 }
 
 // step is one step of a story, at the clock's time.
 func (e *env) step(key, typ, level, text string) map[string]any {
-	return map[string]any{"key": key, "at": e.ts(0), "n": 1, "type": typ, "level": level, "text": text,
+	return map[string]any{"key": key, "at": e.ts(), "n": 1, "type": typ, "level": level, "text": text,
 		"account": "admin", "address": "203.0.113.7", "source_id": "src-1", "source": "fw-edge", "line": "l1"}
 }
 
@@ -40,7 +40,7 @@ func signinQuestion() map[string]any {
 func (e *env) story(rev int, level string, steps ...map[string]any) *storyAt {
 	return &storyAt{e, map[string]any{"story": "st-1", "rev": rev, "kind": "actor", "level": level, "title": "admin signed in to fw-edge from 203.0.113.7",
 		"what": "An administrator signed in from the internet.", "action": "Check that it was you.", "account": "admin", "address": "203.0.113.7",
-		"link": "/logs?view=activity&story=st-1", "first": e.ts(0), "last": e.ts(0), "weighty": e.ts(0),
+		"link": "/logs?view=activity&story=st-1", "first": e.ts(), "last": e.ts(), "weighty": e.ts(),
 		"devices": []map[string]any{{"id": "d1", "name": "fw-edge"}}, "steps": steps}}
 }
 
@@ -277,7 +277,7 @@ func TestAQuestionIsAskedOnChannelsThatOnlyTakeHighButNotWhenTheTriggerIsOff(t *
 	e.defaultTriggers()
 	e.story(10, "medium", e.step("k1", "signin", "medium", "admin signed in from 203.0.113.7")).with("question", signinQuestion()).publish()
 	seen := 0
-	wantMessages(t, e.told(&seen), 1, "Was this you or your IT provider?", "signed in from")
+	wantMessages(t, e.told(&seen), 1, "Was this you or your IT provider (admin from 203.0.113.7)?", "signed in from")
 
 	if _, err := e.svc.SaveTriggers(e.ctx(), "admin@acme.example", []notify.Trigger{{ID: "access", On: false, Min: notify.High}}, nil); err != nil {
 		t.Fatal(err)
@@ -328,6 +328,9 @@ func TestYesClosesAMediumSignInAndTellsTheLogsWhatToRemember(t *testing.T) {
 	got := e.answered()
 	e.story(10, "medium", e.step("k0", "signin", "medium", "admin signed in"), e.step("k1", "signout", "", "admin signed out")).with("question", signinQuestion()).publish()
 	id := e.access().ID
+	if q := e.access().Question; q.KeepsOpen != nil || !q.CanRemember {
+		t.Fatalf("a yes closes it and can be remembered: %+v", q)
+	}
 	d, err := e.answer(id, notify.AnswerYes, "address", 10)
 	if err != nil {
 		t.Fatal(err)
@@ -335,7 +338,7 @@ func TestYesClosesAMediumSignInAndTellsTheLogsWhatToRemember(t *testing.T) {
 	if i := d.Incident; i.Status != notify.StatusResolved || *i.HandledBy != "it@acme.example" || *i.Question.Answer != "yes" || *i.Question.AnsweredBy != "it@acme.example" {
 		t.Fatalf("incident %+v", i)
 	}
-	want := map[string]any{"incident": id, "story": "st-1", "answer": "yes", "remember": "address", "by": "it@acme.example",
+	want := map[string]any{"incident": id, "story": "st-1", "answer": "yes", "remember": "address", "by": "it@acme.example", "at": (*got)[0]["at"],
 		"question": map[string]any{"kind": "signin", "account": "admin", "address": "203.0.113.7", "source_id": "src-1", "source": "fw-edge", "class": "admin"}}
 	if len(*got) != 1 || !reflect.DeepEqual((*got)[0], want) {
 		t.Fatalf("told %v", *got)
@@ -347,30 +350,51 @@ func TestYesClosesAMediumSignInAndTellsTheLogsWhatToRemember(t *testing.T) {
 	}
 }
 
-func TestYesKeepsAnIncidentOpenWhenMoreThanTheSignInHappened(t *testing.T) {
-	for name, more := range map[string]string{"a serious incident": "high", "a medium one with another step": "medium"} {
-		t.Run(name, func(t *testing.T) {
+// What a yes does is said on the question before anybody answers, and the answer does the same: it closes a medium incident with
+// nothing else serious in it, and only what is not serious is remembered.
+func TestAYesThatDoesNotCloseSaysWhichOfTheTwoReasons(t *testing.T) {
+	for _, c := range []struct {
+		name, level, asked, other string
+		keeps                     string
+		remembers                 bool
+	}{
+		{"high with other steps", "high", "signin", "medium", notify.KeptBySteps, false},
+		{"medium with another step", "medium", "signin", "medium", notify.KeptBySteps, true},
+		{"a serious sign-in and nothing else", "critical", "signin", "", notify.KeptBySeverity, false},
+		{"a serious scan and nothing else", "high", "scan", "", notify.KeptBySeverity, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t)
 			e.svc.Subscribe(e.bus)
 			got := e.answered()
-			e.story(10, more, e.step("k0", "signin", "medium", "admin signed in"), e.step("k1", "settings_changed", "medium", "admin changed DNS")).
-				with("question", signinQuestion()).publish()
+			q := signinQuestion()
+			q["kind"] = c.asked
+			e.story(10, c.level, e.step("k0", c.asked, c.level, "admin signed in"), e.step("k1", "settings_changed", c.other, "admin changed DNS")).with("question", q).publish()
+			check := func(i notify.Incident) {
+				t.Helper()
+				if i.Question.KeepsOpen == nil || *i.Question.KeepsOpen != c.keeps || i.Question.CanRemember != c.remembers {
+					t.Fatalf("question %+v", i.Question)
+				}
+			}
+			check(e.access())
 			d, err := e.answer(e.access().ID, notify.AnswerYes, "account", 10)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if i := d.Incident; i.Status != notify.StatusNew || !strings.Contains(i.What, "It stays open") {
+			// the reason is the question's, not a sentence added to what happened
+			if i := d.Incident; i.Status != notify.StatusNew || i.What != "An administrator signed in from the internet." {
 				t.Fatalf("incident %s %q", i.Status, i.What)
 			}
-			// a later state keeps saying why, and never asks again
-			e.story(11, more, e.step("k2", "settings_changed", "medium", "admin changed DNS again")).with("question", signinQuestion()).publish()
-			if i := e.access(); !strings.Contains(i.What, "It stays open") || *i.Question.Answer != "yes" {
-				t.Fatalf("incident %q %+v", i.What, i.Question)
+			check(d.Incident)
+			// a later state never asks again
+			e.story(11, c.level, e.step("k2", "settings_changed", c.other, "admin changed DNS again")).with("question", q).publish()
+			if i := e.access(); *i.Question.Answer != "yes" {
+				t.Fatalf("incident %+v", i.Question)
 			}
 			_, err = e.answer(e.access().ID, notify.AnswerYes, "", 11)
 			wantCode(t, err, 409, "no_question")
-			if len(*got) != 1 || (more == "high") != ((*got)[0]["remember"] == nil) {
-				t.Fatalf("a serious sign-in is not remembered: %v", *got)
+			if len(*got) != 1 || c.remembers == ((*got)[0]["remember"] == nil) {
+				t.Fatalf("remembered %v: %v", c.remembers, *got)
 			}
 		})
 	}
@@ -392,7 +416,7 @@ func TestNoMakesItCriticalSaysWhatToDoAndSendsItsOwnMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	i := e.access()
-	if i.Severity != notify.Critical || i.Status != notify.StatusNew || !strings.Contains(i.Action, "Change the password of admin") || !strings.Contains(i.What, "not you") {
+	if i.Severity != notify.Critical || i.Status != notify.StatusNew || !strings.Contains(i.Action, "Change the password of admin") || strings.Contains(i.What, "not you") {
 		t.Fatalf("incident %+v", i)
 	}
 	wantMessages(t, e.told(&seen), 1, "Critical:", "Change the password of admin", "signed in from")
@@ -479,6 +503,34 @@ func TestResolvingAnOpenQuestionTellsTheLogsAndDropsTheLaterMessages(t *testing.
 	}
 }
 
+// The incident of a story that is closed is told to the logs whether or not it asked something, each time it is closed: what is done
+// again afterwards is news.
+func TestClosingAnAccessIncidentTellsTheLogs(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	got := e.answered()
+	e.story(10, "high", e.step("k1", "access_opened", "high", "admin opened a port")).publish()
+	id := e.access().ID
+	e.handle(id, notify.StatusAcknowledged)
+	e.bus.idle()
+	if len(*got) != 0 {
+		t.Fatalf("acknowledging told %v", *got)
+	}
+	e.handle(id, notify.StatusResolved)
+	e.clock.Add(time.Hour)
+	e.handle(id, notify.StatusNew)
+	e.handle(id, notify.StatusResolved)
+	e.bus.idle()
+	if len(*got) != 2 || (*got)[0]["at"] == (*got)[1]["at"] {
+		t.Fatalf("told %v", *got)
+	}
+	for _, m := range *got {
+		if m["answer"] != "closed" || m["story"] == "" || m["incident"] != id || m["by"] != "it@acme.example" {
+			t.Fatalf("told %v", m)
+		}
+	}
+}
+
 func TestOnlyAMediumAccessIncidentWithNothingToAnswerClosesByItself(t *testing.T) {
 	e := newEnv(t)
 	e.svc.Subscribe(e.bus)
@@ -496,7 +548,8 @@ func TestOnlyAMediumAccessIncidentWithNothingToAnswerClosesByItself(t *testing.T
 	e.clock.Add(4 * 24 * time.Hour)
 	e.autoClose()
 	open := e.count(`SELECT count(*) FROM notify_incident WHERE status <> 'resolved'`)
-	if open != 3 || e.count(`SELECT count(*) FROM notify_incident WHERE status = 'resolved' AND story = 'st-0'`) != 1 || len(*got) != 0 {
+	e.bus.idle()
+	if open != 3 || len(*got) != 1 || (*got)[0]["story"] != "st-0" || (*got)[0]["answer"] != "closed" {
 		t.Fatalf("%d open, told %v", open, *got)
 	}
 }
@@ -641,6 +694,53 @@ func TestAWaitingQuietHoursTakesNewStepsIntoTheMessageThatWaits(t *testing.T) {
 		if len(stepsOf(m)) > 6 {
 			t.Fatalf("too long:\n%s", m)
 		}
+	}
+}
+
+// A message that already waits with its six lines is written again when a step joins it: what is urgent keeps a line.
+func TestAStepThatJoinsAFullMessageIsNamedWhenItIsUrgent(t *testing.T) {
+	for _, quiet := range []bool{false, true} {
+		t.Run(fmt.Sprint("quiet hours ", quiet), func(t *testing.T) {
+			e := newEnv(t)
+			e.svc.Subscribe(e.bus)
+			e.telegram(notify.Low)
+			if quiet {
+				e.rules(notify.Quiet{Enabled: true, From: "08:00", To: "18:00"})
+			}
+			var steps []map[string]any
+			add := func(rev int, typ, level, text string) {
+				s := e.step(fmt.Sprint("k", rev), typ, level, text)
+				s["tell"] = true
+				steps = append(steps, s)
+				e.story(rev, "critical", steps...).publish()
+				e.clock.Add(time.Second)
+			}
+			seen := 0
+			add(1, "account_added", "high", "added support2")
+			if !quiet {
+				wantMessages(t, e.told(&seen), 1)
+			}
+			for i := range 7 {
+				add(i+2, "settings_changed", "critical", fmt.Sprint("changed setting ", i))
+			}
+			add(9, "backup_deleted", "high", "deleted the backups")
+			add(10, "logging_off", "high", "switched off logging")
+			e.clock.Add(9 * time.Hour)
+			got := e.told(&seen)
+			if len(got) == 0 {
+				t.Fatal("nothing sent")
+			}
+			all := strings.Join(got, "\n")
+			for _, w := range []string{"deleted the backups", "switched off logging"} {
+				if !strings.Contains(all, w) {
+					t.Fatalf("%q was never named:\n%s", w, strings.Join(got, "\n---\n"))
+				}
+			}
+			last := got[len(got)-1]
+			if n := len(stepsOf(last)); n != 6 || !strings.Contains(textOf(last), "and ") {
+				t.Fatalf("six lines and the rest counted:\n%s", last)
+			}
+		})
 	}
 }
 

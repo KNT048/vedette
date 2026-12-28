@@ -56,9 +56,10 @@ describe('notify: incidents (S-ALERT-3)', () => {
   it('a long title without spaces (an IPS rule name) wraps inside its column instead of running over the next ones', async () => {
     renderApp('/incidents')
     const table = await screen.findByRole('table', { name: 'Incidents' })
-    // one line per row: the title is cut to its column (the whole title is its hover text and the drawer's heading)
+    // two lines at most: what comes last in a title is often the worst of it (the whole title is its hover text and the drawer's heading)
     const title = within(table).getByRole('link', { name: 'PC-HR-01 touched the SMB trap on FILESRV-OLD' })
-    expect(title.className).toContain('truncate')
+    expect(title.className).toContain('line-clamp-2')
+    expect(title.className).toContain('[overflow-wrap:anywhere]')
     expect(title).toHaveAttribute('title', 'PC-HR-01 touched the SMB trap on FILESRV-OLD')
   })
 

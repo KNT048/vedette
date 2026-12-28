@@ -26,10 +26,6 @@ func StepText(r Row, n Names) string {
 	if r.Count > 1 {
 		times = " (" + strconv.Itoa(r.Count) + " times)"
 	}
-	object := quoted(r.Object)
-	if object == "" {
-		object = "an unnamed one"
-	}
 	note := ""
 	if r.Copy {
 		note = " (reported by the standby unit only)"
@@ -73,61 +69,71 @@ func StepText(r Row, n Names) string {
 	case signature.EventSession:
 		return cut(who+" got the office address "+addrName(n, r.Assigned)+" through the VPN"+on, 300)
 	case signature.EventAccountAdded:
-		verb = "added the account " + object
+		verb = "added " + thing("the account", "an account", r.Object)
 	case signature.EventAccountRights:
 		switch r.Action {
 		case signature.ActionGranted:
-			verb = "gave administrator rights to " + object
+			verb = "gave administrator rights to " + thing("", "an account", r.Object)
 		case signature.ActionReset:
-			verb = "set a new password for " + object
+			verb = "set a new password for " + thing("", "an account", r.Object)
 		case signature.ActionRemoved:
-			verb = "removed the account " + object
+			verb = "removed " + thing("the account", "an account", r.Object)
 		case signature.ActionRoot:
-			verb = "became administrator and ran " + object
+			verb = "ran a command as administrator"
 		default:
-			verb = "changed the account " + object
+			verb = "changed " + thing("the account", "an account", r.Object)
 		}
-	case signature.EventSettings:
-		verb = "changed settings"
-	case signature.EventAccessOpened:
-		verb = "opened new access"
-	case signature.EventConfigExported:
-		verb = "downloaded the settings"
-	case signature.EventLoggingOff:
-		switch r.Action {
-		case signature.ActionCleared:
-			verb = "deleted the logs"
-		case signature.ActionRemoved:
-			verb = "removed a log server"
-		case signature.ActionAdded:
-			verb = "added a log server"
-		case signature.ActionChanged:
-			verb = "changed where logs go"
-		default:
-			verb = "switched off logging"
-		}
-	case signature.EventMgmtChanged:
-		verb = "changed DNS or remote management"
-	case signature.EventScriptAdded:
-		verb = "added a scheduled job"
 	case signature.EventServiceAdded:
-		verb = "installed the service " + object
+		verb = "installed " + thing("the service", "a service", r.Object)
 	case signature.EventVMOff:
-		verb = "stopped the virtual machine " + object
+		verb = "stopped " + thing("the virtual machine", "a virtual machine", r.Object)
 	case signature.EventSnapshotRemoved:
-		verb = "removed a snapshot of " + object
+		verb = "removed a snapshot"
 	case signature.EventBackupDeleted:
 		verb = "deleted a backup or snapshot"
-		if r.Object != "" {
-			verb += " (" + object + ")"
+		if r.Action == signature.ActionMachine {
+			verb = "deleted " + thing("the virtual machine", "a virtual machine", r.Object)
 		}
 	default:
-		return ""
+		if verb = deedOnce(&r); verb == "" {
+			return ""
+		}
 	}
 	if from == "" {
 		note += " (address not in the line)"
 	}
 	return cut(who+from+" "+verb+on+times+note, 300)
+}
+
+// StepDetail is what exactly was done, as the device wrote it: the setting, the command, the name. It is the text of a stranger, on one
+// line, and shown as such; "" when the sentence of StepText says it already, or there is none.
+func StepDetail(r Row) string {
+	if !isChange(r.Type) || r.Object == "" {
+		return ""
+	}
+	switch r.Type {
+	case signature.EventAccountAdded, signature.EventAccountRights, signature.EventServiceAdded, signature.EventVMOff:
+		if r.Action != signature.ActionRoot && isPlain(r.Object) {
+			return ""
+		}
+	case signature.EventBackupDeleted:
+		if r.Action == signature.ActionMachine && isPlain(r.Object) {
+			return ""
+		}
+	}
+	return clean(r.Object, 120)
+}
+
+// thing names what something was done to, when its name can stand in a sentence ("the account anna"), else it says only what it is.
+func thing(named, unnamed, object string) string {
+	if !isPlain(object) {
+		return unnamed
+	}
+	return strings.TrimSpace(named + " " + quoted(object))
+}
+
+func isPlain(s string) bool {
+	return s != "" && (plainName.MatchString(s) || spacedName.MatchString(s))
 }
 
 func refusedText(r Row, from, on string) string {

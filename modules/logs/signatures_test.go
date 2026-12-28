@@ -501,6 +501,54 @@ func TestContract_Events_GroupingAndRateLimit(t *testing.T) {
 	}
 }
 
+// A kind of message that comes far more often than usual is told too, on a source whose changes are not read: once a day, and never
+// hidden behind many new kinds.
+func TestContract_Events_ASpikeIsToldOnceADay(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	p := &pubs{}
+	e.svc.cfg.Events = p
+	web, fortigate := e.addKind("nginx", "WEB-1", "192.168.10.11"), e.add("FW-HQ", "192.168.10.1")
+	const refused = "the sign-in page answered 401"
+	for d := range 4 {
+		*e.clock = t0.Add(time.Duration(d) * day)
+		for _, src := range []Source{web, fortigate} {
+			e.feed(src, refused, 2)
+		}
+	}
+	*e.clock = t0.Add(4 * day)
+	for _, src := range []Source{web, fortigate} {
+		e.feed(src, refused, 300)
+	}
+	e.detect()
+	e.advance(2 * time.Hour)
+	e.detect() // the same day
+	got := p.events()
+	if len(got) != 1 {
+		t.Fatalf("%d events: %+v", len(got), got)
+	}
+	ev := got[0]
+	notifyAccepts(t, ev)
+	if ev.Source != "WEB-1" || ev.Target != NewMessagesTarget || ev.Severity != "low" || ev.Title != "WEB-1 sent far more messages of one kind than usual" ||
+		!strings.HasPrefix(ev.What, "Far more than usual: the sign-in page answered <n> (301 lines") || !strings.Contains(ev.What, "usually 2 a day") {
+		t.Fatalf("%+v", ev)
+	}
+	*e.clock = t0.Add(5 * day)
+	e.feed(web, refused, 300)
+	for i := range 5 {
+		e.feed(web, "part"+letters(i)+" of the chassis failed", 1)
+	}
+	e.detect()
+	if got = p.events(); len(got) != 2 {
+		t.Fatalf("the next day: %d events", len(got))
+	}
+	ev = got[1]
+	notifyAccepts(t, ev)
+	if ev.Title != "WEB-1 sent messages it has not sent before" || strings.Count(ev.What, "New: ") != 2 || strings.Count(ev.What, "Far more than usual: ") != 1 || !strings.Contains(ev.What, "and 3 more.") {
+		t.Fatalf("%+v", ev)
+	}
+}
+
 // SYS-5: with the module off no job runs, so nothing is detected and nothing is published; turning it on starts the job.
 func TestContract_SYS5_NoEventsWhileTheModuleIsOff(t *testing.T) {
 	t.Parallel()
@@ -595,7 +643,7 @@ func TestPurgeDropsOldSignatureCounters(t *testing.T) {
 // The catalog says "parsed" only for a kind that has a profile (honesty: the GUI shows it), and every profile is for a known kind.
 func TestCatalogReadsMatchProfiles(t *testing.T) {
 	t.Parallel()
-	var list []struct{ ID, Reads string }
+	var list []struct{ ID, Reads, Events string }
 	if err := json.Unmarshal(logsdata.Kinds, &list); err != nil {
 		t.Fatal(err)
 	}
@@ -607,6 +655,9 @@ func TestCatalogReadsMatchProfiles(t *testing.T) {
 		}
 		if parsed[k.ID] != e.svc.sigs.HasProfile(k.ID) {
 			t.Errorf("%s: kinds.json says %q, profiles say has=%v", k.ID, k.Reads, e.svc.sigs.HasProfile(k.ID))
+		}
+		if got := string(e.svc.sigs.Reads(k.ID)); k.Events != got {
+			t.Errorf("%s: kinds.json says events %q, the box reads %q", k.ID, k.Events, got)
 		}
 	}
 	for _, id := range e.svc.sigs.Kinds() {
@@ -1238,7 +1289,7 @@ func oneOffBurst(t *testing.T, n int) {
 		e.advance(5 * time.Minute)
 	}
 	got := p.events()
-	if len(got) != 1 || !strings.Contains(got[0].What, fmt.Sprintf("and %d more.", n-newShown)) {
+	if len(got) != 1 || !strings.Contains(got[0].What, fmt.Sprintf("and %d more.", n-anomaliesShown)) {
 		t.Fatalf("a burst of %d: %+v, want one event", n, got)
 	}
 	// a real new kind after the burst is announced

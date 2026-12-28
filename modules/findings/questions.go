@@ -452,7 +452,7 @@ func uncheckedRow(a Asset, s Software, in swInfo, v Vuln, named bool, m Match, o
 			return "", false
 		}
 		// a keyed row with no outcome, or a distribution's build whose distribution's word alone judges it (askRow asks about it)
-		if edgeLegacyRow(s, in) || distroBuilt(in) && !upstreamJudges(in, v) || keyedTo(s, v) {
+		if edgeLegacyRow(s, in) || distroBuilt(in) && !upstreamJudges(in, v) || keyedTo(s, in, v) {
 			return "", false
 		}
 		if _, ok := distroVerdict(in, v); ok {

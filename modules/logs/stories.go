@@ -542,6 +542,11 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 				return err
 			}
 		}
+		if len(news) > 0 {
+			if err := makeRoom(ctx, tx, halfDiary, w.now); err != nil {
+				return err
+			}
+		}
 		for _, h := range c.Holds {
 			if h.Gone {
 				if err := exec(`DELETE FROM logs_hold WHERE event_id = ?`, h.Row.ID); err != nil {

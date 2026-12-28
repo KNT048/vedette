@@ -20,8 +20,8 @@ import (
 
 // News is what makes a look of the AI due (logs_news): a kind of message never seen before, one that comes far more often than usual,
 // and what the diary shows somebody doing for the first time. Each is written once by its key and waits until a finished look had it.
-// A flood stays bounded and is never silent: what is new is never refused, something older makes room for it, and what was pushed out or
-// only counted is one piece of news of its own (NewsMore).
+// A flood stays bounded and is never silent: what is new is never refused, something else makes room for it, and what was pushed out is
+// one piece of news of its own (NewsMore).
 
 // Kinds of news.
 const (
@@ -40,24 +40,26 @@ const (
 )
 
 const (
-	// maxWaitingNews is how much of each half may wait, maxWaitingSource how much of it one source may have. Past a source's room a new
-	// item takes the place of the oldest waiting one after the first keptFirst: a flood after an attack does not push out what came
-	// first, and a flood before it does not keep the attack out.
-	maxWaitingNews   = 500
-	maxWaitingSource = 50
+	// maxWaitingNews is how much of each half may wait, maxWaitingSource how much of it one source may have. Past it the first keptFirst
+	// and the newest keptNewest of the source stay, and of those between them the ones that drew the lowest number when they came in
+	// (logs_news.draw). Whoever writes the lines can therefore not say by position what is lost: an item with fewer than keptNewest after
+	// it stays, and past that no number of later ones is sure to push it out.
+	maxWaitingNews   = 1000
+	maxWaitingSource = 300
 	keptFirst        = 25
-	// maxNewsPerSourceDay is how many items of one source and half are written a day. Past it newsPerHourPast more are written in an hour,
-	// so that what comes hours after a flood is still seen, and the rest is only counted.
-	maxNewsPerSourceDay = 200
-	newsPerHourPast     = 10
+	keptNewest       = 200
 	// maxNewsRows bounds logs_news. What was read is kept newsKeep, what nobody looked at waitKeep, the keys taken in hadKeep.
-	maxNewsRows = 2000
+	maxNewsRows = 4000
 	newsKeep    = 30 * 24 * time.Hour
 	waitKeep    = 7 * 24 * time.Hour
 	hadKeep     = 2 * 24 * time.Hour
 	// An account that was not seen this long comes back.
 	backAfter = 14 * 24 * time.Hour
-	// spikeAgain: a kind that was news today, and the count of what is not listed, is news again once it grew this many times.
+	// moreAgain: the count of what is not listed is news again once it grew this much since a look had it.
+	moreAgain = 25
+	// newsChunk is how many new kinds one transaction takes in, so that a flood does not hold the write lock.
+	newsChunk = 200
+	// spikeAgain: a kind that was news today is news again once it grew this many times.
 	spikeAgain  = 5
 	sampleRunes = 600
 	shapeRunes  = 200
@@ -121,8 +123,7 @@ func optionalTS(t time.Time) string {
 	return store.FormatTS(t)
 }
 
-// addNews takes in one piece of news, unless its key is known: it is written and something older makes room for it, or past what its
-// source may write in a day and an hour it is counted as not listed.
+// addNews takes in one piece of news, unless its key is known. Whoever adds calls makeRoom in the same transaction.
 func addNews(ctx context.Context, tx *sql.Tx, n newsItem, now time.Time) error {
 	key, half, day := clip(n.key, 400), halfOf(n.kind), now.UTC().Format(time.DateOnly)
 	var known bool
@@ -132,77 +133,91 @@ func addNews(ctx context.Context, tx *sql.Tx, n newsItem, now time.Time) error {
 	if known {
 		return nil
 	}
-	listed := false
-	if !n.skip {
-		var written int
-		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM logs_news_had WHERE listed = 1 AND day = ? AND source_id = ? AND half = ?`, day, n.source, half).Scan(&written); err != nil {
-			return fmt.Errorf("logs: reading the news: %w", err)
-		}
-		listed = written < maxNewsPerSourceDay
-		if !listed {
-			var lately int
-			if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM logs_news WHERE source_id = ? AND at > ? AND `+kindsOf(half), n.source, store.FormatTS(now.Add(-time.Hour))).Scan(&lately); err != nil { //nolint:gosec // constants
-				return fmt.Errorf("logs: reading the news: %w", err)
-			}
-			listed = lately < newsPerHourPast
-		}
-	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news_had (key, half, source_id, day, listed) VALUES (?, ?, ?, ?, ?)`, key, half, n.source, day, flag(listed)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news_had (key, half, source_id, day) VALUES (?, ?, ?, ?)`, key, half, n.source, day); err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)
 	}
-	switch {
-	case n.skip:
+	if n.skip {
 		return nil
-	case !listed:
-		return countNotListed(ctx, tx, n.source, half, now)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news (key, kind, source_id, at, first_at, signature, count, event_id, line, line_at, sample) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news (key, kind, source_id, at, first_at, signature, count, event_id, line, line_at, sample, draw) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, random())`,
 		key, n.kind, n.source, store.FormatTS(n.at), optionalTS(n.firstAt), clip(n.signature, 400), max(n.count, 1), n.event, n.line, optionalTS(n.lineAt), clip(n.sample, sampleRunes)); err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)
 	}
-	return makeRoom(ctx, tx, n.source, half, now)
+	return nil
 }
 
-// makeRoom keeps the waiting items within the room of their source and of their half, after one of source came to wait.
-func makeRoom(ctx context.Context, tx *sql.Tx, source, half string, now time.Time) error {
-	waiting := waitingOf(half)
-	var ofSource, all int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE source_id = ?), count(*) FROM logs_news WHERE `+waiting, source).Scan(&ofSource, &all); err != nil { //nolint:gosec // constants
+// makeRoom brings the waiting items of a half within the room of each source and of the half, and counts what gave way. Past the room of
+// the half the source that has the most gives way.
+func makeRoom(ctx context.Context, tx *sql.Tx, half string, now time.Time) error {
+	rows, err := tx.QueryContext(ctx, `SELECT source_id, count(*) FROM logs_news WHERE `+waitingOf(half)+` GROUP BY source_id ORDER BY source_id`) //nolint:gosec // constants
+	if err != nil {
 		return fmt.Errorf("logs: reading the news: %w", err)
 	}
-	if ofSource > maxWaitingSource {
-		if err := pushOut(ctx, tx, half, source, keptFirst, now); err != nil {
-			return err
+	defer func() { _ = rows.Close() }()
+	type room struct {
+		source     string
+		have, keep int
+	}
+	var all []room
+	total := 0
+	for rows.Next() {
+		var r room
+		if err := rows.Scan(&r.source, &r.have); err != nil {
+			return fmt.Errorf("logs: reading the news: %w", err)
 		}
-		all--
+		r.keep = min(r.have, maxWaitingSource)
+		total += r.keep
+		all = append(all, r)
 	}
-	if all <= maxWaitingNews {
-		return nil
-	}
-	var most string
-	if err := tx.QueryRowContext(ctx, `SELECT source_id FROM logs_news WHERE `+waiting+` GROUP BY source_id ORDER BY count(*) DESC, source_id LIMIT 1`).Scan(&most); err != nil { //nolint:gosec // constants
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return fmt.Errorf("logs: reading the news: %w", err)
 	}
-	return pushOut(ctx, tx, half, most, 0, now)
+	for ; total > maxWaitingNews; total-- {
+		most := 0
+		for i, r := range all {
+			if r.keep > all[most].keep {
+				most = i
+			}
+		}
+		all[most].keep--
+	}
+	for _, r := range all {
+		if r.have > r.keep {
+			if err := pushOut(ctx, tx, half, r.source, r.have, r.keep, now); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
-// pushOut removes the waiting item of a source that has skip older ones before it, and counts it as not listed.
-func pushOut(ctx context.Context, tx *sql.Tx, half, source string, skip int, now time.Time) error {
-	if _, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id = (SELECT id FROM logs_news WHERE `+waitingOf(half)+` AND source_id = ? ORDER BY id LIMIT 1 OFFSET ?)`, source, skip); err != nil { //nolint:gosec // constants
+// pushOut leaves keep of the have waiting items of a source: the first, the newest, and of those between them the ones with the lowest
+// draw. The rest is counted as not listed.
+func pushOut(ctx context.Context, tx *sql.Tx, half, source string, have, keep int, now time.Time) error {
+	first := min(keptFirst, keep)
+	newest := min(keptNewest, keep-first)
+	res, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id IN (SELECT id FROM
+		(SELECT id, draw FROM logs_news WHERE `+waitingOf(half)+` AND source_id = ? ORDER BY id LIMIT ? OFFSET ?)
+		ORDER BY draw, id LIMIT -1 OFFSET ?)`, source, have-first-newest, first, keep-first-newest) //nolint:gosec // constants
+	if err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)
 	}
-	return countNotListed(ctx, tx, source, half, now)
+	gone, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("logs: writing the news: %w", err)
+	}
+	return countNotListed(ctx, tx, source, half, int(gone), now)
 }
 
-// countNotListed counts one more item of a source and half that today's news does not list. The count takes no room; once read it waits
-// again when it grew spikeAgain times.
-func countNotListed(ctx context.Context, tx *sql.Tx, source, half string, now time.Time) error {
+// countNotListed counts items of a source and half that today's news does not list. The count takes no room; once read it waits again
+// when it grew by moreAgain.
+func countNotListed(ctx context.Context, tx *sql.Tx, source, half string, n int, now time.Time) error {
 	key := clip(NewsMore+"|"+half+"|"+source+"|"+now.UTC().Format(time.DateOnly), 400)
-	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news (key, kind, source_id, at, signature) VALUES (?1, ?2, ?3, ?4, ?5)
-		ON CONFLICT (key) DO UPDATE SET count = count + 1,
-		    at = CASE WHEN seen_by <> '' AND count + 1 >= ?6 * told THEN excluded.at ELSE at END,
-		    seen_by = CASE WHEN seen_by <> '' AND count + 1 >= ?6 * told THEN '' ELSE seen_by END`,
-		key, NewsMore, source, store.FormatTS(now), half, spikeAgain); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO logs_news (key, kind, source_id, at, signature, count) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+		ON CONFLICT (key) DO UPDATE SET count = count + ?6,
+		    at = CASE WHEN seen_by <> '' AND count + ?6 >= told + ?7 THEN excluded.at ELSE at END,
+		    seen_by = CASE WHEN seen_by <> '' AND count + ?6 >= told + ?7 THEN '' ELSE seen_by END`,
+		key, NewsMore, source, store.FormatTS(now), half, n, moreAgain); err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)
 	}
 	return nil
@@ -293,7 +308,20 @@ func (s *Service) messageNews(ctx context.Context, now time.Time, found []anomal
 			add = append(add, n)
 		}
 	}
-	if len(add)+len(grown) == 0 {
+	if err := s.writeNews(ctx, grown, nil, now); err != nil {
+		return err
+	}
+	for chunk := range slices.Chunk(add, newsChunk) {
+		if err := s.writeNews(ctx, nil, chunk, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writeNews writes what grew and what is new of the kinds of message in one transaction, within the room.
+func (s *Service) writeNews(ctx context.Context, grown, add []newsItem, now time.Time) error {
+	if len(grown)+len(add) == 0 {
 		return nil
 	}
 	return s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
@@ -302,16 +330,13 @@ func (s *Service) messageNews(ctx context.Context, now time.Time, found []anomal
 				n.count, store.FormatTS(n.at), n.line, optionalTS(n.lineAt), clip(n.sample, sampleRunes), n.key); err != nil {
 				return fmt.Errorf("logs: writing the news: %w", err)
 			}
-			if err := makeRoom(ctx, tx, n.source, halfMessages, now); err != nil {
-				return err
-			}
 		}
 		for _, n := range add {
 			if err := addNews(ctx, tx, n, now); err != nil {
 				return err
 			}
 		}
-		return nil
+		return makeRoom(ctx, tx, halfMessages, now)
 	})
 }
 
@@ -438,7 +463,7 @@ func (d *diary) read(r story.Row) {
 }
 
 // keep picks what of the diary is news: what is in no story of high or more. The room there is for it is decided when it is written
-// (addNews), so nothing the habits remember is left out uncounted.
+// (makeRoom), so nothing the habits remember is left out uncounted.
 func (d *diary) keep(ctx context.Context, c story.Changes) ([]newsItem, error) {
 	if len(d.wanted) == 0 {
 		return nil, nil

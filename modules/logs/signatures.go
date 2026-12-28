@@ -98,7 +98,7 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 			if ev.From == senders[l.SourceID] { // the device that sent the log is not where the person came from
 				ev.From = netip.Addr{}
 			}
-			b.events = append(b.events, secLine{line: i, source: l.SourceID, at: l.At, ev: ev})
+			b.events = append(b.events, secLine{line: i, source: l.SourceID, at: l.At, ev: ev, wording: r.Signature, partial: r.Partial})
 		}
 		if c := r.Inside; c.Dst.IsValid() && !never(c.Src) {
 			if n := s.scanned(c, l.At); n > 0 {

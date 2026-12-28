@@ -96,6 +96,8 @@ var (
 	namedValue   = regexp.MustCompile(`(?i)\b(user(?:name)?|usrName|usr|account)(?:(?:=|:\s*| )(?:"[^"]*"|'[^']*')|(?:=|:\s*)[\w.\-@\\$]+)`)
 	generalVPN   = regexp.MustCompile(`(?i)\bvpn\b`)
 	generalAdmin = regexp.MustCompile(`(?i)\b(?:web-)?admin\b(?:[^'@]|$)`)
+	// ArubaOS opens a message with its number and "<name address>" of itself: that address is nobody who signs in.
+	ownAddress = regexp.MustCompile(`^\s*<\d{6}> (?:<\d+> )?(?:<[A-Z]{4}> )?<[^<> ]* [0-9.]+>`)
 )
 
 // onlyAddress returns the one address of a text: none when it has none or more than one.
@@ -166,6 +168,9 @@ func generalRead(l *line, e *Event) {
 	text, ok := deviceText(l)
 	if !ok {
 		return
+	}
+	if strings.HasPrefix(strings.TrimSpace(text), "<") {
+		text = ownAddress.ReplaceAllString(text, "")
 	}
 	from, ok := onlyAddress(text) // before the patterns: they cost far more, and a long line without one address is no sign-in
 	if !ok || !Countable(from) {
@@ -255,9 +260,10 @@ func sessionRead(l *line, e *Event) {
 		return
 	}
 	low := l.lower()
-	// A line that speaks of an end, even in quoted words, starts no session: a device writes the address of the one that ends.
+	// A line that speaks of an end, even in quoted words, starts no session: a device writes the address of the one that ends. Nor does
+	// one that speaks of a failure: the rest may be the name that was refused.
 	ends := containsAny(low, outLits)
-	assign := !ends && containsAny(low, assignStems) && !strings.Contains(low, "dhcp") &&
+	assign := !ends && !containsAny(low, notAccepted) && containsAny(low, assignStems) && !strings.Contains(low, "dhcp") &&
 		slices.ContainsFunc(assignPatterns, func(w wordTest) bool { return containsAny(low, w.lits) })
 	out := ends && containsAny(low, vpnLits)
 	if !assign && !out {

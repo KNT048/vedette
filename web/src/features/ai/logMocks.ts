@@ -20,6 +20,13 @@ const iso = (ms: number) => new Date(ms).toISOString()
 
 export const aiLogsStore = collection<{ on: boolean; notice: boolean }>('ai_logs', () => ({ on: true, notice: import.meta.env.MODE !== 'test' }), () => ({ on: true, notice: false }))
 export const logStopStore = collection<LogStop | null>('ai_log_stop', () => null)
+type Retry = NonNullable<LogWatch['retry']>
+/** A look or check (by story) that got no answer and waits for another try; pressing the button ends the wait. */
+export const logRetryStore = collection<{ watch?: Retry; checks?: Record<string, Retry> }>('ai_log_retry', () => ({}))
+/** Serious things the AI noticed today that opened no incident. */
+export const logHeldStore = collection<number>('ai_log_held', () => 0)
+/** Stories of incidents that ask a question and that the AI noticed itself. */
+export const logNoticedStore = collection<string[]>('ai_log_noticed', () => [])
 
 const PASSED: LogModelTest = { state: 'passed', at: iso(Date.now() - 2 * 864e5), caught: 5, attacks: 5, false_calls: 0, ordinary: 4, text: 'It called 5 of 5 break-ins and none of 4 ordinary days.' }
 const NOT_RUN: LogModelTest = { state: 'not_run', at: null, caught: 0, attacks: 0, false_calls: 0, ordinary: 0, text: 'It is tested before its first look.' }
@@ -143,6 +150,10 @@ function checkOf(story: string): LogCheck {
   const why = stopped('log-investigate')
   const base: LogCheck = { state: 'none', stopped: why, due_at: null, result: null, reason: '', noticed: [] }
   const sample: LogCheck = { ...base, ...SAMPLE[incident]?.() }
+  const step = storyOf(incident)?.steps[0]
+  if (logNoticedStore.get().includes(story) && step?.line) sample.noticed = [{ key: step.key, says: 'A sign-in as an administrator from an address not seen before.', lines: [ref(step)], at: step.at }]
+  const retry = logRetryStore.get().checks?.[story]
+  if (retry) Object.assign(sample, { state: 'waiting', due_at: retry.at, reason: retry.reason })
   const asked = logCheckStore.get()[story]
   if (!asked) return sample
   if (Date.now() < asked.until) return { ...sample, state: 'running', reason: '' }
@@ -212,7 +223,7 @@ function watch(offset: number, limit: number): LogWatch {
   const last = notes.find((n) => n.state === 'done')
   const looked = !!last
   return {
-    on: aiLogsStore.get().on, stopped: why, busy: w.busy_until > Date.now(),
+    on: aiLogsStore.get().on, stopped: why, busy: w.busy_until > Date.now(), retry: logRetryStore.get().watch ?? null, held_back: logHeldStore.get(),
     last: last ? { at: last.at, read: last.read, called: last.call !== 'no' } : null,
     waiting: w.sample && !w.added.length ? 2 : 0,
     next_at: why || !looked ? null : iso(Date.parse(last.at) + 60 * MIN),
@@ -239,6 +250,7 @@ export const logAiHandlers = [
     const hour = w.looked.filter((t) => t > Date.now() - 60 * MIN)
     if (hour.length >= 6) return fail(429, 'rate_limited', 'You can start 6 looks an hour. Try again later.')
     logWatchStore.set({ ...w, busy_until: Date.now() + SAMPLE_RUN_MS, looked: [...hour, Date.now()] })
+    logRetryStore.update((r) => ({ checks: r.checks }))
     audit('ai.log_look', 'logs', 'started')
     return HttpResponse.json(watch(0, 20))
   }),
@@ -250,6 +262,7 @@ export const logAiHandlers = [
     if (!accessStories().some((x) => x.story === story)) return fail(404, 'not_found', 'The logs no longer keep the steps of this incident.')
     if ((logCheckStore.get()[story]?.until ?? 0) > Date.now()) return fail(409, 'busy', 'This incident is being checked already.')
     logCheckStore.update((m) => ({ ...m, [story]: { until: Date.now() + SAMPLE_RUN_MS } }))
+    logRetryStore.update((r) => { const { [story]: _, ...checks } = r.checks ?? {}; return { ...r, checks } })
     audit('ai.log_check', story, 'started')
     return HttpResponse.json(checkOf(story))
   }),
@@ -267,6 +280,13 @@ export const logAiHandlers = [
     return HttpResponse.json(testOf(p.id))
   }),
 ]
+
+/** The notice on log lines shows while it is open and the watch can read them; otherwise it waits (as the box does). */
+export const logNoticeShown = () => {
+  if (!aiLogsStore.get().notice) return false
+  const why = stopped('log-digest')?.code
+  return !why || why === 'untested' || why === 'paused' || RUNS_ANYWAY.has(why)
+}
 
 /** POST /ai/logs/notice, which answers the configuration (mocks.ts holds its view). */
 export const logsNoticeHandler = (view: () => unknown) => http.post(`${API}/ai/logs/notice`, async ({ request }) => {

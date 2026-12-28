@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { expectNoA11yViolations, renderApp } from '@/test/render'
 import { server } from '@/test/server'
-import { aiAssignStore, aiProfilesStore } from '@/mocks/stores'
+import { aiAssignStore, aiProfilesStore, modulesStore } from '@/mocks/stores'
 import { aiLogsStore, logTestStore } from './logMocks'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -36,6 +36,18 @@ describe('ai: settings, AI on your logs', () => {
     expect(haiku).toHaveTextContent('Not tested')
     await waitFor(() => expect(group).toHaveTextContent('About 6 looks a day, about 1.4M tokens a month.'))
     await expectNoA11yViolations()
+  })
+
+  it('names the model of the questions too, which also gets lines, once', async () => {
+    aiAssignStore.update((a) => ({ ...a, jobs: { ...a.jobs, 'log-digest': { primary: 'p-ollama', fallback: null }, 'log-investigate': { primary: 'p-ollama', fallback: null }, 'ask-my-data': { primary: 'p-sonnet', fallback: 'p-haiku' } } }))
+    const group = await open()
+    expect(group).toHaveTextContent('Lines go to Company Ollama server (inside your network). Questions that need lines can send them to Claude Sonnet (in the cloud) and Claude Haiku (in the cloud).')
+  })
+
+  it('says nothing more when questions use the same model', async () => {
+    aiAssignStore.update((a) => ({ ...a, jobs: { ...a.jobs, 'ask-my-data': { primary: 'p-ollama', fallback: null } } }))
+    const group = await open()
+    expect(group).not.toHaveTextContent('Questions that need lines')
   })
 
   it('switching it off saves at once; the tests and the costs go with it', async () => {
@@ -96,6 +108,24 @@ describe('ai: the notice after an update', () => {
     await userEvent.click(within(n).getByRole('button', { name: 'Turn off' }))
     await waitFor(() => expect(aiLogsStore.get()).toEqual({ on: false, notice: false }))
     await waitFor(() => expect(screen.queryByText('The AI now reads log lines')).toBeNull())
+  })
+
+  it('names the model of the questions too', async () => {
+    aiLogsStore.set({ on: true, notice: true })
+    aiAssignStore.update((a) => ({ ...a, jobs: { ...a.jobs, 'log-digest': { primary: 'p-ollama', fallback: null }, 'log-investigate': { primary: 'p-ollama', fallback: null }, 'ask-my-data': { primary: 'p-sonnet', fallback: null } } }))
+    renderApp('/')
+    expect(await notice()).toHaveTextContent('Questions that need lines can send them to Claude Sonnet.')
+  })
+
+  it('waits while nothing can read log lines', async () => {
+    aiLogsStore.set({ on: true, notice: true })
+    modulesStore.update((m) => m.map((x) => (x.id === 'logs' ? { ...x, enabled: false } : x)))
+    let answered = false
+    server.events.on('response:mocked', ({ request }) => { if (request.url.endsWith('/ai/config')) answered = true })
+    renderApp('/')
+    await waitFor(() => expect(answered).toBe(true))
+    await act(() => new Promise((r) => setTimeout(r, 200)))
+    expect(screen.queryByText('The AI now reads log lines')).toBeNull()
   })
 
   it('OK closes it and leaves it on', async () => {

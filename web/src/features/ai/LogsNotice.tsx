@@ -23,7 +23,7 @@ function NoticeText({ className }: { className: string }) {
   const assign = useAssignments()
   const close = useCloseLogsNotice()
   if (!profiles.data || !assign.data) return null
-  const { primary, fallback } = logReaders(profiles.data.items, assign.data)
+  const { primary, fallback, ask } = logReaders(profiles.data.items, assign.data)
   const models = primary.length ? list.format(primary.map((p) => p.name)) : t('logAi.notice.yours')
   const press = (turnOff: boolean) => close.mutate(turnOff, { onError: (e) => toast.error(errorText(e)) })
   return (
@@ -33,6 +33,7 @@ function NoticeText({ className }: { className: string }) {
         <Button size="sm" variant="primary" busy={close.isPending && close.variables === false} busyLabel={t('common:busy.saving')} onClick={() => press(false)}>{t('logAi.notice.ok')}</Button>
       </>}>
       {fallback.length ? t('logAi.notice.bodyElse', { models, others: or.format(fallback.map((p) => p.name)) }) : t('logAi.notice.body', { models })}
+      {ask.length ? ` ${t('logAi.notice.ask', { models: list.format(ask.map((p) => p.name)) })}` : ''}
     </Notice>
   )
 }

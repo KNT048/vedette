@@ -111,12 +111,13 @@ func TestWhatGivesWayPastTheRoomIsNotChosenByPosition(t *testing.T) {
 			t.Fatalf("kind %d of the first is gone", i)
 		}
 	}
+	const keptNewest = 200
 	for i := sent - keptNewest; i < sent; i++ {
 		if !there(i) {
 			t.Fatalf("kind %d of the newest is gone", i)
 		}
 	}
-	early, late, drawn := 0, 0, maxWaitingSource-keptFirst-keptNewest
+	early, late, drawn := 0, 0, maxWaitingSource/drawnShare
 	middle := sent - keptFirst - keptNewest
 	for i := keptFirst; i < sent-keptNewest; i++ {
 		switch {
@@ -274,5 +275,31 @@ func TestAKindWithoutAKeptLineShowsTheKindAndNoOtherLine(t *testing.T) {
 	items := e.allNews()
 	if len(items) != 1 || items[0].Line.Text != "" || !strings.Contains(items[0].Text, "backup") {
 		t.Fatalf("news %+v", items)
+	}
+}
+
+// When the half is full each source keeps less than its room, and a part of what it keeps is still drawn.
+func TestWhatGivesWayInAFullHalfIsNotChosenByPositionEither(t *testing.T) {
+	e := newEnv(t)
+	var srcs []Source
+	for i := range 6 {
+		srcs = append(srcs, e.addKind("syslog-generic", fmt.Sprintf("S%d", i), fmt.Sprintf("192.168.10.%d", 20+i)))
+		e.history(srcs[i], 3)
+		*e.clock = t0
+	}
+	*e.clock = t0.Add(3*24*time.Hour + 2*time.Hour)
+	for i, src := range srcs {
+		e.junk(src, i*1000, 500)
+	}
+	e.detectNews()
+	// Of the source read first, what stays from between its first 25 and its newest 200.
+	items, middle := e.allNews(), 0
+	for i := keptFirst; i < 300; i++ {
+		if newsHolding(items, spelled(i)+" said") {
+			middle++
+		}
+	}
+	if middle < 10 {
+		t.Errorf("%d of the middle stay", middle)
 	}
 }

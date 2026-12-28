@@ -9,6 +9,7 @@ package ai
 import (
 	"cmp"
 	"fmt"
+	"hash/maphash"
 	"slices"
 	"strconv"
 	"strings"
@@ -230,13 +231,63 @@ func (p *packer) rows(title string, room int, rows []string) {
 	p.part(title, didNotFit, room, len(rows), 0, func(i int) (string, []string) { return "- " + logText(rows[i], 400), nil })
 }
 
-// firstNews are the kinds of news that go before the kinds of message: what somebody did, and how much of a source is not listed.
-func firstNews(kind string) bool {
-	return kind == NewsSignin || kind == NewsBack || kind == NewsChange || kind == NewsMore
+// didNews says that the news is something somebody did.
+func didNews(kind string) bool { return kind == NewsSignin || kind == NewsBack || kind == NewsChange }
+
+// newsSeed makes the order of pickedOrder one that whoever writes the lines cannot foresee.
+var newsSeed = maphash.MakeSeed()
+
+// taking is the news of one source as its turns take it: how much is not listed, then what people did and the kinds of message in
+// turn, so that neither keeps the other out. What people did goes newest first. The kinds go alternately the newest and one picked by a
+// hash of its id, so that a flood after an attack does not keep the attack at the end of the queue.
+func taking(list []LogNews) []LogNews {
+	var out, did, kinds []LogNews
+	for _, n := range list {
+		switch {
+		case n.Kind == NewsMore:
+			out = append(out, n)
+		case didNews(n.Kind):
+			did = append(did, n)
+		default:
+			kinds = append(kinds, n)
+		}
+	}
+	newest := func(a, b LogNews) int { return cmp.Or(b.At.Compare(a.At), cmp.Compare(b.ID, a.ID)) }
+	slices.SortFunc(out, newest)
+	slices.SortFunc(did, newest)
+	slices.SortFunc(kinds, newest)
+	picked := slices.Clone(kinds)
+	slices.SortFunc(picked, func(a, b LogNews) int {
+		return cmp.Compare(maphash.Comparable(newsSeed, a.ID), maphash.Comparable(newsSeed, b.ID))
+	})
+	all := len(kinds)
+	taken := make(map[int64]bool, all)
+	// next gives the first kind of a queue that no queue has given yet.
+	next := func(queue *[]LogNews) (LogNews, bool) {
+		for len(*queue) > 0 {
+			n := (*queue)[0]
+			*queue = (*queue)[1:]
+			if !taken[n.ID] {
+				taken[n.ID] = true
+				return n, true
+			}
+		}
+		return LogNews{}, false
+	}
+	queues := [2]*[]LogNews{&kinds, &picked}
+	for i, turn := 0, 0; i < len(did) || len(taken) < all; i++ {
+		if i < len(did) {
+			out = append(out, did[i])
+		}
+		if n, ok := next(queues[turn]); ok {
+			out, turn = append(out, n), 1-turn
+		}
+	}
+	return out
 }
 
 // orderNews is the news as a pack takes it: the oldest first, which made the look due and so is never left behind, then the sources in
-// turn, each with what people did, and how much is not listed, before the rest and the newest first.
+// turn, each as taking gives it.
 func orderNews(items []LogNews) []LogNews {
 	if len(items) == 0 {
 		return nil
@@ -257,21 +308,12 @@ func orderNews(items []LogNews) []LogNews {
 	sources := make([]string, 0, len(bySource))
 	for id, list := range bySource {
 		sources = append(sources, id)
-		slices.SortFunc(list, func(a, b LogNews) int {
-			da, db := 1, 1
-			if firstNews(a.Kind) {
-				da = 0
-			}
-			if firstNews(b.Kind) {
-				db = 0
-			}
-			return cmp.Or(cmp.Compare(da, db), b.At.Compare(a.At), cmp.Compare(b.ID, a.ID))
-		})
+		bySource[id] = taking(list)
 	}
-	// the source with a diary item or the newest one first, so the order does not depend on the map
+	// the source with a count or a diary item or the newest one first, so the order does not depend on the map
 	slices.SortFunc(sources, func(a, b string) int {
 		x, y := bySource[a][0], bySource[b][0]
-		if dx, dy := firstNews(x.Kind), firstNews(y.Kind); dx != dy {
+		if dx, dy := x.Kind == NewsMore || didNews(x.Kind), y.Kind == NewsMore || didNews(y.Kind); dx != dy {
 			if dx {
 				return -1
 			}

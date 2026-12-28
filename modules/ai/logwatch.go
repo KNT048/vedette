@@ -38,7 +38,7 @@ const (
 
 	// newsRead is what a look reads to choose from: all that the logs let wait (INV-33 of logs), so that a flood of what came first
 	// does not keep the attack that came after it out of the pack.
-	newsRead = 1200
+	newsRead = 2100
 	// What a look asks of the logs.
 	momentsMost = 30
 	dueLines    = 20

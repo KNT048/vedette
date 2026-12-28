@@ -40,14 +40,14 @@ const (
 )
 
 const (
-	// maxWaitingNews is how much of each half may wait, maxWaitingSource how much of it one source may have. Past it the first keptFirst
-	// and the newest keptNewest of the source stay, and of those between them the ones that drew the lowest number when they came in
-	// (logs_news.draw). Whoever writes the lines can therefore not say by position what is lost: an item with fewer than keptNewest after
-	// it stays, and past that no number of later ones is sure to push it out.
+	// maxWaitingNews is how much of each half may wait, maxWaitingSource how much of it one source may have. Of what a source keeps,
+	// one in drawnShare is drawn: besides its first keptFirst and its newest, the ones between that drew the lowest number when they came
+	// in (logs_news.draw). Whoever writes the lines can therefore not say by position what is lost: with the whole room of a source an
+	// item with fewer than 200 after it stays, and past that no number of later ones is sure to push it out.
 	maxWaitingNews   = 1000
 	maxWaitingSource = 300
 	keptFirst        = 25
-	keptNewest       = 200
+	drawnShare       = 4
 	// maxNewsRows bounds logs_news. What was read is kept newsKeep, what nobody looked at waitKeep, the keys taken in hadKeep.
 	maxNewsRows = 4000
 	newsKeep    = 30 * 24 * time.Hour
@@ -194,11 +194,12 @@ func makeRoom(ctx context.Context, tx *sql.Tx, half string, now time.Time) error
 // pushOut leaves keep of the have waiting items of a source: the first, the newest, and of those between them the ones with the lowest
 // draw. The rest is counted as not listed.
 func pushOut(ctx context.Context, tx *sql.Tx, half, source string, have, keep int, now time.Time) error {
-	first := min(keptFirst, keep)
-	newest := min(keptNewest, keep-first)
+	drawn := keep / drawnShare
+	first := min(keptFirst, keep-drawn)
+	newest := keep - first - drawn
 	res, err := tx.ExecContext(ctx, `DELETE FROM logs_news WHERE id IN (SELECT id FROM
 		(SELECT id, draw FROM logs_news WHERE `+waitingOf(half)+` AND source_id = ? ORDER BY id LIMIT ? OFFSET ?)
-		ORDER BY draw, id LIMIT -1 OFFSET ?)`, source, have-first-newest, first, keep-first-newest) //nolint:gosec // constants
+		ORDER BY draw, id LIMIT -1 OFFSET ?)`, source, have-first-newest, first, drawn) //nolint:gosec // constants
 	if err != nil {
 		return fmt.Errorf("logs: writing the news: %w", err)
 	}

@@ -41,7 +41,6 @@ export function useAnswerIncident(id: string) {
     onError: () => void qc.invalidateQueries({ queryKey: ['notify', 'incident', id] }),
   })
 }
-/** The stored log line behind a step; read only when the person opens it. */
 export const useResend = () => useInvalidating((id: string) => api.post<HistoryItem>(`/notify/history/${encodeURIComponent(id)}/resend`))
 /** Marks messages that did not arrive as seen, or takes the mark back; Home and the top bar count them again from the box. */
 export function useMarkSeen() {

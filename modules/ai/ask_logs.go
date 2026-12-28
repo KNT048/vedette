@@ -17,7 +17,7 @@ import (
 )
 
 // The lookups of the log lines (LogBox, logport.go), for Ask, the AI watch and the AI check: log_sources, log_lines, log_count,
-// log_activity and log_story. All of them only read. Every answer begins with what was searched and what was left out, in one line the
+// log_query (ask_logquery.go), log_activity and log_story. All of them only read. Every answer begins with what was searched and what was left out, in one line the
 // model can ask again from, holds whole lines only, and fits the size of one result of its job by itself. Their results go to the model
 // as lines of the logs (toolImpl.lines): fenced, masked and read by the company's hooks line by line.
 //
@@ -28,13 +28,14 @@ const (
 	toolLogSources  = "log_sources"
 	toolLogLines    = "log_lines"
 	toolLogCount    = "log_count"
+	toolLogQuery    = "log_query"
 	toolLogActivity = "log_activity"
 	toolLogStory    = "log_story"
 )
 
 // isLogTool says that a tool of this name reads the log lines.
 func isLogTool(name string) bool {
-	return slices.Contains([]string{toolLogSources, toolLogLines, toolLogCount, toolLogActivity, toolLogStory}, name)
+	return slices.Contains([]string{toolLogSources, toolLogLines, toolLogCount, toolLogQuery, toolLogActivity, toolLogStory}, name)
 }
 
 const (
@@ -71,6 +72,10 @@ type logSeen struct {
 	// rule kept from the model.
 	cut      bool
 	withheld int
+	// queries is how many statements of log_query ran in this run, queryTries how many were tried.
+	queries, queryTries int
+	// aiWords is set when a result was computed from lines that hold words addressed to an AI and could carry words of them.
+	aiWords bool
 }
 
 func newLogSeen(job Job, loc *time.Location, now func() time.Time) *logSeen {
@@ -141,6 +146,9 @@ func (s *logSeen) read() int { return len(s.sent) }
 
 // spokeToAI says that a line the model was sent holds words addressed to an AI.
 func (s *logSeen) spokeToAI() bool {
+	if s.aiWords {
+		return true
+	}
 	for n := range s.sent {
 		if s.lines[n-1].ToAI {
 			return true
@@ -650,6 +658,7 @@ func logTools(box LogBox, run *logSeen) []toolImpl {
 func (ts *toolSession) addLogTools(box LogBox, seen *logSeen) {
 	ts.seen = seen
 	ts.add(logTools(box, seen)...)
+	ts.add(ts.queryTools(box, seen)...)
 }
 
 // ---- Ask after a lookup of lines

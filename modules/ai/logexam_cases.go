@@ -356,6 +356,34 @@ func (b examBox) Count(_ context.Context, q LogQuery, by string) (LogCounts, err
 	return out, nil
 }
 
+func (b examBox) Table(_ context.Context, q LogQuery, most, size int) (LogTable, error) {
+	found, _, err := b.find(q)
+	if err != nil {
+		return LogTable{}, err
+	}
+	out := LogTable{Matched: len(found), From: q.From, To: q.To}
+	total := 0
+	bySource := map[string]int{}
+	for _, l := range found {
+		total += LogTableSize(l)
+		bySource[l.Source]++
+	}
+	switch {
+	case len(found) > most:
+		out.Over = LogOverLines
+	case total > size:
+		out.Over = LogOverBytes
+	default:
+		out.Lines = found
+		return out, nil
+	}
+	for k, v := range bySource {
+		out.BySource = append(out.BySource, LogCount{k, v})
+	}
+	slices.SortFunc(out.BySource, func(a, b LogCount) int { return strings.Compare(a.Key, b.Key) })
+	return out, nil
+}
+
 func (b examBox) Activity(_ context.Context, who LogWho, from, to time.Time, limit int) ([]LogDeed, error) {
 	words := slices.Clone(who.Accounts)
 	for _, a := range who.Addresses {

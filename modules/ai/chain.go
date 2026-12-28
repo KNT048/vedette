@@ -52,7 +52,10 @@ const maxArgsSummary = 120
 // JSON: values under sensitive-looking keys are replaced, and every string value, whatever its key, is scrubbed
 // like free text. Plain text is scrubbed the same way. Scrubbing runs before the text is shortened. The result
 // is at most 120 characters.
-func SummarizeArgs(raw string) string {
+func SummarizeArgs(raw string) string { return summarizeArgsTo(raw, maxArgsSummary) }
+
+// summarizeArgsTo is SummarizeArgs cut to most characters.
+func summarizeArgsTo(raw string, most int) string {
 	s := strings.TrimSpace(raw)
 	var x any
 	dec := json.NewDecoder(strings.NewReader(s))
@@ -67,8 +70,8 @@ func SummarizeArgs(raw string) string {
 	} else {
 		s = scrubText(s)
 	}
-	if r := []rune(s); len(r) > maxArgsSummary {
-		s = string(r[:maxArgsSummary-3]) + "..."
+	if r := []rune(s); len(r) > most {
+		s = string(r[:most-3]) + "..."
 	}
 	return s
 }

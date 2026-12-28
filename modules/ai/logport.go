@@ -16,6 +16,10 @@ type LogBox interface {
 	Sources(ctx context.Context) ([]LogSourceInfo, error)
 	Lines(ctx context.Context, q LogQuery) (LogLines, error)
 	Count(ctx context.Context, q LogQuery, by string) (LogCounts, error)
+	// Table is every line that matches q, oldest first, masked like every other line, or none of them: when more than most match, they
+	// are larger than bytes (LogTableSize) or the time is up, it says how many match by source. A name that was only tried has a
+	// stand-in (name1, name2) that is the same within one table. q.Limit and q.Oldest do not count.
+	Table(ctx context.Context, q LogQuery, most, bytes int) (LogTable, error)
 	// Around reads the lines from 8 minutes before to 2 after each moment, of its source or about its addresses and accounts, one per
 	// shape; limit is shared between the moments. About reads what was stored about addresses and accounts over a time.
 	// Each line says which pick of its moment it was (LogLine.Pick, Near). Stored are the lines these references name that are still
@@ -94,6 +98,26 @@ type LogCounts struct {
 	Cut      bool
 	NotSaved []string
 }
+
+// LogTable is the answer of Table: Lines holds every line that matches, or is empty and Over says why.
+type LogTable struct {
+	Lines    []LogLine
+	Matched  int        // how many matched in the range that was searched
+	From, To time.Time  // the range asked
+	Over     string     // "" or a LogOver word
+	BySource []LogCount // set with Over: what was counted, the largest first
+	NotSaved []string
+}
+
+// Why a table holds no line.
+const (
+	LogOverLines = "lines"
+	LogOverBytes = "bytes"
+	LogOverTime  = "time"
+)
+
+// LogTableSize is what one line takes of the bytes of a table: its text, its source and what stands beside them.
+func LogTableSize(l LogLine) int { return len(l.Text) + len(l.Source) + 32 }
 
 // LogMoment is a time worth looking around.
 type LogMoment struct {

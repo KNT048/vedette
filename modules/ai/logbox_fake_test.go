@@ -18,6 +18,7 @@ type FakeLogBox struct {
 	Page       LogLines  // Lines answers with it; Matched 0 with lines is taken as their number
 	Kept       []LogLine // stored lines that only Stored finds
 	Counted    LogCounts
+	Tabled     LogTable
 	Deeds      []LogDeed
 	StoryList  []LogStory
 	OtherList  []LogOther
@@ -93,6 +94,24 @@ func (f *FakeLogBox) Stored(_ context.Context, refs []string) (LogLines, error) 
 		}
 	}
 	return p, f.Err
+}
+
+func (f *FakeLogBox) Table(_ context.Context, q LogQuery, _, _ int) (LogTable, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Queries = append(f.Queries, q)
+	if f.Err != nil {
+		return LogTable{}, f.Err
+	}
+	t := f.Tabled
+	t.Lines = slices.Clone(t.Lines)
+	if t.Over == "" {
+		t.Matched = max(t.Matched, len(t.Lines))
+	}
+	if t.From.IsZero() {
+		t.From, t.To = q.From, q.To
+	}
+	return t, nil
 }
 
 func (f *FakeLogBox) About(_ context.Context, who LogWho, _, _ time.Time, _ int) (LogLines, error) {

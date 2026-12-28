@@ -499,18 +499,18 @@ type tooSlow struct {
 
 func (s *Service) slowness(ctx context.Context, p Profile, job Job) (tooSlow, error) {
 	var t tooSlow
-	a, b, c := jobKinds(job)
+	a, b := jobKinds(job)
 	var last string
 	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT reason = 'too_slow', finished_at FROM ai_log_run
-		WHERE (kind = 'test' AND subject = ? OR kind IN (?, ?, ?) AND kind <> 'test' AND profile = ? AND model = ?) AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little'))
-		ORDER BY finished_at DESC, rowid DESC LIMIT 1`, testSubject(p), a, b, c, p.ID, p.Model).Scan(&t.now, &last)
+		WHERE (kind = 'test' AND subject = ? OR kind IN (?, ?) AND kind <> 'test' AND profile = ? AND model = ?) AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little'))
+		ORDER BY finished_at DESC, rowid DESC LIMIT 1`, testSubject(p), a, b, p.ID, p.Model).Scan(&t.now, &last)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && !t.now {
 		return tooSlow{}, nil
 	}
 	if err == nil {
 		t.last = parseTS(last)
 		err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE kind <> 'test') FROM ai_log_run
-			WHERE (kind = 'test' AND subject = ? OR kind <> 'test' AND profile = ? AND model = ?) AND state = 'failed' AND reason = 'too_slow' AND finished_at > ?`,
+			WHERE (kind = 'test' AND subject = ? OR kind NOT IN ('test', 'learn') AND profile = ? AND model = ?) AND state = 'failed' AND reason = 'too_slow' AND finished_at > ?`,
 			testSubject(p), p.ID, p.Model, FormatTS(s.cfg.Clock().Add(-slowSpan))).Scan(&t.times, &t.real)
 	}
 	if err != nil {
@@ -538,7 +538,7 @@ func (s *Service) doubted(ctx context.Context, p Profile) (bool, error) {
 	var yes bool
 	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run r,
 		(SELECT finished_at, rowid AS n FROM ai_log_run WHERE kind = 'test' AND subject = ? AND `+testVerdict+` LIMIT 1) t
-		WHERE r.kind <> 'test' AND r.state = 'failed' AND r.reason = 'reads_too_little' AND r.profile = ? AND r.model = ?
+		WHERE r.kind NOT IN ('test', 'learn') AND r.state = 'failed' AND r.reason = 'reads_too_little' AND r.profile = ? AND r.model = ?
 		AND (r.finished_at > t.finished_at OR r.finished_at = t.finished_at AND r.rowid > t.n))`, testSubject(p), p.ID, p.Model).Scan(&yes); err != nil {
 		return false, fmt.Errorf("ai: read what a model did not read: %w", err)
 	}

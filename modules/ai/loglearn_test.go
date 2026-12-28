@@ -5,6 +5,7 @@ package ai
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -470,5 +471,185 @@ func TestSixtyOfTheLongestLabelsStillGiveAPersonARunThatIsDone(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// modelSays is everything the box says or does about the model of the watch.
+func (b *watchBox) modelSays() string {
+	b.t.Helper()
+	ctx := context.Background()
+	st, err := b.logStopped(ctx, JobLogDigest)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	failing, err := b.modelFailing(ctx, JobLogDigest)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	tests, err := b.LogModelTests(ctx)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	said, err := json.Marshal(tests)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	slow, err := b.slowness(ctx, b.snap.Load().profiles[0].Profile, JobLogDigest)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	return fmt.Sprintf("stop %+v, failing %v, slow %+v, watching %v, %d tests, %s", st, failing, slow, b.logWatching(ctx, JobLogDigest), len(b.runs(runTest)), said)
+}
+
+func TestALearnRunThatGetsNoUsableAnswerLeavesTheWatchAsItWas(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		reply      reply
+		end, reads string
+	}{
+		"too slow":         {reply{err: &provider.Error{Kind: provider.ErrTimeout}}, "failed:too_slow", learnTooSlow},
+		"reads too little": {reply{calls: []provider.ToolCall{toolCall(learnTool, `{"labels":[]}`)}, in: 100}, "failed:reads_too_little", ""},
+		"unreachable":      {reply{err: errors.New("connection refused")}, "failed:transient", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			b := newLearnBox(t)
+			pack := b.logs.Packs[learnSource]
+			for range 8 { // large enough for a model that reports too little to be noticed
+				pack.Lines = append(pack.Lines, LogLine{Ref: "x", Text: strings.Repeat("y", 900)})
+			}
+			b.logs.Packs[learnSource] = pack
+			before := b.modelSays()
+			for range slowMost { // as often as would end the box's own testing of the model
+				b.play(c.reply)
+				b.learnNow(time.Time{})
+				for range 12 {
+					b.work()
+					b.advance(time.Hour)
+				}
+			}
+			if got := b.states(runLearn); got != strings.TrimSuffix(strings.Repeat(c.end+" ", slowMost), " ") {
+				t.Fatalf("the learn runs: %s", got)
+			}
+			if _, reason := b.learnState(); c.reads != "" && reason != c.reads {
+				t.Fatalf("said: %q", reason)
+			}
+			if after := b.modelSays(); after != before {
+				t.Fatalf("about the model before:\n%s\nafter:\n%s", before, after)
+			}
+			if _, err := b.LookNow(context.Background(), "admin@acme.example"); err != nil {
+				t.Fatalf("Look now: %v", err)
+			}
+		})
+	}
+}
+
+func TestAModelThatFailedItsTestOrIsTooSlowForLooksDoesNotLearn(t *testing.T) {
+	t.Parallel()
+	refused := func(b *watchBox) {
+		t.Helper()
+		if _, err := b.LearnNow(context.Background(), "admin@acme.example", learnSource, time.Time{}); refusal(err) != "log_ai_stopped" {
+			t.Fatalf("it learns: %v", err)
+		}
+		b.logs.Due = []string{learnSource}
+		b.pass()
+		if s := b.states(runLearn); s != "" {
+			t.Fatalf("the box queued: %s", s)
+		}
+	}
+	b := newLearnBox(t)
+	b.news(time.Hour)
+	b.play(reply{err: &provider.Error{Kind: provider.ErrTimeout}})
+	b.pass()
+	for range 6 {
+		b.work()
+		b.advance(time.Hour)
+	}
+	if said := b.modelSays(); !strings.Contains(said, stopTooSlow) {
+		t.Fatal(said)
+	}
+	refused(b)
+
+	b = newLearnBox(t)
+	if err := b.cfg.DB.Write(context.Background(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(context.Background(), `UPDATE ai_log_run SET result = '{"caught":0,"attacks":5,"ordinary":4}' WHERE kind = 'test'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if said := b.modelSays(); !strings.Contains(said, stopNotGoodEnough) {
+		t.Fatal(said)
+	}
+	refused(b)
+}
+
+func TestALearnRunThatEndsWellDoesNotBreakTheWatchsTwoTimeouts(t *testing.T) {
+	t.Parallel()
+	b := newLearnBox(t)
+	timeout := reply{err: &provider.Error{Kind: provider.ErrTimeout}}
+	b.news(time.Hour)
+	b.play(timeout)
+	b.pass()
+	b.work()
+	b.play(labelsSay(`{"labels":[]}`))
+	b.learnNow(time.Time{})
+	b.work()
+	if s := b.states(runLearn); s != runDone {
+		t.Fatal(s)
+	}
+	b.play(timeout)
+	b.advance(retryWaits[0])
+	b.work()
+	if s := b.states(runWatch); s != "failed:too_slow" {
+		t.Fatalf("the look: %s", s)
+	}
+}
+
+func TestALookGoesBeforeALearnRun(t *testing.T) {
+	t.Parallel()
+	b := newLearnBox(t)
+	ctx := context.Background()
+	b.learnNow(time.Time{})
+	b.advance(time.Minute)
+	if _, err := b.queueLogRun(ctx, logRun{Kind: runWatch}); err != nil {
+		t.Fatal(err)
+	}
+	r, ok, err := b.claimLogRun(ctx, nil)
+	if err != nil || !ok || r.Kind != runWatch {
+		t.Fatal(r.Kind, ok, err)
+	}
+}
+
+func TestLearningLeavesTheWatchItsShare(t *testing.T) {
+	t.Parallel()
+	b := newLearnBox(t)
+	ctx := context.Background()
+	b.budget(2_000_000) // the watch's share is 900,000, learning's part of it 180,000
+	why := func() string {
+		a, err := b.logAllowance(ctx, runLearn, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.Why
+	}
+	b.logs.Due = []string{learnSource}
+	b.play(reply{text: "no labels here", in: 60_000, out: 10})
+	b.pass()
+	b.work()
+	if got := why(); got != "" {
+		t.Fatal(got)
+	}
+	b.advance(badAnswerWait)
+	b.work() // the second try was paid too
+	if got := why(); got != whyBudget {
+		t.Fatalf("after two paid tries: %q", got)
+	}
+	if a, err := b.logAllowance(ctx, runWatch, false); err != nil || a.Why == whyBudget {
+		t.Fatal(a.Why, err)
+	}
+	b = newLearnBox(t)
+	b.budget(150_000) // a share of 67,500 has no room for a learn run and a look
+	if got := why(); got != whyBudget {
+		t.Fatalf("a small share: %q", got)
 	}
 }

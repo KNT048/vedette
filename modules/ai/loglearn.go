@@ -220,6 +220,10 @@ func (s *Service) runLearn(ctx context.Context, r logRun) error {
 	if n := min(pack.Since, len(pack.Lines)); n > 0 {
 		question = instructionf(learnQuestionTried, countArg(n))
 	}
+	before, err := s.activityHead(ctx)
+	if err != nil {
+		return err
+	}
 	// A session that offers no lookup: the model has the answer tool alone, and one answer.
 	ts := &toolSession{svc: s, job: JobLogDigest, impl: map[string]toolImpl{}}
 	_, err = s.RunJob(ctx, JobSpec{Job: JobLogDigest, Actor: actorOf(r), LogRun: true, tools: ts, Task: learnTask, Question: question,
@@ -235,9 +239,37 @@ func (s *Service) runLearn(ctx context.Context, r logRun) error {
 			if res.Labels, err = labelsThatFit(res, labels); err != nil {
 				return err
 			}
+			jr.Charged += r.Tokens // of the tries before this one
 			return s.finishWith(ctx, tx, r, res, jr)
 		}})
+	if err != nil {
+		s.noteLearnSpent(ctx, r.ID, before)
+	}
 	return err
+}
+
+// activityHead is the number of the newest row of the activity log.
+func (s *Service) activityHead(ctx context.Context) (int64, error) {
+	var seq int64
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT ifnull(max(seq), 0) FROM ai_activity`).Scan(&seq); err != nil {
+		return 0, fmt.Errorf("ai: read the head of the activity log: %w", err)
+	}
+	return seq, nil
+}
+
+// noteLearnSpent adds to the row of a learn run what a try that failed was charged, so that learning stays within its part of the
+// watch's share. Runs of the logs go one at a time, so the rows of the job after before are of this try.
+func (s *Service) noteLearnSpent(ctx context.Context, id string, before int64) {
+	wctx, cancel := detached(ctx)
+	defer cancel()
+	err := s.cfg.DB.Write(wctx, func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(wctx, `UPDATE ai_log_run SET tokens = tokens + (SELECT ifnull(sum(`+chargedSQL+`), 0) FROM ai_activity WHERE seq > ? AND job = ?) WHERE id = ?`,
+			before, string(JobLogDigest), id)
+		return err
+	})
+	if err != nil {
+		s.cfg.Log.WarnContext(ctx, "ai: could not keep what a learn run used", "run", id, "error", err)
+	}
 }
 
 // handLearnt hands the labels of finished runs to the logs and takes them out of the rows. A stop of the box between the two hands
@@ -354,8 +386,12 @@ type LogLearnView struct {
 	Reason  string          `json:"reason"`
 }
 
-// learnNotTaken is said of a run whose labels the logs never took.
-const learnNotTaken = "The logs could not take what the AI found. Try again."
+const (
+	// learnNotTaken is said of a run whose labels the logs never took.
+	learnNotTaken = "The logs could not take what the AI found. Try again."
+	// learnTooSlow is said of a run the model did not answer in time twice; the watch and its model are not judged by it.
+	learnTooSlow = "The model did not answer in time, twice. Try again, or choose a faster model in Settings, AI."
+)
 
 // LogLearn is GET /ai/logs/learn/{source}: the state of the newest run over the lines of a source. A run whose answer the logs have not
 // taken yet is still running: what came of it is not there to read.
@@ -378,7 +414,9 @@ func (s *Service) LogLearn(ctx context.Context, source string) (LogLearnView, er
 			v.Reason = retryReasonText(r.Reason)
 		}
 	case runFailed:
-		v.Reason = runReasonText(r.Reason, JobLogDigest)
+		if v.Reason = runReasonText(r.Reason, JobLogDigest); r.Reason == reasonTooSlow {
+			v.Reason = learnTooSlow
+		}
 	case runDone:
 		switch res := kept[learnResult](r); {
 		case res.Todo == todoLearn:

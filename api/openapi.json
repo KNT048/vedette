@@ -13211,6 +13211,529 @@
         }
       }
     },
+    "/core/internet": {
+      "get": {
+        "operationId": "core_get_core_internet",
+        "summary": "How the box reaches the Internet: directly or through a proxy (the password is never returned)",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-8"
+        ],
+        "x-min-role": "admin",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean",
+                      "description": "false: the box connects directly; the other fields are then ignored"
+                    },
+                    "host": {
+                      "type": "string",
+                      "maxLength": 253,
+                      "description": "The proxy's name or IP address, without http:// and without the port"
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 65535
+                    },
+                    "username": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "description": "Empty: the proxy asks for no sign-in"
+                    },
+                    "bypass": {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Hosts reached without the proxy: a name (its sub-names too), an IP address or a network in CIDR form"
+                    },
+                    "ca_pem": {
+                      "type": "string",
+                      "description": "PEM of the company's certificate authorities, for a proxy that opens encrypted connections; they count on connections through the proxy only. Empty: none"
+                    },
+                    "available": {
+                      "type": "boolean",
+                      "description": "false: this install has no system helper that keeps the proxy (or an older one), so it cannot be set here"
+                    },
+                    "password_saved": {
+                      "type": "boolean"
+                    },
+                    "ca_certs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "string"
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "subject",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "changed_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changed_by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "host",
+                    "port",
+                    "username",
+                    "bypass",
+                    "ca_pem",
+                    "available",
+                    "password_saved",
+                    "ca_certs",
+                    "changed_at",
+                    "changed_by"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "core_put_core_internet",
+        "summary": "Set or remove the proxy; it applies at once to every download of the box, and the data sources that could not connect are tried again now",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-8"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean",
+                    "description": "false: the box connects directly; the other fields are then ignored"
+                  },
+                  "host": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "description": "The proxy's name or IP address, without http:// and without the port"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 65535
+                  },
+                  "username": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Empty: the proxy asks for no sign-in"
+                  },
+                  "bypass": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Hosts reached without the proxy: a name (its sub-names too), an IP address or a network in CIDR form"
+                  },
+                  "ca_pem": {
+                    "type": "string",
+                    "description": "PEM of the company's certificate authorities, for a proxy that opens encrypted connections; they count on connections through the proxy only. Empty: none"
+                  },
+                  "password": {
+                    "description": "Write-only. Absent keeps the saved one, only while host, port and username stay the same (400 password_required otherwise); empty removes it",
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "on",
+                  "host",
+                  "port",
+                  "username",
+                  "bypass",
+                  "ca_pem"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean",
+                      "description": "false: the box connects directly; the other fields are then ignored"
+                    },
+                    "host": {
+                      "type": "string",
+                      "maxLength": 253,
+                      "description": "The proxy's name or IP address, without http:// and without the port"
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 65535
+                    },
+                    "username": {
+                      "type": "string",
+                      "maxLength": 128,
+                      "description": "Empty: the proxy asks for no sign-in"
+                    },
+                    "bypass": {
+                      "maxItems": 50,
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Hosts reached without the proxy: a name (its sub-names too), an IP address or a network in CIDR form"
+                    },
+                    "ca_pem": {
+                      "type": "string",
+                      "description": "PEM of the company's certificate authorities, for a proxy that opens encrypted connections; they count on connections through the proxy only. Empty: none"
+                    },
+                    "available": {
+                      "type": "boolean",
+                      "description": "false: this install has no system helper that keeps the proxy (or an older one), so it cannot be set here"
+                    },
+                    "password_saved": {
+                      "type": "boolean"
+                    },
+                    "ca_certs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "string"
+                          },
+                          "expires_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          }
+                        },
+                        "required": [
+                          "subject",
+                          "expires_at"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "changed_at": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "changed_by": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "host",
+                    "port",
+                    "username",
+                    "bypass",
+                    "ca_pem",
+                    "available",
+                    "password_saved",
+                    "ca_certs",
+                    "changed_at",
+                    "changed_by"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/core/internet/test": {
+      "post": {
+        "operationId": "core_post_core_internet_test",
+        "summary": "Try to reach the sites the box needs with these settings, without saving them",
+        "tags": [
+          "core"
+        ],
+        "x-stories": [
+          "S-CORE-8"
+        ],
+        "x-min-role": "admin",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean",
+                    "description": "false: the box connects directly; the other fields are then ignored"
+                  },
+                  "host": {
+                    "type": "string",
+                    "maxLength": 253,
+                    "description": "The proxy's name or IP address, without http:// and without the port"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 65535
+                  },
+                  "username": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "description": "Empty: the proxy asks for no sign-in"
+                  },
+                  "bypass": {
+                    "maxItems": 50,
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Hosts reached without the proxy: a name (its sub-names too), an IP address or a network in CIDR form"
+                  },
+                  "ca_pem": {
+                    "type": "string",
+                    "description": "PEM of the company's certificate authorities, for a proxy that opens encrypted connections; they count on connections through the proxy only. Empty: none"
+                  },
+                  "password": {
+                    "description": "Write-only. Absent keeps the saved one, only while host, port and username stay the same (400 password_required otherwise); empty removes it",
+                    "type": "string",
+                    "maxLength": 256
+                  }
+                },
+                "required": [
+                  "on",
+                  "host",
+                  "port",
+                  "username",
+                  "bypass",
+                  "ca_pem"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "description": "Every site answered"
+                    },
+                    "cause": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "code": {
+                              "type": "string",
+                              "enum": [
+                                "proxy_not_found",
+                                "proxy_unreachable",
+                                "proxy_address",
+                                "not_a_proxy",
+                                "proxy_auth_needed",
+                                "proxy_auth_refused",
+                                "proxy_auth_kind",
+                                "certificate",
+                                "site_blocked",
+                                "site_unreachable",
+                                "no_name",
+                                "no_answer"
+                              ]
+                            },
+                            "message": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The one reason nothing works, when every site failed for the same one; null when sites differ or all answered"
+                    },
+                    "opens_encrypted": {
+                      "description": "Who issued the certificates seen through the proxy, when the proxy opens encrypted connections; null when TLS runs end to end",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "sites": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "host": {
+                            "type": "string"
+                          },
+                          "use": {
+                            "type": "string",
+                            "description": "What Vedette needs the site for"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "error": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "code": {
+                                    "type": "string",
+                                    "enum": [
+                                      "proxy_not_found",
+                                      "proxy_unreachable",
+                                      "proxy_address",
+                                      "not_a_proxy",
+                                      "proxy_auth_needed",
+                                      "proxy_auth_refused",
+                                      "proxy_auth_kind",
+                                      "certificate",
+                                      "site_blocked",
+                                      "site_unreachable",
+                                      "no_name",
+                                      "no_answer"
+                                    ]
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "code",
+                                  "message"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "host",
+                          "use",
+                          "ok",
+                          "error"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "cause",
+                    "opens_encrypted",
+                    "sites"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/core/logs/export": {
       "get": {
         "operationId": "core_get_core_logs_export",
@@ -48991,6 +49514,42 @@
                         "additionalProperties": false
                       },
                       "description": "The latest finished pulls, newest first (at most 5)"
+                    },
+                    "internet": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "since": {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$",
+                              "description": "When the first of the failed connections was tried"
+                            },
+                            "cause": {
+                              "type": "string",
+                              "description": "The one reason, in a sentence: the proxy's when it stops every connection, else what the network said"
+                            },
+                            "feeds": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              },
+                              "description": "Ids of the feeds that wait for the connection: their own errors say the same thing"
+                            }
+                          },
+                          "required": [
+                            "since",
+                            "cause",
+                            "feeds"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The box cannot reach the Internet: the latest pulls of sources on two unrelated sites could not connect and nothing came through since; null otherwise"
                     }
                   },
                   "required": [
@@ -49000,7 +49559,8 @@
                     "settled",
                     "waiting",
                     "background",
-                    "recent"
+                    "recent",
+                    "internet"
                   ],
                   "additionalProperties": false
                 }

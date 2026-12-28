@@ -12,6 +12,8 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+
+	"github.com/knt048/vedette/core/outproxy"
 )
 
 // P1 / item 6: a refusal is an error that carries the category, never a normal answer. The partial text is dropped.
@@ -246,11 +248,11 @@ func TestInternalDialControl(t *testing.T) {
 			t.Errorf("IsInternalAddr(%s) != %v", s, want)
 		}
 	}
-	if newTransport(true, nil, OwnSources{}).Proxy != nil {
+	if newTransport(true, OwnSources{}).(*http.Transport).Proxy != nil {
 		t.Error("an internal profile must not use the environment proxy")
 	}
-	if newTransport(false, nil, OwnSources{}).Proxy == nil {
-		t.Error("a cloud profile keeps the environment proxy")
+	if tr, ok := newTransport(false, OwnSources{}).(*outproxy.Transport); !ok || tr.Direct().Proxy != nil {
+		t.Error("a cloud profile goes through the box's proxy only, never the environment's")
 	}
 	// End to end, without touching the network: the dial is refused before any packet is sent.
 	p := must(t, Config{Style: StyleOpenAI, BaseURL: "http://203.0.113.10:8000/v1", Model: "m", InternalOnly: true})
@@ -264,7 +266,7 @@ func TestInternalDialControl(t *testing.T) {
 		t.Fatal(err)
 	}
 	// net.Dialer.Control is what enforces it: check it is wired on the internal transport.
-	if newTransport(true, nil, OwnSources{}).DialContext == nil {
+	if newTransport(true, OwnSources{}).(*http.Transport).DialContext == nil {
 		t.Error("no dialer")
 	}
 }

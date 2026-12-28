@@ -81,6 +81,7 @@ func run(ctx context.Context, args []string, stdout io.Writer, env environment) 
 	recoverUse := fs.String("use", "", "-recover-core-data: rollback (put the .rollback copies back) or current (keep the files now there)")
 	recoverYes := fs.Bool("yes", false, "-recover-core-data: do what -use says; without it only shows")
 	releaseNet := fs.Bool("release-network", false, "the package's prerm on remove: put back what the host changed for the SPAN card (files of its own, a NetworkManager profile, a udev rule); keeps the choice and consent; always exits 0")
+	setProxy := fs.Bool("set-proxy", false, "install.sh: store the proxy read from standard input (host:port, user name, password, then the company's certificate authority), then exit")
 	applyRun := fs.String("self-update-apply", "", "internal: the applier of host.self_update, run by systemd-run from <state>/selfupdate/applier with the run id; never by hand")
 	var bf bootFlags
 	fs.StringVar(&bf.index, "index", "", "-bootstrap: index.json")
@@ -118,6 +119,17 @@ func run(ctx context.Context, args []string, stdout io.Writer, env environment) 
 		}
 		return runReleaseNetwork(ctx, *confPath, *stateDir, *auditLog, stdout, env)
 	}
+	if *setProxy {
+		var others []string
+		fs.Visit(func(f *flag.Flag) {
+			if f.Name != "set-proxy" && f.Name != "state-dir" {
+				others = append(others, f.Name)
+			}
+		})
+		if len(others) > 0 {
+			return fmt.Errorf("-set-proxy takes no other flag but -state-dir (got -%s)", others[0])
+		}
+	}
 	if *applyRun != "" {
 		var others []string
 		fs.Visit(func(f *flag.Flag) {
@@ -141,6 +153,9 @@ func run(ctx context.Context, args []string, stdout io.Writer, env environment) 
 	}
 	if *applyRun != "" {
 		return runApply(ctx, *applyRun, env)
+	}
+	if *setProxy {
+		return runSetProxy(*stateDir, os.Stdin, stdout, time.Now)
 	}
 	if (*bootstrap || *doRecover) && env.oneShotLog != nil {
 		env.logger = env.oneShotLog()

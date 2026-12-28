@@ -95,7 +95,7 @@ Extracted **statically** from every call of `fail(`/`refuse(`/the `bad(` functio
 
 Codes built by a validation function with its own table (`response/state.ts` `checkCatalog`: `invalid`, `read_only`; `feeds/parsers.ts`: `too_large`, `bad_config`, `bad_sample`) were added by hand.
 
-#### HTTP 400 (267 codes)
+#### HTTP 400 (268 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -310,7 +310,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `out_of_scope` | 400 | The target is outside the approved scope. | `POST /scans/credentialed`; `POST /scans/runs`; `POST /scanning/engines/nmap-discovery/run`; `POST /exposure/tree/{id}/scan` (on the exclusion list of the shared safety block, exposure INV-31) |
 | `outside_window` | 400 | The chosen reboot time is outside the maintenance window. | `POST /core/updates/os/reboot` |
 | `overlap_range` | 400 | Range ${r} overlaps ${clash}. Keep the larger range and drop the smaller one. | `PUT /inventory/settings` |
-| `password_required` | 400 | Enter the password of the read-only API user. | module inventory (shared validator) |
+| `password_required` | 400 | Enter the password of the read-only API user. | module inventory (shared validator); `PUT /core/internet`, `POST /core/internet/test` (the saved proxy password belongs to another proxy or user name; `field` `password`) |
 | `phrase_mismatch` | 400 | Type ${RISK_PHRASE} exactly, in capital letters. | `POST /response/execution` |
 | `port_mismatch` | 400 | Port 587 uses STARTTLS, not SSL/TLS. Choose STARTTLS, or change the port to 465 for SSL/TLS. | module notify (shared validator) |
 | `privacy_rule` | 400 | "${p.name}" runs in the cloud, but ${JOB_NAME[j.id]} sends internal data and the privacy rule only allows internal profi | `PUT /ai/profiles/{id}` |
@@ -328,6 +328,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `sso_failed` | 400 | The identity provider's answer could not be verified. Ask an administrator to check the SSO settings; the audit log has the reason. | `POST /auth/oidc/callback`: code exchange refused, or the ID token fails a check (signature, alg, iss, aud/azp, exp, nonce); `auth.login_failed` says which |
 | `temp_password_expired` | 400 | This temporary password has expired. Ask an administrator for a new one. | `POST /auth/login` |
 | `telemetry_unavailable` | 400 | This version of Vedette does not send an anonymous signal, so it cannot be turned on. | `PATCH /core/privacy` with `telemetry: true` (backend only. Not in the mock; the GUI does not send it) |
+| `invalid_proxy` | 400 | The proxy's address, port, user name, password, "reached directly" list or certificate cannot be used; `field` names which. | `PUT /core/internet`, `POST /core/internet/test` |
 | `invalid_relay_url` | 400 | The relay address must be an https address on a public name (port 443), with no user name, query or fragment. | `PATCH /core/privacy` with a `community_relay_url` that is not one (Privacy flow 17) |
 | `terms_not_accepted` | 400 | Read the terms of use and tick that you agree to them before you go on. | `POST /core/setup`; `POST /core/setup/restore`. Checked immediately after the setup code |
 | `tls_unavailable` | 400 | Syslog over TLS needs the box's HTTPS certificate; this box serves plain HTTP. Choose UDP or TCP. | module logs: only on a box with no TLS configuration (loopback/dev) |
@@ -588,7 +589,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `too_many_codes` | 429 | Too many codes were sent in the last hour. Try again later. | module core (shared validator) |
 | `too_many_nodes` | 429 | This enrollment token already has the most machines it can have. Revoke it and make a new one. | `POST /intake/osquery/enroll` when the token already has 500 machines or the box already has 5,000 machines (agent-intake INV-14; with `retry_after` 3600 and `Retry-After`); machine to machine, osquery only logs and retries |
 
-#### HTTP 502 (30 codes)
+#### HTTP 502 (31 codes)
 
 | Code | HTTP | Sample message (EN, from the mock) | Endpoint |
 |---|---|---|---|
@@ -622,6 +623,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `pending_invalid` | 502 | The box could not trust its record of the waiting change, so it went back to the old settings. Make the change again. Backend only. | `POST /core/network/management/confirm` |
 | `confirm_failed` | 502 | The box could not save the new settings, so it went back to the old ones. Make the change again. Backend only. | `POST /core/network/management/confirm` |
 | `telegram_failed` | 502 | Telegram did not answer: ${reason} | `POST /notify/telegram/chats` |
+| `proxy_not_saved` | 502 | The box could not save the proxy. Try again; the system log has the details. The box keeps the proxy it had. | `PUT /core/internet` |
 
 #### HTTP 500 (2 codes)
 

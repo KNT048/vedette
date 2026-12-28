@@ -333,7 +333,7 @@ export const sourceHandlers = [
     const recent = feeds.filter((f) => f.last_fetch).sort((a, b) => b.last_fetch!.localeCompare(a.last_fetch!)).slice(0, 5)
       .map((f) => ({ at: f.last_fetch!, feed: f.name, ok: f.status === 'ok', text: f.status === 'ok' ? `${fmtNumber(f.records ?? 0)} records.` : f.error ?? 'Failed.' }))
     const ready = waiting.length === 0
-    return HttpResponse.json({ ready, ready_at: ready ? recent.at(-1)?.at ?? nowIso() : null, total: vulns.length, settled: vulns.length - waiting.length, waiting, background, recent })
+    return HttpResponse.json({ ready, ready_at: ready ? recent.at(-1)?.at ?? nowIso() : null, total: vulns.length, settled: vulns.length - waiting.length, waiting, background, recent, internet: null })
   }),
 
   http.post(`${API}/feeds/custom`, async ({ request }) => {

@@ -1121,6 +1121,14 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-14** "I have this" (`answer=have`) creates exactly one manually declared device through `feeds.Inventory.AddManualDevice`,
   inside feeds' own transaction; findings matches that product on that device from `have_since` (`Store.HaveSince`).
 - **INV-33** On a device merge or delete (`core/lifecycle`), a "have" answer moves to the device that stays, or keeps no device.
+- **INV-71** Pulls go through the box's proxy when an administrator set one (`core/outproxy`, core INV-65): a feed's own address and
+  the hosts it may redirect to are `Typed` (a private one is reached directly, under INV-17's guard); with none set the client is the
+  one INV-17 describes. A box that cannot reach the Internet says so once: when sources on two unrelated sites could not connect at
+  their latest pull and nothing has been pulled since, `Readiness.Internet` names since when, one cause (the proxy's own problem, no
+  name lookup, or no answer) and the sources that wait, the system log reports one problem in place of one per source, and the pages
+  link to Settings, Internet access. A source that answers with an error of its own is never counted, nor a site
+  the proxy alone keeps out while another source was pulled. After the proxy changes, every
+  source that could not connect is pulled again at once (`TryAgain`). `TestInternetDownNamesOneCause`, `TestPullsThroughTheProxy`.
 
 ## Preconditions and postconditions
 

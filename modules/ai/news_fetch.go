@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/modules/ai/provider"
 )
 
@@ -126,9 +127,9 @@ type newsCacheEntry struct {
 	at time.Time
 }
 
-func newNewsFetcher(now func() time.Time) *newsFetcher {
+func newNewsFetcher(now func() time.Time, via *outproxy.Router) *newsFetcher {
 	return &newsFetcher{
-		client:   &http.Client{Transport: newsTransport(systemResolve, nil), CheckRedirect: newsRedirect},
+		client:   &http.Client{Transport: via.Wrap(newsTransport(systemResolve, nil), outproxy.Always(outproxy.Written)), CheckRedirect: newsRedirect},
 		now:      now,
 		timeout:  newsFetchTimeout,
 		total:    newsTotalTimeout,
@@ -155,7 +156,7 @@ func systemResolve(ctx context.Context, host string) ([]netip.Addr, error) {
 
 type dialFunc func(ctx context.Context, network, addr string) (net.Conn, error)
 
-// newsTransport is the transport of the fetcher: no proxy, a dialer that connects only to a public address of an allowed host on
+// newsTransport is the transport of the fetcher where no proxy is set: a dialer that connects only to a public address of an allowed host on
 // port 443 (checked on the resolved address, and again in the socket Control hook just before connect, so DNS rebinding is
 // covered), and bounded handshakes and headers. connect nil = the real connect with the Control hook; tests replace only it.
 func newsTransport(resolve func(context.Context, string) ([]netip.Addr, error), connect dialFunc) *http.Transport {

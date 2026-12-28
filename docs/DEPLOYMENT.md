@@ -50,7 +50,7 @@ Summary (each container in detail in §2.1–§2.4, the tools that run only the 
 | `greenbone` | upstream Greenbone Community Containers, digest-pinned | its own compose project (§2.4) | per upstream | when the optional OpenVAS deep scan of External exposure is on (on by default from the first proven target) |
 | `vedette-zap` | upstream `ghcr.io/zaproxy/zaproxy`, digest-pinned (`ZAP_IMAGE` in `deploy/containers/pins.env`) | its own bridge `vedette-zap` (`vedette-zap0`), nft-fenced to one address and port | per upstream, non-root | a one-shot container per web scan of External exposure (§2.4) |
 
-Registry: `ghcr.io/knt048/vedette-<service>`, a constant in `vedette-host` (question A3 is closed); `ghcr.io` is already in `PRIVACY.md` flow 6. A box behind an HTTP(S) proxy: set `[engine] env = ["https_proxy=…", "no_proxy=…"]` in `/etc/containers/containers.conf` (or `containers.conf.d/`); `vedette-host` runs `podman pull` with a minimal environment, so it does not inherit the shell's proxy variables.
+Registry: `ghcr.io/knt048/vedette-<service>`, a constant in `vedette-host` (question A3 is closed); `ghcr.io` is already in `PRIVACY.md` flow 6. A box behind an HTTP proxy: `install.sh --proxy HOST:PORT` or Settings → Internet access (RUNBOOK §8.8); `vedette-host` gives it to `podman pull`, `podman build`, `apt-get` and the podman service, and to nothing else. Do not put proxy variables in `/etc/containers/containers.conf`, as earlier versions of this page said: podman hands them, the password included, to every container it creates. Remove them there once the proxy is set in Vedette.
 
 ### 2.1 core
 

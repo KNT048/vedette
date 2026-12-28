@@ -317,7 +317,7 @@ func newRunner(log logger, stateDir, coreUnit string, paths map[string]string, s
 func hostBinaries(stateDir, coreUnit string, paths map[string]string, streamLimit int64) []vexec.Binary {
 	p := func(name string) string { return pathOf(paths, name) }
 	return []vexec.Binary{
-		{Name: binAptGet, Path: p(binAptGet), Validate: validateHostApt(stateDir), MaxOutput: 16 << 20},
+		{Name: binAptGet, Path: p(binAptGet), Validate: validateHostApt(stateDir), MaxOutput: 16 << 20, ProxyEnv: proxyEnvOf(stateDir, aptDownloads)},
 		{Name: binAptConfig, Path: p(binAptConfig), Validate: exactly("dump")},
 		{Name: binDpkg, Path: p(binDpkg), Validate: exactly("--audit")},
 		{Name: binSystemctl, Path: p(binSystemctl), Validate: validateSystemctl(coreUnit)},
@@ -331,7 +331,7 @@ func hostBinaries(stateDir, coreUnit string, paths map[string]string, streamLimi
 		{Name: binIfup, Path: p(binIfup), Validate: validateIfupdown, MaxOutput: 1 << 16},
 		{Name: binIfdown, Path: p(binIfdown), Validate: validateIfdown, MaxOutput: 1 << 16},
 		{Name: binIP, Path: p(binIP), Validate: validateIP, MaxOutput: 1 << 20},
-		{Name: binPodman, Path: p(binPodman), Validate: validatePodmanIn(stateDir), MaxOutput: maxInspectOutput},
+		{Name: binPodman, Path: p(binPodman), Validate: validatePodmanIn(stateDir), MaxOutput: maxInspectOutput, ProxyEnv: proxyEnvOf(stateDir, podmanDownloads)},
 		{Name: binIptables, Path: p(binIptables), Validate: validateIptables, MaxOutput: 1 << 20},
 		{Name: binConntrack, Path: p(binConntrack), Validate: validateConntrack, MaxOutput: 1 << 16},
 		// host.self_update: the start of the applier, and the read-only looks at the staged file and dpkg.

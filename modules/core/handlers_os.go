@@ -24,6 +24,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/auth"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/outproxy"
 	corerun "github.com/knt048/vedette/core/run"
 	"github.com/knt048/vedette/core/server"
 	"github.com/knt048/vedette/core/store"
@@ -144,6 +145,7 @@ type OSConfig struct {
 
 	// Software update check (updates_check.go). Version is the running release (main.version); ReleaseBase
 	// is where the signed release documents are downloaded from ("" = DefaultReleaseBase; tests: a local server);
+	Proxy *outproxy.Router // the box's proxy (nil: none), for the client of the update check
 	// HTTPClient nil = a client with timeouts that follows redirects only to the GitHub hosts of PRIVACY.md flow 6;
 	// Trust nil = release.Embedded.
 	Version     string

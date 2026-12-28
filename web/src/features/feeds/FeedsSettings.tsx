@@ -20,8 +20,9 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { fmtAgo, fmtDateTime, fmtNumber } from '@/lib/format'
 import { useCan } from '@/lib/session'
-import { hostOf, useFeedSources, useFetchAll, useFetchFeed, usePatchFeed } from './api'
+import { hostOf, useFeedSources, useFetchAll, useFetchFeed, usePatchFeed, useReadiness } from './api'
 import { ScheduleTextOf } from '@/components/schedule/ScheduleEditor'
+import { InternetNotice } from './InternetNotice'
 import { BuiltinDialog, CustomDialog, DeleteDialog } from './FeedDialogs'
 import { ReportWindowSection } from './ReportWindowSection'
 import type { Feed } from './types'
@@ -56,7 +57,8 @@ type Show = 'all' | 'attention' | 'off'
 type Group = { id: 'feeds-vuln' | 'feeds-ioc' | 'feeds-custom'; title: string; description: string; info?: string; items: Feed[] }
 
 function Feeds({ items }: { items: Feed[] }) {
-  const { t } = useTranslation('feeds')
+  const { t } = useTranslation(['feeds', 'internet'])
+  const down = useReadiness().data?.internet ?? null
   const admin = useCan('admin')
   const patch = usePatchFeed()
   const fetchNow = useFetchFeed()
@@ -145,7 +147,7 @@ function Feeds({ items }: { items: Feed[] }) {
       control={toggle(f)} menu={menu(f)}>
       {/* docs/UI.md §0: the missing key is added right here (the same dialog as the feed's Settings) */}
       {needsKey(f) ? (admin ? <TextAction onClick={() => setBuiltin(f)}>{t('row.needsKey')}</TextAction> : <span className="text-muted">{t('row.needsKey')}</span>) : null}
-      {troubled(f) && f.error ? <p className="line-clamp-2 text-danger">{f.error}</p> : null}
+      {troubled(f) && f.error && down?.feeds.includes(f.id) ? <p className="text-muted">{t('internet:notice.waits')}</p> : troubled(f) && f.error ? <p className="line-clamp-2 text-danger">{f.error}</p> : null}
       {/* A pull runs on the server until it ends (a big feed takes minutes); the row says so while it waits */}
       {fetchNow.isPending && fetchNow.variables === f.id ? <BusyNote id={`feed-wait-${f.id}`} busy>{t('row.fetchWaiting', { name: f.name })}</BusyNote> : null}
     </ResourceRow>
@@ -156,6 +158,7 @@ function Feeds({ items }: { items: Feed[] }) {
     <>
       <PageHeader title={t('common:shell.feedsSettings')} meta={t('settings.direct')} info={t('settings.directInfo')} stories={['S-FEED-4', 'S-FEED-5']}
         actions={<Button disabled={!admin} title={reason ?? t('fetchAll.named')} busy={fetchAll.isPending} busyLabel={t('fetchAll.busy')} onClick={runFetchAll}><RefreshCw />{t('fetchAll.button')}</Button>} />
+      <InternetNotice down={down} />
       <StatGroup label={t('summary.label')} className="mb-6">
         {/* every state of the feeds that are on, so nothing hides behind "of 35 on": 31 healthy · 3 not needed · 1 waiting */}
         <Stat label={t('summary.on')} value={healthy} unit={t('summary.healthyUnit')} foot={others.length ? others.join(' · ') : t('summary.allHealthy')} />

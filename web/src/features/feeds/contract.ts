@@ -260,6 +260,11 @@ export const Readiness = z.object({
   waiting: z.array(ReadinessFeed).describe('Feeds of the first load not settled yet'),
   background: z.array(ReadinessFeed).describe('Loads that go on without holding findings back, while they load: the long loads (the NVD catalogue of the last 12 months, NVD fix dates, the CVE Program\'s whole list once its records by ID are in), and a source the findings wait for no longer because the box gave up waiting for it or it was turned on after the first load, until it ends a good pull'),
   recent: z.array(ReadinessLine).describe('The latest finished pulls, newest first (at most 5)'),
+  internet: z.object({
+    since: z.iso.datetime().describe('When the first of the failed connections was tried'),
+    cause: z.string().describe('The one reason, in a sentence: the proxy\'s when it stops every connection, else what the network said'),
+    feeds: z.array(z.string()).describe('Ids of the feeds that wait for the connection: their own errors say the same thing'),
+  }).nullable().describe('The box cannot reach the Internet: the latest pulls of sources on two unrelated sites could not connect and nothing came through since; null otherwise'),
 })
 export const FeedPatch = z.object({
   enabled: z.boolean().optional(),

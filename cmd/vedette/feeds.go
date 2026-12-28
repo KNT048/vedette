@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -21,8 +22,8 @@ var (
 	feedsMu       sync.Mutex
 	feedsServices = map[*store.DB]*feeds.Service{}
 
-	// feedsClient is the one guarded client of every pull (connection reuse, the address guard of feeds.NewClient).
-	feedsClient = feeds.NewClient(feeds.DefaultFetchTimeout)
+	// feedsClient, when set, replaces the guarded client of every pull (tests only).
+	feedsClient *http.Client
 )
 
 // feedsService builds the feeds service once per database, so the handlers and the pull job share it (and its
@@ -34,8 +35,12 @@ func feedsService(d deps) (*feeds.Service, error) {
 	if s := feedsServices[d.DB]; s != nil {
 		return s, nil
 	}
+	client := feedsClient
+	if client == nil {
+		client = feeds.NewClient(feeds.DefaultFetchTimeout, d.Proxy) // one for every pull: connections are reused
+	}
 	fd := feeds.Deps{DB: d.DB, Secrets: d.Secrets, Audit: d.Audit, Modules: d.Reg, Log: d.Log,
-		Fetcher: feeds.Fetcher{Client: feedsClient, Version: version}, Clock: d.Clock, Zone: orgTimeZone(&d), DataDir: d.DataDir} // built after core (buildServices)
+		Fetcher: feeds.Fetcher{Client: client, Version: version}, Clock: d.Clock, Zone: orgTimeZone(&d), DataDir: d.DataDir} // built after core (buildServices)
 	fd.Fetcher.BoxAddrs = machineAddrs(&d) // Never Vedette itself; unknown host addresses allow only global unicast pulls
 	fd.Fetcher.Self = vedetteSelf(&d)      // the honeypot's decoys: every port
 	// the project's signed feed files (the OpenJDK facts, the CVE pack) are read only under a signature of the release keys or the feed key

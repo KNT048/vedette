@@ -465,7 +465,7 @@ func scanRunner(d deps) exposure.Runner {
 			return svc.Store().RefURLs(ctx, cves)
 		})
 	}
-	s, err := surface.New(surface.Config{Public: exposure.IsPublicIPv4, Probes: scanProbeLog{d: d}, Log: d.Log})
+	s, err := surface.New(surface.Config{Proxy: d.Proxy, Public: exposure.IsPublicIPv4, Probes: scanProbeLog{d: d}, Log: d.Log})
 	if err != nil { // only a missing dependency: a programming error in serve
 		panic("vedette: " + err.Error())
 	}

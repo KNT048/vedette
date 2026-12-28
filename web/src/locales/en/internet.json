@@ -1,0 +1,77 @@
+{
+  "title": "Internet access",
+  "meta": "How this box downloads threat data and updates.",
+  "metaInfo": "Set a proxy here when your network has no other way to the Internet. It is used for threat data, software and operating system updates, AI models in the cloud, and messages to services such as Slack or Telegram.",
+  "unavailable": "The proxy cannot be set on this install",
+  "unavailableBody": "The system helper of this box is missing or older than this version of Vedette.",
+  "openUpdates": "Open Updates",
+  "way": {
+    "title": "Connection",
+    "desc": "Direct unless your network needs a proxy.",
+    "direct": "Direct",
+    "proxy": "Through a proxy"
+  },
+  "proxy": {
+    "title": "Proxy",
+    "desc": "The HTTP proxy of your network.",
+    "host": "Proxy address",
+    "hostHint": "A name or an IP address, for example proxy.example.com",
+    "port": "Port",
+    "user": "User name",
+    "userHint": "Leave empty when the proxy asks for none.",
+    "userInfo": "Vedette signs in with a user name and password (Basic). A proxy that takes only NTLM or Kerberos has to let this box through without signing in: its administrator can allow the box by its IP address.",
+    "password": "Password",
+    "passwordSaved": "Saved. Leave empty to keep it.",
+    "passwordAgain": "Enter it again: the saved one belongs to the proxy or user name before."
+  },
+  "bypass": {
+    "title": "Reached directly",
+    "desc": "Names and networks that need no proxy.",
+    "info": "Addresses inside your network are always reached directly: a feed, webhook or sign-in server on a private address needs no line here.",
+    "label": "One per line",
+    "hint": "For example: example.com or 10.0.0.0/8"
+  },
+  "ca": {
+    "title": "Company certificate",
+    "desc": "Only for a proxy that opens encrypted connections.",
+    "info": "Such a proxy shows its own certificates in place of the sites'. Paste the certificate authority that signs them. It counts for connections through this proxy only, and the signatures of updates and of the vulnerability data are still checked. The box then no longer opens advisory pages of sites it does not know.",
+    "label": "Certificate authority (PEM)",
+    "saved": "{{subject}}, valid until {{date}}",
+    "expired": "{{subject}} expired on {{date}}",
+    "remove": "Remove"
+  },
+  "test": {
+    "button": "Test",
+    "busy": "Testing…",
+    "ok": "Every site Vedette needs answers",
+    "some_one": "{{count}} site does not answer",
+    "some_other": "{{count}} sites do not answer",
+    "failed": "This box cannot reach the Internet",
+    "allow": "Ask whoever runs the proxy to allow these sites.",
+    "opens": "The proxy opens encrypted connections (certificates issued by {{by}}).",
+    "list": "Sites Vedette needs",
+    "show": "Show every site",
+    "site": "{{host}}: {{use}}"
+  },
+  "direct": {
+    "title": "Never through the proxy",
+    "desc": "These need a way of their own.",
+    "items": {
+      "scans": "Scans of your devices and of your public addresses, and finding the box's public address",
+      "own": "Your own devices and servers: connections, SIEM, Wazuh",
+      "mail": "Email (SMTP): use a mail server inside your network",
+      "clock": "Clock (NTP) and name lookups (DNS): use servers inside your network"
+    }
+  },
+  "saved": "The proxy is saved",
+  "savedDirect": "The box connects directly",
+  "changed": "Changed {{when}} by {{who}}",
+  "notice": {
+    "title": "This box cannot reach the Internet",
+    "set": "Set up the proxy",
+    "check": "Check the proxy",
+    "since": "No data has come in since {{when}}.",
+    "waits": "Waits for the Internet connection",
+    "ask": "An administrator can set a proxy in Settings, Internet access."
+  }
+}

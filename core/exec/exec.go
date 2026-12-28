@@ -53,6 +53,10 @@ type Binary struct {
 	// (DEBIAN_FRONTEND, HOME with an absolute path, and NEEDRESTART_MODE=l and NEEDRESTART_SUSPEND=1 with exactly
 	// those values) are accepted; the parent environment is never inherited.
 	Env []string
+	// ProxyEnv, when set, is asked at every run for the variables of the box's proxy (host/ops/proxy.go), which change while the
+	// Runner lives; it sees the accepted argv, so only a command that downloads gets them. Only the keys of proxyEnvKeys are accepted,
+	// and a run with any other is refused. The value may hold a password: it is never logged and never in an argv.
+	ProxyEnv func(args []string) []string
 	// TTY gives the program a terminal of its own (#830): a new pseudo-terminal is its stdin and its controlling terminal, in a new
 	// session it leads, so a program that stays quiet without one talks. nmap 7.95 prints its --stats-every progress only when
 	// /dev/tty opens and its process group is the terminal's foreground one (nmap_tty.cc tty_init and keyWasPressed; nmap changed
@@ -134,6 +138,27 @@ var allowedEnv = map[string]bool{"DEBIAN_FRONTEND": true, "HOME": true, "NEEDRES
 // dpkg with needrestart told to list, not restart, and to stay out of the way (as install.sh apt_run does).
 var constEnv = map[string]string{"NEEDRESTART_MODE": "l", "NEEDRESTART_SUSPEND": "1"}
 
+// proxyEnvKeys are the keys Binary.ProxyEnv may give: curl's, podman's (Go) and apt's names of a proxy, and Go's folder of more
+// certificate authorities.
+var proxyEnvKeys = map[string]bool{"http_proxy": true, "https_proxy": true, "no_proxy": true, "SSL_CERT_DIR": true}
+
+func checkProxyEnv(env []string) error {
+	seen := make(map[string]bool, len(env))
+	for _, e := range env {
+		k, v, ok := strings.Cut(e, "=")
+		switch {
+		case !ok || !proxyEnvKeys[k] || seen[k]:
+			return fmt.Errorf("proxy env key %q is not allowed", k)
+		case strings.ContainsAny(v, "\x00\r\n"):
+			return fmt.Errorf("proxy env value of %s holds a control character", k)
+		case k == "SSL_CERT_DIR" && (!filepath.IsAbs(v) || filepath.Clean(v) != v):
+			return errors.New("proxy env value of SSL_CERT_DIR must be a clean absolute path")
+		}
+		seen[k] = true
+	}
+	return nil
+}
+
 // checkEnv accepts KEY=value entries whose key is on allowedEnv, once each, without NUL.
 func checkEnv(env []string) error {
 	seen := make(map[string]bool, len(env))
@@ -208,6 +233,14 @@ func (r *Runner) RunWatch(ctx context.Context, name string, args []string, stdin
 	if err := bin.Validate(args); err != nil {
 		return Result{}, fmt.Errorf("%w: %s: %w", ErrBadArgs, name, err)
 	}
+	env := append([]string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}, bin.Env...)
+	if bin.ProxyEnv != nil {
+		more := bin.ProxyEnv(args)
+		if err := checkProxyEnv(more); err != nil {
+			return Result{}, fmt.Errorf("%w: %s: %w", ErrBadArgs, name, err)
+		}
+		env = append(env, more...)
+	}
 	if bin.TTY && stdin != nil {
 		return Result{}, fmt.Errorf("%w: %s reads its terminal, it takes no stdin", ErrBadArgs, name)
 	}
@@ -218,7 +251,7 @@ func (r *Runner) RunWatch(ctx context.Context, name string, args []string, stdin
 	}
 	newCmd := func() (*osexec.Cmd, error) {
 		cmd := osexec.CommandContext(ctx, bin.Path, args...) //nolint:gosec // path from the allowlist, argv validated, no shell
-		cmd.Env = append([]string{"PATH=/usr/sbin:/usr/bin:/sbin:/bin", "LANG=C"}, bin.Env...)
+		cmd.Env = env
 		cmd.Dir = "/"
 		cmd.Stdin = stdin
 		cmd.Stdout, cmd.Stderr = stdout, stderr

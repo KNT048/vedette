@@ -3,7 +3,6 @@ package feeds
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/url"
 	"strings"
 	"time"
@@ -17,6 +16,7 @@ const (
 	refusedPulls = 2
 	netRecent    = 2 * time.Hour // the newest network failure is at most this old for the box to count as cut off now
 	linkFeeds    = "/settings/feeds"
+	linkInternet = "/settings/internet"
 )
 
 // HealthChecks reports the data sources that fail (feed.failing) or refuse their key (feed.key_refused), a CISA list that is
@@ -105,11 +105,6 @@ func keyRefused(msg string) bool {
 	return strings.Contains(msg, "HTTP 401") || strings.Contains(msg, "HTTP 403") || strings.Contains(msg, "did not accept the API key")
 }
 
-// noConnection says whether a stored pull error is the network, not the source's answer (userError).
-func noConnection(msg string) bool {
-	return strings.HasPrefix(msg, "Could not reach ") || strings.HasPrefix(msg, "Could not resolve ") || msg == "The source did not answer in time."
-}
-
 // siteOf is the last two labels of a host, so two names of one publisher count as one.
 func siteOf(raw string) string {
 	u, err := url.Parse(raw)
@@ -127,32 +122,12 @@ func (s *Service) internetProblems(ctx context.Context) ([]health.Problem, bool,
 	if err != nil {
 		return nil, false, err
 	}
-	sites := map[string]bool{}
-	var first, last time.Time
-	again := false
-	for _, r := range rows {
-		if !r.Enabled || r.Status != "error" || r.Error == nil || r.LastFetch == nil || !noConnection(*r.Error) {
-			continue
-		}
-		sites[siteOf(r.URL)] = true
-		again = again || r.Failures > 1
-		if first.IsZero() || r.LastFetch.Before(first) {
-			first = *r.LastFetch
-		}
-		if r.LastFetch.After(last) {
-			last = *r.LastFetch
-		}
-	}
-	if len(sites) < 2 || !again {
+	down, last, again := cutOff(rows)
+	if down == nil || !again {
 		return nil, true, nil
-	}
-	for _, r := range rows {
-		if r.LastSuccess != nil && r.LastSuccess.After(first) {
-			return nil, true, nil
-		}
 	}
 	if s.now().Sub(last) > netRecent { // no pull for a while (the box was off): nothing says the connection is back
 		return []health.Problem{{Code: "internet.down", Unknown: true}}, true, nil
 	}
-	return []health.Problem{{Code: "internet.down", Detail: fmt.Sprintf("Downloads from %d sites could not connect.", len(sites))}}, true, nil
+	return []health.Problem{{Code: "internet.down", Detail: down.Cause, Link: linkInternet}}, true, nil
 }

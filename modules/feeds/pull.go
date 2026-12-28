@@ -23,6 +23,7 @@ import (
 	"github.com/knt048/vedette/core/feedguard"
 	"github.com/knt048/vedette/core/jobs"
 	"github.com/knt048/vedette/core/orgtime"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/winrel"
 )
 
@@ -257,6 +258,9 @@ func userError(err error, rawURL string) string {
 		se  *StatusError
 		dns *net.DNSError
 	)
+	if e := outproxy.Reason(err); e != nil {
+		return e.Msg
+	}
 	switch {
 	case errors.As(err, &fe):
 		return fe.Detail

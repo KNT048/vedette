@@ -155,7 +155,7 @@ func TestRegress_NewClientGuardsLiteralAddresses(t *testing.T) {
 	t.Parallel()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) }))
 	defer srv.Close()
-	f := Fetcher{Client: NewClient(5 * time.Second), allowLoopback: true}
+	f := Fetcher{Client: NewClient(5*time.Second, nil), allowLoopback: true}
 	if r, err := f.Fetch(context.Background(), Request{URL: srv.URL}); err != nil || string(r.Body) != "ok" {
 		t.Errorf("loopback http: %v", err)
 	}

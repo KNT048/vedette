@@ -259,6 +259,7 @@ const PAGE_TITLES: { entry: string; file: string; key: string }[] = [
   { entry: 'core:settings.users', file: 'features/core/UsersSection.tsx', key: 'settings.users' },
   { entry: 'core:settings.connections', file: 'features/core/ConnectionsSection.tsx', key: 'settings.connections' },
   { entry: 'core:settings.log', file: 'features/core/SystemLogSection.tsx', key: 'settings.log' },
+  { entry: 'core:settings.internet', file: 'features/core/InternetSection.tsx', key: 'settings.internet' },
   { entry: 'core:settings.updates', file: 'features/core/UpdatesSection.tsx', key: 'settings.updates' },
   { entry: 'core:settings.network', file: 'features/core/NetworkSection.tsx', key: 'settings.network' },
   { entry: 'core:settings.privacy', file: 'features/core/PrivacySection.tsx', key: 'settings.privacy' },

@@ -106,13 +106,6 @@ func TestCloudDialRefusesPrivateAndLoopback(t *testing.T) {
 	if !errors.Is(err, ErrNetwork) || strings.Contains(err.Error(), "127.0.0.1") {
 		t.Fatalf("cloud profile dialling loopback: %v", err)
 	}
-	// behind a proxy the dial goes to the proxy, so only the addresses nobody may use are refused there
-	if cloudControlFor(true)("tcp", "10.9.9.9:3128", nil) != nil {
-		t.Error("a corporate proxy on a private address must stay reachable")
-	}
-	if cloudControlFor(true)("tcp", "169.254.169.254:80", nil) == nil {
-		t.Error("a proxy at a metadata address must be refused")
-	}
 }
 
 // Review issue 2: IPv6 forms that carry an IPv4 address (NAT64, 6to4, IPv4-compatible, Teredo) must not get past the address

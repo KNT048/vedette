@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/apierr"
+	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/pagetext"
 	"github.com/knt048/vedette/core/store"
 
@@ -87,7 +88,7 @@ type refCached struct {
 	at   time.Time
 }
 
-func newRefFetcher(resolve func(context.Context, string) ([]netip.Addr, error), connect dialFunc) *refFetcher {
+func newRefFetcher(resolve func(context.Context, string) ([]netip.Addr, error), connect dialFunc, via *outproxy.Router) *refFetcher {
 	if connect == nil {
 		connect = (&net.Dialer{Timeout: 10 * time.Second, Control: newsControl}).DialContext
 	}
@@ -115,12 +116,21 @@ func newRefFetcher(resolve func(context.Context, string) ([]netip.Addr, error), 
 	}
 	tr := &http.Transport{Proxy: nil, DialContext: dial, ForceAttemptHTTP2: true, TLSHandshakeTimeout: 10 * time.Second,
 		ResponseHeaderTimeout: refFetchTimeout, MaxResponseHeaderBytes: 64 << 10, MaxIdleConns: 8, IdleConnTimeout: 30 * time.Second}
-	return &refFetcher{now: time.Now, cache: map[string]refCached{}, client: &http.Client{Transport: tr, CheckRedirect: func(req *http.Request, via []*http.Request) error {
+	return &refFetcher{now: time.Now, cache: map[string]refCached{}, client: &http.Client{Transport: via.Wrap(tr, refTrust), CheckRedirect: func(req *http.Request, via []*http.Request) error {
 		if len(via) >= refMaxRedirects || req.URL.Scheme != "https" || req.URL.User != nil || (req.URL.Port() != "" && req.URL.Port() != "443") {
 			return errRefRedirect
 		}
 		return nil // the new host is checked by the dialer like the first
 	}}}
+}
+
+// refTrust: a page comes from data (a CVE record, a page before it), so the box must be able to tell that its host is a public site
+// (outproxy.Found); the advisory sites of the news fetcher are written in the product.
+func refTrust(host string) outproxy.Trust {
+	if newsHostAllowed(host) {
+		return outproxy.Written
+	}
+	return outproxy.Found
 }
 
 // fetch reads the pages of urls, in order, until refMaxPages are read (a failed, empty, non-text or duplicate one does not count),

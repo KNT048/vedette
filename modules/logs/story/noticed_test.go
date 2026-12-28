@@ -203,6 +203,68 @@ func TestAStoryOfTheRulesSaysWhenTheAIRaisedIt(t *testing.T) {
 }
 
 // Of several live stories about the account a finding joins the latest, whatever order they are kept in.
+// The lines of a break-in are read after it: what came from the address a VPN had given somebody is theirs, also when they are gone and when
+// the address is somebody else's by then.
+func TestWhatCameThroughAVPNIsOfItsPersonAfterTheSession(t *testing.T) {
+	const pool = "10.8.0.5"
+	vpn := func(at time.Duration, who, from string) Row {
+		r := accepted(at, "fw", "vpn", who, from, 6)
+		r.Assigned = ip(pool)
+		return r
+	}
+	out := account(row(mins(8), "fw", signature.EventSignout), "anna")
+	out.From = ip(outside)
+	for name, c := range map[string]struct {
+		later []Row
+		at    time.Duration
+		joins string // the address of the story it joins, "" none
+	}{
+		"they are gone":                     {[]Row{out}, mins(6), outside},
+		"a line of the same hour":           {[]Row{out}, mins(40), outside},
+		"much later":                        {[]Row{out}, hour(5), ""},
+		"before they came":                  {[]Row{out}, -hour(2), ""},
+		"somebody else has it now":          {[]Row{out, vpn(mins(30), "ben", outside2)}, mins(6), outside},
+		"a line of somebody else's session": {[]Row{out, vpn(hour(2), "ben", outside2)}, hour(2) + mins(5), outside2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSite(t).feed(refused(-mins(1), "fw", "vpn", "anna", outside, 6), vpn(0, "anna", outside),
+				change(mins(5), "srv", signature.EventScriptAdded, "root", pool, "x"))
+			s.feed(c.later...)
+			before := len(s.all())
+			s.feed(noticed(c.at, "nas", "data_leaving", LevelHigh, "", pool))
+			all := s.all()
+			if (len(all) == before) != (c.joins != "") {
+				t.Fatalf("%d stories, then %d: %v", before, len(all), titles(all))
+			}
+			for _, st := range all {
+				has := slices.ContainsFunc(st.Steps, func(x Step) bool { return x.Type == RowNoticed })
+				if c.joins != "" && has != (st.Address.String() == c.joins) {
+					t.Errorf("the finding is in the story of %v: %v", st.Address, has)
+				}
+			}
+		})
+	}
+}
+
+// A story takes its name from the last account that mattered. A finding about another one of its accounts belongs to it all the same.
+func TestAFindingAboutAnyAccountOfAStoryJoinsIt(t *testing.T) {
+	s := newSite(t).feed(refused(0, "fw", signature.ClassAdmin, "anna", adminAway, 6), accepted(mins(1), "fw", signature.ClassAdmin, "anna", adminAway, 6),
+		change(mins(2), "fw", signature.EventAccountAdded, "anna", adminAway, "svc"), change(mins(4), "fw", signature.EventLoggingOff, "svc", adminAway, ""))
+	st := s.person()
+	if signature.NormAccount(st.Account) == "anna" {
+		t.Fatalf("the story is still of %q: this tests nothing", st.Account)
+	}
+	before := len(s.all())
+	s.feed(noticed(mins(9), "srv", "data_leaving", LevelHigh, "anna", ""))
+	if all := s.all(); len(all) != before {
+		t.Errorf("a story of its own: %v", titles(all))
+	}
+	s.feed(noticed(mins(10), "srv", "data_leaving", LevelHigh, "carol", ""))
+	if all := s.all(); len(all) != before+1 {
+		t.Errorf("somebody else joined: %v", titles(all))
+	}
+}
+
 // What raised a story stays its reason: a later finding that is less sure does not take its place.
 func TestTheReasonAStoryWasRaisedIsTheFindingThatRaisedIt(t *testing.T) {
 	s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "anna", adminAway, 0),

@@ -180,7 +180,11 @@ func (e *Engine) assign(pool, outside netip.Addr, r *Row) {
 	if e.public(pool) {
 		return
 	}
-	e.setLink(Link{Kind: LinkVPN, Key: linkAddr(pool), Value: outside, Who: r.Who, SourceID: r.SourceID, At: r.At}, true)
+	since := r.At
+	if old, ok := e.links.get(linkKey{LinkVPN, linkAddr(pool)}); ok && old.Who == r.Who && old.Value == outside {
+		since = old.Since
+	}
+	e.setLink(Link{Kind: LinkVPN, Key: linkAddr(pool), Value: outside, Who: r.Who, SourceID: r.SourceID, At: r.At, Since: since}, true)
 }
 
 // signedOut ends the sessions of the account on the source, or the one of the address the line names.

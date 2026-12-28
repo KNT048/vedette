@@ -144,6 +144,29 @@ func TestSomebodyWhoComesBackThroughTheVPNFromElsewhereIsNews(t *testing.T) {
 	}
 }
 
+// The lines of a break-in are read after it: the VPN address is somebody else's by then. What came from it at the time still belongs to
+// the incident of the one who had it. (A finding is judged by the rules as they are saved, so this holds after a restart.)
+func TestWhatCameThroughAVPNAddressIsOfWhoHadItThen(t *testing.T) {
+	e, src, gate, p := vpnEnv(t)
+	e.sent(src, fortiNewAdmin("bob", outsider, "helper"))
+	e.tunnel(gate, "bob", outsider, vpnPool)
+	e.sent(src, fortiNewAdmin("root", vpnPool, "helper2"))
+	e.storyStep()
+	rules := p.last(t).Story
+	then := e.sent(src, fortiUpload(vpnPool, "1.1.1.1"))
+	e.advance(30 * time.Minute)
+	e.tunnel(gate, "carol", "198.51.100.66", vpnPool)
+	e.advance(time.Minute)
+	now := e.sent(src, fortiUpload(vpnPool, "8.8.8.8"))
+	e.storyStep()
+	if got := e.notice(finding("run-1", "data_leaving", "high", then)); got.Outcome != OutcomeTold || got.Story != rules {
+		t.Errorf("of the first: %+v, the incident is %s", got, rules)
+	}
+	if got := e.notice(finding("run-2", "data_leaving", "high", now)); got.Outcome != OutcomeTold || got.Who != "carol" || got.Story == rules {
+		t.Errorf("of the second: %+v", got)
+	}
+}
+
 // With no VPN session known, a finding is about the address of its line.
 func TestAFindingOfAnUnknownSessionIsAboutTheAddressOfItsLine(t *testing.T) {
 	e, src, p := storyEnv(t)

@@ -25,6 +25,9 @@ type State struct {
 	Kinds []Kind `json:"kinds,omitempty"`
 	// Created are the accounts made in the story: what they do belongs to it.
 	Created []string `json:"created,omitempty"`
+	// Pool are the office addresses a VPN gave the person (at most MaxSources): what came from one of them then is theirs, also once the
+	// session is over and the address is somebody else's.
+	Pool []netip.Addr `json:"pool,omitempty"`
 	// Asked is when the story asked its question, and Answered the answer.
 	Asked    time.Time `json:"asked,omitzero"`
 	Answered string    `json:"answered,omitempty"`
@@ -124,6 +127,7 @@ func (s *Story) clone() *Story {
 	}
 	c.State.Kinds = slices.Clone(s.State.Kinds)
 	c.State.Created = slices.Clone(s.State.Created)
+	c.State.Pool = slices.Clone(s.State.Pool)
 	c.State.Pairs = slices.Clone(s.State.Pairs)
 	c.State.Routines = slices.Clone(s.State.Routines)
 	c.State.Seen = maps.Clone(s.State.Seen)

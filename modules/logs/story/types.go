@@ -362,7 +362,9 @@ type Link struct {
 	Who      string     `json:"who"`
 	SourceID string     `json:"source_id"`
 	At       time.Time  `json:"at"` // the latest line that showed it
-	Gone     bool       `json:"-"`  // to forget
+	// Since is when the person got the address (LinkVPN; zero: not known): a line from before is not theirs.
+	Since time.Time `json:"since,omitzero"`
+	Gone  bool      `json:"-"` // to forget
 }
 
 // Kinds of link.

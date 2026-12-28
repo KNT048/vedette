@@ -158,11 +158,13 @@ func (e *Engine) noticedActor(r *Row) actor {
 		}
 	case r.From.IsValid():
 		a.addr = signature.ActorAddr(r.From)
-		if v := e.link(LinkVPN, linkAddr(r.From), r.At, signedLife); v != nil {
+		if v := e.link(LinkVPN, linkAddr(r.From), r.At, signedLife); v != nil && !r.At.Before(v.Since) {
 			a.computer, a.addr = r.From, v.Value
 			if a.who == "" {
 				a.who, a.account = v.Who, v.Who
 			}
+		} else if s := e.gaveTo(r.From, r.At); s != nil {
+			a.computer, a.addr = r.From, signature.ActorAddr(s.Address)
 		}
 	}
 	switch {
@@ -175,6 +177,21 @@ func (e *Engine) noticedActor(r *Row) actor {
 		a.key = accountKey(a.who, aboutSource(r))
 	}
 	return a
+}
+
+// gaveTo is the live story of the person a VPN had given an office address at that time, the latest begun of several, or nil. The session
+// itself can be over by the time the lines are read, and the address somebody else's.
+func (e *Engine) gaveTo(in netip.Addr, at time.Time) *Story {
+	var found *Story
+	for _, s := range e.stories {
+		if s.Kind != KindActor || !s.Address.IsValid() || !slices.Contains(s.State.Pool, in) || at.Before(s.First) || at.Sub(s.Last) > adminLife {
+			continue
+		}
+		if found == nil || s.First.After(found.First) || s.First.Equal(found.First) && s.ID < found.ID {
+			found = s
+		}
+	}
+	return found
 }
 
 // Whom is whom the finding of a row is about, as its story names them: through a VPN, the address they came from and, for a line that
@@ -209,9 +226,10 @@ func (e *Engine) noticedStory(a actor, r *Row) *Story {
 	return nil
 }
 
-// accountStory is the latest live story about the account of a finding: its lines often show the person on another device or at another
-// address inside than the sign-in the rules told of. From another address of the internet it may be somebody else with their password,
-// and a name that every device has is the same person only on the device the finding is about: these are not one story.
+// accountStory is the latest live story that the account of a finding is in: its lines often show the person on another device or at
+// another address inside than the sign-in the rules told of. From an address of the internet the story does not know it may be somebody
+// else with their password, and a name that every device has is the same person only on the device the finding is about: these are not
+// one story.
 func (e *Engine) accountStory(a actor, r *Row) *Story {
 	if a.who == "" {
 		return nil
@@ -220,8 +238,8 @@ func (e *Engine) accountStory(a actor, r *Row) *Story {
 	var found *Story
 	for _, s := range e.stories {
 		switch {
-		case s.Kind != KindActor || signature.NormAccount(s.Account) != a.who || !near(s, r.At):
-		case e.public(a.addr) && s.Address.IsValid() && signature.ActorAddr(s.Address) != a.addr:
+		case s.Kind != KindActor || !near(s, r.At) || !s.has(a.who):
+		case e.public(a.addr) && s.Address.IsValid() && !s.knows(a.addr.String()):
 		case common && !slices.Contains(s.Sources, aboutSource(r)):
 		case found == nil || s.Last.After(found.Last) || s.Last.Equal(found.Last) && s.ID < found.ID:
 			found = s
@@ -272,6 +290,14 @@ func (e *Engine) sharedStory(r *Row) (found *Story) {
 		}
 	}
 	return found
+}
+
+// has says whether an account is in a story: the one it is about, or one that got in or changed something in a step the rules made. The
+// person of a story can use several, and the story is then named after the last that mattered.
+func (s *Story) has(who string) bool {
+	return signature.NormAccount(s.Account) == who || slices.ContainsFunc(s.Steps, func(x Step) bool {
+		return x.Type != RowNoticed && signature.NormAccount(x.Account) == who
+	})
 }
 
 // knows says whether the person of a story or one of its steps came from an address.

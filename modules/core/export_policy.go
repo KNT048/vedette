@@ -264,7 +264,7 @@ var exportPolicy = map[string]tablePolicy{
 	"logs_sec_state":         {skipAll: true, skip: "id epoch seq cursor medium_day medium_count"},
 	"logs_sec_quota":         {skipAll: true, skip: "hour source_id class kept over"},
 	"logs_story":             {skipAll: true, skip: "id kind key opened_at last_at level rev state"},
-	"logs_link":              {skipAll: true, skip: "kind key value who source_id at"},
+	"logs_link":              {skipAll: true, skip: "kind key value who source_id at since"},
 	"logs_habit":             {skipAll: true, skip: "kind who value first_at last_at days flags"},
 	"logs_hold":              {skipAll: true, skip: "event_id due_at why key row"},
 	"logs_news":              {skipAll: true, skip: "id key kind source_id at signature count event_id line line_at sample draw seen_by seen_at first_at told"},

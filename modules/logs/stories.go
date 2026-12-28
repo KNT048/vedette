@@ -330,7 +330,7 @@ func (s *Service) engineAt(ctx context.Context, st secState, now time.Time) (eng
 }
 
 func loadLinks(ctx context.Context, db querier) ([]story.Link, error) {
-	rows, err := db.QueryContext(ctx, `SELECT kind, key, value, who, source_id, at FROM logs_link ORDER BY at, kind, key`)
+	rows, err := db.QueryContext(ctx, `SELECT kind, key, value, who, source_id, at, since FROM logs_link ORDER BY at, kind, key`)
 	if err != nil {
 		return nil, fmt.Errorf("logs: reading the sessions: %w", err)
 	}
@@ -338,8 +338,8 @@ func loadLinks(ctx context.Context, db querier) ([]story.Link, error) {
 	var out []story.Link
 	for rows.Next() {
 		var k story.Link
-		var value, at string
-		if err := rows.Scan(&k.Kind, &k.Key, &value, &k.Who, &k.SourceID, &at); err != nil {
+		var value, at, since string
+		if err := rows.Scan(&k.Kind, &k.Key, &value, &k.Who, &k.SourceID, &at, &since); err != nil {
 			return nil, fmt.Errorf("logs: reading the sessions: %w", err)
 		}
 		if value != "" {
@@ -350,6 +350,7 @@ func loadLinks(ctx context.Context, db querier) ([]story.Link, error) {
 		if k.At, err = time.Parse(time.RFC3339Nano, at); err != nil {
 			return nil, fmt.Errorf("logs: reading the sessions: %w", err)
 		}
+		k.Since, _ = time.Parse(time.RFC3339Nano, since) // "" of an earlier version: not known
 		out = append(out, k)
 	}
 	return out, rows.Err()
@@ -524,9 +525,13 @@ func (s *Service) saveStories(ctx context.Context, st secState, c story.Changes,
 			if k.Gone {
 				err = exec(`DELETE FROM logs_link WHERE kind = ? AND key = ?`, k.Kind, clip(k.Key, 200))
 			} else {
-				err = exec(`INSERT INTO logs_link (kind, key, value, who, source_id, at) VALUES (?, ?, ?, ?, ?, ?)
-					ON CONFLICT (kind, key) DO UPDATE SET value = excluded.value, who = excluded.who, source_id = excluded.source_id, at = excluded.at`,
-					k.Kind, clip(k.Key, 200), addrText(k.Value), clip(k.Who, 64), clip(k.SourceID, 64), store.FormatTS(k.At))
+				since := ""
+				if !k.Since.IsZero() {
+					since = store.FormatTS(k.Since)
+				}
+				err = exec(`INSERT INTO logs_link (kind, key, value, who, source_id, at, since) VALUES (?, ?, ?, ?, ?, ?, ?)
+					ON CONFLICT (kind, key) DO UPDATE SET value = excluded.value, who = excluded.who, source_id = excluded.source_id, at = excluded.at, since = excluded.since`,
+					k.Kind, clip(k.Key, 200), addrText(k.Value), clip(k.Who, 64), clip(k.SourceID, 64), store.FormatTS(k.At), since)
 			}
 			if err != nil {
 				return err

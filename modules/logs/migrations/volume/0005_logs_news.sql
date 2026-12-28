@@ -5,7 +5,8 @@
 -- that had it before it has finished (seen_by names that run). sample is the line when none is stored, masked. Every text was written by a
 -- device or by whoever talked to it. draw is a random number that
 -- decides what gives way when the room of a source is full, so that the writer of the lines cannot. At most 4,000 rows, 30 days, 7 while
--- nobody looks (the purge). logs_news_had keeps the keys taken in for three days, so that none is counted twice. Add-only: an older binary ignores the tables. No Down section.
+-- nobody looks (the purge). logs_news_had keeps the keys taken in for three days, so that none is counted twice. logs_link.since is when a VPN
+-- gave the person the address: an earlier line from it is somebody else's. Add-only: an older binary ignores the tables and the column. No Down section.
 CREATE TABLE logs_news (
     id        INTEGER PRIMARY KEY AUTOINCREMENT,
     key       TEXT    NOT NULL UNIQUE CHECK (length(key) BETWEEN 1 AND 400),
@@ -35,3 +36,5 @@ CREATE TABLE logs_news_had (
     source_id TEXT    NOT NULL CHECK (length(source_id) <= 64),
     day       TEXT    NOT NULL CHECK (day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]')
 );
+
+ALTER TABLE logs_link ADD COLUMN since TEXT NOT NULL DEFAULT '';

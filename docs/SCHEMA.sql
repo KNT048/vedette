@@ -3139,7 +3139,7 @@ CREATE TABLE logs_link (
     value     TEXT NOT NULL CHECK (length(value) <= 45),
     who       TEXT NOT NULL CHECK (length(who) <= 64),
     source_id TEXT NOT NULL CHECK (length(source_id) <= 64),
-    at        TEXT NOT NULL,
+    at        TEXT NOT NULL, since TEXT NOT NULL DEFAULT '',
     PRIMARY KEY (kind, key)
 ) WITHOUT ROWID;
 

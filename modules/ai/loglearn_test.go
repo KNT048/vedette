@@ -5,6 +5,7 @@ package ai
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -543,8 +544,19 @@ func TestALearnRunThatGetsNoUsableAnswerLeavesTheWatchAsItWas(t *testing.T) {
 	}
 }
 
-func TestALearnRunThatEndsWellDoesNotClearWhatTheWatchFound(t *testing.T) {
+func TestAModelThatFailedItsTestOrIsTooSlowForLooksDoesNotLearn(t *testing.T) {
 	t.Parallel()
+	refused := func(b *watchBox) {
+		t.Helper()
+		if _, err := b.LearnNow(context.Background(), "admin@acme.example", learnSource, time.Time{}); refusal(err) != "log_ai_stopped" {
+			t.Fatalf("it learns: %v", err)
+		}
+		b.logs.Due = []string{learnSource}
+		b.pass()
+		if s := b.states(runLearn); s != "" {
+			t.Fatalf("the box queued: %s", s)
+		}
+	}
 	b := newLearnBox(t)
 	b.news(time.Hour)
 	b.play(reply{err: &provider.Error{Kind: provider.ErrTimeout}})
@@ -553,12 +565,43 @@ func TestALearnRunThatEndsWellDoesNotClearWhatTheWatchFound(t *testing.T) {
 		b.work()
 		b.advance(time.Hour)
 	}
-	before := b.modelSays()
-	if !strings.Contains(before, stopTooSlow) {
-		t.Fatal(before)
+	if said := b.modelSays(); !strings.Contains(said, stopTooSlow) {
+		t.Fatal(said)
 	}
-	if _, err := b.LearnNow(context.Background(), "admin@acme.example", learnSource, time.Time{}); refusal(err) != "log_ai_stopped" {
-		t.Fatalf("a model too slow for looks learns: %v", err)
+	refused(b)
+
+	b = newLearnBox(t)
+	if err := b.cfg.DB.Write(context.Background(), func(tx *sql.Tx) error {
+		_, err := tx.ExecContext(context.Background(), `UPDATE ai_log_run SET result = '{"caught":0,"attacks":5,"ordinary":4}' WHERE kind = 'test'`)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if said := b.modelSays(); !strings.Contains(said, stopNotGoodEnough) {
+		t.Fatal(said)
+	}
+	refused(b)
+}
+
+func TestALearnRunThatEndsWellDoesNotBreakTheWatchsTwoTimeouts(t *testing.T) {
+	t.Parallel()
+	b := newLearnBox(t)
+	timeout := reply{err: &provider.Error{Kind: provider.ErrTimeout}}
+	b.news(time.Hour)
+	b.play(timeout)
+	b.pass()
+	b.work()
+	b.play(labelsSay(`{"labels":[]}`))
+	b.learnNow(time.Time{})
+	b.work()
+	if s := b.states(runLearn); s != runDone {
+		t.Fatal(s)
+	}
+	b.play(timeout)
+	b.advance(retryWaits[0])
+	b.work()
+	if s := b.states(runWatch); s != "failed:too_slow" {
+		t.Fatalf("the look: %s", s)
 	}
 }
 

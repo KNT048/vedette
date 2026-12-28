@@ -20,7 +20,7 @@ func TestPurge_EventsLiveAsLongAsTheirSourceKeepsAndGoWithIt(t *testing.T) {
 	e.feed(gone, okLine("anna", "45.9.1.1"), 1)
 	purge := func() int {
 		t.Helper()
-		if _, err := e.svc.Purge(ctx); err != nil {
+		if _, err := e.svc.Purge(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		return len(e.events())
@@ -53,7 +53,7 @@ func TestPurge_AnUnreadEventStaysADayAndRefusedOnesGoFirstOverTheLimit(t *testin
 	e.feed(src, refusedLine("a", "45.9.1.2"), 1)
 	purge := func() []story.Row {
 		t.Helper()
-		if _, err := e.svc.Purge(ctx); err != nil {
+		if _, err := e.svc.Purge(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		return e.events()

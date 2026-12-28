@@ -25,8 +25,8 @@ func stepKey(a actor, r *Row) string {
 	}
 	h := fnv.New64a()
 	for _, p := range parts {
-		h.Write([]byte(p))
-		h.Write([]byte{0})
+		_, _ = h.Write([]byte(p))
+		_, _ = h.Write([]byte{0})
 	}
 	return fmt.Sprintf("s%016x", h.Sum64())
 }

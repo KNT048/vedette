@@ -392,7 +392,7 @@ func (s *Service) updateAccess(ctx context.Context, tx *sql.Tx, cur accessRow, e
 		}
 	}
 	if cur.firstRun {
-		if !(rose && w.severity.rank() >= High.rank()) && !asked {
+		if (!rose || w.severity.rank() < High.rank()) && !asked {
 			return nil // the summary tells it
 		}
 		if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET first_run = 0, summary_id = NULL WHERE id = ?`, cur.id); err != nil {

@@ -505,11 +505,6 @@ func (s *Service) devicesOf(ctx context.Context, src sourceRow) []DeviceInfo {
 	return s.devicesByIP(ctx, []string{src.SenderIP}, nil)
 }
 
-// devicesAt is the device that has one more address, without those already in have.
-func (s *Service) devicesAt(ctx context.Context, ip string, have []DeviceInfo) []DeviceInfo {
-	return s.devicesByIP(ctx, []string{ip}, have)
-}
-
 func (s *Service) devicesByIP(ctx context.Context, ips []string, have []DeviceInfo) []DeviceInfo {
 	out := []DeviceInfo{}
 	if s.cfg.Inventory == nil {

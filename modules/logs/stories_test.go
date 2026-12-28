@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/netip"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -645,7 +646,7 @@ func TestScanIsNotedFromTheFifteenthAddress(t *testing.T) {
 	t.Parallel()
 	var s scans
 	conn := func(i int) signature.InsideConn {
-		return signature.InsideConn{Src: netip.MustParseAddr("192.168.10.9"), Dst: netip.AddrFrom4([4]byte{192, 168, 11, byte(i)})}
+		return signature.InsideConn{Src: netip.MustParseAddr("192.168.10.9"), Dst: netip.MustParseAddr("192.168.11." + strconv.Itoa(i))}
 	}
 	for i := 1; i < scanTargets; i++ {
 		if n := s.note(conn(i), t0); n != 0 {

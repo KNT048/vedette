@@ -671,7 +671,11 @@ func (s *Service) announceLeftover(ctx context.Context) {
 		}
 		left = append(left, r)
 	}
-	if rows.Close() != nil || len(left) == 0 {
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		s.cfg.Log.WarnContext(ctx, "logs: reading the hits that wait to be announced failed", "err", err)
+		return
+	}
+	if len(left) == 0 {
 		return
 	}
 	// The severity is not stored: it is the one of the listing as it is now.

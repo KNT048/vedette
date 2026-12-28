@@ -116,7 +116,7 @@ func plainKind(r *Row) string {
 
 func isAdminRights(r *Row) bool {
 	adm := r.Admin || r.Action == signature.ActionGranted || adminName.MatchString(r.Object)
-	return adm && !(r.Action == signature.ActionChanged && !r.Admin)
+	return adm && (r.Action != signature.ActionChanged || r.Admin)
 }
 
 func copyKey(r *Row) string {
@@ -853,7 +853,7 @@ func routineKey(a actor, r *Row) (HabitRef, bool) {
 }
 
 // sizeStep groups how much was removed at once by doubling: a routine covers its own group and the next one up.
-func sizeStep(n int) int { return max(bits.Len(uint(n)), bits.Len(uint(stopTotal))) } //nolint:gosec // n is a small count
+func sizeStep(n int) int { return max(bits.Len(uint(n)), bits.Len(uint(stopTotal))) }
 
 func (e *Engine) change(a actor, r *Row) {
 	public := e.public(a.addr)

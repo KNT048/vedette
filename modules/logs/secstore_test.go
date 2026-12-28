@@ -24,10 +24,10 @@ func okLine(account, from string) string      { return evLine("signin", "ok", "a
 
 // fakeReader stands in for the event files: the signature is the real one.
 func (e *env) fakeReader() {
-	real := e.svc.sigs.Of
+	of := e.svc.sigs.Of
 	e.svc.reads = func(string) signature.Reads { return signature.ReadsChanges }
 	e.svc.read = func(kind, line string) signature.Result {
-		r := real(kind, line)
+		r := of(kind, line)
 		f := strings.Fields(line)
 		switch {
 		case len(f) == 6 && f[0] == "EV":

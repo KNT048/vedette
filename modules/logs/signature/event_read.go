@@ -219,8 +219,8 @@ func insideOf(src, dst netip.Addr, port string) InsideConn {
 	return InsideConn{Src: src, Dst: dst, Port: uint16(n)}
 }
 
-// plain makes a text a stranger wrote fit to keep: valid UTF-8, one line, no control or format characters, at most max characters.
-func plain(s string, max int) string {
+// plain makes a text a stranger wrote fit to keep: valid UTF-8, one line, no control or format characters, at most most characters.
+func plain(s string, most int) string {
 	if s == "" {
 		return ""
 	}
@@ -239,7 +239,7 @@ func plain(s string, max int) string {
 	}
 	n := 0
 	for i := range s {
-		if n++; n > max {
+		if n++; n > most {
 			s = strings.TrimSpace(s[:i])
 			break
 		}

@@ -2,6 +2,7 @@ package signature
 
 import (
 	"encoding/json"
+	"io/fs"
 	"net/netip"
 	"os"
 	"strings"
@@ -28,7 +29,7 @@ func TestAHostileNameNeverSuppliesTheAddressOrTheOutcome(t *testing.T) {
 	}
 	for _, maker := range []string{"checkpoint", "cisco-asa", "cisco-ios", "juniper-srx", "meraki", "paloalto", "sonicwall", "sophos"} {
 		t.Run(maker, func(t *testing.T) {
-			raw, err := os.ReadFile("../data/events/" + maker + ".json")
+			raw, err := fs.ReadFile(os.DirFS("../data/events"), maker+".json")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -48,7 +49,7 @@ func TestAHostileNameNeverSuppliesTheAddressOrTheOutcome(t *testing.T) {
 					if got.From == forged {
 						t.Errorf("the name supplied the address: %s\n%+v", line, got)
 					}
-					if got.Type == EventSignin && got.OK && !(s.Event.Type == EventSignin && s.Event.OK) {
+					if got.Type == EventSignin && got.OK && (s.Event.Type != EventSignin || !s.Event.OK) {
 						t.Errorf("the name made it an accepted sign-in: %s\n%+v", line, got)
 					}
 				}

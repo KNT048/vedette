@@ -158,7 +158,7 @@ func fillRow(r *story.Row, first, at, from, detail, lineAt string) error {
 		errs = append(errs, err)
 		r.From = a
 	}
-	r.Event.Group, r.Event.Assigned, r.Event.Copy, r.Event.General, r.Event.Form, r.Event.Weight, r.Event.Unsure = d.Group, d.Assigned, d.Copy, d.General, d.Form, d.Weight, d.Unsure
+	r.Group, r.Assigned, r.Copy, r.General, r.Form, r.Weight, r.Unsure = d.Group, d.Assigned, d.Copy, d.General, d.Form, d.Weight, d.Unsure
 	r.Tried, r.TriedN, r.MoreTried, r.RefusedAddr, r.RefusedWho, r.RefusedAddrDay, r.RefusedWhoDay = d.Tried, d.TriedN, d.MoreTried, d.RefusedAddr, d.RefusedWho, d.RefusedAddrDay, d.RefusedWhoDay
 	r.Targets, r.Listed, r.Report, r.Answer = d.Targets, d.Listed, d.Report, d.Answer
 	if err := errors.Join(errs...); err != nil {

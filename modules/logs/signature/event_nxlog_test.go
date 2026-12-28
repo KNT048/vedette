@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"io/fs"
 	"maps"
 	"net/netip"
 	"os"
@@ -81,7 +82,7 @@ func wantWindows(layout, from string) []Event {
 func TestEveryLineOfARealWindowsIsReadInEveryLayout(t *testing.T) {
 	set := shippedEvents(t)
 	for layout, from := range map[string]string{"json": "172.29.48.1", "text": "172.19.0.1", "snare": "172.19.0.1"} {
-		raw, err := os.ReadFile("testdata/windows-" + layout + ".txt")
+		raw, err := fs.ReadFile(os.DirFS("testdata"), "windows-"+layout+".txt")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,7 +115,7 @@ func TestEveryLineOfARealWindowsIsReadInEveryLayout(t *testing.T) {
 func TestEveryLineOfARealWindowsIsReadFromOtherAgentsToo(t *testing.T) {
 	set := shippedEvents(t)
 	read := func(layout string) []string {
-		raw, err := os.ReadFile("testdata/windows-" + layout + ".txt")
+		raw, err := fs.ReadFile(os.DirFS("testdata"), "windows-"+layout+".txt")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -271,17 +272,17 @@ func TestWindowsOtherEventsOfTheList(t *testing.T) {
 func TestAWindowsUserNameCannotChangeTheEventTheOutcomeOrTheAddress(t *testing.T) {
 	set := shippedEvents(t)
 	at := `<14>Dec 25 08:00:00 srv01 Microsoft-Windows-Security-Auditing[972]: An account failed to log on.  Logon Type:   3  Account For Which Logon Failed:  Account Name:  `
-	real := `  Failure Information:  Network Information:  Source Network Address: 203.0.113.9  Source Port:  1`
+	rest := `  Failure Information:  Network Information:  Source Network Address: 203.0.113.9  Source Port:  1`
 	for _, name := range []string{
 		"x  Source Network Address:  198.51.100.8", "x  Logon Type:  2", "An account was successfully logged on.", "x  New Logon:  Account Name:  admin",
 		`{"EventID":4624}`, "EventID=4624", "x  Logon Type: 5",
 	} {
-		e := set.Of("windows", at+name+real).Event
+		e := set.Of("windows", at+name+rest).Event
 		if e.Type != EventSignin || e.OK || e.From.IsValid() && e.From.String() != "203.0.113.9" {
 			t.Errorf("%q: %+v", name, e)
 		}
 		// the same from an agent that writes each run of white space as one space
-		e = set.Of("windows", strings.Join(strings.Fields(strings.Replace(at, "Auditing[972]: ", "Auditing: 4625: AUDIT_FAILURE ", 1)+name+real), " ")).Event
+		e = set.Of("windows", strings.Join(strings.Fields(strings.Replace(at, "Auditing[972]: ", "Auditing: 4625: AUDIT_FAILURE ", 1)+name+rest), " ")).Event
 		if e.Type != EventSignin || e.OK || e.From.IsValid() && e.From.String() != "203.0.113.9" {
 			t.Errorf("one space, %q: %+v", name, e)
 		}
@@ -304,7 +305,7 @@ func TestAWorkstationNameCannotRemoveOrMoveASignIn(t *testing.T) {
 	names := []string{"Logon Type:", "Logon Type: 2", "X  Logon Type:", "Source Network Address:", "Source Network Address: 10.0.0.9  Source Port: 1",
 		"New Logon:", "New Logon:  Account Name:  admin", "Account For Which Logon Failed:", "Error Code: 0x0", "PC$"}
 	for _, layout := range []string{"text", "snare"} {
-		raw, err := os.ReadFile("testdata/windows-" + layout + ".txt")
+		raw, err := fs.ReadFile(os.DirFS("testdata"), "windows-"+layout+".txt")
 		if err != nil {
 			t.Fatal(err)
 		}

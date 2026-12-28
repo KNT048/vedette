@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"io/fs"
 	"maps"
 	"net/netip"
 	"os"
@@ -45,7 +46,7 @@ const (
 func windowsSamples(t *testing.T) map[string][]string {
 	t.Helper()
 	read := func(name string) []string {
-		raw, err := os.ReadFile("signature/testdata/windows-" + name + ".txt")
+		raw, err := fs.ReadFile(os.DirFS("signature/testdata"), "windows-"+name+".txt")
 		if err != nil {
 			t.Fatal(err)
 		}

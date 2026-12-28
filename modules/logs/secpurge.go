@@ -13,17 +13,17 @@ import (
 
 // Bounds of the stored events and of what the rules keep about them (INV-26). Ingest never counts rows: the purge job enforces them.
 const (
-	secKeepMax   = 30 * 24 * time.Hour // the longest an event lives, whatever its source keeps
-	secUnreadMin = 24 * time.Hour      // the youngest an event the rules have not read can be removed
-	maxSecRows   = 300000
-	maxStories   = 2000
-	storyKeep    = 72 * time.Hour      // after its last step
-	askKeep      = 30 * 24 * time.Hour // the same while its question is open
-	maxLinks     = 10000
-	linkKeep     = 72 * time.Hour
-	maxHabits    = 20000
-	habitKeep    = 90 * 24 * time.Hour
-	quotaKeep    = 8 * 24 * time.Hour
+	secKeepMax    = 30 * 24 * time.Hour // the longest an event lives, whatever its source keeps
+	secUnreadKeep = 24 * time.Hour      // the youngest an event the rules have not read can be removed
+	maxSecRows    = 300000
+	maxStories    = 2000
+	storyKeep     = 72 * time.Hour      // after its last step
+	askKeep       = 30 * 24 * time.Hour // the same while its question is open
+	maxLinks      = 10000
+	linkKeep      = 72 * time.Hour
+	maxHabits     = 20000
+	habitKeep     = 90 * 24 * time.Hour
+	quotaKeep     = 8 * 24 * time.Hour
 )
 
 // purgeEvents applies the bounds: an event lives as long as its source keeps lines, at most 30 days, and goes with its source; past
@@ -43,7 +43,7 @@ func (s *Service) purgeEvents(ctx context.Context, pol map[string]namedPolicy) e
 	if err != nil {
 		return err
 	}
-	young := store.FormatTS(now.Add(-secUnreadMin))
+	young := store.FormatTS(now.Add(-secUnreadKeep))
 	for _, id := range sources {
 		keep := secKeepMax
 		if p, ok := pol[id]; ok {
@@ -95,7 +95,7 @@ func (s *Service) deleteEvents(ctx context.Context, want int, where string, args
 		}
 		// Nothing to delete takes no writer.
 		var some bool
-		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_sec_events WHERE `+where+`)`, args...).Scan(&some); err != nil { //nolint:gosec // where is a constant; every value is bound
+		if err := s.cfg.Volume.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_sec_events WHERE `+where+`)`, args...).Scan(&some); err != nil {
 			return total, fmt.Errorf("logs: purging events: %w", err)
 		}
 		if !some {
@@ -103,7 +103,7 @@ func (s *Service) deleteEvents(ctx context.Context, want int, where string, args
 		}
 		var gone int64
 		if err := s.cfg.Volume.Write(ctx, func(tx *sql.Tx) error {
-			res, err := tx.ExecContext(ctx, `DELETE FROM logs_sec_events WHERE id IN (SELECT id FROM logs_sec_events WHERE `+where+` ORDER BY id LIMIT ?)`, append(append([]any{}, args...), n)...) //nolint:gosec // as above
+			res, err := tx.ExecContext(ctx, `DELETE FROM logs_sec_events WHERE id IN (SELECT id FROM logs_sec_events WHERE `+where+` ORDER BY id LIMIT ?)`, append(append([]any{}, args...), n)...) //nolint:gosec // generated placeholders only
 			if err != nil {
 				return err
 			}
@@ -173,14 +173,14 @@ func (s *Service) purgeKnown(ctx context.Context, now time.Time, declared map[st
 		args = append(args, deleted...)
 	}
 	var some bool
-	if err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_known WHERE `+where+`)`, args...).Scan(&some); err != nil { //nolint:gosec // generated placeholders only
+	if err := s.cfg.Config.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM logs_known WHERE `+where+`)`, args...).Scan(&some); err != nil {
 		return fmt.Errorf("logs: purging what is known: %w", err)
 	}
 	if !some {
 		return nil
 	}
 	if err := s.cfg.Config.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `DELETE FROM logs_known WHERE `+where, args...) //nolint:gosec // as above
+		_, err := tx.ExecContext(ctx, `DELETE FROM logs_known WHERE `+where, args...) //nolint:gosec // generated placeholders only
 		return err
 	}); err != nil {
 		return fmt.Errorf("logs: purging what is known: %w", err)

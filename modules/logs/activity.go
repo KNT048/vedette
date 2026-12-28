@@ -166,7 +166,7 @@ func (s *Service) Activity(ctx context.Context, q ActivityQuery) (ActivityView, 
 	}
 	cond := strings.Join(where, " AND ")
 	out := ActivityView{Items: []ActivityItem{}}
-	if err := vol.QueryRowContext(ctx, `SELECT count(*) FROM logs_sec_events WHERE `+cond, args...).Scan(&out.Total); err != nil { //nolint:gosec // cond is built from constants and ? placeholders only
+	if err := vol.QueryRowContext(ctx, `SELECT count(*) FROM logs_sec_events WHERE `+cond, args...).Scan(&out.Total); err != nil {
 		return ActivityView{}, fmt.Errorf("logs: counting events: %w", err)
 	}
 	if err := vol.QueryRowContext(ctx, `SELECT max(0, medium_count - ?) FROM logs_sec_state WHERE id = 1 AND medium_day = ?`, s.mediumCap, s.ts().Format("2006-01-02")).Scan(&out.Held); err != nil && !errors.Is(err, sql.ErrNoRows) {
@@ -183,10 +183,11 @@ func (s *Service) Activity(ctx context.Context, q ActivityQuery) (ActivityView, 
 	}
 	// What the rules and people made of each row: a story that was told, so there is an incident (a story the box no longer holds
 	// was one: the purge takes the marks of the others with them), and "this was not us".
+	//nolint:gosec // page is built from constants and ? placeholders only
 	marks, err := vol.QueryContext(ctx, `SELECT id,
 		CASE WHEN story <> '' AND NOT EXISTS (SELECT 1 FROM logs_story s WHERE s.id = e.story AND json_extract(s.state, '$.told') IS NOT 1) THEN story ELSE '' END,
 		EXISTS (SELECT 1 FROM logs_sec_events r WHERE r.source_id = e.source_id AND r.type = 'report' AND json_extract(r.detail, '$.report') = e.id)
-		FROM (SELECT *`+page+`) e`, args...) //nolint:gosec // as above
+		FROM (SELECT *`+page+`) e`, args...)
 	if err != nil {
 		return ActivityView{}, fmt.Errorf("logs: reading events: %w", err)
 	}
@@ -254,7 +255,7 @@ func (s *Service) Activity(ctx context.Context, q ActivityQuery) (ActivityView, 
 
 // addressesNamed returns the addresses among the rows of cond whose device name has needle in it.
 func (s *Service) addressesNamed(ctx context.Context, needle, cond string, args []any) ([]any, error) {
-	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT DISTINCT from_ip FROM logs_sec_events WHERE from_ip <> '' AND `+cond, args...) //nolint:gosec // cond is built from constants and ? placeholders only
+	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT DISTINCT from_ip FROM logs_sec_events WHERE from_ip <> '' AND `+cond, args...)
 	if err != nil {
 		return nil, fmt.Errorf("logs: reading events: %w", err)
 	}

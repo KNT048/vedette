@@ -21,14 +21,14 @@ type storyAt struct {
 	fields map[string]any
 }
 
-// ts is the clock's time shifted by d, as the logs write times.
-func (e *env) ts(d time.Duration) string {
-	return e.clock.Now().Add(d).UTC().Format("2006-01-02T15:04:05.000Z07:00")
+// ts is the clock's time, as the logs write times.
+func (e *env) ts() string {
+	return e.clock.Now().UTC().Format("2006-01-02T15:04:05.000Z07:00")
 }
 
 // step is one step of a story, at the clock's time.
 func (e *env) step(key, typ, level, text string) map[string]any {
-	return map[string]any{"key": key, "at": e.ts(0), "n": 1, "type": typ, "level": level, "text": text,
+	return map[string]any{"key": key, "at": e.ts(), "n": 1, "type": typ, "level": level, "text": text,
 		"account": "admin", "address": "203.0.113.7", "source_id": "src-1", "source": "fw-edge", "line": "l1"}
 }
 
@@ -40,7 +40,7 @@ func signinQuestion() map[string]any {
 func (e *env) story(rev int, level string, steps ...map[string]any) *storyAt {
 	return &storyAt{e, map[string]any{"story": "st-1", "rev": rev, "kind": "actor", "level": level, "title": "admin signed in to fw-edge from 203.0.113.7",
 		"what": "An administrator signed in from the internet.", "action": "Check that it was you.", "account": "admin", "address": "203.0.113.7",
-		"link": "/logs?view=activity&story=st-1", "first": e.ts(0), "last": e.ts(0), "weighty": e.ts(0),
+		"link": "/logs?view=activity&story=st-1", "first": e.ts(), "last": e.ts(), "weighty": e.ts(),
 		"devices": []map[string]any{{"id": "d1", "name": "fw-edge"}}, "steps": steps}}
 }
 

@@ -681,9 +681,9 @@ func history() []Row {
 	removed := change(mins(14), "nas", signature.EventLoggingOff, "admin", inside, "")
 	removed.Action = signature.ActionRemoved
 	add(removed)
-	copy_ := change(mins(15), "esx", signature.EventAccessOpened, "admin", "", "p")
-	copy_.Copy = true
-	add(copy_)
+	dup := change(mins(15), "esx", signature.EventAccessOpened, "admin", "", "p")
+	dup.Copy = true
+	add(dup)
 	for i := range 3 {
 		add(change(mins(16+i), "esx", signature.EventBackupDeleted, "root", inside2, fmt.Sprintf("vm%d", i)))
 	}
@@ -1108,14 +1108,14 @@ func TestNotUsReachesTheRoutines(t *testing.T) {
 
 func TestWhatAPersonRemembered(t *testing.T) {
 	const office = "203.0.113.99"
-	any := func(b *box) { b.known[[4]string{AskSignin, "fw", "admin", netip.Addr{}.String()}] = true }
+	anyAddress := func(b *box) { b.known[[4]string{AskSignin, "fw", "admin", netip.Addr{}.String()}] = true }
 	exact := func(b *box) { b.shared[ip(office)] = true; b.known[[4]string{AskSignin, "fw", "admin", office}] = true }
 	guessed := func(from string) []Row {
 		return []Row{accepted(0, "fw", "admin", "admin", from, 5)}
 	}
 	runRules(t, []ruleCase{
-		{name: "any address: no question of who", world: any, rows: []Row{accepted(0, "fw", "admin", "admin", outside, 0)}},
-		{name: "any address: a guessed password stays one", world: any, rows: guessed(outside), level: LevelCritical, ask: AskSignin, title: "got into"},
+		{name: "any address: no question of who", world: anyAddress, rows: []Row{accepted(0, "fw", "admin", "admin", outside, 0)}},
+		{name: "any address: a guessed password stays one", world: anyAddress, rows: guessed(outside), level: LevelCritical, ask: AskSignin, title: "got into"},
 		{name: "the office's own shared address", world: exact, rows: []Row{accepted(0, "fw", "admin", "admin", office, 0)}},
 		{name: "behind a shared address a guess stays one", world: exact, rows: guessed(office), level: LevelHigh, ask: AskSignin},
 	})
@@ -1436,12 +1436,12 @@ func TestAFalseAlarmDoesNotFollowThePerson(t *testing.T) {
 
 func TestWhatWasRememberedAndTakenBackIsAskedAgain(t *testing.T) {
 	for _, class := range []string{"admin", "vpn"} {
-		for _, any := range []bool{true, false} {
-			t.Run(fmt.Sprint(class, " any address ", any), func(t *testing.T) {
+		for _, anywhere := range []bool{true, false} {
+			t.Run(fmt.Sprint(class, " any address ", anywhere), func(t *testing.T) {
 				s := newSite(t)
 				s.w.cameFrom("bob", "95.1.2.3", t0.Add(-days(40)))
 				known := [4]string{AskSignin, "fw", "bob", netip.Addr{}.String()}
-				if !any {
+				if !anywhere {
 					known[3] = outside
 				}
 				s.w.known[known] = true
@@ -1454,7 +1454,7 @@ func TestWhatWasRememberedAndTakenBackIsAskedAgain(t *testing.T) {
 				delete(s.w.known, known)
 				r := account(row(days(20), "fw", RowAnswer), "bob")
 				r.Answer = &Answer{Value: AnswerForget}
-				if !any {
+				if !anywhere {
 					r.From = ip(outside)
 				}
 				s.feed(r, accepted(days(21), "fw", class, "bob", outside, 0))

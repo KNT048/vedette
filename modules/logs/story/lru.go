@@ -18,8 +18,8 @@ type entry[K comparable, V any] struct {
 // spareTries is how many spared entries are passed over before one of them goes after all.
 const spareTries = 32
 
-func newRecent[K comparable, V any](max int) *recent[K, V] {
-	return &recent[K, V]{max: max, order: list.New(), items: map[K]*list.Element{}}
+func newRecent[K comparable, V any](most int) *recent[K, V] {
+	return &recent[K, V]{max: most, order: list.New(), items: map[K]*list.Element{}}
 }
 
 func (r *recent[K, V]) get(k K) (V, bool) {

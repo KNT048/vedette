@@ -42,6 +42,13 @@ func (b aiLogBox) Count(ctx context.Context, q ai.LogQuery, by string) (ai.LogCo
 		Others: c.Others, Total: c.Total, From: c.From, To: c.To, Cut: c.Cut, NotSaved: c.NotSaved}, err
 }
 
+func (b aiLogBox) Table(ctx context.Context, q ai.LogQuery, most, bytes int) (ai.LogTable, error) {
+	t, err := b.svc().TableFor(ctx, logs.LineQuery(q), most, bytes)
+	return ai.LogTable{Lines: translated(t.Lines, func(l logs.ReadLine) ai.LogLine { return ai.LogLine(l) }), Matched: t.Matched,
+		From: t.From, To: t.To, Over: t.Over, NotSaved: t.NotSaved,
+		BySource: translated(t.BySource, func(r logs.CountRow) ai.LogCount { return ai.LogCount(r) })}, err
+}
+
 func (b aiLogBox) Around(ctx context.Context, moments []ai.LogMoment, limit int) (ai.LogLines, error) {
 	p, err := b.svc().Around(ctx, translated(moments, func(m ai.LogMoment) logs.Moment {
 		return logs.Moment{SourceID: m.SourceID, Who: logs.Who(m.Who), At: m.At}

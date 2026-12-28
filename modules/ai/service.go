@@ -16,6 +16,7 @@ import (
 
 	"github.com/knt048/vedette/core/apierr"
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/linesql"
 	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
@@ -205,6 +206,9 @@ type Config struct {
 	AskIncident func(ctx context.Context, id string) (AreaData, bool, error)
 	// Logs is what the AI reads of the logs (logport.go); nil = no log tools, no watch, no check, and nothing of the budget kept for them.
 	Logs LogBox
+	// LineSQL runs a statement of log_query over log lines (linesql.Run). nil: linesql.Run when the binary has its child
+	// (linesql.Ready), else the tool is not offered.
+	LineSQL func(context.Context, string, []linesql.Row) (linesql.Result, error)
 	// MaskLine is the masking of log lines of the logs module, run a second time on every line before it goes to a model; nil = only the
 	// masking of device secrets runs here.
 	MaskLine func(string) string

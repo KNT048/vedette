@@ -33,6 +33,10 @@ type toolOut struct {
 	Summary string
 	Cite    string
 	Table   *AskTable
+	// IsError: a result of lines that tells the model to correct its call (linesResult).
+	IsError bool
+	// Withheld counts lines a company rule kept from what the tool computed over.
+	Withheld int
 }
 
 // errBadArgs is an argument error the model is told about, so it can correct the call.
@@ -69,6 +73,10 @@ type toolImpl struct {
 	// the administrator's own checks line by line, and its arguments are not masked (an e-mail address is a word to search for).
 	lines bool
 	run   func(ctx context.Context, args map[string]any) (toolOut, error)
+	// Of a tool that needs more than the others, 0 = theirs: the time of one call, the bytes of its arguments, and the characters
+	// of them that the answer shows.
+	deadline            time.Duration
+	maxArgs, argsInFull int
 }
 
 // Limits of the result of one call. Every turn of a question sends the whole conversation again, so a result is paid for
@@ -89,6 +97,8 @@ type argSpec struct {
 	enum     []string
 	min, max int // int bounds, or the length bound of a string (max), of each text of a list
 	items    int // most texts of a list
+	// lines: a string may have line breaks and tabs (a statement of log_query).
+	lines bool
 }
 
 var (
@@ -102,7 +112,12 @@ var (
 // parseArgs reads the arguments of a call strictly: one JSON object, only the declared names, each of its type and within its bounds.
 // What comes back holds string, int, bool and []string values only. The error says how to call the tool right.
 func parseArgs(raw json.RawMessage, spec map[string]argSpec, required ...string) (map[string]any, error) {
-	if len(raw) > askMaxArgs {
+	return parseArgsUpTo(raw, askMaxArgs, spec, required...)
+}
+
+// parseArgsUpTo is parseArgs for a tool whose arguments may be longer than the usual ones.
+func parseArgsUpTo(raw json.RawMessage, most int, spec map[string]argSpec, required ...string) (map[string]any, error) {
+	if len(raw) > most {
 		return nil, errBadArgs{"the arguments are too long"}
 	}
 	if len(bytes.TrimSpace(raw)) == 0 {
@@ -155,7 +170,11 @@ func parseArgs(raw json.RawMessage, spec map[string]argSpec, required ...string)
 			if sp.max > 0 && len([]rune(s)) > sp.max {
 				return nil, errBadArgs{fmt.Sprintf("%s is longer than %d characters", k, sp.max)}
 			}
-			if cleanText(s) != s {
+			plain := s
+			if sp.lines {
+				plain = strings.TrimSpace(strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "\t", " ").Replace(s))
+			}
+			if cleanText(plain) != plain {
 				return nil, errBadArgs{k + " has control characters"}
 			}
 			if len(sp.enum) > 0 && !containsStr(sp.enum, s) {

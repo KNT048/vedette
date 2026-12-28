@@ -17,6 +17,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - If you followed the earlier advice to put a proxy into `/etc/containers/containers.conf`, set the proxy in Settings, Internet access and remove those lines: podman passes them, the password included, to every container. The proxy variables of the environment are no longer used for AI models.
 
 ### Added
+- With an AI model that reads your logs: Ask AI, the AI watch and the AI check can now compute over log lines (how often something repeats, the first time an account appears, how long a device was silent), with the statement they ran shown in the details of an answer.
 - Sign-ins and changes: Vedette reads in the logs of 37 kinds of device who signed in and from where, for 25 of them also which settings and accounts were changed, and makes what one person did one incident: what happened in order, what to do now, and at most one question that you answer with a click ("was this you?"). Somebody who gets in after guessing passwords, adds an administrator, deletes backups or switches logging off is told at once; ordinary work only goes into a list.
 - Logs → Activity: who signed in, who was refused and what was changed, one sentence each, with the log line behind it. An operator can say "This was not us" about any of them, and see and remove the sign-ins people said are theirs.
 - Each log source says what Vedette reads from it and when it last saw a sign-in and a change, and can be tested by typing a wrong password on the device.

@@ -2,6 +2,7 @@ package ai
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -185,12 +186,13 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 	// What is stored and shown of the arguments is what the hooks let through: until they have run it is a placeholder, so raw text
 	// the model wrote never reaches the answer, the history or the activity row (M1).
 	shownArgs := "[not run]"
+	argsShown := 0
 	record := func(result string, act *ActivityTool) {
 		defer ts.run.end(result)
 		if len(ts.calls) >= askMaxRecorded { // a model that floods calls fills no more than this many lines of a row
 			return
 		}
-		ts.calls = append(ts.calls, AskToolCall{Tool: shownName, Args: SummarizeArgs(shownArgs), Result: result})
+		ts.calls = append(ts.calls, AskToolCall{Tool: shownName, Args: summarizeArgsTo(shownArgs, cmp.Or(argsShown, maxArgsSummary)), Result: result})
 		if act != nil {
 			ts.acts = append(ts.acts, *act)
 		}
@@ -212,6 +214,7 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		record("not available", nil)
 		return fail("That tool is not available. Use only the tools you were given.")
 	}
+	argsShown = impl.argsInFull
 	ts.run.begin(t.Name, areaOf(tc))
 	act := func(outcome string) *ActivityTool {
 		return &ActivityTool{Name: t.Name, Access: AccessRead, Args: argsNote(shownArgs, outcome)}
@@ -249,7 +252,7 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 	// The arguments are the model's words, so they go through the hooks like a question: written out once as canonical JSON (a \u
 	// escape cannot hide a word from a pattern), the personal-data hook first, then the before_tool hooks. A mask that leaves no
 	// valid JSON object is a refusal.
-	maxArgs := askMaxArgs
+	maxArgs := cmp.Or(impl.maxArgs, askMaxArgs)
 	if ends {
 		maxArgs = commandsMaxArgs
 	}
@@ -309,7 +312,7 @@ func (ts *toolSession) runCall(ctx context.Context, hooks *HookRunner, prompt Pr
 		return fail("Invalid arguments: " + clipRunes(cleanText(perr.Error()), 200))
 	}
 
-	rctx, rcancel := context.WithTimeout(ctx, 20*time.Second)
+	rctx, rcancel := context.WithTimeout(ctx, cmp.Or(impl.deadline, 20*time.Second))
 	out, err := impl.run(rctx, parsed)
 	rcancel()
 	if err != nil {
@@ -433,15 +436,17 @@ func (ts *toolSession) linesResult(ctx context.Context, hooks *HookRunner, promp
 	}
 	ts.bytesSent += len(wrapped)
 	ts.seen.show(chk.Text) // only now is it sent: a number is good for what the model really got
-	ts.linesWithheld, ts.linesRead = ts.linesWithheld+chk.Withheld, true
+	ts.linesWithheld, ts.linesRead = ts.linesWithheld+chk.Withheld+out.Withheld, true
 	outcome := "ok"
-	if chk.Masked || chk.Withheld > 0 {
+	if out.IsError {
+		res.IsError, outcome = true, "error"
+	} else if chk.Masked || chk.Withheld > 0 {
 		outcome = "masked"
 	} else if out.Table != nil {
 		ts.table = out.Table // a table of lines a rule acted on is not kept
 	}
 	ts.cite(out.Cite)
-	record(out.Summary+withheldNote(chk.Withheld), act(outcome))
+	record(out.Summary+withheldNote(chk.Withheld+out.Withheld), act(outcome))
 	res.Content = wrapped
 	return res
 }

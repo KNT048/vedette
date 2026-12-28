@@ -123,9 +123,15 @@ func (r *reader) refusedNames(kind, raw string) []string {
 
 // hide replaces each of names where it stands as a word, whatever its letters' case.
 func hide(text string, names []string) string {
+	return hideAs(text, names, func(string) string { return unnamed })
+}
+
+// hideAs is hide with a stand-in of its own for each name.
+func hideAs(text string, names []string, as func(string) string) string {
 	for _, n := range names {
+		with := as(n)
 		for _, v := range []string{n, n[strings.LastIndexByte(n, '\\')+1:]} {
-			text = replaceWord(text, v, unnamed)
+			text = replaceWord(text, v, with)
 		}
 	}
 	return text
@@ -133,11 +139,17 @@ func hide(text string, names []string) string {
 
 // masked is a line of a source as a model may read it.
 func (r *reader) masked(source, raw string) string {
+	text, names := r.maskedNames(source, raw)
+	return hide(text, names)
+}
+
+// maskedNames is the two halves of masked: the line with its secrets hidden, and the names it shows as only tried, still to hide.
+func (r *reader) maskedNames(source, raw string) (string, []string) {
 	text := MaskLine(raw)
 	if !mayName(raw) {
-		return text
+		return text, nil
 	}
-	return hide(text, r.refusedNames(r.kinds[source], raw))
+	return text, r.refusedNames(r.kinds[source], raw)
 }
 
 // mayName says whether a line can show a refused name: a few words, so that the reader of the device is not run on every line.

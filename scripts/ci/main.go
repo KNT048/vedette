@@ -274,6 +274,7 @@ func printTimes(r io.Reader, w io.Writer) error {
 // uncached are the packages whose tests read files through a child process (go build, go list, a built helper): go test's cache
 // only sees what the test process itself opens, so a change to those files could pass from the cache. CI always runs them.
 var uncached = []string{
+	modulePath + "/core/linesql",         // linesqltest.BuildChild builds the child with go build
 	modulePath + "/core/pdftext",         // pdftexttest.BuildChild builds the child with go build
 	modulePath + "/scripts/hostlicenses", // go list -deps and the license files of the module cache
 }

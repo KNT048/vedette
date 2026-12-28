@@ -229,6 +229,7 @@ func TestAYesCoversItsLevelAndItsAddress(t *testing.T) {
 		{"higher", "medium", "high", office, OutcomeTold},
 		{"another address", "high", "high", abroad, OutcomeTold},
 		{"another address, lower", "high", "medium", abroad, OutcomeTold},
+		{"another address, and then the same", "high", "high", abroad + " " + office, OutcomeTold},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			e, src, _ := storyEnv(t)
@@ -249,7 +250,12 @@ func TestAYesCoversItsLevelAndItsAddress(t *testing.T) {
 			answered = true
 			e.storyStep()
 			e.advance(time.Hour)
-			if got := e.notice(finding("run-2", "takeover", tt.level, e.sent(src, fortiSignin("anna", tt.from, true)))); got.Outcome != tt.want {
+			var refs []string
+			for _, from := range strings.Fields(tt.from) {
+				refs = append(refs, e.sent(src, fortiSignin("anna", from, true)))
+				e.advance(time.Minute)
+			}
+			if got := e.notice(finding("run-2", "takeover", tt.level, refs...)); got.Outcome != tt.want {
 				t.Errorf("after a yes on %s: %+v, want %s", tt.said, got, tt.want)
 			}
 		})
@@ -508,6 +514,25 @@ func TestPeopleWhoAreInIncidentsAlreadyAreNoNewOne(t *testing.T) {
 				t.Errorf("told %+v, the rules' are %v", got, rules)
 			}
 		})
+	}
+}
+
+// Two people with an incident each both sign in from a third place: that is told, in one incident that shows both.
+func TestPeopleWhoAreInIncidentsAlreadyAreNewsFromAnotherPlace(t *testing.T) {
+	e, src, p := storyEnv(t)
+	e.sent(src, fortiSignin("anna", "203.0.113.7", true))
+	e.sent(src, fortiSignin("bob", "203.0.113.8", true))
+	e.storyStep()
+	n := len(p.got)
+	got := e.notice(finding("run-1", "takeover", "medium", e.sent(src, fortiSignin("anna", outsider, true)), e.sent(src, fortiSignin("bob", outsider, true))))
+	e.storyStep()
+	for _, v := range p.got[n:] {
+		if v.Address != outsider || v.Story != got.Story {
+			t.Errorf("a story of %q at %s", v.Account, v.Address)
+		}
+	}
+	if got.Outcome != OutcomeTold || len(p.got) == n || len(p.last(t).Steps) != 3 {
+		t.Errorf("%+v, %d stories told", got, len(p.got)-n)
 	}
 }
 

@@ -129,6 +129,18 @@ type whom struct {
 	shows []string
 }
 
+// places are the address a finding is about and every other one of the internet it shows: a yes about one says nothing about another.
+func (w whom) places() []netip.Addr {
+	out := []netip.Addr{w.address}
+	for _, x := range w.shows {
+		from, ok := strings.CutPrefix(x, story.ShowsFrom)
+		if a, err := netip.ParseAddr(from); ok && err == nil && (!w.address.IsValid() || a != signature.ActorAddr(w.address)) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 // lineWho reads one line: the account of an accepted sign-in or of a change, and the address it came from (of a connection, the computer
 // inside that made it). A name that was only refused is never taken, nor the sender of the log, the box or its gateway.
 func (s *Service) lineWho(src sourceRow, text string, never func(netip.Addr) bool) (account string, from netip.Addr) {
@@ -162,7 +174,7 @@ func (s *Service) insideOf(src sourceRow, text string, never func(netip.Addr) bo
 }
 
 // inIncidents says whether everybody a finding shows is in an incident already: each of several accounts in a live story of medium or more,
-// or, where nobody is named, each computer in an open one that is high. A finding that is not sure tells nothing new then.
+// one of which knows each address of the internet it shows, or, where nobody is named, each computer in an open one that is high. A finding that is not sure tells nothing new then.
 func (w whom) inIncidents(rules rulesCopy, r story.Row) (id string, all bool) {
 	switch {
 	case len(w.accounts) > 1:
@@ -360,9 +372,14 @@ func (s *Service) findings(ctx context.Context) ([]earlierFinding, error) {
 func (s *Service) toldBefore(ctx context.Context, what string, level story.Level, w whom, about string, earlier []earlierFinding) (outcome, id string, err error) {
 	// What is expected of a device, an address or a person says nothing about several accounts used there.
 	if len(w.accounts) <= 1 {
-		expected, err := s.isExpected(ctx, what, level, w.account, w.address, about)
-		if err != nil {
-			return "", "", err
+		expected := true
+		for _, from := range w.places() {
+			if expected, err = s.isExpected(ctx, what, level, w.account, from, about); err != nil {
+				return "", "", err
+			}
+			if !expected {
+				break
+			}
 		}
 		if expected {
 			return OutcomeExpected, "", nil

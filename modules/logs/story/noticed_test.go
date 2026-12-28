@@ -203,6 +203,30 @@ func TestAStoryOfTheRulesSaysWhenTheAIRaisedIt(t *testing.T) {
 }
 
 // Of several live stories about the account a finding joins the latest, whatever order they are kept in.
+// What raised a story stays its reason: a later finding that is less sure does not take its place.
+func TestTheReasonAStoryWasRaisedIsTheFindingThatRaisedIt(t *testing.T) {
+	s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "anna", adminAway, 0),
+		noticed(mins(5), "fw", "takeover", LevelHigh, "anna", adminAway),
+		noticed(mins(9), "srv", "data_leaving", LevelMedium, "anna", adminAway))
+	got := s.only()
+	if got.State.Raised != "takeover" || got.Level != LevelHigh {
+		t.Errorf("raised by %q to %v", got.State.Raised, got.Level)
+	}
+}
+
+// People who are in incidents already are so only at the places those incidents know.
+func TestPeopleAreInTheirStoriesAtTheAddressesThoseKnow(t *testing.T) {
+	const second = "198.51.100.44"
+	s := newSite(t).feed(accepted(0, "fw", signature.ClassAdmin, "anna", adminAway, 0), accepted(mins(1), "fw", signature.ClassAdmin, "bob", second, 0))
+	for from, want := range map[string]bool{adminAway: true, second: true, "198.51.100.66": false} {
+		r := noticed(mins(5), "fw", "takeover", LevelMedium, "", "")
+		r.Noticed.Shows = []string{ShowsAccount + "anna", ShowsAccount + "bob", ShowsFrom + from}
+		if _, all := s.e.AllInStories(s.w, []string{"anna", "bob"}, r); all != want {
+			t.Errorf("from %s: %v", from, all)
+		}
+	}
+}
+
 func TestAFindingJoinsTheLatestStoryOfItsAccount(t *testing.T) {
 	for range 20 {
 		s := newSite(t)

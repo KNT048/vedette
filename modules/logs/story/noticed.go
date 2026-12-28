@@ -280,22 +280,32 @@ func (s *Story) knows(from string) bool {
 	return is(s.Address) || slices.ContainsFunc(s.Steps, func(x Step) bool { return is(x.Address) })
 }
 
-// AllInStories says whether each of these accounts has a live story of medium or more already, and gives the latest of them. It changes
-// nothing.
+// AllInStories says whether each of these accounts has a live story of medium or more already, one of which knows each address of the
+// internet the finding of r shows, and gives the latest of them. It changes nothing.
 func (e *Engine) AllInStories(w World, accounts []string, r Row) (id string, all bool) {
 	e.w = w
 	var latest *Story
+	var theirs []*Story
 	for _, who := range accounts {
 		s := e.storyOf(who, &r)
 		if s == nil || s.Level < LevelMedium {
 			return "", false
 		}
+		theirs = append(theirs, s)
 		if latest == nil || s.Last.After(latest.Last) {
 			latest = s
 		}
 	}
 	if latest == nil {
 		return "", false
+	}
+	if r.Noticed != nil {
+		for _, x := range r.Noticed.Shows {
+			from, ok := strings.CutPrefix(x, ShowsFrom)
+			if ok && !slices.ContainsFunc(theirs, func(s *Story) bool { return s.knows(from) }) {
+				return "", false
+			}
+		}
 	}
 	return latest.ID, true
 }
@@ -356,7 +366,7 @@ func (e *Engine) noticed(r *Row) {
 	}
 	step.Tell = step.Tell || !isNew && !known && says
 	if lv >= LevelMedium {
-		if lv > s.State.Ruled {
+		if lv > s.State.Ruled && lv > s.Level {
 			s.State.Raised = n.What
 		}
 		s.Level = max(s.Level, lv)

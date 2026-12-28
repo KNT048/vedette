@@ -170,7 +170,7 @@ describe('logs: learning to read a device', () => {
     const u = userEvent.setup()
     renderApp('/logs?tab=sources')
     const link = await screen.findByRole('link', { name: /Check it.*GATE/ })
-    expect(screen.getByText('Vedette learned how to read GATE. Check it.')).toBeInTheDocument()
+    expect(screen.getByText('Vedette learned how to read GATE.')).toBeInTheDocument()
     expect(screen.getByText('1 more device waits for you.')).toBeInTheDocument()
     link.focus()
     await u.keyboard('{Enter}')
@@ -180,15 +180,15 @@ describe('logs: learning to read a device', () => {
   it('a viewer gets no notice', async () => {
     renderApp('/logs?tab=sources', { role: 'viewer' })
     await screen.findAllByRole('button', { name: /details for GATE$/ })
-    expect(screen.queryByText('Vedette learned how to read GATE. Check it.')).toBeNull()
+    expect(screen.queryByText('Vedette learned how to read GATE.')).toBeNull()
   })
 
   it('Home and an empty Activity page say it too', async () => {
     const home = renderApp('/')
-    expect(await screen.findByText('Vedette learned how to read GATE. Check it.')).toBeInTheDocument()
+    expect(await screen.findByText('Vedette learned how to read GATE.')).toBeInTheDocument()
     home.unmount()
     server.use(http.get('*/logs/activity', () => HttpResponse.json({ items: [], total: 0 })))
     renderApp('/logs?view=activity')
-    expect(await screen.findByText('Vedette learned how to read GATE. Check it.')).toBeInTheDocument()
+    expect(await screen.findByText('Vedette learned how to read GATE.')).toBeInTheDocument()
   })
 })

@@ -85,7 +85,7 @@ function Like({ source, kind }: { source: LogSource; kind: SourceKind }) {
   const { id, name: sourceName, sender_ip, proto, port, client_cert_sha256 } = source
   return (
     <>
-      <p className="font-medium [overflow-wrap:anywhere]">{t('learned.like.title', { kind: name })}</p>
+      <p className="[overflow-wrap:anywhere]"><span className="font-medium">{t('learned.like.title', { kind: name })}</span> {t('learned.like.why')}</p>
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" disabled={!admin || decide.isPending} title={need} busy={edit.isPending} busyLabel={t('common:busy.saving')}
           onClick={() => edit.mutate({ id, kind, name: sourceName, sender_ip, proto, port, client_cert_sha256 })}>{t('learned.like.use', { kind: name })}</Button>
@@ -106,7 +106,7 @@ function Ready({ source, rules }: { source: LogSource; rules: LearnedRule[] }) {
   const tick = (id: string, on: boolean) => setOff((prev) => { const next = new Set(prev); if (on) next.delete(id); else next.add(id); return next })
   return (
     <>
-      <p className="font-medium [overflow-wrap:anywhere]">{t('learned.ready.title', { name: source.name })}</p>
+      <p className="[overflow-wrap:anywhere]"><span className="font-medium">{t('learned.ready.title', { name: source.name })}</span> {t('learned.ready.then', { name: source.name })}</p>
       {rules.map((r) => <Card key={r.id} rule={r} ticked={!off.has(r.id)} onTick={(on) => tick(r.id, on)} locked={!admin || decide.isPending} />)}
       <div className="flex flex-wrap gap-2">
         <Button variant="primary" disabled={!admin || !ticked.length || (decide.isPending && decide.variables?.do !== 'use')} title={need}

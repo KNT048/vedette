@@ -574,7 +574,7 @@
   "learned": {
     "title": "Learning from its lines",
     "notice": {
-      "ready": "Vedette learned how to read {{name}}. Check it.",
+      "ready": "Vedette learned how to read {{name}}.",
       "like": "The lines of {{name}} look like {{kind}}.",
       "check": "Check it",
       "more_one": "{{count}} more device waits for you.",
@@ -582,11 +582,13 @@
     },
     "like": {
       "title": "These lines look like {{kind}}.",
+      "why": "Vedette knows this type of device and reads more of its lines.",
       "use": "Read them as {{kind}}",
       "other": "It is another device"
     },
     "ready": {
       "title": "Vedette learned how to read {{name}}. Is this right?",
+      "then": "In use, sign-ins on {{name}} show in Activity and can open an incident.",
       "use": "Use",
       "notNow": "Not now"
     },

@@ -9,6 +9,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -28,8 +29,6 @@ const (
 	diaryAfter            = 20 * time.Hour
 	// A finding for now that has no second look within confirmWait is told as high.
 	confirmWait = 10 * time.Minute
-	// settleSpan is how long a finding the logs could not take is handed to them again.
-	settleSpan = 48 * time.Hour
 	// A check the box queued that could not run for staleCheck is dropped: the incident has moved on.
 	staleCheck = 24 * time.Hour
 	// testAgain is how long after a test of a model ended the box queues another for it by itself.
@@ -159,8 +158,19 @@ func (s *Service) runFailed(ctx context.Context, r logRun, cause error) error {
 	}
 	wctx, cancel := detached(ctx)
 	defer cancel()
-	_, err := s.retryLogRun(wctx, r.ID, code)
-	return err
+	var sent *sentError
+	if code != causeNotSent && errors.As(cause, &sent) {
+		if err := s.noteModel(wctx, r.ID, sent.to); err != nil {
+			return err
+		}
+	}
+	if _, err := s.retryLogRun(wctx, r.ID, code); err != nil {
+		return err
+	}
+	if code != causeReadsLess {
+		return nil
+	}
+	return s.queueTests(wctx) // the model is tested again at once: nothing else of it starts before the test says
 }
 
 // mayStart says whether a waiting run may run now. One a person asked for that cannot run fails with the reason; one the box queued
@@ -201,7 +211,11 @@ func (s *Service) mayStart(ctx context.Context, r logRun) bool {
 		ok = a.Why == ""
 	}
 	if !ok && r.Kind == runConfirm {
-		s.endWaiting(ctx, r, runDropped, stopBudget)
+		reason := stopBudget
+		if st.holds() {
+			reason = st.Code
+		}
+		s.endWaiting(ctx, r, runDropped, reason)
 	}
 	return ok
 }
@@ -254,7 +268,7 @@ func (s *Service) logPass(ctx context.Context) error {
 	}
 	now := s.cfg.Clock()
 	last, had, err := s.lastRun(ctx, runWatch, "")
-	if err != nil || had && ago(now, last.Created) < lookSpacing {
+	if err != nil || had && ago(now, ranAt(last)) < lookSpacing {
 		return err
 	}
 	news, _, err := s.cfg.Logs.News(ctx, 1)
@@ -266,7 +280,7 @@ func (s *Service) logPass(ctx context.Context) error {
 			return nil
 		}
 	} else {
-		if h := now.In(s.loc).Hour(); h < quietFrom || h >= quietUntil || had && ago(now, last.Created) < diaryAfter {
+		if h := now.In(s.loc).Hour(); h < quietFrom || h >= quietUntil || had && ago(now, ranAt(last)) < diaryAfter {
 			return nil
 		}
 		diary, err := s.cfg.Logs.Activity(ctx, LogWho{}, now.Add(-24*time.Hour), now, 1)
@@ -308,13 +322,22 @@ func (s *Service) lastRun(ctx context.Context, kind, subject string) (logRun, bo
 	return getLogRun(ctx, s.cfg.DB.Reader(), `kind = ? AND (? = '' OR subject = ?) ORDER BY rowid DESC LIMIT 1`, kind, subject, subject)
 }
 
-// runsSince are the runs of a kind made since a time, in the order they were written.
+// ranAt is when a run ran: when it ended or was last tried; when it was queued only for one that neither did. A look that waited for
+// days is a look of the day it ran.
+func ranAt(r logRun) time.Time {
+	if r.Finished.IsZero() {
+		return r.Created
+	}
+	return r.Finished
+}
+
+// runsSince are the runs of a kind that ran, or were queued and have not yet, since a time, in the order they were written.
 func (s *Service) runsSince(ctx context.Context, kind string, since time.Time) ([]logRun, error) {
 	from := ""
 	if !since.IsZero() {
 		from = FormatTS(since)
 	}
-	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT `+logRunCols+` FROM ai_log_run WHERE kind = ? AND created_at >= ? ORDER BY rowid`, kind, from)
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT `+logRunCols+` FROM ai_log_run WHERE kind = ? AND coalesce(finished_at, created_at) >= ? ORDER BY rowid`, kind, from)
 	if err != nil {
 		return nil, fmt.Errorf("ai: read the runs of the logs: %w", err)
 	}
@@ -329,6 +352,28 @@ func (s *Service) runsSince(ctx context.Context, kind string, since time.Time) (
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("ai: read the runs of the logs: %w", err)
+	}
+	return out, nil
+}
+
+// owed are the finished runs of a kind that still have something to hand on, however old: what was found is never left because it
+// waited.
+func (s *Service) owed(ctx context.Context, kind string) ([]logRun, error) {
+	rows, err := s.cfg.DB.Reader().QueryContext(ctx, `SELECT `+logRunCols+` FROM ai_log_run WHERE kind = ? AND state = 'done' AND json_extract(result, '$.todo') <> '' ORDER BY rowid`, kind)
+	if err != nil {
+		return nil, fmt.Errorf("ai: read what the runs of the logs still owe: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []logRun
+	for rows.Next() {
+		r, err := scanLogRun(rows)
+		if err != nil {
+			return nil, fmt.Errorf("ai: read what the runs of the logs still owe: %w", err)
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("ai: read what the runs of the logs still owe: %w", err)
 	}
 	return out, nil
 }
@@ -368,16 +413,12 @@ func (s *Service) saveResult(ctx context.Context, id string, result any) error {
 func (s *Service) settleLogs(ctx context.Context) error {
 	s.logMu.Lock()
 	defer s.logMu.Unlock()
-	since := s.cfg.Clock().Add(-settleSpan)
-	looks, err := s.runsSince(ctx, runWatch, since)
+	looks, err := s.owed(ctx, runWatch)
 	if err != nil {
 		return err
 	}
 	for _, r := range looks {
 		res := kept[lookResult](r)
-		if r.State != runDone || res.Todo == "" {
-			continue
-		}
 		if res.Todo == todoConfirm {
 			level, err := s.secondLook(ctx, r)
 			if err != nil {
@@ -395,7 +436,7 @@ func (s *Service) settleLogs(ctx context.Context) error {
 			return err
 		}
 	}
-	return s.handMore(ctx, since)
+	return s.handMore(ctx)
 }
 
 // secondLook is the level of a look's finding for now as its second look decides it; "" while that is still to come.
@@ -428,7 +469,7 @@ func (s *Service) secondLook(ctx context.Context, look logRun) (string, error) {
 // handOn hands a look's finding to the rules of the logs, which read from its lines whom it is about and what was done about the same
 // before. Logs that cannot take it now are asked again by the next pass.
 func (s *Service) handOn(ctx context.Context, run string, res lookResult) error {
-	if s.cfg.Logs == nil || res.Todo != todoTell {
+	if s.cfg.Logs == nil || s.logsModuleOff() || res.Todo != todoTell { // owed until the module is on again
 		return nil
 	}
 	told, err := s.cfg.Logs.Notice(ctx, LogFinding{Run: run, What: res.What, Level: res.Level, Refs: refIDs(res.Lines)})
@@ -439,6 +480,8 @@ func (s *Service) handOn(ctx context.Context, run string, res lookResult) error 
 	res.Todo, res.Outcome, res.Story, res.Who = "", told.Outcome, told.Story, told.Who
 	return s.saveResult(ctx, run, res)
 }
+
+func (s *Service) logsModuleOff() bool { return s.cfg.Modules != nil && !s.cfg.Modules.Enabled("logs") }
 
 // lookInput reads what a look is given.
 func (s *Service) lookInput(ctx context.Context) (watchInput, []string, error) {

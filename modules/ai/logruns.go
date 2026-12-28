@@ -143,7 +143,8 @@ func (s *Service) queueLogRun(ctx context.Context, r logRun) (logRun, error) {
 		urgent := r.Urgent || (waits && cur.Urgent)
 		id := cur.ID
 		switch {
-		case waits && r.AskedBy != "" && cur.AskedBy == "":
+		case waits && r.AskedBy != "" && (cur.AskedBy == "" || r.Kind != runTest):
+			// a person's press is a run of its own: its tries and its time count from now (a test goes on with the cases it did)
 			if _, err := tx.ExecContext(ctx, `UPDATE ai_log_run SET state = 'dropped', reason = ? WHERE id = ?`, reasonReplaced, cur.ID); err != nil {
 				return fmt.Errorf("ai: replace a waiting run: %w", err)
 			}
@@ -153,6 +154,9 @@ func (s *Service) queueLogRun(ctx context.Context, r logRun) (logRun, error) {
 			switch {
 			case r.AskedBy != "": // asked again: start over
 				by, tries, reason = r.AskedBy, 0, ""
+				if _, err := tx.ExecContext(ctx, `UPDATE ai_log_run SET started_at = NULL WHERE id = ?`, cur.ID); err != nil {
+					return fmt.Errorf("ai: move a waiting run: %w", err)
+				}
 			case cur.AskedBy != "" && cur.DueAt.Before(due):
 				due = cur.DueAt
 			}
@@ -163,8 +167,8 @@ func (s *Service) queueLogRun(ctx context.Context, r logRun) (logRun, error) {
 		}
 		if !waits {
 			id = store.NewID("lr")
-			if _, err := tx.ExecContext(ctx, `INSERT INTO ai_log_run (id, kind, subject, story_rev, steps, asked_by, urgent, state, due_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?)`,
-				id, r.Kind, r.Subject, r.StoryRev, r.Steps, r.AskedBy, b2i(urgent), FormatTS(due), FormatTS(now)); err != nil {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO ai_log_run (id, kind, subject, story_rev, steps, asked_by, urgent, state, due_at, created_at, result) VALUES (?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?, ?)`,
+				id, r.Kind, r.Subject, r.StoryRev, r.Steps, r.AskedBy, b2i(urgent), FormatTS(due), FormatTS(now), cmpStr(string(r.Result), `{}`)); err != nil {
 				return fmt.Errorf("ai: queue a run: %w", err)
 			}
 		}
@@ -250,12 +254,39 @@ func jobOfRun(kind string) Job {
 	return JobLogDigest
 }
 
-// lastTry is the reason of the job's newest try that ended, failed or not; "" when it ended well or none was made. A test that ended
+// modelRef names a model as the rows of the queue do; the zero value when there is none.
+type modelRef struct{ profile, model string }
+
+// modelNow is the model a run of the job would ask first now.
+func (s *Service) modelNow(job Job) modelRef {
+	if s.router == nil {
+		return modelRef{}
+	}
+	if cands, _ := s.router.Candidates(job); len(cands) > 0 {
+		return modelRef{cands[0].ID, cands[0].Model}
+	}
+	return modelRef{}
+}
+
+// noteModel keeps on a row which model a try that failed was asked of.
+func (s *Service) noteModel(ctx context.Context, id string, m modelRef) error {
+	return s.cfg.DB.Write(ctx, func(tx *sql.Tx) error { //nolint:wrapcheck // wrapped below, or the store's own error
+		if _, err := tx.ExecContext(ctx, `UPDATE ai_log_run SET profile = ?, model = ? WHERE id = ?`, clipBytes(m.profile, 96), clipBytes(m.model, 200), id); err != nil {
+			return fmt.Errorf("ai: keep the model of a run: %w", err)
+		}
+		return nil
+	})
+}
+
+// lastTry is the reason of the job's newest try of the model m that ended, failed or not; "" when it ended well or none was made. A
+// try of another model says nothing about this one; a run that ended well, by whichever model, does. A test of this model that ended
 // well counts for both jobs: the check has no test of its own, and a model that just answered in time is no longer known as too slow.
-func lastTry(ctx context.Context, q queryer, job Job) (string, error) {
+func lastTry(ctx context.Context, q queryer, job Job, m modelRef) (string, error) {
 	a, b := jobKinds(job)
 	var reason string
-	err := q.QueryRowContext(ctx, `SELECT reason FROM ai_log_run WHERE (kind IN (?, ?) OR kind = 'test' AND state = 'done') AND finished_at IS NOT NULL ORDER BY finished_at DESC, rowid DESC LIMIT 1`, a, b).Scan(&reason)
+	err := q.QueryRowContext(ctx, `SELECT reason FROM ai_log_run WHERE finished_at IS NOT NULL
+		AND (kind IN (?, ?) AND (profile = ? AND model = ? OR state = 'done' AND kind <> 'test') OR kind = 'test' AND state = 'done' AND profile = ? AND model = ?)
+		ORDER BY finished_at DESC, rowid DESC LIMIT 1`, a, b, m.profile, m.model, m.profile, m.model).Scan(&reason)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return "", fmt.Errorf("ai: read the last try of %s: %w", job, err)
 	}
@@ -265,7 +296,7 @@ func lastTry(ctx context.Context, q queryer, job Job) (string, error) {
 // logJobTooSlow says the job was stopped by two timeouts in a row: its model cannot keep up, so nothing more of it runs until a run of
 // it (a test) ends otherwise. An error of the read is not a reason to stop.
 func (s *Service) logJobTooSlow(ctx context.Context, job Job) bool {
-	reason, err := lastTry(ctx, s.cfg.DB.Reader(), job)
+	reason, err := lastTry(ctx, s.cfg.DB.Reader(), job, s.modelNow(job))
 	return err == nil && reason == reasonTooSlow
 }
 
@@ -276,6 +307,16 @@ func (s *Service) logJobTooSlow(ctx context.Context, job Job) bool {
 func (s *Service) retryLogRun(ctx context.Context, id, cause string) (logRun, error) {
 	now := s.cfg.Clock()
 	var out logRun
+	var row logRun
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT kind, profile FROM ai_log_run WHERE id = ?`, id).Scan(&row.Kind, &row.Profile); err != nil {
+		return out, fmt.Errorf("ai: read the run to try again: %w", err)
+	}
+	// a try that was sent and names no model was of the one that would run now
+	if row.Profile == "" && cause != causeNotSent {
+		if err := s.noteModel(ctx, id, s.modelNow(jobOfRun(row.Kind))); err != nil {
+			return out, err
+		}
+	}
 	err := s.cfg.DB.Write(ctx, func(tx *sql.Tx) error {
 		r, ok, err := getLogRun(ctx, tx, `id = ? AND state = 'running'`, id)
 		if err != nil {
@@ -301,7 +342,7 @@ func (s *Service) retryLogRun(ctx context.Context, id, cause string) (logRun, er
 				}
 			default:
 				if cause == causeTimeout {
-					last, err := lastTry(ctx, tx, jobOfRun(r.Kind))
+					last, err := lastTry(ctx, tx, jobOfRun(r.Kind), modelRef{r.Profile, r.Model})
 					if err != nil {
 						return err
 					}
@@ -406,7 +447,7 @@ func (s *Service) logRunPage(ctx context.Context, kind string, offset, limit int
 // purgeLogRuns removes the ended runs that are older than 90 days or past the newest 2,000 rows. A row that waits or runs stays.
 func (s *Service) purgeLogRuns(ctx context.Context, tx *sql.Tx) error {
 	// The newest result of each test stays past its age: it holds as long as the model is as it was (logexam.go).
-	if _, err := tx.ExecContext(ctx, `DELETE FROM ai_log_run WHERE state IN ('done', 'failed', 'dropped') AND (created_at < ? OR id IN (SELECT id FROM ai_log_run ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?))
+	if _, err := tx.ExecContext(ctx, `DELETE FROM ai_log_run WHERE state IN ('done', 'failed', 'dropped') AND (coalesce(finished_at, created_at) < ? OR id IN (SELECT id FROM ai_log_run ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET ?))
 		AND rowid NOT IN (SELECT max(rowid) FROM ai_log_run WHERE kind = 'test' AND (state = 'done' OR state = 'failed' AND reason IN ('too_slow', 'reads_too_little')) GROUP BY subject)`,
 		FormatTS(s.cfg.Clock().Add(-logRunsKept)), maxLogRuns); err != nil {
 		return fmt.Errorf("ai: purge the runs of the logs: %w", err)

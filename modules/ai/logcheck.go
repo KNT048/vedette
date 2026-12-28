@@ -328,14 +328,14 @@ func (s *Service) runSecondLook(ctx context.Context, r logRun) error {
 }
 
 // handMore adds the further lines a check found to its story, without a level.
-func (s *Service) handMore(ctx context.Context, since time.Time) error {
-	checks, err := s.runsSince(ctx, runCheck, since)
+func (s *Service) handMore(ctx context.Context) error {
+	checks, err := s.owed(ctx, runCheck)
 	if err != nil {
 		return err
 	}
 	for _, r := range checks {
 		res := kept[checkResult](r)
-		if r.State != runDone || res.Todo != todoMore || s.cfg.Logs == nil {
+		if res.Todo != todoMore || s.cfg.Logs == nil || s.logsModuleOff() {
 			continue
 		}
 		if _, err := s.cfg.Logs.Notice(ctx, LogFinding{Run: r.ID, Story: r.Subject, Refs: res.More}); err != nil {

@@ -84,7 +84,7 @@ func (s *Service) logStopped(ctx context.Context, job Job) (*logStop, error) {
 	if s.skillOff(job) != nil {
 		return stopf(stopSkillOff, "The %s is switched off as a skill. An administrator switches it on in Settings, AI, Skills.", job.Name()), nil
 	}
-	if s.cfg.Logs == nil || s.cfg.Modules != nil && !s.cfg.Modules.Enabled("logs") {
+	if s.cfg.Logs == nil || s.logsModuleOff() {
 		return stopf(stopLogsOff, "The Logs module is off. An administrator switches it on in Settings, Modules."), nil
 	}
 	why, err := s.cfg.Logs.Ready(ctx)
@@ -94,6 +94,13 @@ func (s *Service) logStopped(ctx context.Context, job Job) (*logStop, error) {
 	if why != "" {
 		return stopf(stopNoSource, "%s Check the sources on the Logs page.", why), nil
 	}
+	again, err := s.beingTestedAgain(ctx, cands[0].ID)
+	if err != nil {
+		return nil, err
+	}
+	if again {
+		return stopf(stopUntested, "The model of the %s is being tested again: it may not have read all of what it was sent. It goes on when the test has passed.", job.Name()), nil
+	}
 	state, said, err := s.modelTest(ctx, cands[0].ID)
 	if err != nil {
 		return nil, err
@@ -101,15 +108,8 @@ func (s *Service) logStopped(ctx context.Context, job Job) (*logStop, error) {
 	if st := testStop(state, said, job); st != nil {
 		return st, nil
 	}
-	last, err := lastTry(ctx, s.cfg.DB.Reader(), job)
-	if err != nil {
-		return nil, err
-	}
-	switch last {
-	case reasonTooSlow:
+	if s.logJobTooSlow(ctx, job) {
 		return stopf(stopTooSlow, tooSlowText, job.Name()), nil
-	case causeReadsLess:
-		return stopf(stopReadsLess, readsLessText, job.Name()), nil
 	}
 	return s.logHeld(ctx, job)
 }
@@ -150,14 +150,16 @@ func (s *Service) modelFailing(ctx context.Context, job Job) (bool, error) {
 	a, b := jobKinds(job)
 	var state, reason string
 	var tries int
-	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT state, reason, tries FROM ai_log_run WHERE kind IN (?, ?) AND (state IN ('done', 'failed') OR state = 'waiting' AND tries > 0) ORDER BY rowid DESC LIMIT 1`, a, b).Scan(&state, &reason, &tries)
+	m := s.modelNow(job)
+	err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT state, reason, tries FROM ai_log_run WHERE kind IN (?, ?) AND (state = 'done' OR (state = 'failed' OR state = 'waiting' AND tries > 0) AND profile = ? AND model = ?) ORDER BY rowid DESC LIMIT 1`,
+		a, b, m.profile, m.model).Scan(&state, &reason, &tries)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
 	if err != nil {
 		return false, fmt.Errorf("ai: read the last run of %s: %w", job, err)
 	}
-	model := slices.Contains([]string{causeTransient, causeTimeout, causeBadAnswer}, reason)
+	model := slices.Contains([]string{causeTransient, causeTimeout, causeBadAnswer, causeReadsLess}, reason)
 	return model && (state == runFailed || state == runWaiting && tries >= failingTries), nil
 }
 
@@ -216,7 +218,7 @@ func runReasonText(reason string, job Job) string {
 	case reasonTooSlow:
 		return fmt.Sprintf(tooSlowText, job.Name())
 	case causeReadsLess:
-		return fmt.Sprintf(readsLessText, job.Name())
+		return "The model did not read all of what it was sent, so its answer was not used. If this keeps happening, raise the context size of its server or choose another model in Settings, AI."
 	case causeBadAnswer:
 		return "The model's answer could not be used twice. Try again, or choose a stronger model in Settings, AI."
 	case causeTimeout:
@@ -231,6 +233,21 @@ func runReasonText(reason string, job Job) string {
 		return "The AI could not look at the logs when this was to run. Try again."
 	}
 	return "This could not run. Try again."
+}
+
+// retryReasonText is why a run that waits for another try got no answer.
+func retryReasonText(reason string) string {
+	switch reason {
+	case causeTimeout:
+		return "The model did not answer in time."
+	case causeBadAnswer:
+		return "The model's answer could not be used."
+	case causeNotSent:
+		return "Nothing was sent: a limit on AI use held it back."
+	case reasonRestart:
+		return "The box stopped while this ran."
+	}
+	return "The model could not be reached. Check it in Settings, AI, AI models."
 }
 
 // ago is how long before now t was; a time after now (the clock was set back) is long ago.

@@ -212,7 +212,7 @@ func (s *Service) LogWatch(ctx context.Context, offset, limit int) (logWatchView
 	}
 	v.On, v.Stopped = !s.snap.Load().cfg.LogsAIOff, stopped
 	q := s.cfg.DB.Reader()
-	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run WHERE kind = 'watch' AND (state = 'running' OR state = 'waiting' AND asked_by <> '')),
+	if err := q.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run WHERE kind = 'watch' AND `+runsNow+`),
 		(SELECT count(*) FROM ai_log_run WHERE kind = 'watch' AND state IN ('done', 'failed'))`).Scan(&v.Busy, &v.Total); err != nil {
 		return v, fmt.Errorf("ai: count the looks: %w", err)
 	}
@@ -230,6 +230,16 @@ func (s *Service) LogWatch(ctx context.Context, offset, limit int) (logWatchView
 	}
 	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
 		return v, fmt.Errorf("ai: read the looks: %w", err)
+	}
+	waits, has, err := getLogRun(ctx, q, `kind = 'watch' AND state = 'waiting' AND `+triedInVain+` ORDER BY rowid DESC LIMIT 1`)
+	if err != nil {
+		return v, err
+	}
+	if has {
+		v.Retry = &logRetryView{Reason: retryReasonText(waits.Reason), At: FormatTS(waits.DueAt)}
+	}
+	if v.HeldBack, err = s.heldBack(ctx); err != nil {
+		return v, err
 	}
 	done, had, err := getLogRun(ctx, q, `kind = 'watch' AND state = 'done' ORDER BY rowid DESC LIMIT 1`)
 	if err != nil {
@@ -257,15 +267,15 @@ func (s *Service) LogWatch(ctx context.Context, offset, limit int) (logWatchView
 	v.Waiting = waiting
 	var next time.Time
 	switch {
-	case st.holds():
+	case st.holds() || v.Retry != nil: // the look that waits says when it is tried
 	case a.Why != "":
 		next = a.Next
 	case len(news) > 0:
 		next = news[0].At.Add(newsSettle)
 		if last, had, err := s.lastRun(ctx, runWatch, ""); err != nil {
 			return v, err
-		} else if had && last.Created.Add(lookSpacing).After(next) {
-			next = last.Created.Add(lookSpacing)
+		} else if had && ranAt(last).Add(lookSpacing).After(next) {
+			next = ranAt(last).Add(lookSpacing)
 		}
 		if now := s.cfg.Clock(); next.Before(now) {
 			next = now
@@ -307,10 +317,29 @@ func errBusy() error {
 	return apierr.New(http.StatusConflict, "busy", "It is running already. Its result shows here when it is done.")
 }
 
-// busy says a run of this kind and subject runs, or waits because a person asked for it.
+// A run a person asked for is running from the press to its first try; one that got no answer only waits, and may be pressed again.
+// triedInVain is a waiting run that says why it waits.
+const (
+	runsNow     = `(state = 'running' OR state = 'waiting' AND asked_by <> '' AND tries = 0 AND reason IN ('', 'restart'))`
+	triedInVain = `(tries > 0 OR asked_by <> '' AND reason = 'not_sent')`
+)
+
+// heldBack is how many serious findings of today opened no incident, because enough were opened.
+func (s *Service) heldBack(ctx context.Context) (int, error) {
+	y, m, d := s.cfg.Clock().In(s.loc).Date()
+	var n int
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*) FROM ai_log_run WHERE kind = 'watch' AND state = 'done' AND finished_at >= ?
+		AND json_extract(result, '$.outcome') = ? AND json_extract(result, '$.level') = 'high'`,
+		FormatTS(time.Date(y, m, d, 0, 0, 0, 0, s.loc).UTC()), NoticeLimit).Scan(&n); err != nil {
+		return 0, fmt.Errorf("ai: count what opened no incident: %w", err)
+	}
+	return n, nil
+}
+
+// busy says a run of this kind and subject runs, or is about to because a person asked for it.
 func (s *Service) busy(ctx context.Context, kind, subject string) (bool, error) {
 	var yes bool
-	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run WHERE kind = ? AND subject = ? AND (state = 'running' OR state = 'waiting' AND asked_by <> ''))`,
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run WHERE kind = ? AND subject = ? AND `+runsNow+`)`,
 		kind, subject).Scan(&yes); err != nil {
 		return false, fmt.Errorf("ai: read the runs of the logs: %w", err)
 	}
@@ -381,6 +410,9 @@ func (s *Service) LogCheck(ctx context.Context, story string) (logCheckView, err
 		switch newest.State {
 		case runWaiting:
 			v.DueAt = orNull(FormatTS(newest.DueAt))
+			if newest.Tries > 0 || newest.AskedBy != "" && newest.Reason == causeNotSent {
+				v.Reason = retryReasonText(newest.Reason)
+			}
 		case runFailed:
 			v.Reason = runReasonText(newest.Reason, JobLogInvestigate)
 		}

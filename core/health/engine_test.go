@@ -594,7 +594,7 @@ func TestOnlyTheseConditionsAreNotAlerted(t *testing.T) {
 		}
 	}
 	slices.Sort(got)
-	want(t, "log only", strings.Join(got, " "), "response.breaker scan.truncated signin.new_address")
+	want(t, "log only", strings.Join(got, " "), "ai.watch_held response.breaker scan.truncated signin.new_address")
 }
 
 // Whatever the catalogue says of a condition, a check that keeps reporting it writes it once, never on every pass.

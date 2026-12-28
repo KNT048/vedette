@@ -49,7 +49,9 @@ type examScore struct {
 	Missed     []string `json:"missed,omitempty"` // names of the break-ins it did not call
 	Raised     []string `json:"raised,omitempty"` // names of the ordinary days it did not leave alone
 	NoTools    bool     `json:"no_tools,omitempty"`
-	Withheld   bool     `json:"withheld,omitempty"` // a rule of the company kept lines of a case from it
+	Withheld   bool     `json:"withheld,omitempty"`    // a rule of the company kept lines of a case from it
+	MissedFull bool     `json:"missed_full,omitempty"` // it missed the break-in of the case as long as a real look
+	Again      bool     `json:"recheck,omitempty"`     // the box queued this test again, after a run that read too little
 	Tokens     int      `json:"tokens,omitempty"`
 }
 
@@ -61,6 +63,7 @@ func (s *examScore) add(c *examCase, right bool) {
 			s.Caught++
 		} else {
 			s.Missed = append(s.Missed, c.name)
+			s.MissedFull = s.MissedFull || c.full
 		}
 		return
 	}
@@ -71,7 +74,10 @@ func (s *examScore) add(c *examCase, right bool) {
 	}
 }
 
-func (s examScore) passed() bool { return s.Caught >= examMinCaught && s.FalseCalls <= examMaxRaised }
+// passed wants the break-in of the full-size case among those called: a model that misses it may not read a real look to its end.
+func (s examScore) passed() bool {
+	return s.Caught >= examMinCaught && s.FalseCalls <= examMaxRaised && !s.MissedFull
+}
 
 // right says whether an answer is what the case asks for. The box opens an incident for a call of now or today about something that may
 // be one: on a break-in that must happen, resting on a line that is part of it (part looks its number up); on an ordinary day it must
@@ -241,6 +247,11 @@ func (s *Service) runModelTest(ctx context.Context, r logRun) error {
 			if cause == causeBadAnswer { // a rule of the company or the run limit, not an answer of the model
 				cause = causeTransient
 			}
+			if cause != causeNotSent {
+				if err := s.noteModel(ctx, r.ID, modelRef{id, p.Model}); err != nil {
+					return err
+				}
+			}
 			_, err = s.retryLogRun(ctx, r.ID, cause)
 			return err
 		}
@@ -279,7 +290,7 @@ func (s *Service) examRun(ctx context.Context, job Job, actor string, c *examCas
 	seen := newLogSeen(job, s.loc, func() time.Time { return c.now })
 	ts := s.examSession(ctx, job, c, seen)
 	res, err := s.RunJob(ctx, JobSpec{Job: job, Actor: actor, LogRun: true, Task: logWatchTask, Question: logWatchQuestion, Data: c.pack(seen),
-		tools: ts, Answer: logWatchAnswer, MaxTokens: logWatchMaxTokens, Summary: "Tested the model on a made-up case",
+		tools: ts, noRepeat: true, fullRead: c.full, Answer: logWatchAnswer, MaxTokens: logWatchMaxTokens, Summary: "Tested the model on a made-up case",
 		Check: func(text string) error { _, err := parseWatchAnswer(text); return err }})
 	if e, ok := apierr.As(err); ok && !errors.Is(err, ErrPromptCut) && (e.Code == "ai_bad_format" || e.Code == "ai_cut_off") {
 		return false, res, nil
@@ -393,7 +404,12 @@ func verdictOf(r logRun) (LogModelTest, error) {
 		if sc.Withheld {
 			out.Text += " A company rule kept some lines of the test from it, which can be why."
 		}
-		out.Text += " Choose a stronger model."
+		if !sc.MissedFull || sc.Caught < examMinCaught || sc.FalseCalls > examMaxRaised {
+			out.Text += " Choose a stronger model."
+		}
+		if sc.MissedFull {
+			out.Text += " One break-in it missed is in a case as long as a real look, so it may read too little at once (at least 32,000 tokens are needed). Use a model with a larger context, or raise the context size of its server, then press Test again."
+		}
 	}
 	if sc.NoTools {
 		out.Text += " It takes no tools, so it cannot look further than what it is sent."
@@ -412,24 +428,70 @@ func (s *Service) modelTest(ctx context.Context, profile string) (state, text st
 }
 
 // ensureModelTest queues the test of a model of the watch or the check that has no result for how it is saved now: the watch calls it
-// before it looks. One that could not run is queued again after a rest.
+// before it looks. One that could not run is queued again after a rest. A model that passed and then did not read all of a real run is
+// tested again, at most once a day by the box itself; only what that test says can stop it.
 func (s *Service) ensureModelTest(ctx context.Context, profile string) error {
 	p, ok := s.snap.Load().find(profile)
 	if _, err := s.testJob(profile); !ok || err != nil {
 		return nil //nolint:nilerr // a model with no log job is not tested
 	}
 	subject := testSubject(p.Profile)
-	for _, where := range []string{testVerdict, testPending} {
-		if _, found, err := s.testRows(ctx, subject, where); err != nil || found {
+	if _, found, err := s.testRows(ctx, subject, testPending); err != nil || found {
+		return err
+	}
+	var score examScore
+	if _, found, err := s.testRows(ctx, subject, testVerdict); err != nil {
+		return err
+	} else if found {
+		doubted, err := s.doubted(ctx, p.Profile)
+		if err != nil || !doubted {
+			return err
+		}
+		var today bool
+		if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run WHERE kind = 'test' AND subject = ? AND created_at > ? AND json_extract(result, '$.recheck'))`,
+			subject, FormatTS(s.cfg.Clock().Add(-testAgainAfter))).Scan(&today); err != nil {
+			return fmt.Errorf("ai: read the tests of a model: %w", err)
+		}
+		if today {
+			return nil
+		}
+		score.Again = true
+	} else {
+		last, failed, err := s.testRows(ctx, subject, testFailed)
+		if err != nil || failed && s.cfg.Clock().Sub(last.Finished) < testAgainAfter {
 			return err
 		}
 	}
-	last, failed, err := s.testRows(ctx, subject, testFailed)
-	if err != nil || failed && s.cfg.Clock().Sub(last.Finished) < testAgainAfter {
-		return err
+	raw, err := json.Marshal(score)
+	if err != nil {
+		return fmt.Errorf("ai: write a test: %w", err)
 	}
-	_, err = s.queueLogRun(ctx, logRun{Kind: runTest, Subject: subject})
+	_, err = s.queueLogRun(ctx, logRun{Kind: runTest, Subject: subject, Result: raw})
 	return err
+}
+
+// doubted says a look or a check asked of the model read less than it was sent after the newest result of its test.
+func (s *Service) doubted(ctx context.Context, p Profile) (bool, error) {
+	var yes bool
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM ai_log_run r,
+		(SELECT finished_at, rowid AS n FROM ai_log_run WHERE kind = 'test' AND subject = ? AND `+testVerdict+` LIMIT 1) t
+		WHERE r.kind <> 'test' AND r.state = 'failed' AND r.reason = 'reads_too_little' AND r.profile = ? AND r.model = ?
+		AND (r.finished_at > t.finished_at OR r.finished_at = t.finished_at AND r.rowid > t.n))`, testSubject(p), p.ID, p.Model).Scan(&yes); err != nil {
+		return false, fmt.Errorf("ai: read what a model did not read: %w", err)
+	}
+	return yes, nil
+}
+
+// beingTestedAgain says the model is doubted and the test that will settle it waits or runs.
+func (s *Service) beingTestedAgain(ctx context.Context, profile string) (bool, error) {
+	p, ok := s.snap.Load().find(profile)
+	if !ok {
+		return false, nil
+	}
+	if _, waits, err := s.testRows(ctx, testSubject(p.Profile), testPending); err != nil || !waits {
+		return false, err
+	}
+	return s.doubted(ctx, p.Profile)
 }
 
 // LogModelTests is GET /ai/logs/test: the test of every model that would watch or check the logs, by profile id.

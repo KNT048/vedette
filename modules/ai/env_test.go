@@ -189,11 +189,12 @@ type env struct {
 	askTimeout  time.Duration                                            // 0 = the default
 	data        *fakeData
 	conns       *fakeConns
-	net         *fakeNet          // the box's page fetchers, when a test attached them (attack_test.go)
-	identity    []ai.IdentifyItem // the programs an attack case identifies
-	logBox      *ai.FakeLogBox    // the lines of the logs; a test that reads them sets Why to ""
-	logBuf      *logBuffer        // what the service logged
-	build       string            // the build the service runs (Config.Build)
+	net         *fakeNet                             // the box's page fetchers, when a test attached them (attack_test.go)
+	identity    []ai.IdentifyItem                    // the programs an attack case identifies
+	logBox      *ai.FakeLogBox                       // the lines of the logs; a test that reads them sets Why to ""
+	logBuf      *logBuffer                           // what the service logged
+	build       string                               // the build the service runs (Config.Build)
+	modules     interface{ Enabled(id string) bool } // nil = every module is on
 }
 
 // logBuffer is the service log of a test, safe for the goroutines that write to it.
@@ -234,7 +235,7 @@ func newEnv(t *testing.T) *env {
 func (e *env) newService() *ai.Service {
 	e.t.Helper()
 	svc, err := ai.New(e.ctx(), ai.Config{DB: e.db, Secrets: e.sec, Audit: audit.New(e.clock.Now), Log: slog.New(slog.NewTextHandler(e.logBuf, nil)), Clock: e.clock.Now, Factory: e.fake.factory, Facts: e.facts, ChainPruner: e.pruner, HookTimeout: e.hookTimeout, Data: e.data, Updates: e.data, Conns: e.conns, ConnTargets: e.conns.targets, AskTimeout: e.askTimeout, Logs: e.logBox, AskArea: e.askArea, AskIncident: e.askIncident,
-		Sleep: e.clock.sleep, Build: e.build})
+		Sleep: e.clock.sleep, Build: e.build, Modules: e.modules})
 	if err != nil {
 		e.t.Fatal(err)
 	}

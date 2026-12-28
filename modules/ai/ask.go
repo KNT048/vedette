@@ -380,7 +380,7 @@ func (s *Service) AskWith(ctx context.Context, actor, question string, opt AskOp
 		ts.typed += "\n" + t.Question
 	}
 	data, knowledge := ts.connCatalog(), sent // the documents are searched with the question alone, not with what the box adds to itn and the data, as for any job
-	if block, last, ok := askContext(earlier); ok {
+	if block, last, ok := askContext(earlier, s.snap.Load().cfg.LogsAIOff); ok {
 		task += askFollowTask
 		data = append(data, block)
 		knowledge = last + "\n" + sent // a follow-up ("and the NAS?") finds its documents with the question it follows
@@ -658,6 +658,9 @@ func (s *Service) turns(ctx context.Context, actor, id string) ([]AskResult, err
 	return out, nil
 }
 
+// askHeldAnswer stands in place of an earlier answer that may repeat log lines once reading them is switched off.
+const askHeldAnswer = "(Left out by the box: this answer may repeat log lines, and reading log lines is switched off.)"
+
 // askContext is the data block of the earlier turns that go with a follow-up question, and the last earlier question; ok is false when
 // no earlier turn was answered by a model (a question a hook stopped is left out: it was never sent). The newest turns are kept first,
 // whole, up to askContextTurns and askContextChars; the block lists them oldest first. A turn carries its question, its answer and the
@@ -665,13 +668,25 @@ func (s *Service) turns(ctx context.Context, actor, id string) ([]AskResult, err
 // again. The answers are model text written from tool results, so the block is labelled like a tool result (untrusted data, INV-21),
 // never the box's own records and never instructions. After a turn read log lines the block is log lines too: it may quote them, and
 // a number of an answer must not stop the next question as an identity number.
-func askContext(earlier []AskResult) (DataBlock, string, bool) {
+//
+// linesOff is the switch "Let the AI read log lines" turned off: nothing read from the logs goes to a model any more. From the first
+// turn that read lines on, only the question goes, since a later turn answers from the earlier ones and may repeat them.
+func askContext(earlier []AskResult, linesOff bool) (DataBlock, string, bool) {
+	held := len(earlier) // the first turn whose answer is left out
+	if linesOff {
+		if i := slices.IndexFunc(earlier, func(t AskResult) bool { return readsLines([]AskResult{t}) }); i >= 0 {
+			held = i
+		}
+	}
 	var parts []string
 	size, last := 0, ""
 	for i := len(earlier) - 1; i >= 0 && len(parts) < askContextTurns; i-- {
 		t := earlier[i]
 		if t.Model == "" {
 			continue
+		}
+		if i >= held {
+			t.Answer, t.Table, t.Commands = []string{askHeldAnswer}, nil, nil
 		}
 		var b strings.Builder
 		fmt.Fprintf(&b, "Question (%s): %s\nAnswer:\n%s\n", t.AskedAt, t.Question, strings.Join(t.Answer, "\n"))
@@ -703,7 +718,7 @@ func askContext(earlier []AskResult) (DataBlock, string, bool) {
 	}
 	slices.Reverse(parts)
 	source := SourceTool
-	if readsLines(earlier) {
+	if !linesOff && readsLines(earlier) {
 		source = SourceLogLines
 	}
 	return Untrusted(source, "Earlier turns of this conversation, oldest first: the person's questions and the AI's answers from tool results", strings.Join(parts, "\n")), last, true

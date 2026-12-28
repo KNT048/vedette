@@ -65,7 +65,8 @@ type secState struct {
 }
 
 // runStories is the job: a pass after every batch with events, and every storyEvery. A failed pass is tried again after a wait that
-// doubles, whatever wakes the loop meanwhile: a busy main database is not asked for every batch that comes in.
+// doubles, whatever wakes the loop meanwhile: a busy main database is not asked for every batch that comes in. When it still fails after
+// two minutes, the run ends with the error.
 func (s *Service) runStories(ctx context.Context) error {
 	s.announceLeftover(ctx)
 	wait := time.Duration(0)
@@ -75,6 +76,8 @@ func (s *Service) runStories(ctx context.Context) error {
 			return ctx.Err()
 		}
 		switch {
+		case err != nil && wait >= storyRetryMax:
+			return err // the job starts again by itself; a run that fails is how the system log hears of it (job.failing)
 		case err != nil:
 			wait = min(max(2*wait, storyRetry), storyRetryMax)
 			s.cfg.Log.WarnContext(ctx, "logs: reading what happened failed; it is tried again", "err", err, "after", wait)

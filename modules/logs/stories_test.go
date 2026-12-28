@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/knt048/vedette/core/events"
@@ -696,6 +697,20 @@ func TestDetectLeavesReadSourcesToTheStories(t *testing.T) {
 	if len(p.events()) != 0 || len(e.digest().New) != 1 {
 		t.Fatalf("events %+v", p.events())
 	}
+}
+
+// A loop that cannot go on ends its run with the error, so that the system log can tell of it, instead of trying for ever unseen.
+func TestStories_AFailureThatLastsEndsTheRun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		e, src, _ := storyEnv(t)
+		e.svc.cfg.Facts = func(context.Context) (Facts, error) { return Facts{}, errors.New("inventory is gone") }
+		e.guessedIn(src, outsider)
+		start := time.Now()
+		err := e.svc.runStories(t.Context())
+		if took := time.Since(start); err == nil || !strings.Contains(err.Error(), "inventory is gone") || took < time.Minute || took > 5*time.Minute {
+			t.Fatalf("after %v: %v", took, err)
+		}
+	})
 }
 
 // The loop keeps up: a backlog of two thousand stored events is read in full passes, one straight after the other.

@@ -513,7 +513,7 @@ func TestAskToolArgumentsAreCheckedAtTheEdge(t *testing.T) {
 		{"not json", "search_assets", `{"port":`, "one JSON object"},
 		{"unknown field", "search_assets", `{"sql":"1=1"}`, "unknown argument"},
 		{"port too high", "search_assets", `{"port":70000}`, "whole number from 1 to 65535"},
-		{"port a string", "search_assets", `{"port":"3389"}`, "whole number"},
+		{"port in words", "search_assets", `{"port":"rdp"}`, "whole number"},
 		{"port a fraction", "search_assets", `{"port":3389.5}`, "whole number"},
 		{"limit too big", "search_assets", `{"limit":500}`, "from 1 to 50"},
 		{"approved text", "search_assets", `{"approved":"yes"}`, "true or false"},

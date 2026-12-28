@@ -198,6 +198,35 @@ func decodeAnswer[T any](text string, check func(*T) error) (T, error) {
 	return v, nil
 }
 
+// oneOrMore is a list of texts in the answer of a tool. A provider does not hold a tool's input to its schema, and models write a list of
+// one, or a list in words, as one text ("L1, L2", "the backup; the printer"): it is read as the list it means, so that a right answer is
+// not asked for twice.
+type oneOrMore []string
+
+var lineNumbersRE = regexp.MustCompile(`^L[0-9]{1,6}(?:[ ,;]+L[0-9]{1,6})*$`)
+
+// UnmarshalJSON reads a list, or one text as a list.
+func (l *oneOrMore) UnmarshalJSON(raw []byte) error {
+	if raw[0] != '"' {
+		return json.Unmarshal(raw, (*[]string)(l)) //nolint:wrapcheck // decodeAnswer says what was wrong
+	}
+	var one string
+	if err := json.Unmarshal(raw, &one); err != nil {
+		return err //nolint:wrapcheck // as above
+	}
+	split := func(r rune) bool { return r == ';' || r == '\n' }
+	if lineNumbersRE.MatchString(strings.TrimSpace(one)) {
+		split = func(r rune) bool { return r == ',' || r == ';' || r == ' ' }
+	}
+	*l = nil
+	for _, part := range strings.FieldsFunc(one, split) {
+		if part = strings.TrimSpace(part); part != "" {
+			*l = append(*l, part)
+		}
+	}
+	return nil
+}
+
 // unfence takes the JSON out of a markdown code block: an answer given without structured output (the tool loop) may come in one.
 func unfence(text string) string {
 	t := strings.TrimSpace(text)

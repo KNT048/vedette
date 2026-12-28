@@ -49,12 +49,12 @@ var logWatchAnswer = &AnswerTool{Name: logWatchTool, Description: "Say whether a
 
 // watchAnswer is what a look says. Lines are the numbers of the run (logSeen): the box keeps what they stand for.
 type watchAnswer struct {
-	Call       string   `json:"call"`
-	What       string   `json:"what"`
-	Sentence   string   `json:"sentence"`
-	Lines      []string `json:"lines"`
-	Innocent   string   `json:"innocent"`
-	NotChecked []string `json:"not_checked"`
+	Call       string    `json:"call"`
+	What       string    `json:"what"`
+	Sentence   string    `json:"sentence"`
+	Lines      oneOrMore `json:"lines"`
+	Innocent   string    `json:"innocent"`
+	NotChecked oneOrMore `json:"not_checked"`
 }
 
 var (
@@ -68,7 +68,7 @@ func noticedIncident(what string) bool {
 }
 
 // parseWatchAnswer reads the answer strictly: the fields of the form and no other, closed words, and line numbers for every call. Text
-// that is too long is cut; a number may still name no line of the run, which whoever uses it looks up.
+// that is too long and lines past watchLines are cut; a number may still name no line of the run, which whoever uses it looks up.
 func parseWatchAnswer(text string) (watchAnswer, error) {
 	return decodeAnswer(text, func(a *watchAnswer) error {
 		switch {
@@ -76,11 +76,10 @@ func parseWatchAnswer(text string) (watchAnswer, error) {
 			return fmt.Errorf("call must be now, today or no")
 		case !slices.Contains(watchWhats, a.What):
 			return fmt.Errorf("what is not one of the allowed words")
-		case len(a.Lines) > watchLines:
-			return fmt.Errorf("at most %d lines", watchLines)
 		case a.Call != callNo && len(a.Lines) == 0:
 			return fmt.Errorf("a call of now or today needs the numbers of its lines")
 		}
+		a.Lines = a.Lines[:min(len(a.Lines), watchLines)]
 		for i, l := range a.Lines {
 			if a.Lines[i] = strings.TrimSpace(l); !watchLineREx.MatchString(a.Lines[i]) {
 				return fmt.Errorf("lines holds line numbers such as L12 only")

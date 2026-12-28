@@ -11,8 +11,8 @@ import (
 
 // answerPoint is one point of a check.
 type answerPoint struct {
-	Text  string   `json:"text"`
-	Lines []string `json:"lines"`
+	Text  string    `json:"text"`
+	Lines oneOrMore `json:"lines"`
 }
 
 // checkAnswer is the answer of a check and of the second look at a finding (answer_check).
@@ -20,8 +20,8 @@ type checkAnswer struct {
 	Verdict    string        `json:"verdict"` // attack | likely | nothing_found | cannot_tell
 	Text       string        `json:"text"`
 	Points     []answerPoint `json:"points"`
-	More       [][]string    `json:"more"` // lines that belong to the incident and are no step of it
-	NotChecked []string      `json:"not_checked"`
+	More       []oneOrMore   `json:"more"` // lines that belong to the incident and are no step of it
+	NotChecked oneOrMore     `json:"not_checked"`
 }
 
 var checkAnswerTool = &AnswerTool{Name: "answer_check", Description: "Give your answer about the evidence. It ends the check.", Schema: []byte(

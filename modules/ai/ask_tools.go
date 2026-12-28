@@ -129,12 +129,18 @@ func parseArgs(raw json.RawMessage, spec map[string]argSpec, required ...string)
 			out[k] = list
 		case "bool":
 			b, ok := v.(bool)
+			if text, is := v.(string); is {
+				b, ok = text == "true", text == "true" || text == "false"
+			}
 			if !ok {
 				return nil, errBadArgs{k + " must be true or false"}
 			}
 			out[k] = b
 		case "int":
 			n, ok := v.(json.Number)
+			if text, is := v.(string); is {
+				n, ok = json.Number(strings.TrimSpace(text)), true
+			}
 			i, err := n.Int64()
 			if !ok || err != nil || i < int64(sp.min) || i > int64(sp.max) {
 				return nil, errBadArgs{fmt.Sprintf("%s must be a whole number from %d to %d", k, sp.min, sp.max)}
@@ -177,9 +183,18 @@ func argNames(spec map[string]argSpec) string {
 	return ": " + strings.Join(slices.Sorted(maps.Keys(spec)), ", ")
 }
 
-// textList reads an argument that is a list of texts: at most sp.items of them, each one line of 1 to sp.max characters.
+// textList reads an argument that is a list of texts, or one text with commas: at most sp.items of them, each one line of 1 to sp.max
+// characters.
 func textList(k string, v any, sp argSpec) ([]string, error) {
 	in, ok := v.([]any)
+	if one, text := v.(string); text { // models write a list as one text: a call that is clear is not sent back
+		for part := range strings.SplitSeq(one, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				in = append(in, part)
+			}
+		}
+		ok = len(in) > 0
+	}
 	if !ok {
 		return nil, errBadArgs{k + ` must be a list, such as ["root"]`}
 	}

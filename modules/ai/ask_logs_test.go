@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -199,7 +200,7 @@ func TestAWrongArgumentOfALogLookupIsAnsweredWithHowToDoItRight(t *testing.T) {
 	badArgs(t, box, "log_lines", `{"from":"24h","to":"48h"}`, "from must be before to; it is now 2026-12-25 14:05:00")
 	badArgs(t, box, "log_lines", `{"from":"24h","source":"FW-HQ"}`, "it takes: all, any, from, limit, none, oldest, regex, sources, to")
 	badArgs(t, box, "log_lines", `{"from":"24h","sources":["printer"]}`, "log_sources lists them")
-	badArgs(t, box, "log_lines", `{"from":"24h","all":"root"}`, `all must be a list, such as ["root"]`)
+	badArgs(t, box, "log_lines", `{"from":"24h","all":7}`, `all must be a list, such as ["root"]`)
 	badArgs(t, box, "log_lines", `{"from":"24h","any":["1","2","3","4","5","6","7","8","9"]}`, "at most 8")
 	badArgs(t, box, "log_lines", `{"from":"24h","none":[""]}`, "1 to 100 characters")
 	badArgs(t, box, "log_lines", `{"from":"24h","regex":"(?=x)"}`, "RE2")
@@ -222,6 +223,21 @@ func TestAWrongArgumentOfALogLookupIsAnsweredWithHowToDoItRight(t *testing.T) {
 	var failed errToolFailed
 	if !errors.As(err, &failed) || strings.Contains(failed.msg, "/var") {
 		t.Errorf("error = %v", err)
+	}
+}
+
+// Seen from a real model: a list as one text, a number and a yes in quotes. What it means is clear, so it is not sent back.
+func TestAListOrANumberInQuotesIsTaken(t *testing.T) {
+	t.Parallel()
+	spec := map[string]argSpec{"any": {kind: "strings", max: 100, items: 8}, "limit": {kind: "int", min: 1, max: 200}, "oldest": {kind: "bool"}}
+	got, err := parseArgs(json.RawMessage(`{"any":"k.ostrow, 203.0.113.77,","limit":"60","oldest":"true"}`), spec)
+	if err != nil || !slices.Equal(got["any"].([]string), []string{"k.ostrow", "203.0.113.77"}) || got["limit"] != 60 || got["oldest"] != true {
+		t.Errorf("got %v, %v", got, err)
+	}
+	for _, bad := range []string{`{"any":""}`, `{"any":" , "}`, `{"limit":"many"}`, `{"limit":"900"}`, `{"oldest":"perhaps"}`} {
+		if got, err := parseArgs(json.RawMessage(bad), spec); err == nil {
+			t.Errorf("%s was taken as %v", bad, got)
+		}
 	}
 }
 

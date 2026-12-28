@@ -123,7 +123,7 @@ func watchSays(call, what, sentence string, lines ...string) reply {
 }
 
 func checkSays(verdict string, lines ...string) reply {
-	a := checkAnswer{Verdict: verdict, Text: "What the lines show.", Points: []answerPoint{}, More: [][]string{}, NotChecked: []string{}}
+	a := checkAnswer{Verdict: verdict, Text: "What the lines show.", Points: []answerPoint{}, More: []oneOrMore{}, NotChecked: []string{}}
 	if len(lines) > 0 {
 		a.Points = []answerPoint{{Text: "A point.", Lines: lines}}
 	}

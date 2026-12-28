@@ -162,7 +162,7 @@ func TestACheckKeepsOnlyWhatStandsOnALine(t *testing.T) {
 	seen := sentLines(false)
 	in := checkAnswer{Verdict: "attack", Text: "One. Two, e.g. this. Three is too many. " + strings.Repeat("x ", 300),
 		Points: points([]string{"L1"}, []string{"L9"}, []string{}, []string{"L2", "L3", "L1"}, []string{"L1"}, []string{"L1"}, []string{"L1"}, []string{"L1"}, []string{"L1"}),
-		More:   [][]string{{"L1"}, {"L9"}, {"L2"}, {"L2"}}, NotChecked: []string{"The server itself."}}
+		More:   []oneOrMore{{"L1"}, {"L9"}, {"L2"}, {"L2"}}, NotChecked: []string{"The server itself."}}
 	got := judgeCheck(in, seen, checkFacts{steps: map[string]bool{"1.s.1": true}})
 	if got.Text != "One. Two, e.g. this." {
 		t.Errorf("text %q", got.Text)

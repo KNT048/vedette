@@ -188,7 +188,7 @@ func TestACheckReadsTheStepsTheLinesAndTheDevicesAndKeepsReferencesOnly(t *testi
 	b.advance(5 * time.Minute)
 	b.play(reply{calls: []provider.ToolCall{toolCall("log_story", `{"id":"st-1"}`)}}, func() reply {
 		a := checkAnswer{Verdict: "nothing_found", Text: "Anna signed in and exported the settings.", NotChecked: []string{"Her computer."},
-			Points: []answerPoint{{Text: "She exported.", Lines: []string{"L2"}}, {Text: "Forged.", Lines: []string{"L40"}}}, More: [][]string{{"L1", "L2"}}}
+			Points: []answerPoint{{Text: "She exported.", Lines: []string{"L2"}}, {Text: "Forged.", Lines: []string{"L40"}}}, More: []oneOrMore{{"L1", "L2"}}}
 		raw, _ := json.Marshal(a)
 		return reply{calls: []provider.ToolCall{toolCall("answer_check", string(raw))}}
 	}())

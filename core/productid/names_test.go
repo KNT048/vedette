@@ -40,6 +40,25 @@ func TestLineNames_RulesForAnyMaker(t *testing.T) {
 		{"Jane Example", "Marblewren", "9.1", []name{{"marblewren", "marblewren"}, {"marblewren_project", "marblewren"}}, []name{{"acme", "marblewren"}}},
 		{"Jane Example", "Wren", "9.1", nil, []name{{"wren", "wren"}}}, // a short common word may be two products
 		{"Marblewren Contributors", "marblewren-1.13", "1.13", []name{{"marblewren", "marblewren"}}, nil},
+		// everyday words alone name a program only beside its maker, in full or by its first words
+		{"Quillforge", "Quillforge Client", "3.6", []name{{"quillforge", "client"}, {"quillforge_project", "quillforge_client"}}, []name{{"quill", "client"}, {"quillforgeworks", "client"}}},
+		{"CN=Quillforge Web Services, O=Quillforge Web Services, C=US", "Quillforge Client", "3.6", []name{{"quillforge", "client"}}, []name{{"quill", "client"}}},
+		{"Quillforge", "Quillforge Backup & Sync", "4.1", []name{{"quillforge", "backup_and_sync"}}, []name{{"quill", "backup_and_sync"}, {"quill", "backup_sync"}}},
+		{"Quillforge Corporation", "Quillforge Management Console", "4.1", []name{{"quillforge", "management_console"}}, []name{{"quillforgebras", "management_console"}}},
+		{"Quillforge FZ-LLC", "Quillforge Desktop", "5.1", []name{{"quillforge", "desktop"}, {"quillforge", "quillforge_desktop"}}, []name{{"quill", "desktop"}}},
+		{"Quillforge Corporation", "Quillforge Software Installer", "24.7", []name{{"quillforge", "software_installer"}},
+			[]name{{"quillforge_board_kit_firmware_update_tool_software", "quillforge_board_kit_firmware_update_tool_software"}}},
+		{"Marble River Technologies", "ScreenDrive", "5.0", []name{{"marblerivertech", "screendrive"}}, nil}, // a word its maker coined of two of them is a name
+		// what the program's own name begins with is its maker's shorter name, unless that is an everyday word too
+		{"QuillSoft", "Quill Viewer Component", "3.0", []name{{"quill", "viewer_component"}, {"quillsoft", "viewer_component"}}, []name{{"quills", "viewer_component"}}},
+		{"QuillSoft", "QuillSoft Viewer Component", "3.0", []name{{"quillsoft", "viewer_component"}}, []name{{"quill", "viewer_component"}}},
+		{"RemoteSoft", "Remote Viewer", "3.0", nil, []name{{"remote", "viewer"}}},
+		// nor are they one project's own name, written apart or joined, nor a maker's shorter one
+		{"Jane Example", "Download Manager", "5.1", nil, []name{{"download-manager", "download_manager"}, {"download_manager_project", "download_manager"}}},
+		{"Jane Example", "VideoDownloader", "0.7", nil, []name{{"video_downloader_project", "video_downloader"}}},
+		{"Desktop Plus", "Desktop Plus", "3.6", nil, []name{{"desktop", "desktop"}}},
+		// two names are not one because each loses a word of its own
+		{"Quillforge Limited", "Quillforge SSH Server", "9.6", []name{{"quillforge", "ssh_server"}, {"quillforge", "ssh"}}, []name{{"quillforge", "ssh_client"}}},
 	} {
 		n := LineNames(c.publisher, c.program, c.program, c.version)
 		for _, x := range c.yes {
@@ -72,6 +91,41 @@ func TestNames_KeysLeadToEveryNameReached(t *testing.T) {
 	})
 }
 
+// A list's row about an extension of another program, or a package no company makes, is the program's only by its maker itself or the table.
+func TestNames_AnAddonIsNoProgramOfALikeName(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		publisher, program, vendor, product string
+		asProgram, asAddon                  bool // reached as a program's row, and as an addon's
+	}{
+		{"Quillforge Web Services", "Quillforge Vault", "quillforgewebservices", "vault", true, true},
+		{"Quillforge Web Services", "Quillforge Vault", "quillforge", "vault", true, false},
+		{"Jane Example", "Marblewren", "marblewren_project", "marblewren", true, false},
+		{"Jane Example", "Marblewren", "marblewren", "marblewren", true, false},
+		{"Ansgar Becker", "HeidiSQL", "heidisql", "portable", true, true}, // the table's name
+	} {
+		n, l := LineNames(c.publisher, c.program, c.program, "1.2"), ListedNameOf(c.vendor, c.product)
+		if got := n.Reaches(&l); got != c.asProgram {
+			t.Errorf("%s | %s read as %s:%s: %v, want %v", c.publisher, c.program, c.vendor, c.product, got, c.asProgram)
+		}
+		l.Addon = true
+		if got := n.Reaches(&l); got != c.asAddon {
+			t.Errorf("%s | %s read as the addon %s:%s: %v, want %v", c.publisher, c.program, c.vendor, c.product, got, c.asAddon)
+		}
+	}
+}
+
+// A "+" after a word tells a program from the one without it, though a list's name has lost it.
+func TestReviewedNames_APlusIsPartOfTheName(t *testing.T) {
+	t.Parallel()
+	if n := LineNames("Logitech", "Logi Options+", "Logi Options+", "1.92"); !reaches(n, "logitech", "options_plus") || reaches(n, "logitech", "options") {
+		t.Error("Logi Options+ is read as the older Logitech Options, or not as Options Plus")
+	}
+	if n := LineNames("Logitech", "Logitech Options", "Logitech Options", "9.50"); !reaches(n, "logitech", "options") {
+		t.Error("Logitech Options is not read as its own name")
+	}
+}
+
 // The reviewed table does what it says: each program is read by every list name it is given and by none it is told is another product,
 // and no row says what another row or the program's own name contradicts.
 func TestReviewedNames_AreRead(t *testing.T) {
@@ -86,7 +140,7 @@ func TestReviewedNames_AreRead(t *testing.T) {
 		if len(p.Installed) > 0 {
 			row = p.Installed[0].Name
 		}
-		for _, l := range slices.Concat(p.Listed, p.Other) {
+		for _, l := range slices.Concat(p.Listed, p.Other, p.InEntry) {
 			if l.Vendor == "" || l.Product == "" || Norm(l.Vendor) != l.Vendor || Norm(l.Product) != l.Product {
 				t.Errorf("%s: the list name %q %q is not two names in letters and digits", row, l.Vendor, l.Product)
 			}
@@ -134,6 +188,11 @@ func TestReviewedNames_AreRead(t *testing.T) {
 			for _, l := range p.Other {
 				if reaches(n, l.Vendor, l.Product) {
 					t.Errorf("%s | %s is read as %s:%s, which the table says is another product", x.Publisher, x.Name, l.Vendor, l.Product)
+				}
+			}
+			for _, l := range p.InEntry {
+				if reaches(n, l.Vendor, l.Product) || !reaches(n.InOwnEntry(), l.Vendor, l.Product) {
+					t.Errorf("%s | %s: %s:%s is to be its name in an exploited list's entry of it and nowhere else", x.Publisher, x.Name, l.Vendor, l.Product)
 				}
 			}
 		}
@@ -208,6 +267,108 @@ func TestListedName_MakersOwn(t *testing.T) {
 		a, b := ListedNameOf(c.v1, c.p1), ListedNameOf(c.v2, c.p2)
 		if a.MakersOwn(&b) != c.want || b.MakersOwn(&a) != c.want {
 			t.Errorf("%s:%s and %s:%s by the maker's name: want %v", c.v1, c.p1, c.v2, c.p2, c.want)
+		}
+	}
+}
+
+// What a device itself runs is known by its product's name and its maker's names. The catalogue may show it by the words of a program ("Ubiquiti
+// UniFi": the access point's system, and the controller's name on a computer), and a list's "app" is a phone's.
+func TestSystemNames(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		vendor, product, listVendor, listProduct string
+		want                                     bool
+	}{
+		{"Ubiquiti", "UniFi OS", "ui", "unifi_os", true},
+		{"Ubiquiti", "UniFi OS", "Ubiquiti Inc", "UniFi OS", true},
+		{"Ubiquiti", "UniFi OS", "Ubiquiti Inc", "UniFi Network Application", false},
+		{"TP-Link", "Omada", "tp-link", "omada", true},
+		{"TP-Link", "Omada", "TP-Link", "Omada App", false},
+		{"Deciso", "OPNsense", "opnsense", "opnsense", true},
+		{"Cisco", "IOS XE", "Cisco", "Cisco IOS XE Software", true},
+		{"Cisco", "Adaptive Security Appliance (ASA)", "Cisco", "Adaptive Security Appliance Software", true},
+		{"Microsoft", "Windows Server 2022", "Microsoft", "Windows Server", false}, // a release of it is not every release
+		{"Red Hat", "Enterprise Linux", "redhat", "enterprise_linux_desktop", false},
+		{"Linux", "Kernel", "Linux", "Linux", true}, // the reviewed table's names of that very name
+		{"Linux", "Kernel", "Google", "Linux Kernel", true},
+	} {
+		l := ListedNameOf(c.listVendor, c.listProduct)
+		if got := SystemNames(c.vendor, c.product).Reaches(&l); got != c.want {
+			t.Errorf("%s %s reached by %s|%s: %v, want %v", c.vendor, c.product, c.listVendor, c.listProduct, got, c.want)
+		}
+	}
+}
+
+func TestDeviceSystem(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		vendor, product string
+		want            bool
+	}{
+		{"Fortinet", "FortiOS", true}, {"Ubiquiti", "UniFi OS", true}, {"TP-Link", "Omada", true}, {"Deciso", "OPNsense", true}, {"QNAP", "QTS", true},
+		{"VMware", "ESXi", true}, {"Microsoft", "Windows Server 2022", true}, {"Red Hat", "Enterprise Linux", true}, {"Google", "Android", true},
+		{"VMware", "vCenter Server", false}, {"Oracle", "MySQL", false}, {"Google", "Chrome", false}, {"ISC", "BIND", false}, {"TeamViewer", "Desktop", false},
+		{"Fortinet", "FortiClient", false}, {"Quillstack", "Fernwheel", false},
+	} {
+		if got := DeviceSystem(c.vendor, c.product); got != c.want {
+			t.Errorf("DeviceSystem(%q, %q) = %v, want %v", c.vendor, c.product, got, c.want)
+		}
+	}
+}
+
+// A maker that files several products under one name: an entry is about the one its own words name first, and a program reads the name only
+// there.
+func TestSharedName(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"Mattermost Desktop App versions <=6.3 6.0.3 6.3.2.0 fail to bound the widget's size, which lets a server end the app.":     "mattermostdesktop",
+		"Mattermost Desktop fails to validate a mattermost server redirection.":                                                     "mattermostdesktop",
+		"Mattermost versions 11.2.x <= 11.2.4 fail to validate the landing page that asks people to open links in the desktop app.": "",
+		"Mattermost versions 10.5.x <= 10.5.1 fail to check a message, which lets an attacker crash the Mattermost Desktop App.":    "",
+		"Mattermost Mobile Apps versions <=2.37 fail to verify a server.":                                                           "",
+		"The product sold by Mattermost. Desktop users are not affected.":                                                           "",
+		"": "",
+	} {
+		if v, p, ok := SharedName("mattermost", "mattermost", text); p != want || ok != (want != "") || ok && v != "mattermost" {
+			t.Errorf("%q is about %q %q (%v), want %q", text, v, p, ok, want)
+		}
+	}
+	if _, _, ok := SharedName("acme", "mattermost", "Mattermost Desktop App versions before 6.3"); ok || Shared("acme", "mattermost") || Shared("mattermost", "mattermostdesktop") {
+		t.Error("a name no product shares is read as a shared one")
+	}
+	n := LineNames("Mattermost, Inc.", "Mattermost", "Mattermost", "6.3.2.0")
+	if reaches(n, "mattermost", "mattermost") || !reaches(n, "mattermost", "mattermostdesktop") || !reaches(n, "mattermost", "mattermost_desktop") {
+		t.Error("the desktop app is not known by its own list names alone")
+	}
+	if l := ListedNameOf("mattermost", "mattermost"); !n.Shares(&l) || !n.Another(&l) || !n.InOwnEntry().Reaches(&l) {
+		t.Error("the shared name is not the app's in an entry about it alone")
+	}
+}
+
+// A program an agent found under its maker's name alone is what a list calls the maker's desktop app; a product a person picked by that name, and
+// a program with a name of its own, are not.
+func TestInstalledNames_AMakersNameAloneIsItsDesktopApp(t *testing.T) {
+	t.Parallel()
+	for _, c := range [][3]string{{"Quillforge Messenger, LLC", "Quillforge", ""}, {"Quillforge, Inc.", "Quillforge Beta", ""}, {"Quillforge Support", "Quillforge", "x"}} {
+		n := InstalledNames(c[0], c[1], c[1], "8.1")
+		for _, p := range []string{"quillforge-desktop", "desktop", "Quillforge Desktop App", "quillforge_desktop_client", "Quillforge for Windows"} {
+			if !reaches(n, "quillforge", p) {
+				t.Errorf("%s | %s is not read as quillforge:%s", c[0], c[1], p)
+			}
+		}
+		for _, x := range [][2]string{{"quillforge", "server"}, {"quillforge", "android"}, {"quillforge", "client"}, {"quill", "desktop"}, {"quillforgebras", "desktop"}} {
+			if reaches(n, x[0], x[1]) {
+				t.Errorf("%s | %s is read as %s:%s", c[0], c[1], x[0], x[1])
+			}
+		}
+	}
+	if reaches(LineNames("Quillforge, Inc.", "Quillforge", "Quillforge", "8.1"), "quillforge", "desktop") {
+		t.Error("a product a person picked by its maker's name is read as the maker's desktop app")
+	}
+	// another program of the maker, by a name in another script too, and another app whose publisher is named like it
+	for _, c := range [][2]string{{"Quillforge, Inc.", "Quillforge Server"}, {"Quillforge, Inc.", "Quillforge 日本語入力"}, {"Quillforge Chat", "Quillforge Chat"}} {
+		if reaches(InstalledNames(c[0], c[1], c[1], "8.1"), "quillforge", "desktop") {
+			t.Errorf("%s | %s is read as the desktop app of quillforge", c[0], c[1])
 		}
 	}
 }

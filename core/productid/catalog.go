@@ -109,7 +109,8 @@ type Product struct {
 	VersionNotOwn bool
 	Upstream      bool // a vendor's own package (google-chrome-stable): its version is the product's release, not a distribution build
 
-	agent bool // an agent's package or program name maps to it
+	agent  bool // an agent's package or program name maps to it
+	system bool // DeviceSystem
 }
 
 // HasCPE says whether the product has an NVD name to compare.
@@ -342,6 +343,12 @@ func (c *catalogue) add(fe fileEntry) (*entry, error) {
 		f := strings.SplitN(s, ":", 3)
 		p.CPEs = append(p.CPEs, CPEName{Part: f[0], Vendor: f[1], Product: strings.TrimSuffix(f[2], "*"), Prefix: strings.HasSuffix(f[2], "*")})
 	}
+	switch p.Class {
+	case ClassFirewall, ClassRouter, ClassNetwork, ClassNAS:
+		p.system = true
+	default:
+		p.system = slices.ContainsFunc(p.CPEs, func(c CPEName) bool { return c.Part == "o" })
+	}
 	e := &entry{p: p}
 	for _, k := range fe.KEVShared {
 		v, pr, ok := strings.Cut(k, "|")
@@ -564,6 +571,17 @@ func curatedClass(r curatedRow) Class {
 
 var slugRE = regexp.MustCompile(`[^a-z0-9]+`)
 
+// curatedSystem says the curated product is what a device itself runs (its firmware or its operating system), not a program on a computer.
+func curatedSystem(r curatedRow) bool {
+	switch r.Kind {
+	case "firewall", "router", "switch", "ap", "camera", "nvr", "printer", "iot":
+		return true
+	case "nas":
+		return r.Category != "Backup" // a backup program may run on network storage
+	}
+	return r.Category == "Operating system" && r.Kind == "server" || slices.ContainsFunc(r.CPE, func(s string) bool { return strings.HasPrefix(s, "o:") })
+}
+
 // addCurated makes every curated product resolvable: a product the catalogue files list takes the curated class when it has
 // none; any other becomes a product of its own with the curated CPEs and the exploited-list keys its kev_match fragments name
 // (FragmentMatch, as the inventory reads them).
@@ -601,6 +619,7 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 			if e.p.Class == ClassNone {
 				e.p.Class = class
 			}
+			e.p.system = e.p.system || curatedSystem(r)
 			e.p.KEV = curatedKEV(e.p.KEV, r.KevMatch, kev, &e.p, claimed)
 			for _, k := range e.p.KEV { // own names only (curatedKEV checked them)
 				e.name(k)
@@ -608,7 +627,7 @@ func (c *catalogue) addCurated(data, kevData []byte) error {
 			continue
 		}
 		p := Product{ID: "curated-" + strings.Trim(slugRE.ReplaceAllString(strings.ToLower(r.Display), "-"), "-"), Display: r.Display,
-			Vendor: r.Vendor, Product: r.Product, Key: key, KEV: []string{key}, Class: class}
+			Vendor: r.Vendor, Product: r.Product, Key: key, KEV: []string{key}, Class: class, system: curatedSystem(r)}
 		p.KEV = curatedKEV(p.KEV, r.KevMatch, kev, nil, claimed)
 		for _, s := range r.CPE {
 			if !cpeRE.MatchString(s) || strings.HasSuffix(s, "*") {
@@ -722,6 +741,16 @@ func ByKey(key string) (Product, bool) {
 		return Product{}, false
 	}
 	return e.p, true
+}
+
+// DeviceSystem says the catalogue lists vendor's product as what a device itself runs, its firmware or its operating system ("Fortinet" "FortiOS",
+// "Ubiquiti" "UniFi OS"), not as a program on a computer.
+func DeviceSystem(vendor, product string) bool {
+	e, ok := cat.byKey[NormalizeKey(Key(vendor, product))]
+	if !ok {
+		e, ok = cat.byIdentity[NormKey(vendor, product)]
+	}
+	return ok && e.p.system
 }
 
 var byKEV = sync.OnceValue(func() map[string]*entry {

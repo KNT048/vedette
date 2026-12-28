@@ -689,7 +689,9 @@ detail is in its doc comment.
   `productid.SameMaker` for the device's own maker: "Fortinet, Inc." of its card is CISA's "Fortinet"); `HasDevice` reads the maker
   the same way. `TestDevicesRunning_AMakersLegalNameIsTheListsMaker`. A program's line, a vendor's own package's
   and a picked line also answer under their further names (`productid.LineNames`, `productid.PackageNames`), as findings opens on them
-  (findings INV-4l). `TestDevicesRunning_AFurtherStemOfTheLine`.
+  (findings INV-4l). `TestDevicesRunning_AFurtherStemOfTheLine`. A program an agent found, also with a version a person gave it
+  (`installedLine`), answers under what a list calls its maker's desktop app (`productid.InstalledNames`) and never for a product the
+  reviewed names say it is not (the server of its name). `TestDevicesRunning_ADesktopAppIsNotTheServerOfItsName`.
 - **INV-30** `MatchInput` also gives the newest agent-reported and SNMP-reported OS, even when a person's value wins the field. Each
   software row names the person who entered its version (`MatchSoftware.SetBy`, "" for a source's reading). It gives the newest model
   the device stated to Vedette's own SNMP read (`SNMPModel`, with `SNMPModelAt`: source `snmp`, never a passive LLDP, mDNS or SSDP

@@ -259,8 +259,14 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			saidBy = personSaid[k] // the person's answer on the AI's reading (or rejection of it) ended it
 		}
 		shared := communityShadow(sts, lines, byCVE, f)
-		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "", shared, now)
 		note := proofReason(how.via, proofs[k])
+		misnamed := ""
+		if l, ok := lines[f.SoftwareID]; ok && judged[f.CVE] && byCVE[f.CVE].CVE != "" && saidBy == "" && !how.rejected {
+			if misnamed = misnamedNote(a, l.sw, byCVE[f.CVE]); misnamed != "" { // Vedette's own wrong match, taken back: an exit
+				how, note = goneHow{via: ViaDataCorrected}, misnamed
+			}
+		}
+		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "" || misnamed != "", shared, now)
 		if !g.closes() && answered && (f.State == StateOpen || f.windowClosed()) {
 			// nothing in the data decides the pair, and a person answered its question "not affected": their word closes it, an exit (a
 			// person's own handling of the finding stands as it is)

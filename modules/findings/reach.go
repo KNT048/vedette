@@ -84,11 +84,13 @@ func reachClass(sws []Software, infos []swInfo, named []map[int]bool, vi int, v 
 	case !slices.ContainsFunc(v.Affected, versionEvidence):
 		return ReachNoNVDVersions
 	}
-	keyed, via := false, false
+	keyed, via, ek := false, false, keyOf(v)
 	for i, s := range sws {
 		switch {
 		case keyedTo(s, infos[i], v):
-			if versionNamed(infos[i], v) {
+			in := infos[i]
+			in.further = in.further.of(v, ek, keyedBy(rowKeys(s, in).own(), ek)) // the names readNames reads the entry by
+			if versionNamed(in, v) {
 				return ReachKeyedVersion
 			}
 			keyed = true

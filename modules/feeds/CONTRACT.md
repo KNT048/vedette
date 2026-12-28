@@ -471,7 +471,11 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   first-run summary). `TestOldTier_PruneKeepsReachedForSevenDays`, `_NotReachedYetDefersPrune`, `_TenYearFloor`, `_FillAdmitsByProductOnly`,
   `_FillOwedOnAGainedProductNotAPackage`, `_DailyUpdateAdmitsAChangedOldRecord`, `_GapDropsAndRefills`, `_RollbackCascadeOwesAFill`,
   `_NeverAskedForByID`.
-- **INV-35** Affected ranges are kept per origin (`nvd`, `cna`, `adp`). When read for matching (`matchRows`, the exploited-list view
+- **INV-35** Affected ranges are kept per origin (`nvd`, `cna`, `adp`), under the names their source gives. A record's row under a name
+  several products of its maker share (`content/programs` "~", `productid.Shared`) is read for matching under the product the CVE's own
+  words name first ("Acme Desktop App versions before 2.1 ..." filed as "Acme" "Acme"; `nameShared`, `productid.SharedName`), with its
+  versions as they are, also a row that states a CPE of the shared name; NVD's rows name their product themselves
+  (`TestMatchReads_ASharedNameIsReadAsTheProductTheWordsName`). When read for matching (`matchRows`, the exploited-list view
   `KevAffected`), NVD's rows lead and the CNA's rows of the CVE record are read beside them, as CVE JSON 5 states a version's status (the
   entry that names it, else the entry's `defaultStatus`, else unknown; cve-schema `versions.md`): a version either calls affected is
   affected. A CNA row whose product's list is complete (every row says what an unlisted version is) also decides "not affected"

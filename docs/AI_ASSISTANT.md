@@ -110,6 +110,12 @@ Settings → AI → Models; on by default, also on a box that had a model before
 - **The AI check** (job `log-investigate`) runs when an incident from the logs turns high or critical or asks a question, and on
   **Check now**: a verdict (attack, probably an attack, cannot tell), two sentences, points that each name their lines, and what was
   not checked. No finding of an attack is never "it is fine": the page says that this proves nothing.
+- **Learning a device** (job `log-digest` too). Of a log source of a device type Vedette has no reader for, the model gets at most
+  120 lines, a few of each kind, and points: this line is a refused sign-in, these words say so, this is the account, that the
+  address. Vedette works out from that how to read such lines, proves it on the lines it has and shows an administrator real ones;
+  nothing is used before they say so. The box asks by itself at most four times a day and once a day for one source, and waits
+  longer after each try that found nothing; **Learn now** asks at once. The answer is deleted once it is worked out. What was learned
+  holds field names and words of the device, never a line or a name. By itself, what is read that way is at most high.
 - **Code decides.** A model gives its answer through one tool with a closed schema. A line it names must be one that run was shown;
   who the finding is about and from where are read from the box's own reading of that line, never from the model's words. What the
   watch raises becomes one more step of the `logs` diary: at most high, it teaches the rules nothing, and the incident, its words and

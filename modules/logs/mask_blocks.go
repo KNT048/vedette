@@ -128,8 +128,8 @@ func pipedSecureString(line, low string, out []maskSpan) []maskSpan {
 // auditValueRE is a field of an auditd record that holds what somebody typed or ran (on the lower-cased line).
 var auditValueRE = regexp.MustCompile(`(?:^|[ \t'])(cmd|proctitle|data|exe|comm|acct|a[0-9]{1,4}(?:\[[0-9]{1,4}\])?)=("[^"]*"|[0-9a-f]+|\[masked\])`)
 
-// auditRecords are what a line of auditd holds.
-var auditRecords = []string{"audit(", "type=execve", "type=user_cmd", "type=proctitle", "type=tty", "type=user_tty"}
+// auditRecords are what a line of auditd holds, as auditd writes it and as journald and audispd forward it.
+var auditRecords = []string{"audit(", "audit[", "audit:", "audisp", "execve", "user_cmd", "proctitle", "user_tty", "type=tty"}
 
 // auditFields runs the rules on what auditd wrote in hex, and on the arguments of a command put together (a flag and its value are
 // two of them). A field that holds a secret is hidden whole; no decoded word is ever added to the line.
@@ -166,6 +166,10 @@ func auditFields(line, low string, out []maskSpan) []maskSpan {
 				command.WriteByte(' ')
 			}
 			args = append(args, arg{at, command.Len()})
+			// An argument is one word of the command: what it holds separates no commands for the arguments after it.
+			if strings.ContainsAny(value, ";|&") && !strings.Contains(value, `"`) {
+				value = `"` + value + `"`
+			}
 			command.WriteString(value)
 		}
 	}

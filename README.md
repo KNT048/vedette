@@ -120,6 +120,8 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 sudo sh install.sh
 ```
 
+If the machine reaches the Internet only through your company's HTTP proxy, name it (in releases after 1.2.4): `sudo sh install.sh --proxy proxy.example.com:3128` (a user name, a password and a company certificate: [docs/RUNBOOK.md](docs/RUNBOOK.md) §8.8), and download `install.sh` itself with `curl -x`.
+
 Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.2.4/install.sh`.
 
 **2. Open the address it prints**, `https://<address of the machine>:8443`. The certificate is self-signed: accept it once.

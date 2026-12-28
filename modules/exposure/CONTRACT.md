@@ -87,7 +87,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **INV-5** Verification by a person is rate limited (429): a domain check every 30 seconds per target; Detect now and IP checks,
   which ask public services, share 10 attempts per hour per box.
 - **INV-9** What leaves the box: a proved domain to the CT log (`crt.sh`), the scans themselves to proved targets, and the "my IP"
-  checks (INV-2). Each flow is in `PRIVACY.md`.
+  checks (INV-2). Each flow is in `PRIVACY.md`. Only the CT log search goes through the box's proxy when one is set (core INV-65);
+  scans, DNS and the "my IP" checks go directly, so a network that lets machines out only through a proxy cannot run them.
 - **INV-10** Banners, page titles and service answers are untrusted: size-limited, stored as text, parsed fail-closed.
 - **INV-11** Public-IP detection runs on the shared schedule `exposure.public_ip` (every 5 to 1,440 minutes, default 60); only an
   admin changes it, and changing it never deletes the IP list.

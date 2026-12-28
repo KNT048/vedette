@@ -160,6 +160,8 @@ traffic itself (`DATA_PIPELINE.md` §3).
 
 **5.10 The box's own network (S-CORE-8)**: installing Vedette means Vedette manages the box's network; installing and updating change no network file. A person changes the management card in Box network, in a 5-minute confirmation window, where the host's own netplan file or the card's own ifupdown or NetworkManager setup holds it; elsewhere the host records the network files and shows what changed, with Keep or Restore. The SPAN card is set through whichever tool owns it. The uninstall gives back only what Vedette changed. [`architecture/box-network.md`](architecture/box-network.md).
 
+**5.10a The way out (S-CORE-8)**: the box connects directly, or through one HTTP proxy an administrator sets. `vedette-host` keeps the proxy (root only) and gives it to image pulls, `apt` and the podman service; `core` reads it from there and `core/outproxy` decides, connection by connection, by how the host is known: named in the code, typed by an administrator, or found in data. Scans, the customer's own devices, SMTP, DNS and NTP never use it. Rules: core INV-65, host INV-44, feeds INV-71.
+
 ## 6. Separable sensor / server
 
 - Same Go codebase; on the appliance, two sensor containers sit beside `core`: `sensor` (role `passive`: passive packet capture) and `scan` (role `active`: the worker of nmap, nuclei, SNMP and the firmware reads). Both speak the same protocol (`specs/sensor-protocol.md`). Moving a sensor to another machine in the LAN is **later**: it is not exposed in the GUI, and there is no enrolment, LAN listener or disk queue.

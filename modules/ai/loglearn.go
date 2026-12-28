@@ -76,7 +76,7 @@ const (
 const (
 	learnLineRunes                                       = 1000 // of one line as the model reads it: a device cuts its own lines about there
 	learnLabels                                          = 60
-	learnResultBytes                                     = 18_000    // of a row\'s result, which the table holds to 20,000 characters
+	learnResultBytes                                     = 18_000    // of a row's result, which the table holds to 20,000 characters
 	learnAnswerBytes                                     = 256 << 10 // learnLabels long labels are more than the answer of another tool may be
 	labelAccountRunes, labelAddressRunes, labelSaysRunes = 128, 64, 200
 	learnRunsADay                                        = 4 // of the box's own

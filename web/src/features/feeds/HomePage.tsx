@@ -23,8 +23,12 @@ import { whenOf } from './when'
 import { useModuleEnabled } from '@/lib/modules'
 import { AlertChannelPrompt } from '@/features/core/AlertChannelPrompt'
 import { AiBudgetPrompt } from '@/features/ai/Budget'
+import { loadedPart } from '@/components/common/loadedPart'
 import type { HotRow, WeeklyItem, YouHave } from './types'
 import { errorText } from '@/lib/errorText'
+
+// loaded only when it is drawn: Home carries none of the Logs module otherwise
+const LearnedNotice = loadedPart(() => import('@/features/logs/LearnedNotice'), null)
 
 /** The one freshness line Home keeps: a failed check of CISA's list, with why, how old the list shown is and the way to the feed
  *  settings. A fresh list says nothing here: the top bar's watch status says when it was checked and when the next check runs. */
@@ -330,7 +334,7 @@ export default function HomePage() {
   const shown = new Set((s?.first ?? []).flatMap((f) => f.block.findings.map((x) => x.cve)))
   return (
     <>
-      <HomeDashboard kevNotice={noClaim} notices={<AiBudgetPrompt />} prompts={<AlertChannelPrompt />} />
+      <HomeDashboard kevNotice={noClaim} notices={<><LearnedNotice /><AiBudgetPrompt /></>} prompts={<AlertChannelPrompt />} />
       <NewlyExploited noDevices={s ? s.devices.total <= 1 : false} shown={shown} />
     </>
   )

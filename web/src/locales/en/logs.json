@@ -556,8 +556,13 @@
       "other": "No refused sign-in arrived, but this did:",
       "lines": "Lines arrive from {{name}}, but none reads as a refused sign-in. Check that the device logs failed sign-ins, then try again.",
       "nothing": "Nothing arrived from {{name}}. Check that it is on, that it sends its logs to this box (Device setup), and that no firewall is in the way.",
-      "failed": "The test could not ask the box. Try again."
-    }
+      "failed": "The test could not ask the box. Try again.",
+      "unread": "Lines arrive from {{name}}, but Vedette cannot read a refused sign-in in them.",
+      "learn": "Learn from these lines"
+    },
+    "learnedUsed": "Learned from its lines",
+    "learnedReady": "Learned to read it: check it",
+    "learnedLike": "Looks like {{kind}}"
   },
   "lines": {
     "label": "Log line",
@@ -565,5 +570,63 @@
     "gone": "This line is no longer kept.",
     "some_one": "{{count}} more line is no longer kept.",
     "some_other": "{{count}} more lines are no longer kept."
+  },
+  "learned": {
+    "title": "Learning from its lines",
+    "notice": {
+      "ready": "Vedette learned how to read {{name}}. Check it.",
+      "like": "The lines of {{name}} look like {{kind}}.",
+      "check": "Check it",
+      "more_one": "{{count}} more device waits for you.",
+      "more_other": "{{count}} more devices wait for you."
+    },
+    "like": {
+      "title": "These lines look like {{kind}}.",
+      "use": "Read them as {{kind}}",
+      "other": "It is another device"
+    },
+    "ready": {
+      "title": "Vedette learned how to read {{name}}. Is this right?",
+      "use": "Use",
+      "notNow": "Not now"
+    },
+    "used": {
+      "since": "In use since {{date}}, confirmed by {{by}}.",
+      "stop": "Stop using"
+    },
+    "kind": {
+      "refused": "Sign-in refused",
+      "accepted": "Sign-in accepted",
+      "signout": "Sign-out",
+      "account_added": "New account"
+    },
+    "lines_one": "{{n}} line like this",
+    "lines_other": "{{n}} lines like this",
+    "who": "Who",
+    "from": "From",
+    "newAccount": "New account",
+    "lineGone": "The example line is no longer stored.",
+    "others_one": "{{values}} also occurs here. Vedette does not read lines with it.",
+    "others_other": "{{values}} also occur here. Vedette does not read lines with them.",
+    "running": "Vedette is looking at the lines of {{name}}. This takes a few minutes.",
+    "waiting": "Vedette looks at the lines of {{name}} at {{time}}.",
+    "soon": "Vedette is about to look at the lines of {{name}}.",
+    "retry": "{{reason}} Vedette tries again at {{time}}.",
+    "failed": "The last try did not finish. {{reason}}",
+    "notYet": "Vedette looks at these lines by itself once {{name}} has sent them for a day.",
+    "tried": {
+      "ready": "Vedette looked on {{date}}, and nothing is in use.",
+      "same_one": "On {{date}} Vedette looked at {{n}} line of {{name}} and found nothing it does not read already.",
+      "same_other": "On {{date}} Vedette looked at {{n}} lines of {{name}} and found nothing it does not read already.",
+      "nothing_one": "On {{date}} Vedette looked at {{n}} line of {{name}} and found no sign-in.",
+      "nothing_other": "On {{date}} Vedette looked at {{n}} lines of {{name}} and found no sign-in.",
+      "unproven_one": "On {{date}} Vedette looked at {{n}} line of {{name}}. It saw sign-ins but could not read them safely.",
+      "unproven_other": "On {{date}} Vedette looked at {{n}} lines of {{name}}. It saw sign-ins but could not read them safely.",
+      "no_lines": "There are too few lines of {{name}} to learn from."
+    },
+    "noAi": "Learning needs the AI module.",
+    "modules": "Turn it on",
+    "todo": "To help it, sign in on {{name}} with a wrong password, then select Learn now.",
+    "now": "Learn now"
   }
 }

@@ -41,6 +41,7 @@ export type LogRef = z.infer<typeof C.LogRef>
 export type LogNote = z.infer<typeof C.LogNote>
 export type LogWatch = z.infer<typeof C.LogWatch>
 export type LogCheck = z.infer<typeof C.LogCheck>
+export type LogLearn = z.infer<typeof C.LogLearn>
 export type LogCheckResult = z.infer<typeof C.LogCheckResult>
 export type LogModelTest = z.infer<typeof C.LogModelTest>
 

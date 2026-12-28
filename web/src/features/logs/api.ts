@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { ActivityGroup, ActivityResponse, Digest, KnownResponse, LinesResponse, EventsResponse, EventWindow, IocPairs, LogSource, SiemConfig, SiemInput, SourceInput, SourceStorage, SourcesResponse, UnknownSendersResponse } from './types'
+import type { ActivityGroup, ActivityResponse, Digest, KnownResponse, LinesResponse, EventsResponse, EventWindow, IocPairs, LogSource, SiemConfig, SiemInput, SourceInput, SourceStorage, SourcesResponse, UnknownSendersResponse, LearnedView, LearnedWaiting, LearnedDo } from './types'
 
 export const useSources = () => useQuery({ queryKey: ['logs', 'sources'], queryFn: () => api.get<SourcesResponse>('/logs/sources') })
 // Operator and up (the addresses of dropped senders); refreshed with the rest of the page (query key under 'logs').
@@ -58,3 +58,9 @@ export const useLine = (ref: string | null) => useQuery({ queryKey: ['logs', 'li
 export const useNotUs = () => useInvalidating((id: string) => api.post<void>(`/logs/activity/${encodeURIComponent(id)}/not-us`))
 export const useKnown = (enabled: boolean) => useQuery({ queryKey: ['logs', 'known'], queryFn: () => api.get<KnownResponse>('/logs/known'), enabled })
 export const useForgetKnown = () => useInvalidating((id: string) => api.del<void>(`/logs/known/${encodeURIComponent(id)}`))
+
+/** What the box learned about reading the lines of one source. */
+export const useLearned = (id: string) => useQuery({ queryKey: ['logs', 'learned', id], queryFn: () => api.get<LearnedView>(`/logs/sources/${id}/learned`) })
+/** The sources about which something learned waits for a person. */
+export const useLearnedWaiting = (enabled = true) => useQuery({ queryKey: ['logs', 'learned'], queryFn: () => api.get<LearnedWaiting>('/logs/learned'), enabled })
+export const useDecideLearned = (id: string) => useInvalidating((v: { do: LearnedDo; rules?: string[] }) => api.post<LearnedView>(`/logs/sources/${id}/learned`, v))

@@ -16,6 +16,7 @@ import { Fresh, keepRows } from '@/components/common/Fresh'
 import { ActivityView } from './Activity'
 import { LineDrawer, Narrow, OpenTime } from './LogLine'
 import { ReadsDrawer, ReadsLine } from './SourceReads'
+import LearnedNotice from './LearnedNotice'
 import { FilterChips } from '@/components/common/FilterChips'
 import { Slot } from '@/components/common/Slot'
 import { Button } from '@/components/ui/button'
@@ -134,7 +135,9 @@ function SourcesSection() {
   const [deleting, setDeleting] = useState<LogSource | null>(null)
   const [guide, setGuide] = useState<LogSource | null>(null)
   const [storing, setStoring] = useState<SourceRow | null>(null)
-  const [reading, setReading] = useState<string | null>(null)
+  // the source whose "What Vedette reads" is open is in the URL: a notice elsewhere links to it
+  const reading = params.get('reads')
+  const setReading = (id: string | null) => setParams((prev) => { const p = new URLSearchParams(prev); if (id) p.set('reads', id); else p.delete('reads'); return p }, { replace: true, preventScrollReset: true })
   const mirrorPlace = actionTarget({ id: 'mirror_port', action: 'fix' }, useInstallKind() === 'container')!
   const need = isAdmin ? undefined : t('common:needRole', { role: t('common:role.admin') })
   const addButton = <Button variant="primary" disabled={!isAdmin} title={need} onClick={() => setAdding(true)}><Plus />{t('sources.add')}</Button>
@@ -207,6 +210,7 @@ function SourcesSection() {
               {!d.box.ip && !d.box.lan ? (isAdmin ? <DependencyLink className="mb-3" reason={t('sources.noIpReason')} to={LAN_RANGE} label={t('sources.noIpLink')} />
                 : <p className="mb-3 text-meta text-muted">{t('sources.noIpReason')} {t('sources.noIpAskAdmin')}</p>) : null}
               <PausedNotice s={d} />
+              <LearnedNotice />
               <UnknownSenders data={d} isAdmin={isAdmin} onAdd={(u) => { setAddFrom(u); setAdding(true) }} onEdit={setEditing} />
                 <DataTable urlKey="log-sources" caption={t('sources.caption')} data={rows} columns={columns} rowTone={(r) => (r.state === 'silent' ? 'warn' : undefined)}
                   empty={<EmptyState title={t('sources.emptyTitle')} info={t('sources.emptyBodyInfo')}>{t('sources.emptyBody')}</EmptyState>}
@@ -570,7 +574,7 @@ function Content() {
   const linesPerHour = [...sourceList, ...(mirror ? [mirror] : [])].reduce((n, x) => n + x.lines_per_hour, 0)
   const all: SourceRow[] = mirror ? [mirror, ...sourceList] : sourceList
   const receiving = all.filter((x) => x.state === 'receiving').length
-  if (tab === 'sources' || tab === 'retention') return (
+  if (tab === 'sources' || tab === 'retention' || params.has('reads')) return (
     <>
       <PageHeader breadcrumbs={[{ label: t('common:shell.logs'), to: '/logs' }]} title={t('settings.title')} stories={['S-LOG-1']}
         summary={sources.data ? t('sources.summary', { count: receiving, total: all.length, lines: fmtNumber(linesPerHour) }) : null} />

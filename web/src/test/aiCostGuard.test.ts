@@ -14,10 +14,10 @@ import { describe, expect, it } from 'vitest'
 const SRC = resolve(process.cwd(), 'src') // vitest runs from web/
 
 /** The endpoints that call the customer's AI model on a person's press (the box's AI jobs; usage is counted in tokens). */
-const AI_ENDPOINT = /api\.post(?:<[^>]*>)?\(\s*['`]\/(?:ai\/(?:ask|cve\/\$\{[^}]+\}\/(?:explain|news)|logs\/(?:watch|checks\/\$\{[^}]+\}|test\/\$\{[^}]+\})|profiles\/test)|findings\/\$\{[^}]+\}\/ai|findings\/possible\/(?:check|\$\{[^}]+\}\/research)|reports\/pdpl\/ai-summary)['`]/
+const AI_ENDPOINT = /api\.post(?:<[^>]*>)?\(\s*['`]\/(?:ai\/(?:ask|cve\/\$\{[^}]+\}\/(?:explain|news)|logs\/(?:watch|learn\/\$\{[^}]+\}|checks\/\$\{[^}]+\}|test\/\$\{[^}]+\})|profiles\/test)|findings\/\$\{[^}]+\}\/ai|findings\/possible\/(?:check|\$\{[^}]+\}\/research)|reports\/pdpl\/ai-summary)['`]/
 
 /** The hooks that post to them. */
-const AI_HOOKS = ['useAsk', 'useExplain', 'useNews', 'useLookNow', 'useCheckNow', 'useTestLogModel', 'useTestProfile', 'useAskAi', 'useStartPossibleCheck', 'usePdplAi']
+const AI_HOOKS = ['useAsk', 'useExplain', 'useNews', 'useLookNow', 'useCheckNow', 'useLearnNow', 'useTestLogModel', 'useTestProfile', 'useAskAi', 'useStartPossibleCheck', 'usePdplAi']
 
 function files(roots: string[], re: RegExp) {
   return roots.flatMap((root) => readdirSync(join(SRC, root), { recursive: true, encoding: 'utf8' })

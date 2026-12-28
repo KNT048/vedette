@@ -11,7 +11,9 @@ import { aiCandidates, aiConfigStore, aiProfilesStore, isOn } from '@/mocks/stor
 import type { AiJob } from '@/mocks/stores'
 import { accessStories } from '@/features/notify/mocks'
 import { citedLines } from '@/features/logs/activityMocks'
-import type { LogCheck, LogCheckResult, LogModelTest, LogNote, LogRef, LogStop, LogStopped, LogWatch } from './types'
+import { learnedOf, learnedStore, sampleRules } from '@/features/logs/learnedMocks'
+import { sources as logSources } from '@/features/logs/mocks'
+import type { LogCheck, LogCheckResult, LogLearn, LogModelTest, LogNote, LogRef, LogStop, LogStopped, LogWatch } from './types'
 
 const MIN = 60_000
 /** How long a look, a check or a test takes in the sample. */
@@ -234,6 +236,24 @@ function watch(offset: number, limit: number): LogWatch {
 }
 
 const offModule = () => (isOn('ai') ? null : fail(404, 'not_found', 'Not found.'))
+
+// ---- learning to read a device
+/** The runs a person started, by source: running until `until`; `done` once what they found is with the logs. */
+export const logLearnStore = collection<Record<string, { until: number; done?: boolean }>>('ai_log_learn', () => ({}))
+
+function learnOf(source: string): LogLearn {
+  const base: LogLearn = { state: 'none', stopped: stopped('log-digest'), due_at: null, reason: '' }
+  const run = logLearnStore.get()[source]
+  if (!run) return base
+  if (!run.done && Date.now() < run.until) return { ...base, state: 'running' }
+  const s = logSources.get().find((x) => x.id === source)
+  if (!run.done && s) {
+    const v = learnedOf(s.id, s.kind)
+    learnedStore.update((m) => ({ ...m, [s.id]: { ...v, ready: { at: iso(run.until), rules: sampleRules() }, tried: { at: iso(run.until), outcome: 'ready', lines: 118 } } }))
+    logLearnStore.update((m) => ({ ...m, [source]: { ...run, done: true } }))
+  }
+  return { ...base, state: 'done' }
+}
 const refused = (why: LogStopped | null) => (why && !RUNS_ANYWAY.has(why.code) ? fail(409, 'log_ai_stopped', why.text) : null)
 
 export const logAiHandlers = [
@@ -265,6 +285,19 @@ export const logAiHandlers = [
     logRetryStore.update((r) => { const { [story]: _, ...checks } = r.checks ?? {}; return { ...r, checks } })
     audit('ai.log_check', story, 'started')
     return HttpResponse.json(checkOf(story))
+  }),
+
+  http.get(`${API}/ai/logs/learn/:source`, ({ params }) => guard('viewer') ?? offModule() ?? HttpResponse.json(learnOf(String(params.source)))),
+  http.post(`${API}/ai/logs/learn/:source`, ({ params }) => {
+    const source = String(params.source)
+    const denied = guard('admin') ?? offModule() ?? refused(stopped('log-digest')); if (denied) return denied
+    const s = logSources.get().find((x) => x.id === source)
+    if (!s) return fail(404, 'not_found', 'This log source no longer exists.')
+    if (!learnedOf(s.id, s.kind).learnable) return fail(409, 'not_learnable', 'Vedette already has a reader for this kind of device.')
+    if (learnOf(source).state === 'running') return fail(409, 'busy', 'Vedette is looking at these lines already.')
+    logLearnStore.update((m) => ({ ...m, [source]: { until: Date.now() + SAMPLE_RUN_MS } }))
+    audit('ai.log_learn', s.name, 'started')
+    return HttpResponse.json(learnOf(source))
   }),
 
   http.get(`${API}/ai/logs/test`, () => {

@@ -8,6 +8,7 @@ import { networkStore, spanStatusOf } from '@/mocks/network'
 import { iocListed } from '@/features/feeds/sourcesMock'
 import { activityHandlers, coverageOf } from './activityMocks'
 import { CATALOG } from './catalog'
+import { LEARN_SOURCES, learnedHandlers, learnedState, learnedStore } from './learnedMocks'
 import { KEEP_HOURS } from './contract'
 import { KIND_IDS } from './kinds'
 import { syslogHeader } from './syslog'
@@ -17,11 +18,14 @@ import type { Digest, IocHit, EventWindow, LogEvent, LogMirror, LogSource, NewIt
 type Stored = Omit<LogSource, 'asset_id' | 'asset_name' | 'asset_via' | 'asset_matches' | 'state' | 'coverage' | 'kept_bytes' | 'oldest_line_at'>
 
 const KEEP: SourceStorage = { save_lines: true, keep_hours: 720, max_bytes: null }
+/** The sample devices without a reader, as sources; the running mock shows them, tests add them when they need them. */
+export const learnSources = (): Stored[] => LEARN_SOURCES.map((s) => ({ ...s, proto: 'udp', port: 514, last_received: new Date(Date.now() - 60e3).toISOString(), lines_per_hour: 60, created_at: daysAgo(9), client_cert_sha256: null, ...KEEP }))
 export const sources = collection<Stored[]>('logs_sources', () => [
   { id: 'ls-1', kind: 'fortigate', name: 'FW-HQ', sender_ip: '192.168.10.1', proto: 'udp', port: 514, last_received: new Date(Date.now() - 20e3).toISOString(), lines_per_hour: 1840, created_at: daysAgo(30), client_cert_sha256: null, ...KEEP },
   { id: 'ls-2', kind: 'mikrotik', name: 'RT-BACKUP', sender_ip: '192.168.10.2', proto: 'udp', port: 514, last_received: new Date(Date.now() - 120e3).toISOString(), lines_per_hour: 310, created_at: daysAgo(30), client_cert_sha256: null, ...KEEP },
   { id: 'ls-3', kind: 'windows', name: 'SRV-AD', sender_ip: '192.168.10.10', proto: 'udp', port: 514, last_received: new Date(Date.now() - 240e3).toISOString(), lines_per_hour: 95, created_at: daysAgo(20), client_cert_sha256: null, ...KEEP },
   { id: 'ls-4', kind: 'windows', name: 'SRV-FILE', sender_ip: '192.168.10.11', proto: 'udp', port: 514, last_received: daysAgo(3), lines_per_hour: 0, created_at: daysAgo(20), client_cert_sha256: null, ...KEEP },
+  ...(import.meta.env.MODE === 'test' ? [] : learnSources()),
 ], () => [])
 // IOC detections (S-LOG-2, S-LOG-4): metadata from a SPAN port (DNS query, TLS SNI, HTTP host, flow) or syslog matched against the feeds.
 // Stored shape is read by the response module with peek('logs_ioc_hits'); like the box (INV-7) it does not hold the device: asset_id and
@@ -154,7 +158,7 @@ const BOX_TLS = {
 const toSource = (s: Stored): LogSource => {
   const a = assetsStore.get().find((x) => x.ip === s.sender_ip)
   const age = s.last_received ? Date.now() - new Date(s.last_received).getTime() : Infinity
-  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], coverage: coverageOf(s.id, CATALOG[s.kind].events), ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
+  return { ...s, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, asset_via: null, asset_matches: [], coverage: { ...coverageOf(s.id, CATALOG[s.kind].events), learned: learnedState(s.id, s.kind) }, ...keptOf(s, s.lines_per_hour, s.last_received && s.created_at), state: !s.last_received ? 'never' : age > 3600e3 ? 'silent' : 'receiving' }
 }
 const nameOf = (id: string) => sources.get().find((s) => s.id === id)?.name ?? id
 
@@ -295,6 +299,7 @@ const publicSiem = (c: ReturnType<typeof siem.get>): SiemConfig => { const { sec
 
 export const handlers = [
   ...activityHandlers,
+  ...learnedHandlers(() => sources.get()),
 
   http.get(`${API}/logs/sources`, () => {
     const denied = guard('viewer'); if (denied) return denied
@@ -317,8 +322,11 @@ export const handlers = [
     if (!sources.get().some((s) => s.id === id)) return fail(404, 'not_found', 'No such log source.')
     const b = await body<SourceInput>(request)
     const bad = validateSource(b, id); if (bad) return bad
+    const was = sources.get().find((s) => s.id === id)!.kind
     let out: Stored | undefined
     sources.update((l) => l.map((s) => (s.id === id ? (out = { ...s, kind: b.kind!, name: b.name!.trim(), sender_ip: b.sender_ip!, proto: b.proto!, port: b.port!, client_cert_sha256: b.client_cert_sha256 || null }) : s)))
+    // what was learned was about the old type of device
+    if (out!.kind !== was) learnedStore.update(({ [id]: _, ...rest }) => rest)
     audit('logs.source_edit', out!.name)
     return HttpResponse.json(toSource(out!))
   }),

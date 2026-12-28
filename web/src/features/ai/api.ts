@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api'
-import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogCheck, LogModelTest, LogWatch, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, AskProgress, AskSuggestion, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
+import type { AiConfigView, AiJob, AiProfile, AskResult, Assignments, Conversation, ConversationDetail, ConfigInput, ExplainResult, LogCheck, LogLearn, LogModelTest, LogWatch, NewsResult, AiRun, ActivityList, ActivityResult, ActivitySettings, ActivityVerify, AskConnection, AskConnectionsView, AskProgress, AskSuggestion, ProfileInput, ModelsInput, ModelsResult, TestInput, TestResult, Usage } from './types'
 
 /** enabled false: not asked (the AI module is off, so /ai/config is 404). */
 export const useAiConfig = (enabled = true) => useQuery({ queryKey: ['ai', 'config'], queryFn: () => api.get<AiConfigView>('/ai/config'), enabled })
@@ -130,6 +130,16 @@ export const useLogCheck = (story: string, enabled: boolean) => useQuery({
 export function useCheckNow(story: string) {
   const qc = useQueryClient()
   return useMutation({ mutationFn: () => api.post<LogCheck>(`/ai/logs/checks/${encodeURIComponent(story)}`), onSuccess: (d) => qc.setQueryData(checkKey(story), d) })
+}
+const learnKey = (source: string) => ['ai', 'logs', 'learn', source]
+/** The newest run in which the AI reads a source's lines to learn how to read them; asked again while it waits or runs. */
+export const useLogLearn = (source: string, enabled: boolean) => useQuery({
+  queryKey: learnKey(source), queryFn: () => api.get<LogLearn>(`/ai/logs/learn/${encodeURIComponent(source)}`), enabled,
+  refetchInterval: (q) => (q.state.data?.state === 'waiting' || q.state.data?.state === 'running' ? LOG_POLL_MS : false),
+})
+export function useLearnNow(source: string) {
+  const qc = useQueryClient()
+  return useMutation({ mutationFn: (since: string | null) => api.post<LogLearn>(`/ai/logs/learn/${encodeURIComponent(source)}`, { since }), onSuccess: (d) => qc.setQueryData(learnKey(source), d) })
 }
 /** The test of each model that would read the logs; asked again while one runs. */
 export const useLogTests = (enabled = true) => useQuery({

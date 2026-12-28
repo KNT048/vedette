@@ -260,7 +260,7 @@ func askLogs(ctx context.Context, d *deps) (ai.AreaData, bool, error) {
 		return ai.AreaData{}, on, err
 	}
 	out := ai.AreaData{What: "things to look at", Columns: []string{"What", "Kind of line or address", "Source", "Count", "Usual a day", "First seen"},
-		Note: fmt.Sprintf("The last 24 hours: %s lines in all. Kinds of line and counts only, never a line.", groupDigits(dg.Lines24h))}
+		Note: fmt.Sprintf("The last 24 hours: %s lines in all. These rows are kinds of line and counts: no line is among them.", groupDigits(dg.Lines24h))}
 	for _, c := range dg.BadConnections {
 		what := "connection to a listed address"
 		if c.Blocked {

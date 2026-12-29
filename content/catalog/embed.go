@@ -105,6 +105,12 @@ var AdvisorySources []byte
 //go:embed line-sources.json
 var LineSources []byte
 
+// DotnetParts is dotnet-parts.json: the part of .NET (runtime, ASP.NET Core, Windows Desktop runtime, SDK, a package an app brings) each
+// package of Microsoft's .NET security announcements belongs to, read by feeds.
+//
+//go:embed dotnet-parts.json
+var DotnetParts []byte
+
 // UbuntuReleases is distro-info/ubuntu.csv: an unchanged copy of Debian's distro-info-data (ISC licence, THIRD_PARTY_NOTICES.md),
 // the version, codename, creation, release and end-of-life days of every Ubuntu release, read by findings (the day each release was
 // published).

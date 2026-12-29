@@ -64,10 +64,27 @@ type LineCover struct {
 	// ByName: Product is "brand|product" as the maker names it, not a catalogue key (line-sources.json by_name: the makers'
 	// advisories, raise-only ranges): the statement is read for every software line it names (namedBy).
 	ByName bool
+	// In are the parts of the product's family the statement places the CVE in (Listed ListedParts: Microsoft's .NET announcements), which
+	// NVD and the CVE records file under the product's one name; empty for every other source (partsVerdict).
+	In []LinePart
 	// named are, for a by-name cover lineJudge reads, the products of every statement of the source that names the line: their rows
 	// together are the source's ranges for it (rangeRows).
 	named []string
 }
+
+// LinePart is one part a statement places its CVE in, as it stands to the statement's product (feeds LinePart).
+type LinePart struct {
+	ID   string // the part's id ("desktop"); "" for a name the source's data does not place: nothing is ruled out then
+	Name string // how texts name it ("the Windows Desktop runtime")
+	Kind string // PartOwn, PartBeside or PartApart
+}
+
+// Kinds of LinePart.
+const (
+	PartOwn    = "own"    // the part is the product
+	PartBeside = "beside" // installed beside the product at the same version; the device's list says whether it is (Software.Meta.Parts)
+	PartApart  = "apart"  // another product, or a package an app brings with it
+)
 
 // ranges says the source's rows are ranges of the product's versions (an OSV record's, a maker's advisory's), not release lines.
 func (c LineCover) ranges() bool { return c.Listed == ListedOSVRanges || c.Listed == ListedRanges }
@@ -188,6 +205,10 @@ const ListedRanges = "ranges"
 // fixes also holds the CVEs of other components: Microsoft's .NET releases list the SDK's). Its convention comes as rows of its own.
 const ListedFixedRelease = "fixed_release"
 
+// ListedParts says a line source's statement places the CVE in parts of the product's family (LineCover.In), its rows the affected
+// releases of one part on one release line, limited to the operating systems the vendor names (feeds line-sources.json).
+const ListedParts = "parts"
+
 // RangeVendorLine is the range origin of a finding a vendor's release-line statement decided (fnd_finding.range_origin).
 const RangeVendorLine = "vendor_line"
 
@@ -227,6 +248,16 @@ type lineRead struct {
 	// cover.AbsentFrom). No row of the source is read for it. Empty on every other read.
 	parts   []string
 	absence LineAbsence
+	// The reads of a statement that places the CVE in parts of the product's family (partsVerdict). part, on an affected or fixed read,
+	// is how texts name the part beside the product the row is about ("" for the product's own). On a "not affected", systems are the
+	// systems the flaw is limited to, none of them the device's, or elsewhere how texts name the parts it is in, none of them on the
+	// device (beside: one of them would be installed beside the product, so the device's list was read).
+	part string
+	// listedBy names the one-way list the row's release comes from (oneWayRow) when the vendor's statement names none of its own.
+	listedBy  string
+	systems   []string
+	elsewhere []string
+	beside    bool
 }
 
 // origin is the range origin of a decision r made: the vendor's line source, or a reviewed database.
@@ -264,6 +295,7 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 	covers := map[string]LineCover{}
 	var ranks []sourceRank
 	var others []LineCover // statements limited to builds the line's is not one of
+	var parts []LineCover  // statements that place the CVE in parts of the product's family
 	for _, c := range v.LineCovers {
 		switch {
 		case c.ByName && namedBy(c.Product, p, s): // a maker's own name of the line's product: every such statement of the source
@@ -275,6 +307,8 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 			}
 			covers[c.Source] = c
 		case c.Product != p.Key:
+		case c.Listed == ListedParts:
+			parts = append(parts, c)
 		case len(c.OnlyBuilds) == 0 || slices.Contains(c.OnlyBuilds, p.Distribution):
 			covers[c.Source] = c
 			if !slices.Contains(ranks, c.rank()) {
@@ -284,7 +318,7 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 			others = append(others, c)
 		}
 	}
-	if len(covers) == 0 && len(others) == 0 {
+	if len(covers)+len(others)+len(parts) == 0 {
 		return lineRead{}
 	}
 	ver := p.Canonical(in.ver)
@@ -294,6 +328,19 @@ func lineJudge(a Asset, s Software, in swInfo, v Vuln) lineRead {
 		}
 	}
 	r := lineJudgeRanks(in, v, p, ver, covers, ranks)
+	for _, c := range parts {
+		pr := partsVerdict(s, in, v, p, ver, c)
+		if !pr.decides() && pr.clash == "" {
+			continue
+		}
+		if r.verdict == lineAffected && pr.verdict != lineAffected { // another line source states the version affected: affected wins
+			if pr.decides() && r.clash == "" {
+				r.clash = clashNote(lineWho(pr), lineWho(r), ver, v.CVE)
+			}
+			return r
+		}
+		return pr
+	}
 	ns, ok := notShipped(p, ver, others)
 	switch {
 	case !ok:
@@ -870,7 +917,7 @@ func nvdNamesLine(in swInfo, v Vuln, p productid.Product, line string) bool {
 
 // lineDecision is judge's reading of a line verdict that decides: the tri-state, the vendor's affected range of the line, and the
 // sentence of a "not affected" proof.
-func lineDecision(s Software, v Vuln, r lineRead) (Tri, VersionRange, string) {
+func lineDecision(s Software, in swInfo, v Vuln, r lineRead) (Tri, VersionRange, string) {
 	if r.verdict == lineAffected {
 		return Yes, r.within(), ""
 	}
@@ -878,6 +925,10 @@ func lineDecision(s Software, v Vuln, r lineRead) (Tri, VersionRange, string) {
 	const closed = ". Vedette closed this by itself and reopens it if a later match says the device is affected."
 	var why string
 	switch {
+	case len(r.elsewhere) > 0: // in parts of the family this device does not have
+		return No, VersionRange{}, "Not affected: " + elsewhereSaid(r, v.CVE) + closed
+	case len(r.systems) > 0: // on other systems than the device's
+		return No, VersionRange{}, "Not affected: " + systemsSaid(in, r, v.CVE) + closed
 	case len(r.parts) > 0: // parts the line's build does not ship: the source's page and the build fact's are named in the sentence
 		return No, VersionRange{}, "Not affected: " + notShippedSaid(r, v.CVE) + closed
 	case r.cover.ranges(): // a reviewed database's ranges: no release line
@@ -892,6 +943,8 @@ func lineDecision(s Software, v Vuln, r lineRead) (Tri, VersionRange, string) {
 		why = fmt.Sprintf("%s states that release line %s of %s is not affected by %s", who, clean(r.line), product, v.CVE)
 	case r.row.Introduced != "" && (VersionRange{EndExcl: r.row.Introduced}).Contains(r.ver) == Yes:
 		why = fmt.Sprintf("%s lists %s on release line %s of %s from version %s on; version %s is older", who, v.CVE, clean(r.line), product, clean(r.row.Introduced), clean(r.ver))
+	case r.listedBy != "":
+		why = fmt.Sprintf("%s lists the fix of %s on release line %s of %s in %s; version %s is at or past it", r.listedBy, v.CVE, clean(r.line), product, clean(r.row.Fixed), clean(r.ver))
 	case r.row.Fixed != "":
 		why = fmt.Sprintf("%s fixed %s on release line %s of %s in %s; version %s is at or past it", who, v.CVE, clean(r.line), product, clean(r.row.Fixed), clean(r.ver))
 	default:
@@ -972,7 +1025,15 @@ func lineAffectedSaid(a Asset, s Software, v Vuln, r lineRead) string {
 	if in := swInfoOn(s, a); in.pkgBuilt() {
 		that = installs("")
 	}
-	return fmt.Sprintf("%s. %s fixed %s in %s for release line %s%s%s", runs, who, v.CVE, clean(r.row.Fixed), clean(r.line), ref, that)
+	what := v.CVE
+	if r.part != "" { // the flaw is in a part installed beside the product
+		what = fmt.Sprintf("%s (a flaw of %s)", v.CVE, clean(r.part))
+	}
+	if r.listedBy != "" { // the vendor's statement names the line, its release data the release
+		return fmt.Sprintf("%s. %s states that %s affects release line %s%s, and %s lists its fix in %s%s",
+			runs, who, what, clean(r.line), ref, r.listedBy, clean(r.row.Fixed), that)
+	}
+	return fmt.Sprintf("%s. %s fixed %s in %s for release line %s%s%s", runs, who, what, clean(r.row.Fixed), clean(r.line), ref, that)
 }
 
 // lineWho names the vendor source in a sentence.
@@ -1059,17 +1120,8 @@ func listedFix(a Asset, s Software, v Vuln) (Fix, bool) {
 		return Fix{}, false
 	}
 	ver := p.Canonical(in.ver)
-	for _, c := range v.LineCovers {
-		if c.Listed != ListedFixedRelease || c.Product != p.Key || c.RaiseOnly {
-			continue
-		}
-		line := sourceLine(p, c, ver)
-		for _, r := range v.Lines {
-			if line != "" && r.Source == c.Source && r.Product == p.Key && r.Line == line && r.Status == "fixed" && r.Fixed != "" &&
-				len(r.Platforms) == 0 && plainNumeric(ver) && lineContains(p, r, ver) == Yes {
-				return Fix{Kind: FixUpdate, Version: r.Fixed}, true
-			}
-		}
+	if r, _, ok := oneWayRow(v, p, ver); ok && plainNumeric(ver) && lineContains(p, r, ver) == Yes {
+		return Fix{Kind: FixUpdate, Version: r.Fixed}, true
 	}
 	return Fix{}, false
 }

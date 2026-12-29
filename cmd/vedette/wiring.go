@@ -1268,8 +1268,12 @@ func (a findingsFeeds) withLines(ctx context.Context, vulns []findings.Vuln) err
 		for _, a := range c.AbsentFrom {
 			absent = append(absent, findings.LineAbsence{Build: a.Build, FromLine: a.FromLine, Refs: a.Refs})
 		}
+		var in []findings.LinePart
+		for _, p := range c.In {
+			in = append(in, findings.LinePart(p))
+		}
 		vulns[i].LineCovers = append(vulns[i].LineCovers, findings.LineCover{Source: c.Source, Product: c.Product, Ref: c.Ref, Name: c.Name, StatedAt: c.StatedAt, Absent: c.Absent, Builds: c.Builds,
-			OnlyBuilds: c.OnlyBuilds, Parts: c.Parts, AbsentFrom: absent, Stale: c.Stale, Rank: c.Rank, Listed: c.Listed, NeedsRanges: c.NeedsRanges, RaiseOnly: c.RaiseOnly, Line: c.Line, ByName: c.ByName})
+			OnlyBuilds: c.OnlyBuilds, Parts: c.Parts, AbsentFrom: absent, Stale: c.Stale, Rank: c.Rank, Listed: c.Listed, NeedsRanges: c.NeedsRanges, RaiseOnly: c.RaiseOnly, Line: c.Line, ByName: c.ByName, In: in})
 		if !slices.ContainsFunc(vulns[i].LineSupport, func(l findings.LineSupport) bool { return l.Product == c.Product }) {
 			vulns[i].LineSupport = append(vulns[i].LineSupport, sup[c.Product]...)
 		}

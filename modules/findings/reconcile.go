@@ -525,8 +525,9 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 
 // goneVia says how a finding the match no longer detects went away, from what the device reads now:
 //   - its software line is gone: software_removed; a person said it is not installed: not_installed (by that person);
-//   - the line reads a newer release than the one matched: version_moved (from, to), by the person when the line is their own entry
-//     (they updated the software and said so), unless the reading is a person's correction of what a source reads (a wrong version
+//   - the line reads a newer release than the one matched, which the device no longer lists (stillRead: an older install beside the newer
+//     one moved nowhere): version_moved (from, to), by the person when the line is their own entry (they updated the software and said
+//     so), unless the reading is a person's correction of what a source reads (a wrong version
 //     corrected, nothing changed on the device): data_corrected, corrected;
 //   - the distribution's fixed package release proves it: distro_fixed;
 //   - a person said the software is not the product the AI chose for it ("Not this product"): data_corrected, corrected, by that person,
@@ -570,7 +571,7 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 	if l.reading.Pkg != "" && f.Basis != DetectDeviceVersion {
 		cur, pkg = l.reading.Pkg, true
 	}
-	if moved(f.MatchedVersion, cur, pkg) {
+	if moved(f.MatchedVersion, cur, pkg) && !stillRead(a, f, pkg) {
 		if l.sw.Source == "manual" && l.sw.ReportedSource != "" {
 			return goneHow{via: ViaDataCorrected, corrected: true} // a person corrected what a source reads
 		}
@@ -580,6 +581,20 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 		return goneHow{via: ViaDistroFixed}
 	}
 	return goneHow{via: ViaDataCorrected}
+}
+
+// stillRead says device a still lists finding f's line at the version f was matched on, its package release when pkg: a line read twice,
+// an older install beside the newer one (.NET 8.0.14 beside 8.0.19), has a row per reading.
+func stillRead(a Asset, f Finding, pkg bool) bool {
+	return slices.ContainsFunc(a.Software, func(s Software) bool {
+		if s.ID != f.SoftwareID {
+			return false
+		}
+		if pkg {
+			return clean(strings.TrimSpace(s.PkgVersion)) == f.MatchedVersion
+		}
+		return SameVersion(clean(strings.TrimSpace(s.Version)), f.MatchedVersion)
+	})
 }
 
 // goneHow is how a finding the match no longer detects went away (goneVia): via, the versions of a version_moved, the person it is

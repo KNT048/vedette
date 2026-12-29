@@ -2,6 +2,8 @@ package inventory
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 
 	"github.com/knt048/vedette/core/observe"
 )
@@ -34,10 +36,11 @@ type pkgMetaDoc struct {
 	Home          string `json:"homepage_host,omitempty"`
 	SourcePackage string `json:"source_package,omitempty"` // an rpm's source package (INV-61)
 	SourceVersion string `json:"source_version,omitempty"` // a deb's source package version, when it differs from the binary's
+	Parts         string `json:"parts,omitempty"`          // the parts of the product installed at the version (.NET: "desktop runtime")
 }
 
-// maxPkgMeta bounds the stored text (the column is plain, so the bound is kept here): the eight bounded fields fit with room to spare.
-const maxPkgMeta = 1400
+// maxPkgMeta bounds the stored text (the column is plain, so the bound is kept here): the nine bounded fields fit with room to spare.
+const maxPkgMeta = 1600
 
 // metaJSON is the stored text of m, "" (NULL) when it holds nothing. m is cleaned again, so no caller stores more than Clean keeps.
 func metaJSON(m observe.PkgMeta) string {
@@ -67,6 +70,20 @@ func lineSourcePackage(readings []Reading, pkgVersion string) string {
 		name = r.pkgMeta.SourcePackage
 	}
 	return name
+}
+
+// lineParts is the parts of the product installed at a line's release version (PkgMeta.Parts): every part one of its agent readings
+// of that release names. Each agent sees its own list (one reads the registered frameworks, another the programs alone), so a part
+// one of them does not name may still be there.
+func lineParts(readings []Reading, version string) string {
+	var parts []string
+	for _, r := range readings {
+		if agentSource(r.Source) && r.Version == version {
+			parts = append(parts, strings.Fields(r.pkgMeta.Parts)...)
+		}
+	}
+	slices.Sort(parts)
+	return strings.Join(slices.Compact(parts), " ")
 }
 
 // lineSourceVersion is the source package version of a line's packaged release pkgVersion of source package pkgSource: the one its

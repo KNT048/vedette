@@ -33,6 +33,7 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 		"endoflife.date":                             true, // endoflife.date's release lines and support dates (line support only)
 		"www.oracle.com":                             true, // Oracle's CSAF advisories (its RSS feed and each document it lists)
 		"builds.dotnet.microsoft.com":                true, // Microsoft's .NET release metadata (its index and each recent channel's releases)
+		"api.github.com":                             true, // Microsoft's .NET security announcements, only while a device runs .NET or ASP.NET Core
 	}
 	seenID, seenName := map[string]bool{}, map[string]bool{}
 	for _, s := range BuiltinSources() {
@@ -92,8 +93,8 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 			t.Errorf("%s: dedicated decoder must not carry a parser", s.ID)
 		}
 	}
-	if len(seenID) != 41 {
-		t.Fatalf("expected the 41 built-ins of sourcesMock.ts, got %d", len(seenID))
+	if len(seenID) != 42 {
+		t.Fatalf("expected the 42 built-ins of sourcesMock.ts, got %d", len(seenID))
 	}
 }
 

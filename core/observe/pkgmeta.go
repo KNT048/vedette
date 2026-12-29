@@ -2,6 +2,7 @@ package observe
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -52,6 +53,11 @@ type PkgMeta struct {
 	// SourceVersion is the version of the source package a deb row was built from, when it differs from the binary's (dpkg's
 	// ${source:Version}); "" for every other row and when not known. The distributions' security data names source versions.
 	SourceVersion string
+	// Parts are the parts of the product the same list shows installed at the row's version, for a product whose vendor files the flaws
+	// of several under one name (.NET: "runtime", "desktop" for the Windows Desktop runtime, "sdk"; the ids of
+	// content/catalog/dotnet-parts.json), sorted, one space apart; "" when the source does not say. A part it does not name is not on
+	// the device.
+	Parts string
 }
 
 // IsZero says whether m holds nothing.
@@ -66,12 +72,15 @@ var packageNameRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+._-]{0,99}$`)
 // labelRE is an archive label: letters, digits and the punctuation archive names use; no quote, bracket, '@' or control character.
 var labelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._+:/(),&~-]*$`)
 
+// partsRE is a list of part ids: lower-case words, one space apart.
+var partsRE = regexp.MustCompile(`^[a-z]{1,20}(?: [a-z]{1,20}){0,7}$`)
+
 // debianVersionRE is a Debian version ("1:9.6p1-3ubuntu13.5"): every text it takes is one core/debver compares.
 var debianVersionRE = regexp.MustCompile(`^(?:[0-9]{1,9}:)?[0-9](?:[A-Za-z0-9.+~-]*[A-Za-z0-9.+~])?$`)
 
 // Clean is m as the inventory keeps it: each field that does not fit its rule is dropped (Origin outside the three values, a host that
 // is not a DNS name, a label with other characters or an address, a source package that is not a package name, a source version that is
-// not a Debian version); Archive and Vendor
+// not a Debian version, a part list that is not plain words); Archive and Vendor
 // are cut to 64 characters. It never keeps an e-mail address or a name: Maint and Home are host names only.
 func (m PkgMeta) Clean() PkgMeta {
 	var out PkgMeta
@@ -86,6 +95,11 @@ func (m PkgMeta) Clean() PkgMeta {
 	}
 	if len(m.SourceVersion) <= maxMetaVer && debianVersionRE.MatchString(m.SourceVersion) {
 		out.SourceVersion = m.SourceVersion
+	}
+	if partsRE.MatchString(m.Parts) {
+		words := strings.Fields(m.Parts)
+		slices.Sort(words)
+		out.Parts = strings.Join(slices.Compact(words), " ")
 	}
 	return out
 }

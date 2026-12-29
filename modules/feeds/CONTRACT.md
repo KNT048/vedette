@@ -991,8 +991,8 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   cannot be read, no convention row is written until it can. A CVE whose Java SE description names only components on which Oracle
   speaks for its own build alone (line-sources.json `own_components`: installer, Java plugin, JavaFX) has its rows stated for those
   builds only (`feeds_line_cve.only_builds`, `LineCover.OnlyBuilds`), and keeps those components, every document's together, as
-  `own_components` spells them (`feeds_line_cve.components`, a JSON array, only beside `only_builds`; part of the statement's signature,
-  so a change of parts re-matches the CVE); one of any other component, or none named, is stated for every build with no components.
+  `own_components` spells them (`feeds_line_cve.components`, a JSON array, beside `only_builds`, and for a source listing parts,
+  INV-72, as its statement itself; part of the statement's signature, so a change of parts re-matches the CVE); one of any other component, or none named, is stated for every build with no components.
   `LineData` gives findings, for such a statement only (one with `only_builds` and components: never a statement limited to builds that
   names no parts, as every statement of the OpenJDK advisories is), how a sentence names its parts and the builds known to ship none of
   them (`LineCover.Parts`, `AbsentFrom`), from line-sources.json `csaf.parts` (per component its name, as Oracle's own where it is,
@@ -1190,6 +1190,24 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   link to Settings, Internet access. A source that answers with an error of its own is never counted, nor a site
   the proxy alone keeps out while another source was pulled. After the proxy changes, every
   source that could not connect is pulled again at once (`TryAgain`). `TestInternetDownNamesOneCause`, `TestPullsThroughTheProxy`.
+- **INV-72** Microsoft's .NET security announcements (`dotnet-announcements`, on by default, every 24 hours, rank `vendor`, listed
+  `parts`, absent `unknown`; `lines_announcements.go`) are the issues labelled Security of `github.com/dotnet/announcements`, read
+  from GitHub's API only while a device runs .NET or ASP.NET Core (`deviceLineFeeds`, `osvNeeds`): page after page of 100 until a
+  page is not full, at most 20 pages of at most 8 MiB, all pages or none (a page that fails or is not an issue list, or a list that
+  yields no statement, keeps what is stored). The text is untrusted and only facts are kept. An issue counts when it carries the
+  label, is no pull request and its address is its own in that repository; its CVE ids are those of its title, and only the text
+  before its FAQ is read. A table row names a package, its affected releases and the fixed one. `content/catalog/dotnet-parts.json`
+  (read strictly, `parseDotnetParts`) says which part each package is in: the runtime, ASP.NET Core, the Windows Desktop runtime, the
+  SDK, or a package an app brings; a library outside the release lines its part has it in is such a package; a name in no list is
+  kept as "" and rules nothing out, as does an announcement of the CVE with no table read. Releases are a part's own only from its runtime packs (a library's and the SDK's numbers are
+  their own: the row states the line with no release), always on the row's line. Systems are taken from the listed whole sentences
+  only, not when they disagree or a runtime pack is of a system outside them; a package of one system only is limited to it. Several
+  announcements of a CVE are one statement, linking and dated by the newest; a CVE of an announcement too large to read is dropped
+  whole. A CVE with a part named is a statement for `dotnet` (rows of the runtime, and of the Windows Desktop runtime and SDK as
+  `<line>/<part>`) and, when ASP.NET Core is named, for `aspnet-core`; its parts are stored (`feeds_line_cve.components`) and given to
+  findings as `LineCover.In`, each own, beside or apart to the product (stored parts that do not read: the source says nothing about
+  the CVE). `TestAnnouncementStatements_Real`, `TestAnnouncementReading`, `TestParseDotnetParts`, `TestAnnouncementPull`,
+  `TestApplyLines_PartsOnlyForListedParts`.
 
 ## Preconditions and postconditions
 

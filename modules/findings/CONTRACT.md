@@ -652,6 +652,22 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   by the convention alone. `TestLineJudge_DotnetFixedRelease`, `TestLineJudge_DotnetConvention`. The release it names is also the fix
   of a finding something else opened on the line when no range names one, the AI's reading included (`listedFix`; never an upstream
   release for a distribution's package). `TestFixOf_DotnetListedRelease`, `TestLineReading_TheListedReleaseIsTheFix`.
+  A source listing `parts` (Microsoft's .NET security announcements, feeds `dotnet-announcements`, rank `vendor`) says in which parts of
+  a product's family a flaw is, and on which systems, where NVD and the CVE records have one name and one version for all of them
+  (".NET": the runtime, ASP.NET Core, the Windows Desktop runtime, the SDK and the packages apps bring, on Windows, Linux and macOS).
+  `partsVerdict` (`lineparts.go`) reads it with the parts the device's own list shows beside the version (`Software.Meta.Parts`, the
+  agent's). Each part the statement names (`LineCover.In`) that is the product (`PartOwn`), or that is installed beside it on this
+  device (`PartBeside`), is read by its own row of the version's release line (`partRow`: "8.0", "8.0/desktop"). One of them affected is
+  a finding, with or without a row of NVD's; else one that says nothing (no row for the line, a name feeds could not place, a part the
+  list does not tell of) leaves the pair to the other sources; else at or past the fix is fixed, held while an NVD or record row covers
+  the version, as every one-way fix is; else the flaw is on other systems than the one the device's agent reports (`osReported`), or in
+  no part the device has, and the pair is not affected. NVD's row that covers the version does not hold that answer: it names the
+  family, and has no word for the part. Such an answer never decides an exploited CVE, nor comes from a source not read lately. A row
+  with no release (the vendor names a library's version, or the SDK's own) takes the release the vendor's one-way list names for the
+  line (`oneWayRow`). Its proofs are `ProofNotShipped` on the one installation (`elsewhereSaid`) and `ProofOtherPlatform` with the
+  systems the vendor names left out (`systemsSaid`), both in the line source's format. Another line source's affected read wins, its
+  evidence naming both. `TestPartsVerdict`, `TestPartsVerdict_TheSystemIsTheAgents`, `TestPartsVerdict_ASPNETCoreGetsItsOwn`,
+  `TestPartsVerdict_AnotherSourcesAffectedWins`.
   A raise-only source (line-sources.json `raise_only`, `LineCover.RaiseOnly`) opens findings and never closes or downgrades one: its
   affected rows are read as any affected row, with the fix release they name (the brief and the fix step use it), and every fixed,
   not affected, outside-the-ranges (`osv_ranges`), absent-convention or unlisted-line verdict of it decides nothing, so the CVE

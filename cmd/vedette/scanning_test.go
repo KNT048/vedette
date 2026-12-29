@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -131,7 +130,7 @@ func TestScanningSafetyIsOneStore(t *testing.T) {
 	var changed int
 	s.onFirst(inventory.EventSettingsChanged, func(context.Context, events.Event) error { changed++; return nil })
 
-	in := `{"scope":{"lan_ranges":["192.168.10.0/24"],"confirmed":true},"window":{"days":[1,2,3,4,5],"from":"21:00","to":"04:00"},
+	in := `{"scope":{"lan_ranges":["192.168.10.0/24"]},"window":{"days":[1,2,3,4,5],"from":"21:00","to":"04:00"},
 		"speed":{"packets_per_s":80,"requests_per_s":8},"exclusions":["192.168.10.99","192.168.10.64/28"],"fragile":{"kinds":["printer"],"regular_scan_kinds":[]},
 		"version":"` + s.safetyVersion() + `"}`
 	if code, out := s.do("PUT", "/scanning/safety", "viewer", in); code != http.StatusForbidden {
@@ -169,7 +168,7 @@ func TestScanningSafetyIsOneStore(t *testing.T) {
 	if _, err := s.d.Inventory.SaveSettings(t.Context(), "admin@acme.example", inventory.SettingsInput{Settings: inventory.Settings{
 		LANRanges: []string{"192.168.10.0/24"},
 		Active:    inventory.ActiveWindow{Enabled: true, Days: []int{6, 7}, From: "20:00", To: "02:00", Rate: 60, Exclusions: []string{}},
-	}, ScopeConfirmed: true}); err != nil {
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	_, page = s.do("GET", "/scanning", "viewer", "")
@@ -199,14 +198,10 @@ func TestScanningEngineSwitchesOverRealModules(t *testing.T) {
 	t.Parallel()
 	s := newStack(t)
 	s.module("sensor-active", false)
-	// no network is no refusal (devices included one by one are scanned), the missing commitment is
-	if code, out := s.do("PATCH", "/scanning/engines/nmap-discovery", "admin", `{"enabled":true,"with_dependencies":true}`); code != http.StatusBadRequest || errCodeOf(out) != "scope_not_confirmed" || s.d.Reg.Enabled("sensor-active") {
-		t.Fatalf("no scope: %d %v", code, out)
-	}
-	// review #857 L9: a range but no day: refused before sensor-active is turned on, so nothing changes
+	// review #857 L9: no day: refused before sensor-active is turned on, so nothing changes
 	if _, err := s.d.Inventory.SaveSettings(t.Context(), "admin@acme.example", inventory.SettingsInput{Settings: inventory.Settings{
 		LANRanges: []string{"192.168.10.0/24"}, Active: inventory.ActiveWindow{Days: []int{}, From: "01:00", To: "05:00", Rate: 100, Exclusions: []string{}},
-	}, ScopeConfirmed: true}); err != nil {
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := s.do("PATCH", "/scanning/engines/nmap-discovery", "admin", `{"enabled":true,"with_dependencies":true}`); code != http.StatusBadRequest || errCodeOf(out) != "no_days" || s.d.Reg.Enabled("sensor-active") {
@@ -214,7 +209,7 @@ func TestScanningEngineSwitchesOverRealModules(t *testing.T) {
 	}
 	if _, err := s.d.Inventory.SaveSettings(t.Context(), "admin@acme.example", inventory.SettingsInput{Settings: inventory.Settings{
 		LANRanges: []string{"192.168.10.0/24"}, Active: inventory.ActiveWindow{Days: []int{1}, From: "01:00", To: "05:00", Rate: 100, Exclusions: []string{}},
-	}, ScopeConfirmed: true}); err != nil {
+	}}); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := s.do("PATCH", "/scanning/engines/nmap-discovery", "admin", `{"enabled":true}`); code != http.StatusConflict || errCodeOf(out) != "missing_dependencies" {
@@ -461,17 +456,6 @@ func (s *stack) runs() string {
 	return b.String()
 }
 
-// shownConfirmedAt is `,"shown_confirmed_at":…` for a range dialog opened now: the confirmation GET /scanning shows.
-func (s *stack) shownConfirmedAt() string {
-	s.t.Helper()
-	_, page := s.do("GET", "/scanning", "viewer", "")
-	raw, err := json.Marshal(page["safety"].(map[string]any)["scope"].(map[string]any)["confirmed_at"])
-	if err != nil {
-		s.t.Fatal(err)
-	}
-	return `,"shown_confirmed_at":` + string(raw)
-}
-
 // safetyVersion is safety.version of GET /scanning: what a page that loads now holds.
 func (s *stack) safetyVersion() string {
 	s.t.Helper()
@@ -484,8 +468,7 @@ func (s *stack) safetyVersion() string {
 }
 
 // "+ New range" and "+ New exclusion" (#842) over the real wiring: the inventory adds one entry in one transaction, the audit row
-// names it, the bus announces it, the scan module reads the new exclusion, adds sent at once never overwrite each other, the tick
-// confirms only the ranges the dialog showed (review #860 H1), and a full save from a page opened before the add is refused instead
+// names it, the bus announces it, the scan module reads the new exclusion, adds sent at once all land, and a full save from a page opened before the add is refused instead
 // of dropping it (M1).
 func TestScanningInlineAdds(t *testing.T) {
 	t.Parallel()
@@ -495,23 +478,15 @@ func TestScanningInlineAdds(t *testing.T) {
 	var changed atomic.Int32
 	s.onFirst(inventory.EventSettingsChanged, func(context.Context, events.Event) error { changed.Add(1); return nil })
 	opened := s.safetyVersion() // a Settings › Scanning page and a /scans/config page load now
-	conf := s.shownConfirmedAt()
 	_, oldCfg := s.do("GET", "/scans/config", "admin", "")
 	if oldCfg["version"] != opened {
 		t.Fatalf("GET /scans/config version %v, GET /scanning %s", oldCfg["version"], opened)
 	}
 
-	if code, out := s.do("POST", "/scanning/safety/ranges", "operator", `{"range":"192.168.20.0/24","confirm":true,"shown_ranges":["192.168.10.0/24"]`+conf+`}`); code != http.StatusForbidden {
+	if code, out := s.do("POST", "/scanning/safety/ranges", "operator", `{"range":"192.168.20.0/24"}`); code != http.StatusForbidden {
 		t.Fatalf("an operator added a range: %d %v", code, out)
 	}
-	if code, out := s.do("POST", "/scanning/safety/ranges", "admin", `{"range":"192.168.20.0/24","confirm":false,"shown_ranges":["192.168.10.0/24"]`+conf+`}`); code != http.StatusBadRequest || errCodeOf(out) != "scope_not_confirmed" {
-		t.Fatalf("without the attestation: %d %v", code, out)
-	}
-	code, out := s.do("POST", "/scanning/safety/ranges", "admin", `{"range":"192.168.20.0/24","confirm":true,"shown_ranges":[]`+conf+`}`)
-	if code != http.StatusConflict || errCodeOf(out) != "scope_changed" || len(out["error"].(map[string]any)["safety"].(map[string]any)["scope"].(map[string]any)["lan_ranges"].([]any)) != 1 {
-		t.Fatalf("a dialog that showed no range: %d %v", code, out)
-	}
-	code, out = s.do("POST", "/scanning/safety/ranges", "admin", `{"range":"192.168.20.9/24","confirm":true,"shown_ranges":["192.168.10.0/24"]`+conf+`}`)
+	code, out := s.do("POST", "/scanning/safety/ranges", "admin", `{"range":"192.168.20.9/24"}`)
 	if code != http.StatusOK || len(out["scope"].(map[string]any)["lan_ranges"].([]any)) != 2 || len(out["adjusted"].([]any)) != 1 || out["version"] == opened {
 		t.Fatalf("add range = %d %v", code, out)
 	}
@@ -536,7 +511,7 @@ func TestScanningInlineAdds(t *testing.T) {
 	}
 
 	// review #860 M1: the pages opened before the adds save their old lists: refused, the adds stay
-	stale := `{"scope":{"lan_ranges":["192.168.10.0/24"],"confirmed":true},"window":{"days":[1,2,3,4,5,6,7],"from":"01:00","to":"06:00"},
+	stale := `{"scope":{"lan_ranges":["192.168.10.0/24"]},"window":{"days":[1,2,3,4,5,6,7],"from":"01:00","to":"06:00"},
 		"speed":{"packets_per_s":100,"requests_per_s":5},"exclusions":["192.168.10.99"],"fragile":{"kinds":[],"regular_scan_kinds":[]},"version":"` + opened + `"}`
 	code, out = s.do("PUT", "/scanning/safety", "admin", stale)
 	if code != http.StatusConflict || errCodeOf(out) != "safety_changed" || !slices.Contains(out["error"].(map[string]any)["safety"].(map[string]any)["exclusions"].([]any), any("192.168.20.77")) {
@@ -549,28 +524,26 @@ func TestScanningInlineAdds(t *testing.T) {
 		t.Fatalf("a refused save stored something: %+v", a)
 	}
 
-	// people add at once, two ranges built on the same list and two exclusions: the exclusions land, one range lands and the other
-	// is refused with the current list (its tick did not see the first one); nothing is overwritten
-	shown := `["192.168.10.0/24","192.168.20.0/24"]` + s.shownConfirmedAt()
+	// people add at once, two ranges and two exclusions: all land, nothing is overwritten
 	var wg sync.WaitGroup
 	codes := make([]int, 4)
 	for i, c := range []struct{ path, body string }{
-		{"/scanning/safety/ranges", `{"range":"10.20.0.0/16","confirm":true,"shown_ranges":` + shown + `}`},
-		{"/scanning/safety/ranges", `{"range":"10.21.0.0/16","confirm":true,"shown_ranges":` + shown + `}`},
+		{"/scanning/safety/ranges", `{"range":"10.20.0.0/16"}`},
+		{"/scanning/safety/ranges", `{"range":"10.21.0.0/16"}`},
 		{"/scanning/safety/exclusions", `{"entry":"192.168.10.200"}`},
 		{"/scanning/safety/exclusions", `{"entry":"192.168.10.201"}`},
 	} {
 		wg.Go(func() { codes[i], _ = s.do("POST", c.path, "admin", c.body) })
 	}
 	wg.Wait()
-	if codes[2] != http.StatusOK || codes[3] != http.StatusOK || codes[0]+codes[1] != http.StatusOK+http.StatusConflict {
+	if slices.ContainsFunc(codes, func(c int) bool { return c != http.StatusOK }) {
 		t.Fatalf("concurrent adds: %v", codes)
 	}
 	st, err := s.d.Inventory.Settings(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(st.LANRanges) != 3 || !slices.Contains(st.LANRanges, "192.168.20.0/24") {
+	if len(st.LANRanges) != 4 {
 		t.Fatalf("ranges = %v", st.LANRanges)
 	}
 	for _, x := range []string{"192.168.10.99", "192.168.20.77", "192.168.10.200", "192.168.10.201"} {

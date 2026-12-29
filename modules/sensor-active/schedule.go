@@ -65,7 +65,7 @@ func sweepRefusal(err error) string {
 	case errors.Is(err, ErrScanningOff):
 		return "Active scanning is off (Scans, Advanced)."
 	case errors.Is(err, ErrScopeNotConfirmed):
-		return "The network ranges are not confirmed yet (Scans, Scan policy)."
+		return "Scanning is not allowed on this box yet (Scans, Advanced, Network discovery)."
 	case errors.Is(err, ErrNoRanges):
 		return "No network is set to sweep (Scans, Scan policy); the devices included one by one are still scanned."
 	}

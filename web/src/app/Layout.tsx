@@ -7,6 +7,7 @@ import { TwoStepAsk } from '@/features/core/TwoStepPrompt'
 import { PageModule } from '@/lib/v1'
 import { Logo } from '@/components/brand/Logo'
 import { Loading } from '@/components/common/States'
+import { UnsavedGuard } from '@/components/common/UnsavedGuard'
 import { OutcomeFollower } from '@/components/common/OutcomeFollower'
 import { Slot } from '@/components/common/Slot'
 import { SampleDataNote } from '@/components/common/SampleDataNote'
@@ -97,6 +98,7 @@ export function Layout({ loading = false }: { loading?: boolean }) {
         </Dialog>
         <RevokedBanner />
         <OutcomeFollower />
+        <UnsavedGuard />
         <Page key={pageOf(loc.pathname)} path={loc.pathname}>
           <PageModule.Provider value={item?.module ?? null}>
             <PageIcon.Provider value={item?.to === loc.pathname ? item.icon : null}>

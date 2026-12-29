@@ -85,12 +85,12 @@ describe('device page: the Scanning block says whether Vedette scans the device 
     expect(sw()).toBeChecked()
   })
 
-  it('in the scope while the commitment is not given: the block says it is not scanned yet and offers the fix', async () => {
-    inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, enabled: true }, scope_confirmed_at: null }))
+  it('in the scope while scanning was never turned on: the block says it is not scanned yet and offers the fix', async () => {
+    inventorySettingsStore.update((st) => ({ ...st, active: { ...st.active, enabled: false }, scope_confirmed_at: null }))
     renderApp('/devices/a-srvad?tab=checks', { role: 'admin' })
     const box = await within(await block()).findByTestId('scope-box', undefined, T)
-    expect(box).toHaveTextContent('Not scanned yet: the scan commitment is not given.')
-    expect(within(box).getByRole('button', { name: 'Confirm the scope' })).toBeInTheDocument()
+    expect(box).toHaveTextContent('Not scanned yet: active scanning is off.')
+    expect(within(box).getByRole('link', { name: 'Turn it on: Advanced, Network discovery' })).toBeInTheDocument()
   })
 
   it('an operator reads the switch but cannot move it', async () => {

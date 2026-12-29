@@ -16,6 +16,7 @@ import { useResumeBackground, useSaveConfig } from './api'
 import { budgetPct } from './Budget'
 import { ActionError } from './parts'
 import type { AiConfigView } from './types'
+import { errorText } from '@/lib/errorText'
 
 const LIMITS = ['run_limit', 'conversation_limit', 'repeat_limit', 'hourly_limit'] as const
 type LimitKey = (typeof LIMITS)[number]
@@ -141,8 +142,7 @@ export function BudgetsAndLimits({ cfg }: { cfg: AiConfigView }) {
             </div>
           </SettingsGroup>
         </SettingsGroups>
-        {save.error && !serverCap ? <ActionError error={save.error} /> : null}
-        {dirty ? <SaveBar dirty status={t('budgets.unsaved')} actions={<>
+        {dirty ? <SaveBar dirty error={save.error && !serverCap ? errorText(save.error) : null} status={t('budgets.unsaved')} actions={<>
           <Button type="button" onClick={() => { setD(draftOf(cfg)); setErrs({}); save.reset() }}>{t('budgets.discard')}</Button>
           <Button type="submit" variant="primary" disabled={!admin} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason}>{t('budgets.save')}</Button>
         </>} /> : null}

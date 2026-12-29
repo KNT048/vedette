@@ -2071,8 +2071,8 @@ type Handler interface {
 	InventoryGetInventorySensors(ctx context.Context) (*InventoryGetInventorySensorsOK, error)
 	// InventoryGetInventorySettings implements inventory_get_inventory_settings operation.
 	//
-	// LAN ranges, active scan window, device types scanned only once (and which allow regular scans),
-	// scope attestation.
+	// LAN ranges, active scan window, device types scanned only once (and which allow regular scans), who
+	// allowed scanning it.
 	//
 	// GET /inventory/settings
 	InventoryGetInventorySettings(ctx context.Context) (*InventoryGetInventorySettingsOK, error)
@@ -2412,7 +2412,8 @@ type Handler interface {
 	InventoryPutInventoryRecog(ctx context.Context, req *InventoryPutInventoryRecogReq) (*InventoryPutInventoryRecogOK, error)
 	// InventoryPutInventorySettings implements inventory_put_inventory_settings operation.
 	//
-	// Save the scan scope; enabling active scanning requires scope attestation. 409 safety_changed when
+	// Save the scan scope; adding a range or turning active scanning on records who allowed it
+	// (scope_confirmed_at, scope_confirmed_by; what is sent for them is ignored). 409 safety_changed when
 	// the version sent is not the stored one.
 	//
 	// PUT /inventory/settings
@@ -3309,10 +3310,9 @@ type Handler interface {
 	// discovery (nmap-discovery: on turns sensor-active on first when with_dependencies is set, off never
 	// turns the module off) or the OpenVAS flag (openvas). Audited by the switch it moves. 409
 	// not_toggleable (nmap-versions, snmp, zap), missing_dependencies, not_appliance, module_off (openvas
-	// while External exposure is off), low_memory, low_disk; 400 no_days, scope_not_confirmed
-	// (nmap-discovery on, checked before anything moves; zero networks is allowed: devices included one by
-	// one are scanned and no sweep runs), core_module. Returns the whole page, since one switch can change
-	// several engines.
+	// while External exposure is off), low_memory, low_disk; 400 no_days (nmap-discovery on, checked
+	// before anything moves; zero networks is allowed: devices included one by one are scanned and no
+	// sweep runs), core_module. Returns the whole page, since one switch can change several engines.
 	//
 	// PATCH /scanning/engines/{id}
 	ScanningPatchScanningEnginesID(ctx context.Context, req *ScanningPatchScanningEnginesIDReq, params ScanningPatchScanningEnginesIDParams) (*ScanningPatchScanningEnginesIDOK, error)
@@ -3386,14 +3386,11 @@ type Handler interface {
 	//
 	// Add one LAN range to the scope where the person is ("+ New range" in a dialog, #842), without
 	// sending the whole block: read, append and save in one transaction, so it never overwrites another
-	// edit. The dialog lists the current ranges and whether they are confirmed with the confirmation tick,
-	// and sends both back (shown_ranges, shown_confirmed_at): the tick confirms those ranges and the new
-	// one only. 400 as PUT /scanning/safety for a range: no_prefix, bad_cidr, public_range, overlap_range,
-	// too_many_ranges (16), scope_too_large, and scope_not_confirmed when confirm is not true; 409
-	// scope_changed (with error.safety, the current block) when the stored ranges are not shown_ranges or
-	// the stored confirmation is not shown_confirmed_at. A range the confirmed scope already covers is 200
-	// with the block unchanged (no audit row). Audited as the PUT (inventory.settings, naming the range,
-	// and saying when the add confirmed a scope that was not confirmed) and publishes
+	// edit. Only internal ranges are taken, and adding one is the administrator's word that the company
+	// runs it and may scan it: it is recorded as confirmed_at and confirmed_by, and nothing more is asked.
+	// 400 as PUT /scanning/safety for a range: no_prefix, bad_cidr, public_range, overlap_range,
+	// too_many_ranges (16), scope_too_large. A range the scope already covers is 200 with the block
+	// unchanged (no audit row). Audited as the PUT (inventory.settings, naming the range) and publishes
 	// inventory.settings.changed. Returns the whole safety block with its new version, and adjusted when
 	// the range was normalized.
 	//
@@ -3405,11 +3402,10 @@ type Handler interface {
 	// the window, rate and exclusions of /scans/config read and write the same values). 400 as PUT
 	// /inventory/settings: too_many_ranges, no_prefix, bad_cidr, public_range, overlap_range, bad_days,
 	// no_days, bad_time, bad_window, bad_rate (packets_per_s 1 to 1000, requests_per_s 1 to 20),
-	// bad_exclusion, too_many_exclusions, bad_kinds, scope_not_confirmed (while nmap-discovery is on),
-	// scope_too_large (one pass would not end within a week of windows: the message gives the numbers, see
-	// POST /scanning/safety/estimate); 409 safety_changed (with error.safety, the current block) when
-	// version is not the stored one: re-read, merge, save again. Publishes inventory.settings.changed: a
-	// run that the new values no longer allow stops.
+	// bad_exclusion, too_many_exclusions, bad_kinds, scope_too_large (one pass would not end within a week
+	// of windows: the message gives the numbers, see POST /scanning/safety/estimate); 409 safety_changed
+	// (with error.safety, the current block) when version is not the stored one: re-read, merge, save
+	// again. Publishes inventory.settings.changed: a run that the new values no longer allow stops.
 	//
 	// PUT /scanning/safety
 	ScanningPutScanningSafety(ctx context.Context, req *ScanningPutScanningSafetyReq) (*ScanningPutScanningSafetyOK, error)

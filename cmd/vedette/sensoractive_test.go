@@ -144,7 +144,6 @@ func (s *stack) saveScope(t *testing.T, fragile ...string) {
 			Active:       inventory.ActiveWindow{Enabled: true, Days: []int{1, 2, 3, 4, 5, 6, 7}, From: "01:00", To: "05:00", Rate: 100, Exclusions: []string{"192.168.10.99"}},
 			FragileKinds: fragile,
 		},
-		ScopeConfirmed: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -492,7 +491,6 @@ func TestSensorActiveScopeRuleMatchesTheInventory(t *testing.T) {
 			LANRanges: []string{"192.168.10.0/24", "10.1.0.0/20", "172.16.5.0/30"},
 			Active:    inventory.ActiveWindow{Enabled: true, Days: []int{1}, From: "01:00", To: "05:00", Rate: 100, Exclusions: []string{"192.168.10.0/28", "192.168.10.200", "10.1.4.0/22", "172.16.5.1"}},
 		},
-		ScopeConfirmed: true,
 	})
 	if err != nil {
 		t.Fatal(err)

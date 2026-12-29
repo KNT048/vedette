@@ -14,7 +14,6 @@ import { cn } from '@/lib/utils'
 import { span } from './ScannersNow'
 import { runMoves, useRunList, useScopeCost } from './api'
 import { SetupFix } from './EnginesTab'
-import { ScopeButton } from './Fixes'
 import { runHref, runsHref } from './places'
 import { ScannersNow } from './ScannersNow'
 import { RunStateChip, useKindLabel, useStartedBy } from './RunParts'
@@ -53,19 +52,19 @@ function NeedsYou({ d }: { d: Scanning }) {
   const s = d.safety
   const ranges = s.scope.lan_ranges
   const cost = useScopeCost({ lan_ranges: ranges, exclusions: s.exclusions.slice(0, 400), window: { days: s.window.days, from: s.window.from, to: s.window.to }, packets_per_s: s.speed.packets_per_s }, ranges.length > 0).data
-  // the commitment blocks every active scan; no network only means no sweep finds new devices (the included ones are still scanned)
+  // nobody turned scanning on yet: no active scan leaves the box; no network only means no sweep finds new devices (the included ones are still scanned)
   const scopeMissing = !s.scope.confirmed_at
   const todos: Todo[] = []
   if (scopeMissing) {
-    todos.push({ key: 'scope', tone: 'warn', tag: t('overview.todo.blocks'), title: t('overview.todo.confirmScope'),
-      why: t('overview.todo.scopeWhy'), fix: admin ? <ScopeButton label={t('overview.todo.confirmScopeButton')} /> : null })
+    todos.push({ key: 'scope', tone: 'warn', tag: t('overview.todo.blocks'), title: t('overview.todo.scanningOff'),
+      why: t('overview.todo.scanningOffWhy'), fix: admin ? <TextLink to="/scans?tab=engines#engine-nmap-discovery-switch">{t('scanNow.turnOnDiscovery')}</TextLink> : null })
   }
   if (ranges.length === 0) {
     todos.push({ key: 'networks', tone: 'neutral', tag: t('overview.todo.check'), title: t('overview.todo.addScope'), why: t('overview.todo.noNetworkWhy'),
       fix: admin ? <TextLink to="/scans?tab=policy#range-input">{t('overview.todo.addScopeButton')}</TextLink> : null })
   }
   for (const e of d.engines) {
-    // with no confirmed scope every engine of the LAN waits for it: the scope row says it once
+    // until scanning is turned on every engine of the LAN waits for it: that row says it once
     if (scopeMissing && (e.module === 'sensor-active' || e.id === 'nuclei') && e.state === 'needs_setup') continue
     if (e.state === 'needs_setup') todos.push({ key: e.id, tone: 'warn', tag: t('state.needs_setup'), title: t(`engines.${e.id}.name`), why: e.reason, fix: <SetupFix e={e} d={d} /> })
     if (e.state === 'error') todos.push({ key: e.id, tone: 'danger', tag: t('state.error'), title: t(`engines.${e.id}.name`), why: e.reason, fix: <TextLink to={`/scans?tab=engines#${e.id}`}>{t('overview.todo.openEngine')}</TextLink> })

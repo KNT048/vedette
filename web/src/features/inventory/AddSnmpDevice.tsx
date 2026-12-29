@@ -119,8 +119,8 @@ export function AddSnmpDevice({ onDone, listOpenRef }: { onDone: () => void; lis
         </Field>
       </div>
       <div className="grid gap-1.5">
-        <ProductPicker value={product} onChange={(p) => { setProduct(p); setProductErr(null) }} label={t('addDialog.snmp.product')} listOpenRef={listOpenRef} />
-        {productErr ? <p className="text-meta text-danger">{productErr}</p> : <p className="text-meta text-muted">{t('addDialog.snmp.productHint')}</p>}
+        <ProductPicker value={product} onChange={(p) => { setProduct(p); setProductErr(null) }} label={t('addDialog.snmp.product')} listOpenRef={listOpenRef} error={productErr} />
+        {productErr ? null : <p className="text-meta text-muted">{t('addDialog.snmp.productHint')}</p>}
       </div>
       <ScanOnAddField s={scan} label={t('scanning:addScan.label')} ip={address} />
       {error ? (dup ? (

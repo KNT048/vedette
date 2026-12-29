@@ -587,6 +587,7 @@
       "other": "It is another device"
     },
     "ready": {
+      "pickOne": "Tick at least one to use.",
       "title": "Vedette learned how to read {{name}}. Is this right?",
       "then": "In use, sign-ins on {{name}} show in Activity and can open an incident.",
       "use": "Use",

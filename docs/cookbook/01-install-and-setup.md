@@ -36,9 +36,9 @@
 
    ① **Use sample data** opens a demo box with made-up devices instead (nothing is scanned) ② **Restore from a backup** brings back the data of an old box (recipe 08) ③ the setup code: lost it? run `journalctl -u vedette-core | grep setup_code` on the box ④ the time zone ⑤ the password
 
-5. **Network** (step 3). Row 1 is already the box's own network. Add other private ranges your devices live in. Tick the confirmation only if Vedette may scan these ranges. With network scanning in your bundle (Mid-size business, or Active sensor under Custom), a first pass then starts right away; Small business only listens either way, and so does Vedette without the tick.
+5. **Network** (step 3). Row 1 is already the box's own network. Add other private ranges your devices live in. Leave "Scan these networks" on only if your company runs these networks and Vedette may scan them. With network scanning in your bundle (Mid-size business, or Active sensor under Custom), a first pass then starts right away; Small business only listens either way, and so does Vedette with that box off.
 
-   ![The Network step with the range list and the scan confirmation](images/01-setup-network.webp)
+   ![The Network step with the range list and the scan box](images/01-setup-network.webp)
 
    ① the box's own network ② Add range ③ the confirmation and the line that says what it does now
 

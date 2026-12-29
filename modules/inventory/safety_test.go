@@ -24,15 +24,6 @@ func (e *env) version() string {
 	return st.Version
 }
 
-// addRange is "+ New range" from a dialog opened just now: it shows the stored confirmation, and shown as the ranges.
-func (e *env) addRange(actor, raw string, shown []string, confirmed bool) (inventory.SavedSettings, error) {
-	st, err := e.svc.Settings(e.ctx())
-	if err != nil {
-		e.t.Fatal(err)
-	}
-	return e.svc.AddRange(e.ctx(), actor, inventory.RangeAdd{Range: raw, Shown: shown, ShownConfirmedAt: st.ScopeConfirmedAt, Confirmed: confirmed})
-}
-
 // saveSafety is PUT /scanning/safety from a page that read the block just now.
 func (e *env) saveSafety(in inventory.SafetyInput) (inventory.SavedSettings, error) {
 	in.Version = e.version()
@@ -41,7 +32,7 @@ func (e *env) saveSafety(in inventory.SafetyInput) (inventory.SavedSettings, err
 
 func okSafety() inventory.SafetyInput {
 	return inventory.SafetyInput{
-		LANRanges: []string{"10.142.0.5/24"}, Confirmed: true, Days: []int{5, 1, 1}, From: "21:00", To: "04:00",
+		LANRanges: []string{"10.142.0.5/24"}, Days: []int{5, 1, 1}, From: "21:00", To: "04:00",
 		PacketsPerS: 80, RequestsPerS: 8, Exclusions: []string{"10.142.0.9"}, FragileKinds: []string{"printer"}, RegularScanKinds: []string{},
 	}
 }
@@ -87,7 +78,6 @@ func TestContract_INV32_SaveSafety(t *testing.T) {
 			}
 		}, "too_many_exclusions"},
 		{"host bits in an exclusion", func(in *inventory.SafetyInput) { in.Exclusions = []string{"10.142.0.5/28"} }, "bad_exclusion"},
-		{"discovery on, scope not ticked", func(in *inventory.SafetyInput) { in.Confirmed = false }, "scope_not_confirmed"},
 		{"same start and end", func(in *inventory.SafetyInput) { in.To = in.From }, "bad_window"},
 	} {
 		in := okSafety()
@@ -95,38 +85,46 @@ func TestContract_INV32_SaveSafety(t *testing.T) {
 		_, err := e.saveSafety(in)
 		wantAPIError(t, err, 400, c.code)
 	}
-	// with discovery off the attestation may stay unticked; the scope is then not confirmed
-	if err := e.svc.SetDiscovery(e.ctx(), "admin@acme.example", false); err != nil {
-		t.Fatal(err)
-	}
+	// a range the save adds is recorded as allowed by the admin who saves: nothing is asked for, scanning on or off
+	e.now = e.now.Add(time.Hour)
 	in := okSafety()
-	in.Confirmed = false
+	in.LANRanges = []string{"10.142.0.0/24", "192.168.80.0/24"}
 	saved, err = e.saveSafety(in)
-	if err != nil || saved.Active.Enabled || saved.ScopeConfirmedAt != nil {
-		t.Fatalf("discovery off: %+v, %v", saved, err)
+	if err != nil || !saved.Active.Enabled || saved.ScopeConfirmedAt == nil || *saved.ScopeConfirmedAt != "2026-11-09T11:00:00.000Z" {
+		t.Fatalf("a range added by a save: %+v, %v", saved, err)
 	}
 }
 
-// INV-32: the nmap-discovery switch is active.enabled alone; on needs the confirmed scope (INV-7), not a network, and it is audited.
+// INV-7: a box that listens only since setup is not told to scan by a network added later, nor by a save; turning scanning on tells it.
+func TestContract_INV7_AddingANetworkDoesNotStartAListeningBox(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", okSettings("10.142.0.0/24")); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := e.svc.AddRange(e.ctx(), "admin@acme.example", "192.168.80.0/24")
+	if err != nil || len(saved.LANRanges) != 2 || saved.ScopeConfirmedAt != nil {
+		t.Fatalf("listening only: %+v, %v", saved, err)
+	}
+	if err := e.svc.SetDiscovery(e.ctx(), "admin@acme.example", true); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := e.svc.Settings(e.ctx()); st.ScopeConfirmedAt == nil {
+		t.Fatal("scanning on without a record of who allowed it")
+	}
+}
+
+// INV-32: the nmap-discovery switch is active.enabled alone; on needs no network, records who allowed scanning when nobody did yet
+// (INV-7), and is audited.
 func TestContract_INV32_SetDiscovery(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
-	wantAPIError(t, e.svc.SetDiscovery(e.ctx(), "admin@acme.example", true), 400, "scope_not_confirmed")
-	in := okSettings("10.142.0.0/24")
-	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
-		t.Fatal(err)
-	}
-	wantAPIError(t, e.svc.SetDiscovery(e.ctx(), "admin@acme.example", true), 400, "scope_not_confirmed")
-	in.ScopeConfirmed = true
-	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
-		t.Fatal(err)
-	}
 	e.ev.reset()
 	if err := e.svc.SetDiscovery(e.ctx(), "admin@acme.example", true); err != nil {
 		t.Fatal(err)
 	}
 	st, _ := e.svc.Settings(e.ctx())
-	if !st.Active.Enabled || st.Active.From != "23:00" || st.ScopeConfirmedAt == nil {
+	if !st.Active.Enabled || st.ScopeConfirmedAt == nil || *st.ScopeConfirmedBy != "admin@acme.example" {
 		t.Fatalf("settings = %+v", st)
 	}
 	if len(e.ev.named(inventory.EventSettingsChanged)) != 1 || e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.settings' AND detail = 'active scanning on'`) != 1 {
@@ -247,14 +245,12 @@ func TestContract_INV32_LongListsAndTheStoredSwitch(t *testing.T) {
 	}
 }
 
-// INV-32 (#842, review #860 H1): POST /scanning/safety/ranges adds one range in one transaction with the rules of a PUT; the tick
-// is the attestation and covers only the ranges the dialog showed (409 scope_changed otherwise, nothing stored); a range already
-// covered changes nothing; it is audited and announced like the PUT.
+// INV-32 (#842): POST /scanning/safety/ranges adds one range in one transaction with the rules of a PUT and records who allowed it; a
+// range already covered changes nothing; it is audited and announced like the PUT.
 func TestContract_INV32_AddRange(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	e.confirmScope("10.142.0.0/24")
-	shown := []string{"10.142.0.0/24"}
 	for _, c := range []struct{ raw, code string }{
 		{"192.168.20.7", "no_prefix"},
 		{"bogus", "bad_cidr"},
@@ -262,11 +258,9 @@ func TestContract_INV32_AddRange(t *testing.T) {
 		{"8.8.8.0/24", "public_range"},
 		{"10.142.0.0/16", "overlap_range"}, // it contains the stored one
 	} {
-		_, err := e.addRange("admin@acme.example", c.raw, shown, true)
+		_, err := e.svc.AddRange(e.ctx(), "admin@acme.example", c.raw)
 		wantAPIError(t, err, 400, c.code)
 	}
-	_, err := e.addRange("admin@acme.example", "192.168.20.0/24", shown, false)
-	wantAPIError(t, err, 400, "scope_not_confirmed")
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.settings' AND detail LIKE 'added range%'`); n != 0 {
 		t.Fatalf("a refused add was audited: %d", n)
 	}
@@ -274,7 +268,7 @@ func TestContract_INV32_AddRange(t *testing.T) {
 	e.now = e.now.Add(time.Hour)
 	e.ev.reset()
 	v0 := e.version()
-	saved, err := e.addRange("it@acme.example", " 192.168.20.9/24 ", shown, true)
+	saved, err := e.svc.AddRange(e.ctx(), "it@acme.example", " 192.168.20.9/24 ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,11 +290,11 @@ func TestContract_INV32_AddRange(t *testing.T) {
 		t.Fatal("no event or audit row naming the range")
 	}
 
-	// covered: nothing changes, nothing is audited or announced, whatever the dialog showed
+	// covered: nothing changes, nothing is audited or announced
 	e.ev.reset()
 	rows := e.count(`SELECT count(*) FROM core_audit`)
 	for _, raw := range []string{"192.168.20.0/24", "192.168.20.128/25", "10.142.0.64/26"} {
-		again, err := e.addRange("admin@acme.example", raw, nil, true)
+		again, err := e.svc.AddRange(e.ctx(), "admin@acme.example", raw)
 		if err != nil || !slices.Equal(again.LANRanges, saved.LANRanges) || *again.ScopeConfirmedBy != "it@acme.example" {
 			t.Fatalf("%s again: %+v, %v", raw, again, err)
 		}
@@ -309,60 +303,14 @@ func TestContract_INV32_AddRange(t *testing.T) {
 		t.Fatal("an add that changed nothing was announced or audited")
 	}
 
-	// a dialog that showed another list (stale, or blind) confirms nothing: 409 scope_changed with the current block
-	for _, stale := range [][]string{nil, shown, {"10.142.0.0/24", "192.168.20.0/24", "10.0.0.0/8"}} {
-		_, err := e.addRange("admin@acme.example", "192.168.30.0/24", stale, true)
-		wantAPIError(t, err, 409, "scope_changed")
-		var ch *inventory.Changed
-		if !errors.As(err, &ch) || !slices.Equal(ch.Current.LANRanges, saved.LANRanges) || ch.Current.Version != e.version() {
-			t.Fatalf("%v: the refusal does not carry the current block: %v", stale, err)
-		}
-	}
-	if e.count(`SELECT count(*) FROM core_audit`) != rows {
-		t.Fatal("a refused add was audited")
-	}
-
-	// review #860 H1 scenario 1: an admin withdrew the attestation (discovery off, unticked); a later inline add confirms only
-	// when its dialog showed the stored ranges, and its audit row says it confirmed a scope that was not confirmed
-	if err := e.svc.SetDiscovery(e.ctx(), "admin@acme.example", false); err != nil {
-		t.Fatal(err)
-	}
-	in := okSafety()
-	in.LANRanges, in.Confirmed = []string{"10.0.0.0/8", "192.168.20.0/24"}, false
-	if _, err := e.saveSafety(in); err != nil {
-		t.Fatal(err)
-	}
-	_, err = e.addRange("admin@acme.example", "192.168.50.0/24", []string{"192.168.20.0/24"}, true)
-	wantAPIError(t, err, 409, "scope_changed")
-	if st, _ := e.svc.Settings(e.ctx()); st.ScopeConfirmedAt != nil || len(st.LANRanges) != 2 {
-		t.Fatalf("a dialog that did not show 10.0.0.0/8 confirmed it: %+v", st)
-	}
-	again, err := e.addRange("admin@acme.example", "192.168.50.0/24", []string{"192.168.20.0/24", "10.0.0.0/8"}, true)
-	if err != nil || again.ScopeConfirmedAt == nil || !slices.Equal(again.LANRanges, []string{"10.0.0.0/8", "192.168.20.0/24", "192.168.50.0/24"}) {
-		t.Fatalf("shown and confirmed: %+v, %v", again, err)
-	}
-	if e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.settings' AND detail = 'added range 192.168.50.0/24 and confirmed the scope, which was not confirmed (10.0.0.0/8, 192.168.20.0/24 were shown): 3 ranges, active scanning off'`) != 1 {
-		t.Fatal("the audit row does not say the add confirmed the scope")
-	}
-	// covered while unconfirmed: the tick confirms the shown list, and says so
-	in.LANRanges = again.LANRanges
-	if _, err := e.saveSafety(in); err != nil {
-		t.Fatal(err)
-	}
-	if again, err = e.addRange("admin@acme.example", "192.168.50.0/25", again.LANRanges, true); err != nil || again.ScopeConfirmedAt == nil || len(again.LANRanges) != 3 {
-		t.Fatalf("covered, unconfirmed: %+v, %v", again, err)
-	}
-	if e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.settings' AND detail LIKE 'confirmed the scope, which was not confirmed (%; 192.168.50.0/25 is inside it): 3 ranges%'`) != 1 {
-		t.Fatal("no audit row for the confirmation")
-	}
-
 	// at most 16 ranges
+	again := saved
 	for i := 21; len(again.LANRanges) < 16; i++ {
-		if again, err = e.addRange("admin@acme.example", "192.168."+strconv.Itoa(i)+".0/24", again.LANRanges, true); err != nil {
+		if again, err = e.svc.AddRange(e.ctx(), "admin@acme.example", "192.168."+strconv.Itoa(i)+".0/24"); err != nil {
 			t.Fatal(err)
 		}
 	}
-	_, err = e.addRange("admin@acme.example", "172.16.0.0/16", again.LANRanges, true)
+	_, err = e.svc.AddRange(e.ctx(), "admin@acme.example", "172.16.0.0/16")
 	wantAPIError(t, err, 400, "too_many_ranges")
 }
 
@@ -390,7 +338,7 @@ func TestContract_INV32_FullSavesNeverDropAnInlineAdd(t *testing.T) {
 	wantAPIError(t, err, 409, "safety_changed") // required on this writer
 
 	old := okSettings("10.142.0.0/24")
-	old.ScopeConfirmed, old.Active.Enabled, old.Version = true, true, opened
+	old.Active.Enabled, old.Version = true, opened
 	_, err = e.svc.SaveSettings(e.ctx(), "admin@acme.example", old)
 	wantAPIError(t, err, 409, "safety_changed")
 	werr := e.db.Write(e.ctx(), func(w *sql.Tx) error {
@@ -414,7 +362,7 @@ func TestContract_INV32_FullSavesNeverDropAnInlineAdd(t *testing.T) {
 	// review #860 r2 L1: the discovery switch is part of the version, so a Scans › Scan policy page loaded with it on cannot turn it
 	// back on after another admin turned it off
 	scopePage := okSettings("10.142.0.0/24")
-	scopePage.ScopeConfirmed, scopePage.Active.Enabled, scopePage.Active.Exclusions, scopePage.Version = true, true, []string{"10.142.0.40"}, e.version()
+	scopePage.Active.Enabled, scopePage.Active.Exclusions, scopePage.Version = true, []string{"10.142.0.40"}, e.version()
 	if err := e.svc.SetDiscovery(e.ctx(), "admin@acme.example", false); err != nil || e.version() == saved.Version {
 		t.Fatalf("the discovery switch did not change the version: %v", err)
 	}
@@ -482,9 +430,7 @@ func TestContract_INV32_AddExclusion(t *testing.T) {
 	}
 }
 
-// INV-32 (#842): adds at once never overwrite each other. Exclusions all land. A range add confirms only the list its dialog
-// showed (review #860 H1), so of eight range adds built on the same list one lands and the others are refused with 409
-// scope_changed and nothing stored; resent with the list they now show, each lands.
+// INV-32 (#842): adds at once never overwrite each other: every range and every exclusion lands.
 func TestContract_INV32_ConcurrentAddsKeepBoth(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
@@ -495,91 +441,23 @@ func TestContract_INV32_ConcurrentAddsKeepBoth(t *testing.T) {
 	exclErrs := make([]error, n)
 	for i := range n {
 		wg.Go(func() {
-			_, rangeErrs[i] = e.addRange("admin@acme.example", "10."+strconv.Itoa(i)+".0.0/16", []string{"10.142.0.0/24"}, true)
+			_, rangeErrs[i] = e.svc.AddRange(e.ctx(), "admin@acme.example", "10."+strconv.Itoa(i)+".0.0/16")
 		})
 		wg.Go(func() {
 			_, exclErrs[i] = e.svc.AddExclusion(e.ctx(), "admin@acme.example", "10.142.0."+strconv.Itoa(i+1))
 		})
 	}
 	wg.Wait()
-	landed := 0
 	for i := range n {
-		if exclErrs[i] != nil {
-			t.Fatal(exclErrs[i])
+		if exclErrs[i] != nil || rangeErrs[i] != nil {
+			t.Fatal(exclErrs[i], rangeErrs[i])
 		}
-		if rangeErrs[i] == nil {
-			landed++
-			continue
-		}
-		wantAPIError(t, rangeErrs[i], 409, "scope_changed")
 	}
 	st, _ := e.svc.Settings(e.ctx())
-	if landed != 1 || len(st.LANRanges) != 2 || len(st.Active.Exclusions) != n {
-		t.Fatalf("landed %d: ranges %v, exclusions %v", landed, st.LANRanges, st.Active.Exclusions)
-	}
-	for i := range n {
-		if rangeErrs[i] == nil {
-			continue
-		}
-		saved, err := e.addRange("admin@acme.example", "10."+strconv.Itoa(i)+".0.0/16", st.LANRanges, true)
-		if err != nil {
-			t.Fatal(err)
-		}
-		st = saved.Settings
-	}
-	if len(st.LANRanges) != n+1 {
-		t.Fatalf("lost an add: ranges %v", st.LANRanges)
+	if len(st.LANRanges) != n+1 || len(st.Active.Exclusions) != n {
+		t.Fatalf("lost an add: ranges %v, exclusions %v", st.LANRanges, st.Active.Exclusions)
 	}
 	if got := e.count(`SELECT count(*) FROM core_audit WHERE action = 'inventory.settings' AND (detail LIKE 'added range%' OR detail LIKE 'added exclusion%')`); got != 2*n {
 		t.Fatalf("audit rows = %d", got)
 	}
-}
-
-// review #860 r2 M1: the dialog echoes the confirmation it showed. The same list, unconfirmed or confirmed again by another admin
-// since the dialog opened, is 409 scope_changed: the tick never re-confirms a scope someone withdrew while the dialog was open.
-func TestContract_INV32_AddRangeEchoesTheConfirmationShown(t *testing.T) {
-	t.Parallel()
-	e := newEnv(t)
-	e.confirmScope("10.0.0.0/8", "192.168.10.0/24")
-	opened, _ := e.svc.Settings(e.ctx())                // 09:00: B's dialog shows the scope confirmed by A
-	shown := []string{"192.168.10.5/24", " 10.0.0.0/8"} // any order, as networks (r2 I1)
-	add := inventory.RangeAdd{Range: "192.168.50.0/24", Shown: shown, ShownConfirmedAt: opened.ScopeConfirmedAt, Confirmed: true}
-
-	// 10:00: A withdraws the attestation for the same ranges
-	if err := e.svc.SetDiscovery(e.ctx(), "admin@acme.example", false); err != nil {
-		t.Fatal(err)
-	}
-	in := okSafety()
-	in.LANRanges, in.Confirmed = opened.LANRanges, false
-	if _, err := e.saveSafety(in); err != nil {
-		t.Fatal(err)
-	}
-	// 11:00: B's add from the open dialog is refused, nothing stored
-	_, err := e.svc.AddRange(e.ctx(), "b@acme.example", add)
-	wantAPIError(t, err, 409, "scope_changed")
-	var ch *inventory.Changed
-	if !errors.As(err, &ch) || ch.Current.ScopeConfirmedAt != nil {
-		t.Fatalf("the refusal does not carry the current block: %v", err)
-	}
-	if st, _ := e.svc.Settings(e.ctx()); st.ScopeConfirmedAt != nil || len(st.LANRanges) != 2 {
-		t.Fatalf("the withdrawn scope was confirmed again: %+v", st)
-	}
-	// a dialog that showed it unconfirmed may confirm it, and says so
-	add.ShownConfirmedAt = nil
-	saved, err := e.svc.AddRange(e.ctx(), "b@acme.example", add)
-	if err != nil || saved.ScopeConfirmedAt == nil || *saved.ScopeConfirmedBy != "b@acme.example" || len(saved.LANRanges) != 3 {
-		t.Fatalf("shown unconfirmed: %+v, %v", saved, err)
-	}
-	// unconfirmed and confirmed again by someone else since the dialog opened (another time): refused too
-	in.LANRanges, in.Confirmed = saved.LANRanges, false
-	if _, err := e.saveSafety(in); err != nil {
-		t.Fatal(err)
-	}
-	e.now = e.now.Add(time.Hour)
-	in.Confirmed = true
-	if again, err := e.saveSafety(in); err != nil || *again.ScopeConfirmedAt == *saved.ScopeConfirmedAt {
-		t.Fatalf("confirmed again: %+v, %v", again, err)
-	}
-	_, err = e.svc.AddRange(e.ctx(), "b@acme.example", inventory.RangeAdd{Range: "192.168.60.0/24", Shown: saved.LANRanges, ShownConfirmedAt: saved.ScopeConfirmedAt, Confirmed: true})
-	wantAPIError(t, err, 409, "scope_changed")
 }

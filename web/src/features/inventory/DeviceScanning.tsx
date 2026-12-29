@@ -16,7 +16,6 @@ import { useCan } from '@/lib/session'
 import { errorText } from '@/lib/errorText'
 import { useScanning, useScanningHistory } from '@/features/scanning/api'
 import { boxLevel, type ScopeReason } from '@/features/scanning/canScan'
-import { ScopeButton } from '@/features/scanning/Fixes'
 import { useDeviceAction, useDeviceSources } from './api'
 import { firstCheck } from './firstCheck'
 import { nameOf } from './nameOf'
@@ -108,7 +107,6 @@ function AutoScan({ d }: { d: DeviceDetail }) {
         {box ? (
           <span className="flex flex-wrap items-center gap-2 text-meta text-warn" data-testid="scope-box">
             {t(`deviceScan.box.${box}`)}
-            {admin && box === 'scope' ? <ScopeButton /> : null}
             {admin && box === 'discovery_off' ? <Link to="/scans?tab=engines#engine-nmap-discovery-switch" className="link">{t('scanNow.turnOnDiscovery')}</Link> : null}
           </span>
         ) : s?.on && !box ? <FirstCheckLine d={d} /> : null}

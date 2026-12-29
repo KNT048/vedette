@@ -121,7 +121,7 @@ var identNote = map[string]string{
 	"scanning_off":        "Active scanning is off under Scans › Advanced, so this device was not identified. Only what was already known was checked.",
 	"not_approved":        "Not approved in the inventory: not scanned, so not identified.",
 	"out_of_scope":        "Outside the confirmed scope now: not scanned, so not identified.",
-	"scope_not_confirmed": "The scan scope commitment is not ticked under Scans › Scan policy: not scanned, so not identified.",
+	"scope_not_confirmed": "Scanning is not allowed on this box yet (Scans, Advanced, Network discovery): not scanned, so not identified.",
 	"box":                 "This address is the Vedette box itself or one of its decoys: it is never scanned.",
 	"regular_scan_never":  "Set to never be scanned on its device page: not identified. Change that setting to identify it.",
 	"no_ip":               "No IP address is known for this device, so it could not be scanned or identified.",

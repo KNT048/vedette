@@ -284,3 +284,17 @@ describe('phone drawer', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /finding/i })).toBeInTheDocument()
   })
 })
+
+describe('sign out', () => {
+  it('a refusal is said and the person stays signed in', async () => {
+    server.use(http.post(`${API}/auth/logout`, () => HttpResponse.json({ error: { code: 'server_busy', message: 'The box is busy.' } }, { status: 503 })))
+    const u = userEvent.setup()
+    renderApp('/')
+    const nav = await mainNav()
+    const account = await waitFor(() => { const b = document.querySelector<HTMLElement>('button[aria-haspopup="menu"].w-full'); if (!b) throw new Error('account'); return b })
+    await u.click(account)
+    await u.click(await screen.findByRole('menuitem', { name: 'Sign out' }))
+    expect(await screen.findByText('The box is busy.')).toBeInTheDocument()
+    expect(nav).toBeInTheDocument()
+  })
+})

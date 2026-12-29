@@ -891,9 +891,6 @@
       "network": "{{from}} was added as {{to}}, the first address of its range."
     },
     "save": "Save changes",
-    "saved": "Scan scope saved.",
-    "changedElsewhere": "Someone else changed the scan scope since you opened this page, so nothing was saved. The current values are shown again: check them and save.",
-    "savedAdjusted": "Scan scope saved. Adjusted: {{list}}.",
     "unsaved": "You have unsaved changes.",
     "fixFirst_one": "Fix or remove the {{count}} range marked in red to save.",
     "fixFirst_other": "Fix or remove the {{count}} ranges marked in red to save.",
@@ -947,13 +944,7 @@
     "allowRegularFor": "Allow regular scans, {{kind}}"
   },
   "scope": {
-    "title": "Confirm the scope",
-    "confirm": "I confirm these networks, and the devices I include, belong to my company and I am allowed to scan them.",
-    "confirmedAt": "Confirmed by {{who}} on {{when}}.",
-    "notConfirmed": "Not confirmed yet. Network scanning can only be saved after you confirm the ranges.",
-    "asIs": "Vedette is provided as is. Its authors are not responsible for how you use it, including scanning.",
-    "rangesChanged": "You added or changed ranges. Tick to confirm before saving.",
-    "willConfirm": "Will be recorded as confirmed by you when you save."
+    "asIs": "Vedette is provided as is. Its authors are not responsible for how you use it, including scanning."
   },
   "sensors": {
     "title": "Sensor on this box",
@@ -1708,19 +1699,6 @@
     "turnSnmpOn": "Turn SNMP on for {{ip}} and read it",
     "snmpOn": "SNMP is on for {{ip}}. Reading it now.",
     "excludedSnmpWhy": "{{ip}} is on the exclusion list, which Vedette never touches, not even with SNMP. The LAN ranges only govern discovery and network scans."
-  },
-  "toScope": {
-    "title": "Add {{range}} to the scan scope",
-    "confirmTitle": "Confirm the scan scope",
-    "body": "Vedette scans the networks you allow and the devices you add or include, and asks SNMP only of them.",
-    "info": "Vedette sends scans and SNMP questions only to these networks and the devices included one by one, and only after someone confirms they belong to the company.",
-    "now": "Allowed now: {{list}}.",
-    "none": "No network is allowed yet: only the devices you add or include are scanned.",
-    "add": "Add to scope",
-    "confirm": "Confirm the scope",
-    "restWhy": "The scan window, speed and fragile types stay as they are.",
-    "rest": "Change them in Scope",
-    "changed": "Someone changed the scan scope meanwhile. Check the ranges above and tick again."
   },
   "merge": {
     "withMenu": "Merge with…",

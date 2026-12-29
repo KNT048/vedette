@@ -9,6 +9,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { BoxRestarting, resetBoxRestart, useBoxRestarting } from '@/features/core/BoxRestarting'
 import { DemoBanner } from '@/demo/DemoBanner'
+import { installPressFeedback } from '@/lib/pressFeedback'
 
 /** One retry for a network failure or a 5xx; an answer of the box below 500 (409 not_appliance, 404, 403) is final, asking again gets the same.
  *  503 findings_preparing is not retried: the page says the findings are being prepared and asks again on its own (PreparingState). */
@@ -26,6 +27,7 @@ export function App({ initialPath }: { initialPath?: string }) {
   const [router] = useState(() => (initialPath ? createMemoryRouter(buildRoutes(), { initialEntries: [initialPath] }) : createBrowserRouter(buildRoutes(), { basename: basename() })))
   const restarting = useBoxRestarting()
   useEffect(() => resetBoxRestart, [])
+  useEffect(installPressFeedback, [])
   return (
     <QueryClientProvider client={qc}>
       <DemoBanner />

@@ -94273,7 +94273,7 @@
     "/inventory/settings": {
       "get": {
         "operationId": "inventory_get_inventory_settings",
-        "summary": "LAN ranges, active scan window, device types scanned only once (and which allow regular scans), scope attestation",
+        "summary": "LAN ranges, active scan window, device types scanned only once (and which allow regular scans), who allowed scanning it",
         "tags": [
           "inventory"
         ],
@@ -94440,7 +94440,7 @@
       },
       "put": {
         "operationId": "inventory_put_inventory_settings",
-        "summary": "Save the scan scope; enabling active scanning requires scope attestation. 409 safety_changed when the version sent is not the stored one",
+        "summary": "Save the scan scope; adding a range or turning active scanning on records who allowed it (scope_confirmed_at, scope_confirmed_by; what is sent for them is ignored). 409 safety_changed when the version sent is not the stored one",
         "tags": [
           "inventory"
         ],
@@ -94577,10 +94577,6 @@
                     "description": "The version this page read. Given and not the stored one: 409 safety_changed, nothing stored (#860). Left out: no check, so a range or exclusion added since the page loaded is replaced; this page is being replaced by Settings › Scanning (#850)",
                     "type": "string",
                     "maxLength": 64
-                  },
-                  "scope_confirmed": {
-                    "type": "boolean",
-                    "description": "Attestation: the ranges belong to the company and scanning them is permitted"
                   }
                 },
                 "required": [
@@ -94589,8 +94585,7 @@
                   "fragile_kinds",
                   "regular_scan_kinds",
                   "scope_confirmed_at",
-                  "scope_confirmed_by",
-                  "scope_confirmed"
+                  "scope_confirmed_by"
                 ],
                 "additionalProperties": false
               }
@@ -134852,7 +134847,8 @@
                                 {
                                   "type": "null"
                                 }
-                              ]
+                              ],
+                              "description": "When an administrator last allowed scanning this scope: adding a network, or turning network discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box"
                             },
                             "confirmed_by": {
                               "type": [
@@ -135600,7 +135596,7 @@
     "/scanning/engines/{id}": {
       "patch": {
         "operationId": "scanning_patch_scanning_engines_id",
-        "summary": "Turn an engine on or off: its module switch (passive, osquery, wazuh, nuclei, honeypot), active discovery (nmap-discovery: on turns sensor-active on first when with_dependencies is set, off never turns the module off) or the OpenVAS flag (openvas). Audited by the switch it moves. 409 not_toggleable (nmap-versions, snmp, zap), missing_dependencies, not_appliance, module_off (openvas while External exposure is off), low_memory, low_disk; 400 no_days, scope_not_confirmed (nmap-discovery on, checked before anything moves; zero networks is allowed: devices included one by one are scanned and no sweep runs), core_module. Returns the whole page, since one switch can change several engines",
+        "summary": "Turn an engine on or off: its module switch (passive, osquery, wazuh, nuclei, honeypot), active discovery (nmap-discovery: on turns sensor-active on first when with_dependencies is set, off never turns the module off) or the OpenVAS flag (openvas). Audited by the switch it moves. 409 not_toggleable (nmap-versions, snmp, zap), missing_dependencies, not_appliance, module_off (openvas while External exposure is off), low_memory, low_disk; 400 no_days (nmap-discovery on, checked before anything moves; zero networks is allowed: devices included one by one are scanned and no sweep runs), core_module. Returns the whole page, since one switch can change several engines",
         "tags": [
           "scanning"
         ],
@@ -135686,7 +135682,8 @@
                                 {
                                   "type": "null"
                                 }
-                              ]
+                              ],
+                              "description": "When an administrator last allowed scanning this scope: adding a network, or turning network discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box"
                             },
                             "confirmed_by": {
                               "type": [
@@ -136941,7 +136938,7 @@
     "/scanning/safety": {
       "put": {
         "operationId": "scanning_put_scanning_safety",
-        "summary": "Save the shared safety settings every LAN engine obeys (one writer; GET/PUT /inventory/settings and the window, rate and exclusions of /scans/config read and write the same values). 400 as PUT /inventory/settings: too_many_ranges, no_prefix, bad_cidr, public_range, overlap_range, bad_days, no_days, bad_time, bad_window, bad_rate (packets_per_s 1 to 1000, requests_per_s 1 to 20), bad_exclusion, too_many_exclusions, bad_kinds, scope_not_confirmed (while nmap-discovery is on), scope_too_large (one pass would not end within a week of windows: the message gives the numbers, see POST /scanning/safety/estimate); 409 safety_changed (with error.safety, the current block) when version is not the stored one: re-read, merge, save again. Publishes inventory.settings.changed: a run that the new values no longer allow stops",
+        "summary": "Save the shared safety settings every LAN engine obeys (one writer; GET/PUT /inventory/settings and the window, rate and exclusions of /scans/config read and write the same values). 400 as PUT /inventory/settings: too_many_ranges, no_prefix, bad_cidr, public_range, overlap_range, bad_days, no_days, bad_time, bad_window, bad_rate (packets_per_s 1 to 1000, requests_per_s 1 to 20), bad_exclusion, too_many_exclusions, bad_kinds, scope_too_large (one pass would not end within a week of windows: the message gives the numbers, see POST /scanning/safety/estimate); 409 safety_changed (with error.safety, the current block) when version is not the stored one: re-read, merge, save again. Publishes inventory.settings.changed: a run that the new values no longer allow stops",
         "tags": [
           "scanning"
         ],
@@ -136967,15 +136964,10 @@
                           "type": "string"
                         },
                         "description": "Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the automatic scope is these networks plus the devices included one by one (scan_scope included), minus the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included devices are still scanned"
-                      },
-                      "confirmed": {
-                        "type": "boolean",
-                        "description": "Attestation: the ranges and the devices included one by one belong to the company and scanning them is permitted; it may be given with no range. Required true while nmap-discovery is on (400 scope_not_confirmed); changing the ranges asks for it again. Without it no active packet leaves the box: automatic scans, a person's checks and SNMP reads alike"
                       }
                     },
                     "required": [
-                      "lan_ranges",
-                      "confirmed"
+                      "lan_ranges"
                     ],
                     "additionalProperties": false
                   },
@@ -137142,7 +137134,8 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "When an administrator last allowed scanning this scope: adding a network, or turning network discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box"
                         },
                         "confirmed_by": {
                           "type": [
@@ -137557,7 +137550,8 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "When an administrator last allowed scanning this scope: adding a network, or turning network discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box"
                         },
                         "confirmed_by": {
                           "type": [
@@ -137734,7 +137728,7 @@
     "/scanning/safety/ranges": {
       "post": {
         "operationId": "scanning_post_scanning_safety_ranges",
-        "summary": "Add one LAN range to the scope where the person is (\"+ New range\" in a dialog, #842), without sending the whole block: read, append and save in one transaction, so it never overwrites another edit. The dialog lists the current ranges and whether they are confirmed with the confirmation tick, and sends both back (shown_ranges, shown_confirmed_at): the tick confirms those ranges and the new one only. 400 as PUT /scanning/safety for a range: no_prefix, bad_cidr, public_range, overlap_range, too_many_ranges (16), scope_too_large, and scope_not_confirmed when confirm is not true; 409 scope_changed (with error.safety, the current block) when the stored ranges are not shown_ranges or the stored confirmation is not shown_confirmed_at. A range the confirmed scope already covers is 200 with the block unchanged (no audit row). Audited as the PUT (inventory.settings, naming the range, and saying when the add confirmed a scope that was not confirmed) and publishes inventory.settings.changed. Returns the whole safety block with its new version, and adjusted when the range was normalized",
+        "summary": "Add one LAN range to the scope where the person is (\"+ New range\" in a dialog, #842), without sending the whole block: read, append and save in one transaction, so it never overwrites another edit. Only internal ranges are taken, and adding one is the administrator's word that the company runs it and may scan it: it is recorded as confirmed_at and confirmed_by, and nothing more is asked. 400 as PUT /scanning/safety for a range: no_prefix, bad_cidr, public_range, overlap_range, too_many_ranges (16), scope_too_large. A range the scope already covers is 200 with the block unchanged (no audit row). Audited as the PUT (inventory.settings, naming the range) and publishes inventory.settings.changed. Returns the whole safety block with its new version, and adjusted when the range was normalized",
         "tags": [
           "scanning"
         ],
@@ -137754,38 +137748,10 @@
                     "type": "string",
                     "maxLength": 64,
                     "description": "One internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10) to add to the scope, e.g. 192.168.20.0/24; host bits are dropped and reported in adjusted"
-                  },
-                  "confirm": {
-                    "type": "boolean",
-                    "description": "The attestation of PUT /scanning/safety (scope.confirmed): the ranges shown, and this one, belong to the company and scanning them is permitted. Must be true (400 scope_not_confirmed); recorded as confirmed_at/confirmed_by"
-                  },
-                  "shown_ranges": {
-                    "maxItems": 16,
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "maxLength": 64
-                    },
-                    "description": "The ranges the dialog showed next to the tick (safety.scope.lan_ranges as read; order does not matter, compared as networks). The tick confirms exactly these and the new range: when the stored list is another one (an admin changed the ranges since), 409 scope_changed with the current block (error.safety) and nothing stored (#860)"
-                  },
-                  "shown_confirmed_at": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "maxLength": 64
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "The confirmation the dialog showed (safety.scope.confirmed_at as read, compared to the second; null: shown as not confirmed). When the stored one is another (an admin unconfirmed the scope, or confirmed it again, since), 409 scope_changed with the current block, nothing stored (#860)"
                   }
                 },
                 "required": [
-                  "range",
-                  "confirm",
-                  "shown_ranges",
-                  "shown_confirmed_at"
+                  "range"
                 ],
                 "additionalProperties": false
               }
@@ -137821,7 +137787,8 @@
                             {
                               "type": "null"
                             }
-                          ]
+                          ],
+                          "description": "When an administrator last allowed scanning this scope: adding a network, or turning network discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box"
                         },
                         "confirmed_by": {
                           "type": [
@@ -138139,7 +138106,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at)"
+                          "description": "Who allowed scanning the scope, and when (inventory scope_confirmed_at)"
                         }
                       },
                       "required": [
@@ -138388,7 +138355,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at)"
+                          "description": "Who allowed scanning the scope, and when (inventory scope_confirmed_at)"
                         }
                       },
                       "required": [

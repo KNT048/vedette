@@ -62,10 +62,9 @@ type Settings struct {
 	Version string `json:"version"`
 }
 
-// SettingsInput is PUT /inventory/settings.
+// SettingsInput is PUT /inventory/settings. Its scope_confirmed_at/_by are ignored: the save records them (attest).
 type SettingsInput struct {
 	Settings
-	ScopeConfirmed bool `json:"scope_confirmed"` // the person's scan-scope attestation
 }
 
 // SafetyVersion names the safety block's stored values (INV-32): the ranges and their attestation, the switch of active discovery
@@ -243,9 +242,6 @@ func checkSettings(in SettingsInput) (SettingsInput, []Adjustment, error) {
 	if act.Enabled && len(days) == 0 {
 		return in, nil, badRequest("no_days", "Choose at least one day for the scan window, or turn active scanning off.")
 	}
-	if act.Enabled && !in.ScopeConfirmed {
-		return in, nil, badRequest("scope_not_confirmed", "Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.")
-	}
 	for _, k := range in.FragileKinds { // the 13 kinds behaviour is keyed on; every device type acts as one of them
 		if !slices.Contains(Kinds, k) {
 			return in, nil, badRequest("bad_kinds", "The list of fragile device types is not valid.")
@@ -345,8 +341,25 @@ func durationWords(d time.Duration) string {
 	return fmt.Sprintf("%d h %d min", m/60, m%60)
 }
 
-// SaveSettings stores the scan scope (PRE-5, INV-6, INV-7). scope_confirmed_at stays when the ranges did
-// not change (POST-5). The fragile flag of every device without a manual override follows the new kinds.
+// attest is who allowed scanning the scope, and when, after a change by actor (INV-7). Adding a network, or turning active scanning
+// on, is the administrator's statement that the company runs it and may scan it, so the change records it and nothing is asked
+// for. A save that adds nothing keeps the record. A box that was never told to scan (listening only since setup) stays so when a network
+// is added: the record, which the vulnerability checks go by even with discovery off, comes when scanning is turned on.
+func attest(prev, next Settings, actor, now string) scopeValue {
+	added := slices.ContainsFunc(next.LANRanges, func(r string) bool { return !slices.Contains(prev.LANRanges, r) })
+	never := prev.ScopeConfirmedAt == nil && !next.Active.Enabled
+	if never || (!added && prev.ScopeConfirmedAt != nil) {
+		return scopeValue{ConfirmedAt: prev.ScopeConfirmedAt, ConfirmedBy: prev.ScopeConfirmedBy}
+	}
+	sc := scopeValue{ConfirmedAt: &now}
+	if actor != "" {
+		sc.ConfirmedBy = &actor
+	}
+	return sc
+}
+
+// SaveSettings stores the scan scope (PRE-5, INV-6, INV-7). scope_confirmed_at stays when no range was
+// added (POST-5). The fragile flag of every device without a manual override follows the new kinds.
 func (s *Service) SaveSettings(ctx context.Context, actor string, in SettingsInput) (SavedSettings, error) {
 	return s.saveSettings(ctx, actor, in, saveOpts{})
 }
@@ -392,23 +405,9 @@ func (s *Service) saveSettings(ctx context.Context, actor string, in SettingsInp
 		if next.Active.CheckRate == 0 { // PUT /inventory/settings does not carry it: the stored value stays
 			next.Active.CheckRate = prev.Active.CheckRate
 		}
-		next.ScopeConfirmedAt, next.ScopeConfirmedBy = nil, nil
-		if in.ScopeConfirmed {
-			at, by := now, actor
-			if prev.ScopeConfirmedAt != nil && slices.Equal(sortedCopy(prev.LANRanges), sortedCopy(in.LANRanges)) {
-				at, by = *prev.ScopeConfirmedAt, ""
-				if prev.ScopeConfirmedBy != nil {
-					by = *prev.ScopeConfirmedBy
-				}
-			}
-			next.ScopeConfirmedAt = &at
-			if by != "" {
-				next.ScopeConfirmedBy = &by
-			}
-		}
 		for key, v := range map[string]any{
 			"lan_ranges": next.LANRanges, "active": next.Active, "fragile_kinds": next.FragileKinds, "regular_scan_kinds": next.RegularScanKinds,
-			"scope": scopeValue{ConfirmedAt: next.ScopeConfirmedAt, ConfirmedBy: next.ScopeConfirmedBy},
+			"scope": attest(prev, next, actor, now),
 		} {
 			if err := putSetting(ctx, tx, key, v, now, actorOrSystem(actor)); err != nil {
 				return err
@@ -471,12 +470,6 @@ func (s *Service) SetupScope(ctx context.Context, tx *sql.Tx, actor string, rang
 	var o outbox
 	o.add(EventSettingsChanged, SettingsEvent{Scope: "scan"})
 	return s.announceTx(ctx, tx, &o) // in the caller's transaction: announced when it commits
-}
-
-func sortedCopy(in []string) []string {
-	out := slices.Clone(in)
-	slices.Sort(out)
-	return out
 }
 
 func actorOrSystem(a string) string {

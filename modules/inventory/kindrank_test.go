@@ -151,7 +151,7 @@ func TestRegularScanTypesReadTheScanGuessToo(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		in := inventory.SettingsInput{Settings: st, ScopeConfirmed: true}
+		in := inventory.SettingsInput{Settings: st}
 		in.RegularScanKinds = regular
 		if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 			t.Fatal(err)

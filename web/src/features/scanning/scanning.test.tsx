@@ -30,13 +30,8 @@ async function addExclusion(v: string) {
   await userEvent.type(within(dlg).getByLabelText('IP address or network'), v)
   await userEvent.click(within(dlg).getByRole('button', { name: 'Add exclusion' }))
 }
-const unconfirm = () => inventorySettingsStore.update((s) => ({ ...s, scope_confirmed_at: null, scope_confirmed_by: null }))
-/** The commitment not given: "Scan network now" is inactive, and its popover holds Confirm the scope, which opens the scope dialog. */
-async function confirmFromScanButton() {
-  await waitFor(() => expect(screen.getByRole('button', { name: 'Scan network now' })).toHaveAttribute('aria-disabled', 'true'), { timeout: 4000 })
-  await userEvent.click(screen.getByRole('button', { name: 'Scan network now' }))
-  await userEvent.click(within(await screen.findByRole('dialog', { name: 'Scan network now' })).getByRole('button', { name: 'Confirm the scope' }))
-}
+/** A box whose admin has not turned scanning on yet: nobody allowed it. */
+const notAllowed = () => inventorySettingsStore.update((s) => ({ ...s, active: { ...s.active, enabled: false }, scope_confirmed_at: null, scope_confirmed_by: null }))
 
 /** A component where another page places it (#850): the app's providers and a router, no page around it. */
 function renderHere(node: React.ReactNode, role: 'admin' | 'operator' | 'viewer' = 'admin') {
@@ -115,20 +110,6 @@ describe('Scans: every engine on one page', () => {
     expect(g.enabled).toBe(true)
   })
 
-  it('an engine that needs the scope commitment fixes it where it is: the dialog saves the ranges and the commitment (§0)', async () => {
-    unconfirm()
-    renderApp('/scans?tab=engines')
-    const row = await card(/Network discovery \(nmap\)/)
-    expect(within(row).getByText('Needs setup')).toBeInTheDocument()
-    await userEvent.click(within(row).getByRole('button', { name: 'Confirm the scope' }))
-    const dlg = await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })
-    expect(within(dlg).getByRole('button', { name: 'Confirm the scope' })).toBeDisabled()
-    await userEvent.click(within(dlg).getByRole('checkbox', { name: /I confirm these network/ }))
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Confirm the scope' }))
-    await waitFor(() => expect(inventorySettingsStore.get().scope_confirmed_at).not.toBeNull())
-    await waitFor(() => expect(within(row).queryByText('Needs setup')).toBeNull())
-  })
-
   it('a deep link lands on the engine\'s card; SNMP keeps no credentials here (set up per device)', async () => {
     renderApp('/scans#snmp')
     const row = await card(/SNMP reading/)
@@ -151,26 +132,41 @@ describe('Scans: every engine on one page', () => {
   it('Safety: the form shows what one pass of the scope as typed costs, and says before saving that a scope too large for a week is refused', async () => {
     renderApp('/scans?tab=policy')
     expect(await screen.findByText(/^One pass: [0-9,]+ addresses, at least/, {}, T)).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Discovery and SNMP'), '300') // unsaved: the range joins the form
     await addRange('10.0.0.0/8') // about 16.7 million addresses: weeks of windows at 10 packets/s
     await userEvent.selectOptions(screen.getByLabelText('Discovery and SNMP'), '10')
     expect(await screen.findByText(/Saving is refused: raise the scan rate/, {}, T)).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('checkbox', { name: /I confirm these network/ }))
     expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled() // said before, not refused after
     // the box refuses it all the same
     as('u-admin')
     const cur = (await (await fetch(`${base()}/scanning`)).json()) as { safety: { scope: { lan_ranges: string[] }; window: object; speed: object; exclusions: string[]; fragile: { kinds: string[]; regular_scan_kinds: string[] }; version: string } }
     const { safety: sf } = cur
-    const r = await fetch(`${base()}/scanning/safety`, json('PUT', { scope: { lan_ranges: [...sf.scope.lan_ranges, '10.0.0.0/8'], confirmed: true }, window: sf.window, speed: { ...sf.speed, packets_per_s: 10 }, exclusions: sf.exclusions, fragile: { kinds: sf.fragile.kinds, regular_scan_kinds: sf.fragile.regular_scan_kinds }, version: sf.version }))
+    const r = await fetch(`${base()}/scanning/safety`, json('PUT', { scope: { lan_ranges: [...sf.scope.lan_ranges, '10.0.0.0/8'] }, window: sf.window, speed: { ...sf.speed, packets_per_s: 10 }, exclusions: sf.exclusions, fragile: { kinds: sf.fragile.kinds, regular_scan_kinds: sf.fragile.regular_scan_kinds }, version: sf.version }))
     expect(((await r.json()) as { error: { message: string } }).error.message).toMatch(/never takes a scope it cannot sweep within a week/)
   })
 
-  it('Safety: changing the ranges asks for the commitment again; the server refuses a save without it while discovery is on', async () => {
+  it('Safety: a network added is stored at once, with no tick and no Save; who allowed it is on the page', async () => {
     renderApp('/scans?tab=policy')
     await addRange('10.20.0.0/24')
-    expect(screen.getByRole('checkbox', { name: /I confirm these network/ })).not.toBeChecked()
-    expect(screen.getByText('The networks changed: tick the confirmation again.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Tick the confirmation/)
+    expect(await screen.findByText('10.20.0.0/24 added and saved.', {}, T)).toBeInTheDocument()
+    expect(inventorySettingsStore.get().lan_ranges).toContain('10.20.0.0/24')
+    expect(screen.queryByText('Unsaved changes')).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /I confirm/ })).toBeNull()
+    expect(screen.getByText(/^Allowed by admin@acme\.example on /)).toBeInTheDocument()
+  })
+
+  it('Safety: a save the box refuses says why in the save bar, beside the button, and what was changed stays', async () => {
+    const { server } = await import('@/test/server')
+    const { http, HttpResponse } = await import('msw')
+    server.use(http.put('*/api/v1/scanning/safety', () => HttpResponse.json({ error: { code: 'bad_window', message: 'Start and end time cannot be the same.' } }, { status: 400 })))
+    renderApp('/scans?tab=policy')
+    await userEvent.selectOptions(await screen.findByLabelText('Discovery and SNMP', {}, T), '100')
+    const save = screen.getByRole('button', { name: 'Save settings' })
+    await userEvent.click(save)
+    const why = await screen.findByText('Start and end time cannot be the same.')
+    expect(why).toHaveAttribute('role', 'alert')
+    expect(why.closest('[data-save-bar]')).toContainElement(save)
+    expect(screen.getByLabelText('Discovery and SNMP')).toHaveValue('100')
   })
 
   it('a viewer reads the engines and the block; switches and save are locked with one line', async () => {
@@ -259,17 +255,13 @@ describe('Scan now in context: ScanNowButton and ScansRunningIndicator (#850)', 
     expect(within(run).queryByRole('progressbar')).toBeNull()
   })
 
-  it('what it needs, where it is (§0): no commitment makes the button inactive and opens the scope dialog from it; an operator is told it needs an admin', async () => {
-    unconfirm()
+  it('what it needs, where it is (§0): scanning never turned on makes the button inactive and leads to the switch; an operator is told it needs an admin', async () => {
+    notAllowed()
     const view = renderHere(<ScanNowButton targets="lan" />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Scan network now' })).toHaveAttribute('aria-disabled', 'true'), { timeout: 4000 })
-    const button = screen.getByRole('button', { name: 'Scan network now' })
-    expect(button).toHaveAccessibleDescription('The scan commitment is not given yet.')
-    await userEvent.click(button)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Scan network now' })).toHaveAccessibleDescription('Network discovery is off.'), { timeout: 4000 })
+    await userEvent.click(screen.getByRole('button', { name: 'Scan network now' }))
     const why = await screen.findByRole('dialog', { name: 'Scan network now' })
-    expect(why).toHaveTextContent('The scan commitment is not given yet.')
-    await userEvent.click(within(why).getByRole('button', { name: 'Confirm the scope' }))
-    expect(await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })).toBeInTheDocument()
+    expect(within(why).getByRole('link', { name: 'Turn it on: Advanced, Network discovery' })).toHaveAttribute('href', '/scans?tab=engines#engine-nmap-discovery-switch')
     view.unmount()
     renderHere(<ScanNowButton targets={['a-nas02']} />, 'operator')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Check this device now' })).toHaveAccessibleDescription('Requires Admin role'), { timeout: 4000 })
@@ -320,17 +312,13 @@ describe('Scan now in context: ScanNowButton and ScansRunningIndicator (#850)', 
 })
 
 describe('#850: dead ends and the buttons of the Devices pages', () => {
-  it('N1: turning on Network discovery with the scope not confirmed opens the scope dialog, and the switch is tried again on save', async () => {
-    unconfirm()
-    inventorySettingsStore.update((s) => ({ ...s, active: { ...s.active, enabled: false } }))
+  it('N1: turning on Network discovery is one press, and records who allowed scanning', async () => {
+    notAllowed()
     renderApp('/scans?tab=engines')
     const row = await card(/Network discovery \(nmap\)/)
     await userEvent.click(within(row).getByRole('switch'))
-    const dlg = await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })
-    await userEvent.click(within(dlg).getByRole('checkbox', { name: /I confirm these network/ }))
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Confirm the scope' }))
     await waitFor(() => expect(within(row).getByRole('switch')).toBeChecked())
-    expect(inventorySettingsStore.get().active.enabled).toBe(true)
+    expect(inventorySettingsStore.get()).toMatchObject({ active: { enabled: true }, scope_confirmed_by: 'admin@acme.example' })
   })
 
   it('limits above the box\'s memory are information, not a notice: the recommended box runs every engine with such a sum', async () => {
@@ -422,40 +410,6 @@ describe('#850: an alert channel for the matches, made where it is needed (§0)'
   })
 })
 
-describe('#860: the scope dialog adds one range atomically and never overwrites another change', () => {
-  it('adds a range with POST /scanning/safety/ranges, sending what the dialog showed; no full-block PUT', async () => {
-    const { server } = await import('@/test/server')
-    const sent: { method: string; path: string; body: Record<string, unknown> }[] = []
-    server.events.on('request:start', async ({ request }) => {
-      if (request.method !== 'GET' && request.url.includes('/scanning/safety')) sent.push({ method: request.method, path: new URL(request.url).pathname, body: await request.clone().json() as Record<string, unknown> })
-    })
-    unconfirm()
-    renderHere(<ScanNowButton targets="lan" />)
-    await confirmFromScanButton()
-    const dlg = await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })
-    await userEvent.type(within(dlg).getByLabelText('A network to add (optional)'), '10.30.0.0/24')
-    await userEvent.click(within(dlg).getByRole('checkbox', { name: /I confirm these network/ }))
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add and confirm' }))
-    await waitFor(() => expect(inventorySettingsStore.get().lan_ranges).toContain('10.30.0.0/24'))
-    server.events.removeAllListeners()
-    expect(sent).toEqual([{ method: 'POST', path: '/api/v1/scanning/safety/ranges', body: { range: '10.30.0.0/24', confirm: true, shown_ranges: ['192.168.10.0/24', '192.168.20.0/24'], shown_confirmed_at: null } }])
-  })
-
-  it('another admin changed the ranges since the dialog opened: nothing is stored, the dialog says so with the current list, the tick is asked again', async () => {
-    unconfirm()
-    renderHere(<ScanNowButton targets="lan" />)
-    await confirmFromScanButton()
-    const dlg = await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })
-    inventorySettingsStore.update((s) => ({ ...s, lan_ranges: [...s.lan_ranges, '10.99.0.0/24'] })) // another tab
-    await userEvent.click(within(dlg).getByRole('checkbox', { name: /I confirm these network/ }))
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Confirm the scope' }))
-    expect(await within(dlg).findByText(/The ranges changed since this dialog opened/)).toBeInTheDocument()
-    expect(inventorySettingsStore.get().scope_confirmed_at).toBeNull()
-    expect(within(dlg).getByRole('checkbox', { name: /I confirm these network/ })).not.toBeChecked()
-    expect(await within(dlg).findByText('10.99.0.0/24')).toBeInTheDocument()
-  })
-})
-
 describe('#877', () => {
   /** The requests a test cares about, with their JSON body. */
   async function capture(match: (method: string, path: string) => boolean) {
@@ -467,26 +421,6 @@ describe('#877', () => {
     })
     return { sent, stop: () => server.events.removeAllListeners() }
   }
-
-  it('M1: a background read while the scope dialog is open never changes the list under the tick; the save is refused and the new list asked again', async () => {
-    unconfirm()
-    sessionStore.set({ userId: 'u-admin' })
-    const qc = makeQueryClient()
-    const router = createMemoryRouter([{ path: '*', element: <ScanNowButton targets="lan" /> }], { initialEntries: ['/devices'] })
-    render(<QueryClientProvider client={qc}><RouterProvider router={router} /></QueryClientProvider>)
-    await confirmFromScanButton()
-    const dlg = await screen.findByRole('dialog', { name: 'Confirm what Vedette may scan' })
-    await userEvent.click(within(dlg).getByRole('checkbox', { name: /I confirm these network/ }))
-    inventorySettingsStore.update((st) => ({ ...st, lan_ranges: [...st.lan_ranges, '10.99.0.0/24'] })) // another admin
-    await qc.invalidateQueries({ queryKey: ['scanning'] }) // the page's regular read
-    expect(qc.getQueryData<{ safety: { scope: { lan_ranges: string[] } } }>(['scanning'])!.safety.scope.lan_ranges).toContain('10.99.0.0/24')
-    expect(within(dlg).queryByText('10.99.0.0/24')).toBeNull() // the list under the tick is the one the admin saw
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Confirm the scope' }))
-    expect(await within(dlg).findByText(/The ranges changed since this dialog opened/)).toBeInTheDocument()
-    expect(inventorySettingsStore.get().scope_confirmed_at).toBeNull()
-    expect(within(dlg).getByText('10.99.0.0/24')).toBeInTheDocument()
-    expect(within(dlg).getByRole('checkbox', { name: /I confirm these network/ })).not.toBeChecked()
-  })
 
   it('M2: Select all → Scan selected counts every ticked device; the dialog names the ones that need consent and the box, and Don\'t scan these sends the rest', async () => {
     const pc = assetsStore.get().find((a) => a.id === 'a-pc01')!

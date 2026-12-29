@@ -50,7 +50,7 @@ func TestSaveRefusesAScopeThatCannotBeSweptInAWeek(t *testing.T) {
 	if _, err := e.saveSafety(in); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.addRange("admin@acme.example", "10.30.0.0/16", []string{"10.40.0.0/24"}, true); !errors.As(err, &api) || api.Code != "scope_too_large" {
+	if _, err := e.svc.AddRange(e.ctx(), "admin@acme.example", "10.30.0.0/16"); !errors.As(err, &api) || api.Code != "scope_too_large" {
 		t.Fatalf("an added /16 that does not fit a week: %v", err)
 	}
 	// PUT /scans/config writes the window too: the same rule holds there

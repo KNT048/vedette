@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Unsaved } from '@/components/common/SettingsLayout'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -153,6 +154,8 @@ function ManagementForm({ d }: { d: NetworkState }) {
     // Fields of the other option do not carry over.
     if (v === 'dhcp') { setAddress(''); setPrefix('24'); setGateway(''); setDns('') }
   }
+  const unsaved = !locked && (mode !== m.mode || (mode === 'static' && (address.trim() !== (m.address ?? '') || Number(prefix) !== (m.prefix ?? 24)
+    || gateway.trim() !== (m.gateway ?? '') || (!dnsFixed && list(dns).join() !== m.dns.join()))))
   const send = (confirm: boolean) => {
     setError(null)
     const body = mode === 'dhcp' ? { mode, confirm } : { mode, address: address.trim(), prefix: Number(prefix), gateway: gateway.trim(), dns: dnsFixed ? [] : list(dns), confirm }
@@ -194,7 +197,10 @@ function ManagementForm({ d }: { d: NetworkState }) {
           </>
         )}
         {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
-        <div><Button type="submit" variant="primary" disabled={locked || management.isPending} busy={management.isPending && !ask} busyLabel={t('common:busy.applying')} title={d.unmanaged ? t(toolReason(d.managed?.reason) ? 'network.managed.shortTool' : 'network.managed.short') : gate.title}>{t('network.management.save')}</Button></div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="submit" variant="primary" disabled={locked || management.isPending} busy={management.isPending && !ask} busyLabel={t('common:busy.applying')} title={d.unmanaged ? t(toolReason(d.managed?.reason) ? 'network.managed.shortTool' : 'network.managed.short') : gate.title}>{t('network.management.save')}</Button>
+          {unsaved ? <Unsaved>{t('form.unsaved')}</Unsaved> : null}
+        </div>
         <BusyNote busy={management.isPending && !ask}>{t('network.applyWaiting')}</BusyNote>
         {d.unmanaged ? null : <p className="max-w-lg text-meta text-muted">{t('network.management.restartNote')}</p>}
       </form>
@@ -223,6 +229,7 @@ function NtpForm({ d }: { d: NetworkState }) {
   const [mode, setMode] = useState<NtpConfig['mode']>(d.ntp.mode)
   const [servers, setServers] = useState(d.ntp.servers.join(', '))
   const [error, setError] = useState<string | null>(null)
+  const unsaved = mode !== d.ntp.mode || (mode === 'custom' && list(servers).join() !== d.ntp.servers.join())
   return (
     <Card className="max-w-xl">
     <form className="grid gap-4" noValidate onSubmit={(e) => {
@@ -239,7 +246,10 @@ function NtpForm({ d }: { d: NetworkState }) {
         ? <Field label={t('network.ntp.servers')} htmlFor="ntp-servers" hint={t('network.ntp.serversHint')} info={t('network.ntp.serversInfo')}><Input id="ntp-servers" autoComplete="off" value={servers} disabled={gate.disabled} placeholder="ntp.company.lan" onChange={(e) => setServers(e.target.value)} /></Field>
         : <div className="flex items-center gap-1"><p className="text-meta text-muted">{t('network.ntp.defaultNote')}</p><InfoTip topic={t('network.ntp.default')}>{t('network.ntp.defaultInfo', { pool: d.default_ntp })}</InfoTip></div>}
       {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
-      <div><Button type="submit" variant="primary" disabled={gate.disabled} busy={ntp.isPending} busyLabel={t('common:busy.applying')} title={gate.title}>{t('common:save')}</Button></div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="primary" disabled={gate.disabled} busy={ntp.isPending} busyLabel={t('common:busy.applying')} title={gate.title}>{t('common:save')}</Button>
+        {unsaved ? <Unsaved>{t('form.unsaved')}</Unsaved> : null}
+      </div>
       <BusyNote busy={ntp.isPending}>{t('network.applyWaiting')}</BusyNote>
     </form>
     </Card>
@@ -290,7 +300,10 @@ function BoxAddressForm({ d }: { d: NetworkState }) {
           ))}
         </ul>
       ) : null}
-      <div><Button type="submit" variant="primary" disabled={gate.disabled} busy={boxAddress.isPending} busyLabel={t('common:busy.saving')} title={gate.title}>{t('common:save')}</Button></div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="primary" disabled={gate.disabled} busy={boxAddress.isPending} busyLabel={t('common:busy.saving')} title={gate.title}>{t('common:save')}</Button>
+        {normaliseBoxAddress(value) !== (b.address ?? '') ? <Unsaved>{t('form.unsaved')}</Unsaved> : null}
+      </div>
       {ask !== null && b.address ? (
         <Dialog open onOpenChange={(o) => { if (!o) setAsk(null) }}>
           <DialogContent title={t('network.boxAddress.confirm.title')} description={t(ask ? 'network.boxAddress.confirm.body' : 'network.boxAddress.confirm.bodyDefault', { from: b.address, to: ask, def: b.default ?? '' })} info={t('network.boxAddress.confirm.keeps', { from: b.address })}>

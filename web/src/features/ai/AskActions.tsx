@@ -94,7 +94,7 @@ function Resolve({ action }: { action: AskAction }) {
       <Button size="sm" className="justify-self-start" busy={now.isPending} busyLabel={t('common:busy.working')} onClick={() => now.mutate(undefined, { onSuccess: (i) => { if (i.incident.status !== 'resolved') { set.reset(); setOpen(true) } } })}>{t('act.resolve_incident.button')}</Button>
       <ActionError error={now.error} />
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent title={t('act.resolve_incident.title')} description={action.name}>
+        <DialogContent dirty={false} title={t('act.resolve_incident.title')} description={action.name}>
           <Field label={t('act.resolve_incident.note')} htmlFor={noteId}><Textarea id={noteId} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
           <ActionError error={set.error} />
           <DialogFooter>

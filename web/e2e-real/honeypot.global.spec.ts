@@ -81,7 +81,7 @@ test.beforeAll(async () => {
     const cur = await get<Record<string, unknown> & { lan_ranges: string[] }>(admin, '/inventory/settings')
     originalLan = cur.lan_ranges
     lanChanged = true // set before the PUT: afterAll puts the ranges back even if the answer is lost
-    const next = { ...cur, lan_ranges: [...cur.lan_ranges, LAN], scope_confirmed: true }
+    const next = { ...cur, lan_ranges: [...cur.lan_ranges, LAN] }
     delete next.adjusted
     const put = await api(admin, 'PUT', '/inventory/settings', next)
     expect(put.status, `declare ${LAN}: ${JSON.stringify(put.body)}`).toBe(200)
@@ -114,7 +114,7 @@ test.afterAll(async () => {
     if (lanChanged) {
       await step('LAN ranges put back', async () => {
         const cur = await get<Record<string, unknown>>(admin, '/inventory/settings')
-        const back = { ...cur, lan_ranges: originalLan, scope_confirmed: true }
+        const back = { ...cur, lan_ranges: originalLan }
         delete back.adjusted
         const r = await api(admin, 'PUT', '/inventory/settings', back)
         expect(r.status, JSON.stringify(r.body)).toBe(200)

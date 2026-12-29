@@ -319,7 +319,7 @@ Codes built by a validation function with its own table (`response/state.ts` `ch
 | `same_password` | 400 | The new password must differ from the current one. | `POST /core/account/password` |
 | `same_profile` | 400 | The fallback for ${JOB_NAME[j.id]} must be a different profile from the primary. | module ai (shared validator) |
 | `sample_unavailable` | 400 | This build has no sample data. Fill in the setup form instead. | `POST /core/setup`. New backend code [PROPOSED] (INV-15): `sample:true` is valid only in a `data_mode=sample` build; the current backend build has no sample data |
-| `scope_not_confirmed` | 400 | Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only sc | `PUT /inventory/settings`; `PUT /scanning/safety`; `PATCH /scanning/engines/{id}`; `POST /scanning/engines/nmap-discovery/run` |
+| `scope_not_confirmed` | 400 | Scanning is not allowed on this box yet. An admin allows it by turning on Network discovery under Scans, Advanced. | `POST /scanning/engines/nmap-discovery/run` |
 | `secret_required` | 400 | Enter the secret. It stays on this box and is encrypted; only the last 4 characters are shown afterwards. Also: Enter the secret again: the address changed, and a saved secret is only sent to the address it was saved for. | `POST /core/connections`; `PUT /core/connections/{id}`; module notify (shared validator) |
 | `self_disable` | 400 | You cannot disable the account you are using. Ask another administrator. | `PATCH /core/users/{id}` |
 | `self_reset` | 400 | You cannot reset your own two-step sign-in here. Use My account instead. | `POST /core/users/{id}/2fa/reset` |

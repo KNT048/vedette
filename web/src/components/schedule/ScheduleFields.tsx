@@ -57,6 +57,13 @@ export function ScheduleFields({ schedule: s, draft: d, onChange, error, idPrefi
     ?? fieldError(error) ?? (on ? fieldError(preview.error) : null)
   const at = (f: string) => (err && err.field === f ? err.message : undefined)
   const [more, setMore] = useState(() => d.window === 'custom' || d.resumeOn !== '' || (!!err && ADVANCED.has(err.field)))
+  // an error that arrives on a field folded under "More" opens it
+  const hidden = err && ADVANCED.has(err.field) ? err.message : undefined
+  const [seen, setSeen] = useState(hidden)
+  if (hidden !== seen) {
+    setSeen(hidden)
+    if (hidden) setMore(true)
+  }
   const set = (p: Partial<Draft>) => onChange({ ...d, ...p })
   const id = (n: string) => `${idPrefix}-${n}`
   const units = unitsFor(l)

@@ -201,6 +201,7 @@
     }
   },
   "rules": {
+    "manualNoDevice": "Choose a device first.",
     "title": "Rules",
     "description": "WHEN something happens, IF the conditions hold, THEN run your actions.",
     "descriptionInfo": "New rules start in dry run: matches are logged and nothing runs until you switch the rule to live.",

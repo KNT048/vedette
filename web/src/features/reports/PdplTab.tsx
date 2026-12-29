@@ -20,6 +20,7 @@ import { ReportFilterSwitches } from './filters'
 import { ActionError } from './parts'
 import { ApiError } from '@/lib/api'
 import type { DataVolume, OrgSize, PdplOrg, PdplState } from './types'
+import { errorText } from '@/lib/errorText'
 
 const VOLUMES: DataVolume[] = ['lt1k', '1k_10k', '10k_100k', 'gte100k']
 const SIZES: OrgSize[] = ['household', 'micro', 'small', 'startup', 'other']
@@ -135,8 +136,7 @@ function OrgSection({ s }: { s: PdplState }) {
             <div className="max-w-sm">{sel('level', t('pdpl.org.level'), [['', t('pdpl.org.levelNone')], ...(['1', '2', '3', '4', '5'] as const).map((l): [string, string] => [l, t('pdpl.org.levelOption', { level: l })])])}</div>
           </SettingsGroup>
         </SettingsGroups>
-        {save.error && !serverKey ? <ActionError error={save.error} /> : null}
-        <SaveBar dirty={dirty} status={dirty ? <span className="text-warn">{t('settings.unsaved')}</span> : null}
+        <SaveBar dirty={dirty} error={save.error && !serverKey ? errorText(save.error) : null} status={dirty ? <span className="text-warn">{t('settings.unsaved')}</span> : null}
           actions={<Button type="submit" variant="primary" disabled={!operator} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason}>{t('pdpl.org.save')}</Button>} />
       </form>
     </Section>
@@ -175,6 +175,7 @@ function ReportSection({ s }: { s: PdplState }) {
             <Card><PdplDocument report={r} aiAction={(
               <>
                 <div><Button ai onClick={() => ai.mutate(undefined, { onSuccess: () => toast.success(t('ai.done')) })} disabled={!operator || !s.ai_available} busy={ai.isPending} busyLabel={t('ai.working')} title={!operator ? reason : s.ai_available ? undefined : t('ai.unavailable')} aria-describedby="pdpl-ai-wait">{t('ai.button')}</Button></div>
+                {!operator || !s.ai_available ? <p className="text-meta text-muted">{!operator ? reason : t('ai.unavailable')}</p> : null}
                 <BusyNote id="pdpl-ai-wait" busy={ai.isPending}>{t('ai.waiting')}</BusyNote>
                 <ActionError error={ai.error} />
               </>

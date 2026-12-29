@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Unsaved } from '@/components/common/SettingsLayout'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
@@ -47,9 +48,10 @@ export function NeverTouch() {
         <div className="flex flex-wrap items-center gap-3">
           <Button onClick={() => setAdding(true)}><Plus className="size-4" aria-hidden />{t('allow.new')}</Button>
           <Button variant="primary" disabled={!draft} busy={save.isPending} busyLabel={t('common:busy.saving')} onClick={() => save.mutate({ items }, { onSuccess: () => { toast.success(t('common:saved')); setDraft(null) }, onError: (e) => toast.error(errorText(e)) })}>{t('common:save')}</Button>
+          {draft ? <Unsaved>{t('core:form.unsaved')}</Unsaved> : null}
           <Dialog open={adding} onOpenChange={setAdding}>
             {adding ? (
-              <DialogContent title={t('allow.new')}>
+              <DialogContent dirty={false} title={t('allow.new')}>
                 <form className="grid gap-4" noValidate onSubmit={(e) => { e.preventDefault(); add() }}>
                   <Field htmlFor="al-value" label={t('allow.value')} hint={t('allow.valueHint')}><Input id="al-value" value={nv} onChange={(e) => setNv(e.target.value)} placeholder="192.168.10.5" /></Field>
                   <Field htmlFor="al-label" label={t('allow.label')}><Input id="al-label" value={nl} maxLength={80} onChange={(e) => setNl(e.target.value)} placeholder="Accounting server" /></Field>

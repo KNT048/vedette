@@ -153,11 +153,14 @@ func TestContract_VulnScanPolicy_Rules(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			e := newEnv(t)
 			in := okSettings("192.168.10.0/24")
-			in.Active.Enabled, in.ScopeConfirmed = !c.unconfirmed, !c.unconfirmed
+			in.Active.Enabled = !c.unconfirmed
 			in.Active.Exclusions = []string{"192.168.10.99"}
 			in.RegularScanKinds = []string{"nas"}
 			if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 				t.Fatal(err)
+			}
+			if c.unconfirmed { // as setup leaves a box whose admin chose to listen only
+				e.exec(`UPDATE inv_setting SET value = '{}' WHERE key = 'scope'`)
 			}
 			id := c.setup(e)
 			for explicit, want := range map[bool]inventory.ScanDecision{false: c.implicit, true: c.picks} {
@@ -184,7 +187,7 @@ func TestContract_VulnScanPolicy_ScanningOffDoesNotBlock(t *testing.T) {
 	id := e.idByMAC(macA)
 	// switch the probe scan off while the range stays confirmed
 	in := okSettings("192.168.10.0/24")
-	in.Active.Enabled, in.ScopeConfirmed = false, true
+	in.Active.Enabled = false
 	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 		t.Fatal(err)
 	}

@@ -304,7 +304,7 @@ function CardBody({ d, waiting: waitingLines, onAdd, onEdit, onAgent }: { d: Dev
   if (check.state !== 'cannot_check') return null
   const setMuted = (muted: boolean) => mute.mutate(muted, {
     onSuccess: () => {
-      if (muted) toast.success(t('check.mutedDone'), { description: t('check.mutedDoneBody'), action: { label: t('applied.undo'), onClick: () => mute.mutate(false) } })
+      if (muted) toast.success(t('check.mutedDone'), { description: t('check.mutedDoneBody'), action: { label: t('applied.undo'), onClick: () => void mute.mutateAsync(false).catch((e) => toast.error(errorText(e))) } })
       else toast.success(t('check.unmutedDone'))
     },
     onError: (e) => toast.error(errorText(e)),

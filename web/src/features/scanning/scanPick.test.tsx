@@ -6,12 +6,12 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { makeQueryClient } from '@/app/App'
 import { server } from '@/test/server'
 import { assetsStore, sessionStore } from '@/mocks/stores'
-import { inventorySettingsStore, metaStore } from '@/features/inventory/mocks'
+import { metaStore } from '@/features/inventory/mocks'
 import { ScanNowButton } from './ScanNow'
 import { ScanPickDialog, type PickChoice } from './ScanPickDialog'
 import type { ScanFacts } from './canScan'
 
-// The one consent dialog of a person's pick: who needs consent (with why), who is never scanned, the commitment's tick, and what
+// The one consent dialog of a person's pick: who needs consent (with why), who is never scanned, and what
 // each button sends (the run with override, the inclusion afterwards, the rest only).
 const T = { timeout: 4000 }
 
@@ -124,20 +124,6 @@ describe('the consent dialog of a person\'s pick', () => {
     expect(within(dlg).getByText('One run takes at most 64 devices; this would send 70. Untick some devices first.')).toBeInTheDocument()
     expect(within(dlg).getByRole('button', { name: 'Scan once' })).toBeDisabled()
     expect(within(dlg).getByRole('button', { name: "Don't scan these" })).toBeDisabled() // 69 is still more than 64
-  })
-
-  it('the commitment not given: the tick is in the dialog, and the scan waits for it', async () => {
-    inventorySettingsStore.update((s) => ({ ...s, scope_confirmed_at: null, scope_confirmed_by: null }))
-    const sent = capture()
-    renderHere(<ScanNowButton targets={['a-web01']} devices={[facts('a-web01')]} />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Check this device now' }, T))
-    const dlg = await screen.findByRole('dialog')
-    const scan = within(dlg).getByRole('button', { name: 'Scan 1 device' })
-    expect(scan).toBeDisabled()
-    await userEvent.click(within(within(dlg).getByTestId('pick-scope')).getByRole('checkbox'))
-    await userEvent.click(scan)
-    await waitFor(() => expect(sent.some((x) => x.path.endsWith('/nmap-discovery/run'))).toBe(true))
-    expect(inventorySettingsStore.get().scope_confirmed_at).not.toBeNull()
   })
 
   it('an operator (vulnerability checks): the devices that need consent are named for an admin, with no consent button; the rest still runs', async () => {

@@ -216,14 +216,11 @@ function ProfilesBody({ cfg, profiles, assign }: { cfg: AiConfigView; profiles: 
       </SettingsGroups>
       <ProfilesSection profiles={profiles} assign={assign} />
       <AssignSection profiles={profiles} draft={draft} blocked={blocked} setSlot={setSlot} note={note} setNote={setNote} onSuggest={() => void suggest()} />
-      <div className="-mt-6 grid gap-2 empty:hidden">
-        <ActionError error={save.error} />
-        {dirty ? <SaveBar dirty status={t('assign.unsaved')} actions={<>
-          <Button onClick={() => { setDraft(assign); setNote('') }}>{t('assign.discard')}</Button>
+      {dirty ? <SaveBar dirty error={save.error ? errorText(save.error) : null} status={t('assign.unsaved')} actions={<>
+          <Button onClick={() => { setDraft(assign); setNote(''); save.reset() }}>{t('assign.discard')}</Button>
           <Button variant="primary" disabled={!admin || !dirty} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason ?? (!dirty ? t('assign.nothingToSave') : undefined)}
             onClick={() => save.mutate(draft, { onSuccess: () => { setNote(''); toast.success(t('assign.saved')) } })}>{t('assign.save')}</Button>
         </>} /> : null}
-      </div>
       <LogsSettings cfg={cfg} profiles={profiles} assign={assign} />
     </div>
   )
@@ -508,6 +505,7 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
       initialFocus={lostKey ? 'pf-key' : focusLimit ? (own ? 'pf-cap' : 'pf-own') : undefined}
       meta={profile ? <><ProfileState p={profile} lastUsed={lastUsedOf(profile.name)} reason /><LocationTag p={profile} /></> : <span className="text-meta text-muted">{t('profiles.dialogBody')}</span>}
       footer={<>
+        {needAck && !ack ? <p id="pf-ack-why" className="basis-full text-meta text-muted">{t('profiles.f.ackNeeded', { button: profile ? t('common:save') : t('profiles.addConfirm') })}</p> : null}
         {onRemove ? <Button type="button" variant="ghost" className="mr-auto text-danger hover:text-danger" onClick={onRemove}>{t('profiles.remove')}</Button> : null}
         <Button type="button" onClick={onClose}>{t('common:cancel')}</Button>
         <Button ai type="button" onClick={runTest} disabled={save.isPending} busy={test.isPending} busyLabel={t('common:busy.testing')}>{t('profiles.test')}</Button>
@@ -592,7 +590,6 @@ export function ProfileDialog({ profile, existing, focusLimit = false, onClose, 
               <Label htmlFor="pf-ack" className="font-normal">{host ? t('profiles.f.ack', { host }) : t('profiles.f.ackNoHost')}</Label>
             </div>
           ) : null}
-          {needAck && !ack ? <p id="pf-ack-why" className="text-meta text-muted">{t('profiles.f.ackNeeded', { button: profile ? t('common:save') : t('profiles.addConfirm') })}</p> : null}
           {/* The test asks the provider (up to 60 s, modules/ai probeTimeout); say so while it runs */}
           <BusyNote busy={test.isPending}>{t('profiles.testWaitingDraft')}</BusyNote>
           {tested ? <p role="status" className="flex flex-wrap items-center gap-2 text-sm"><Chip tone="ok">{t('profiles.testOk')}</Chip>{t('profiles.testDetail', { name: name.trim() || t('profiles.thisProfile'), ms: tested.latency_ms, input: tested.tokens_in, output: tested.tokens_out })} {t(tested.capabilities.tools ? 'profiles.capTools' : 'profiles.capNoTools')}</p> : null}

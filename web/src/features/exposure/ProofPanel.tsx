@@ -78,13 +78,16 @@ function NextSteps({ node, onScan, onAuto }: { node: TargetNode; onScan: () => v
   const operator = useCan('operator')
   if (node.last_scan || node.auto_scan.state !== 'none') return null
   const needAdmin = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
+  const scanOff = !operator || (!!node.blocked && !(node.blocked === 'no_commitment' && admin))
+  const why = !operator ? t('common:needRole', { role: t('common:role.operator') }) : scanOff ? t(`blocked.long.${node.blocked}`, { value: node.value }) : needAdmin
   return (
     <div className="grid gap-2 border-t border-rule pt-4" data-testid="proof-next-steps">
       <p className="text-sm font-medium">{t('nextStep.proven', { value: node.value })}</p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={!operator || (!!node.blocked && !(node.blocked === 'no_commitment' && admin))} onClick={onScan}>{t('scan.deepButton')}</Button>
+        <Button variant="primary" disabled={scanOff} onClick={onScan}>{t('scan.deepButton')}</Button>
         <Button disabled={!admin} title={needAdmin} onClick={onAuto}>{t('auto.setUp')}</Button>
       </div>
+      {why ? <p className="text-meta text-muted">{why}</p> : null}
     </div>
   )
 }

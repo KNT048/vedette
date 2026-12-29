@@ -180,23 +180,6 @@
   },
   "nucleiOff": "History and the request log are those of the safe checks (Nuclei, Preview), which are off.",
   "nucleiOffLink": "Turn them on: Advanced, Safe checks",
-  "scope": {
-    "open": "Confirm the scope",
-    "dialogTitle": "Confirm what Vedette may scan",
-    "dialogDescription": "Vedette scans these networks and the devices you add or include, and nothing else by itself.",
-    "dialogInfo": "Internal IPv4 networks only (RFC 1918 or 100.64.0.0/10), and none is needed: devices can be included one by one. Both stay editable under Scans, Scan policy.",
-    "rangesHint": "For example 192.168.10.0/24.",
-    "save": "Add and confirm",
-    "saved": "Network ranges saved and confirmed",
-    "current": "Ranges now",
-    "noneYet": "No network yet: only the devices you add or include are scanned.",
-    "confirmedBy": "Confirmed by {{by}}.",
-    "notConfirmed": "Not confirmed yet.",
-    "addOptional": "A network to add (optional)",
-    "confirmOnly": "Confirm the scope",
-    "changed": "The ranges changed since this dialog opened (another admin or tab). The current list is shown: check it and tick again.",
-    "savedNoNetwork": "Scope confirmed"
-  },
   "module": {
     "turnOn": "Turn on {{name}}",
     "on": "{{name}} is on",
@@ -208,10 +191,7 @@
     "adminOnly": "Only an admin can change these settings. You can still read them.",
     "appliesTo": "Set once for every engine on your LAN: network discovery, service versions, SNMP and the safe checks. Scans of your public targets follow their own testing terms and are not covered here yet, except the window: their scheduled scans start only inside it.",
     "removedStillScanned": "Devices already added in a network you remove are still scanned. To stop that, exclude the network's addresses.",
-    "scopeInfo": "With no network, Vedette sweeps nothing and scans only the devices you add, include or pick. Changing the networks asks for the confirmation again.",
-    "confirmedBy": "Confirmed on {{date}} by {{by}}.",
-    "confirmAgain": "The networks changed: tick the confirmation again.",
-    "notConfirmed": "Not confirmed yet: no active scan leaves the box until you tick it.",
+    "scopeInfo": "With no network, Vedette sweeps nothing and scans only the devices you add, include or pick.",
     "windowTitle": "Time window",
     "windowDescription": "Discovery, version scans, SNMP rounds and scheduled checks run only inside it.",
     "windowInfo": "Read in the organization time zone ({{zone}}). A window that crosses midnight (22:00 to 05:00) counts by its start day. Scan now is not bound by it; the scheduled scans of your public targets start only inside it.",
@@ -287,7 +267,8 @@
         "hostBits": "{{value}} is not written correctly: the address part must be the first address of the range. Use {{net}}.",
         "notPrivate": "{{value}} is not an internal range, so it cannot be added here. To scan public addresses, use External exposure after verifying ownership.",
         "overlap": "{{value}} overlaps {{other}}, which is already in the list. Keep the larger range and remove the smaller one."
-      }
+      },
+      "added": "{{value}} added and saved."
     },
     "excl": {
       "add": "Add exclusion",
@@ -302,13 +283,11 @@
     "unsaved": "Unsaved changes",
     "discard": "Discard",
     "networksTitle": "Networks",
-    "networksDescription": "Optional. Vedette sweeps these for new devices and scans the devices in them by itself.",
+    "networksDescription": "Optional. Vedette sweeps these for new devices and scans the devices in them by itself. Add only networks your company runs.",
     "devicesTitle": "Devices",
     "devicesDescription": "Included one by one, inside or outside your networks, and scanned wherever their address is now.",
     "devicesInfo": "A device bound by its MAC or its agent is followed to a new address. One known only by its address is paused when another device answers at that address.",
-    "commitmentTitle": "Your confirmation",
-    "commitmentDescription": "No active scan leaves the box without it, a check you start and SNMP reads included.",
-    "untickWarning": "Saving without the tick stops every active scan, picks and SNMP included."
+    "allowedBy": "Allowed by {{by}} on {{date}}."
   },
   "forecast": {
     "retrySeconds_one": "You can press it again in {{count}} second.",
@@ -329,7 +308,6 @@
     "queuedToast": "Queued: it starts when the scanner is free",
     "openRun": "Open the run",
     "none": "Select at least one device.",
-    "needsScope": "The scan commitment is not given yet.",
     "discoveryOff": "Network discovery is off.",
     "turnOnDiscovery": "Turn it on: Advanced, Network discovery",
     "tooMany": "One run takes at most {{max}} devices; {{count}} are selected.",
@@ -636,10 +614,7 @@
       "blocks": "Blocks scanning",
       "check": "To review",
       "addScope": "No network: no sweep looks for new devices",
-      "confirmScope": "Confirm what Vedette may scan",
-      "scopeWhy": "No active scan leaves the box until you confirm that the networks and the devices it scans belong to your company.",
       "addScopeButton": "Add a network",
-      "confirmScopeButton": "Confirm the scope",
       "openEngine": "Open the engine",
       "nights_one": "One network scan of your ranges needs {{count}} scan window",
       "nights_other": "One network scan of your ranges needs {{count}} scan windows",
@@ -649,7 +624,9 @@
       "fragile_other": "{{count}} devices are treated as fragile",
       "fragileWhy": "Scanned once, gently, when first seen, then not scanned again. Check that the list is right.",
       "fragileFix": "Review them",
-      "noNetworkWhy": "Vedette scans only the devices you add, include or pick. Add a network to find new devices by itself."
+      "noNetworkWhy": "Vedette scans only the devices you add, include or pick. Add a network to find new devices by itself.",
+      "scanningOff": "Scanning is not turned on yet",
+      "scanningOffWhy": "Vedette only listens until you turn on network discovery. Then it scans your networks and the devices you add."
     },
     "runningTitle": "Scanners now",
     "board": {
@@ -757,7 +734,6 @@
     "goLine_other": "{{count}} other devices are scanned as usual.",
     "gentle": "Fragile devices and devices of unknown type stay gentle: one slow scan without service or OS detection, now and in the automatic scans.",
     "tooMany": "One run takes at most {{max}} devices; this would send {{count}}. Untick some devices first.",
-    "scopeTitle": "The scan commitment is not given yet: no active scan leaves the box without it.",
     "discoveryOff": "Network discovery is off, so no device can be checked.",
     "none": "None of these devices can be scanned.",
     "once": "Scan once",
@@ -793,7 +769,6 @@
       "agent_address": "Paused: its address is only reported by its agent, and nothing else confirmed it in the last 72 hours"
     },
     "box": {
-      "scope": "Not scanned yet: the scan commitment is not given.",
       "discovery_off": "Not scanned yet: active scanning is off."
     },
     "first": {
@@ -806,17 +781,16 @@
     }
   },
   "addScan": {
+    "checkFailed": "The check did not start now: {{reason}}",
     "label": "Scan this device automatically",
     "adminOnly": "Vedette scans it automatically. An admin can turn that off.",
     "notLocal": "Not a local address: Vedette scans only addresses on your own network.",
     "off": "Not scanned automatically. You can still check it from its page.",
     "onHint": "Vedette checks it right after you add it, then in its automatic scans.",
-    "noCommitment": "Vedette cannot scan yet: the scan commitment is not given.",
     "discoveryOff": "Vedette cannot scan yet: network discovery is off.",
     "checking": "Vedette is checking it now; if this page closes first, its first check comes in the next scan window.",
     "window": "Its first check comes in the next scan window.",
     "later": {
-      "scope": "The first check waits for the scan commitment.",
       "discovery_off": "The first check waits until network discovery is on."
     },
     "importLabel": "Scan the imported devices now and in automatic scans",

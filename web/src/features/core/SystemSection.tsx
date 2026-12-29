@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronRight } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/common/PageHeader'
 import { StateDot, type StateTone } from '@/components/common/StateDot'
 import { Meter } from '@/components/common/Stat'
 import { SkeletonRows } from '@/components/common/States'
 import { api, ApiError } from '@/lib/api'
+import { errorText } from '@/lib/errorText'
 import { fmtAgo, fmtDateTime, fmtNumber } from '@/lib/format'
 import { useModuleEnabled, useModules } from '@/lib/modules'
 import { useCan } from '@/lib/session'
@@ -127,7 +129,7 @@ function useRows(): { rows: Row[]; loading: boolean } {
       state: running ? t('system.match.running') : !at ? t('system.match.never') : t(late ? 'system.match.late' : 'system.match.last', { ago: fmtAgo(at) }), title: at ? fmtDateTime(at) : undefined,
       detail: rematch.data?.waiting_data && !running ? t('system.match.waitingData') : queued ? (eta > 0 ? t('system.match.queuedEta', { n: Math.max(1, Math.round(eta / 60)) }) : t('system.match.queued'))
         : rematch.isError && !running ? t(rematch.error instanceof ApiError && rematch.error.code === 'not_started' ? 'system.match.notStarted' : 'system.match.failed') : undefined,
-      action: admin ? <Button size="sm" disabled={queued} busy={rematch.isPending} busyLabel={t('common:busy.starting')} onClick={() => rematch.mutate()}>{t('system.match.rematch')}</Button> : undefined })
+      action: admin ? <Button size="sm" disabled={queued} busy={rematch.isPending} busyLabel={t('common:busy.starting')} onClick={() => rematch.mutate(undefined, { onError: (e) => toast.error(errorText(e)) })}>{t('system.match.rematch')}</Button> : undefined })
   }
 
   // The network sensor (the mirror port)

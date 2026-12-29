@@ -191,29 +191,28 @@ func TestHandlersRolesAndShapes(t *testing.T) {
 	if set["scope_confirmed_at"] != nil || len(set["fragile_kinds"].([]any)) != 6 {
 		t.Fatalf("settings = %v", set)
 	}
-	body := func(ranges string, on, confirmed bool) string {
-		return `{"lan_ranges":` + ranges + `,"active":{"enabled":` + boolStr(on) + `,"days":[1,2,3],"from":"23:00","to":"05:00","rate":50,"exclusions":[]},"fragile_kinds":["nas"],"regular_scan_kinds":[],"scope_confirmed":` + boolStr(confirmed) + `,"scope_confirmed_at":null,"scope_confirmed_by":null}`
+	body := func(ranges string, on bool) string {
+		return `{"lan_ranges":` + ranges + `,"active":{"enabled":` + boolStr(on) + `,"days":[1,2,3],"from":"23:00","to":"05:00","rate":50,"exclusions":[]},"fragile_kinds":["nas"],"regular_scan_kinds":[],"scope_confirmed_at":null,"scope_confirmed_by":null}`
 	}
-	a.want("PUT", "/inventory/settings", "admin", body(`["10.142.0.0"]`, false, false), 400, "no_prefix")
-	a.want("PUT", "/inventory/settings", "admin", body(`["10.142.0.0/24"]`, true, false), 400, "scope_not_confirmed")
-	saved := a.want("PUT", "/inventory/settings", "admin", body(`["10.142.0.0/25"]`, true, true), 200, "")
+	a.want("PUT", "/inventory/settings", "admin", body(`["10.142.0.0"]`, false), 400, "no_prefix")
+	saved := a.want("PUT", "/inventory/settings", "admin", body(`["10.142.0.0/25"]`, true), 200, "")
 	if saved["scope_confirmed_by"] != "admin@acme.example" || saved["scope_confirmed_at"] == nil || len(saved["adjusted"].([]any)) != 0 || saved["lan_ranges"].([]any)[0] != "10.142.0.0/25" {
 		t.Fatalf("saved = %v", saved)
 	}
 
-	adj := a.want("PUT", "/inventory/settings", "admin", body(`["10.1.2.3/24"," 10.1.2.77/24"]`, false, false), 200, "")
+	adj := a.want("PUT", "/inventory/settings", "admin", body(`["10.1.2.3/24"," 10.1.2.77/24"]`, false), 200, "")
 	if adj["lan_ranges"].([]any)[0] != "10.1.2.0/24" || len(adj["lan_ranges"].([]any)) != 1 || adj["adjusted"].([]any)[0].(map[string]any)["from"] != "10.1.2.3/24" || len(adj["adjusted"].([]any)) != 2 {
 		t.Fatalf("adjusted = %v", adj)
 	}
 
 	// 404 before 400, and schema errors name the full field path
 	a.want("POST", "/inventory/devices/a-nope/software", "operator", `{"vendor":"only a vendor"}`, 404, "not_found")
-	bad := a.want("PUT", "/inventory/settings", "admin", strings.Replace(body(`["10.0.0.0/8"]`, false, false), `"days":[1,2,3]`, `"days":[9]`, 1), 400, "invalid")
+	bad := a.want("PUT", "/inventory/settings", "admin", strings.Replace(body(`["10.0.0.0/8"]`, false), `"days":[1,2,3]`, `"days":[9]`, 1), 400, "invalid")
 	if f := bad["error"].(map[string]any)["field"]; f != "active.days[0]" {
 		t.Fatalf("field = %v: %v", f, bad)
 	}
 	seventeen := `["` + strings.Join([]string{"10.1.0.0/16", "10.2.0.0/16", "10.3.0.0/16", "10.4.0.0/16", "10.5.0.0/16", "10.6.0.0/16", "10.7.0.0/16", "10.8.0.0/16", "10.9.0.0/16", "10.10.0.0/16", "10.11.0.0/16", "10.12.0.0/16", "10.13.0.0/16", "10.14.0.0/16", "10.15.0.0/16", "10.16.0.0/16", "10.17.0.0/16"}, `","`) + `"]`
-	bad = a.want("PUT", "/inventory/settings", "admin", body(seventeen, false, false), 400, "invalid")
+	bad = a.want("PUT", "/inventory/settings", "admin", body(seventeen, false), 400, "invalid")
 	if f := bad["error"].(map[string]any)["field"]; f != "lan_ranges" {
 		t.Fatalf("field = %v: %v", f, bad)
 	}

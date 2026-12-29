@@ -21,7 +21,7 @@ const OLD_HASH: Record<string, string> = { sensors: 'sensor', agents: 'agents', 
  *  #fragile, #scope) lands on the same field there. */
 const SCOPE_FIELD: Record<string, string> = {
   'range-input': '/scans?tab=policy#range-input', ranges: '/scans?tab=policy#scope', scope: '/scans?tab=policy#scope',
-  'scope-confirm': '/scans?tab=policy#scope-confirm', 'active-from': '/scans?tab=policy#win-from', active: '/scans?tab=policy#window',
+  'scope-confirm': '/scans?tab=policy#scope', 'active-from': '/scans?tab=policy#win-from', active: '/scans?tab=policy#window',
   'active-enabled': '/scans?tab=engines#engine-nmap-discovery', fragile: '/scans?tab=policy#fragile', 'excl-input': '/scans?tab=policy#excl',
 }
 function scopeMoved(search: string, hash: string): string | null {

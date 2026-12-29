@@ -4,14 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"net/http"
 	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
-
-	"github.com/knt048/vedette/core/apierr"
 )
 
 // The shared safety settings of Settings › Scanning (#850, INV-32). The inventory's `active` setting is their one store: the window,
@@ -23,7 +19,6 @@ import (
 // of it (the nmap-discovery switch is, SetDiscovery), so a save keeps the stored switch.
 type SafetyInput struct {
 	LANRanges        []string
-	Confirmed        bool // the person's scan-scope attestation
 	Days             []int
 	From, To         string
 	PacketsPerS      int // discovery and SNMP, 1..1000
@@ -37,7 +32,7 @@ type SafetyInput struct {
 // SaveSafety stores the shared block (PRE-5 and INV-6/7 as SaveSettings; at least one day, the check rate 1..20, and more than
 // MaxExclusions exclusions only when the list does not grow), and only over the version the page read: 409 safety_changed with the
 // current block otherwise (*Changed, review #860 M1), so a page opened before an inline add never drops it. The switch of active discovery keeps the value stored when the
-// transaction reads it (review #857 L8); scope_not_confirmed when it is on and the attestation is not ticked.
+// transaction reads it (review #857 L8). A range it adds is recorded as allowed by actor now (attest).
 func (s *Service) SaveSafety(ctx context.Context, actor string, in SafetyInput) (SavedSettings, error) {
 	if len(in.Days) == 0 {
 		return SavedSettings{}, badRequest("no_days", "Choose at least one day for the scan window.")
@@ -52,41 +47,22 @@ func (s *Service) SaveSafety(ctx context.Context, actor string, in SafetyInput) 
 				Exclusions: in.Exclusions, CheckRate: in.RequestsPerS},
 			FragileKinds: in.FragileKinds, RegularScanKinds: in.RegularScanKinds, Version: in.Version,
 		},
-		ScopeConfirmed: in.Confirmed,
 	}, saveOpts{keepEnabled: true, capExclusions: true, requireVersion: true})
 }
 
-// AddRange adds one LAN range to the scope (POST /scanning/safety/ranges: "+ New range" where the person is, #842/#850, INV-32). It
+// AddRange adds one LAN range to the scope (POST /scanning/safety/ranges: "Add range" where the person is, #842/#850, INV-32). It
 // reads, appends and stores in one write transaction, so two adds at once both land and no other edit is overwritten. The range
-// passes the rules of a PUT (INV-6: an internal IPv4 range, host bits dropped and reported in Adjusted, at most 16, no overlap).
-// in.Confirmed is the scope attestation (400 scope_not_confirmed without it), and like a PUT's it covers only what the person
-// saw: in.Shown is the list of ranges the dialog showed next to the tick and in.ShownConfirmedAt the confirmation it showed (nil:
-// not confirmed); when the stored list (compared as networks, any order) or the stored confirmation is not that, the add is
-// refused with 409 scope_changed and the current block (*Changed), nothing stored (review #860 H1, r2 M1: a tick never confirms a
-// range the person did not see, nor re-confirms a scope another admin unconfirmed or confirmed again since). Then the scope, shown
-// plus the new range, is confirmed by actor now. A range a stored one already covers changes nothing (no audit row, no event) while the scope is confirmed. One audit row
-// inventory.settings naming the range, and saying so when the add confirmed a scope that was not confirmed; then
+// passes the rules of a PUT (INV-6: an internal IPv4 range, host bits dropped and reported in Adjusted, at most 16, no overlap) and
+// is recorded as allowed by actor now (attest): only internal ranges get in, so adding one asks for nothing more. A range a stored
+// one already covers changes nothing (no audit row, no event). One audit row inventory.settings naming the range; then
 // inventory.settings.changed.
-func (s *Service) AddRange(ctx context.Context, actor string, in RangeAdd) (SavedSettings, error) {
-	one, adjusted, aerr := checkRanges([]string{in.Range})
+func (s *Service) AddRange(ctx context.Context, actor, raw string) (SavedSettings, error) {
+	one, adjusted, aerr := checkRanges([]string{raw})
 	if aerr != nil {
 		return SavedSettings{}, aerr
 	}
 	if len(one) != 1 {
 		return SavedSettings{}, badRequest("bad_cidr", "Enter a network range such as 192.168.10.0/24.")
-	}
-	if !in.Confirmed {
-		return SavedSettings{}, badRequest("scope_not_confirmed", "Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.")
-	}
-	seen := make([]string, 0, len(in.Shown))
-	for _, r := range in.Shown {
-		r = strings.TrimSpace(r)
-		if p, err := netip.ParsePrefix(r); err == nil { // as stored: 192.168.10.5/24 is 192.168.10.0/24 (r2 I1)
-			r = p.Masked().String()
-		}
-		if !slices.Contains(seen, r) {
-			seen = append(seen, r)
-		}
 	}
 	add := netip.MustParsePrefix(one[0]) // checkRanges returned it parsed and masked
 	var saved Settings
@@ -95,50 +71,30 @@ func (s *Service) AddRange(ctx context.Context, actor string, in RangeAdd) (Save
 		if err != nil {
 			return err
 		}
-		covered := slices.ContainsFunc(prev.LANRanges, func(r string) bool {
+		if slices.ContainsFunc(prev.LANRanges, func(r string) bool {
 			p, err := netip.ParsePrefix(r)
 			return err == nil && p.Bits() <= add.Bits() && p.Contains(add.Addr())
-		})
-		if covered && prev.ScopeConfirmedAt != nil {
+		}) {
 			saved = prev
 			return nil
 		}
-		sameConfirmation := (in.ShownConfirmedAt == nil) == (prev.ScopeConfirmedAt == nil) &&
-			(in.ShownConfirmedAt == nil || sameSecond(*in.ShownConfirmedAt, *prev.ScopeConfirmedAt))
-		if !sameConfirmation || !slices.Equal(sortedCopy(seen), sortedCopy(prev.LANRanges)) {
-			return &Changed{API: apierr.New(http.StatusConflict, "scope_changed", "The network ranges changed since this dialog opened. Check the current list, then confirm again."), Current: prev}
-		}
 		next := prev
-		var detail string
-		if !covered {
-			ranges, _, aerr := checkRanges(append(slices.Clone(prev.LANRanges), one[0]))
-			if aerr != nil {
-				return aerr
-			}
-			next.LANRanges = ranges
-			if err := s.checkCost(ctx, next); err != nil {
-				return err
-			}
-			detail = "added range " + one[0]
-			if prev.ScopeConfirmedAt == nil && len(prev.LANRanges) > 0 {
-				detail += " and confirmed the scope, which was not confirmed (" + strings.Join(prev.LANRanges, ", ") + " were shown)"
-			}
-		} else {
-			detail = "confirmed the scope, which was not confirmed (" + strings.Join(prev.LANRanges, ", ") + " were shown; " + one[0] + " is inside it)"
+		ranges, _, aerr := checkRanges(append(slices.Clone(prev.LANRanges), one[0]))
+		if aerr != nil {
+			return aerr
+		}
+		next.LANRanges = ranges
+		if err := s.checkCost(ctx, next); err != nil {
+			return err
 		}
 		now := s.now()
-		at := now
-		sc := scopeValue{ConfirmedAt: &at}
-		if actor != "" {
-			sc.ConfirmedBy = &actor
-		}
 		if err := putSetting(ctx, tx, "lan_ranges", next.LANRanges, now, actorOrSystem(actor)); err != nil {
 			return err
 		}
-		if err := putSetting(ctx, tx, "scope", sc, now, actorOrSystem(actor)); err != nil {
+		if err := putSetting(ctx, tx, "scope", attest(prev, next, actor, now), now, actorOrSystem(actor)); err != nil {
 			return err
 		}
-		if err := s.auditTx(ctx, tx, actor, "inventory.settings", "scan scope", detail+": "+strconv.Itoa(len(next.LANRanges))+" ranges, active scanning "+onOff(next.Active.Enabled)); err != nil {
+		if err := s.auditTx(ctx, tx, actor, "inventory.settings", "scan scope", "added range "+one[0]+": "+strconv.Itoa(len(next.LANRanges))+" ranges, active scanning "+onOff(next.Active.Enabled)); err != nil {
 			return err
 		}
 		o.add(EventSettingsChanged, SettingsEvent{Scope: "scan"})
@@ -146,25 +102,6 @@ func (s *Service) AddRange(ctx context.Context, actor string, in RangeAdd) (Save
 		return err
 	})
 	return SavedSettings{Settings: saved, Adjusted: adjusted}, err
-}
-
-// sameSecond: two timestamps name the same second. The API shows confirmed_at to the second (a date-time without its
-// milliseconds), the store keeps milliseconds; text that is no timestamp compares as text.
-func sameSecond(a, b string) bool {
-	ta, errA := time.Parse(time.RFC3339Nano, strings.TrimSpace(a))
-	tb, errB := time.Parse(time.RFC3339Nano, b)
-	if errA != nil || errB != nil {
-		return a == b
-	}
-	return ta.Truncate(time.Second).Equal(tb.Truncate(time.Second))
-}
-
-// RangeAdd is POST /scanning/safety/ranges: the range, and what the dialog showed beside the tick.
-type RangeAdd struct {
-	Range            string
-	Shown            []string // the ranges listed (safety.scope.lan_ranges as read)
-	ShownConfirmedAt *string  // the confirmation shown (safety.scope.confirmed_at as read); nil: shown as not confirmed
-	Confirmed        bool     // the tick
 }
 
 // AddExclusion adds one exclusion to the shared list (POST /scanning/safety/exclusions, #842/#850, INV-32) in one write transaction.
@@ -228,8 +165,8 @@ func onOff(on bool) string {
 }
 
 // SetDiscovery turns active discovery (active.enabled, the nmap-discovery engine of Settings › Scanning) on or off; the other
-// settings keep their values. On needs a day and the confirmed scope (INV-7: 400 no_days, scope_not_confirmed); no network is allowed
-// (the devices included one by one are scanned, no sweep runs).
+// settings keep their values. On needs a day (INV-7: 400 no_days) and is recorded as the administrator's word that the scope may be
+// scanned when nobody gave it yet (attest); no network is allowed (the devices included one by one are scanned, no sweep runs).
 // One audit row inventory.settings, then inventory.settings.changed: sensor-active stops a run that may no longer go on.
 func (s *Service) SetDiscovery(ctx context.Context, actor string, enabled bool) error {
 	return s.write(ctx, func(tx *sql.Tx, o *outbox) error {
@@ -237,17 +174,16 @@ func (s *Service) SetDiscovery(ctx context.Context, actor string, enabled bool) 
 		if err != nil {
 			return err
 		}
-		if enabled {
-			switch {
-			case len(st.Active.Days) == 0:
-				return badRequest("no_days", "Choose at least one day for the scan window, or turn active scanning off.")
-			case st.ScopeConfirmedAt == nil:
-				return badRequest("scope_not_confirmed", "Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.")
-			}
+		if enabled && len(st.Active.Days) == 0 {
+			return badRequest("no_days", "Choose at least one day for the scan window, or turn active scanning off.")
 		}
-		act := st.Active
-		act.Enabled = enabled
-		if err := putSetting(ctx, tx, "active", act, s.now(), actorOrSystem(actor)); err != nil {
+		next := st
+		next.Active.Enabled = enabled
+		now := s.now()
+		if err := putSetting(ctx, tx, "active", next.Active, now, actorOrSystem(actor)); err != nil {
+			return err
+		}
+		if err := putSetting(ctx, tx, "scope", attest(st, next, actor, now), now, actorOrSystem(actor)); err != nil {
 			return err
 		}
 		state := "off"

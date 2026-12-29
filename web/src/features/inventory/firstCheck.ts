@@ -18,7 +18,7 @@ export type FirstCheck =
   | { when: 'tonight' | 'today' | 'tomorrow'; time: string }
   | { when: 'day'; day: string; time: string }
   | { when: 'next' }
-  | { when: 'waiting'; why: 'off' | 'scope' | 'outside' }
+  | { when: 'waiting'; why: 'off' | 'outside' }
 
 const minutesOf = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0) }
 
@@ -39,7 +39,7 @@ export function windowOpen(w: FirstCheckInput['window'], now: Date): boolean {
  *  check is the next scan window's, or runs now when the window is open. Never "not set up". */
 export function firstCheck(i: FirstCheckInput): FirstCheck {
   if (i.discovery && !i.discovery.enabled) return { when: 'waiting', why: 'off' }
-  if (!i.scope.confirmed_at) return { when: 'waiting', why: 'scope' }
+  if (!i.scope.confirmed_at) return { when: 'waiting', why: 'off' }
   if (!i.inScope) return { when: 'waiting', why: 'outside' }
   if (windowOpen(i.window, i.now)) return { when: 'now' }
   const next = i.discovery?.next_run_at

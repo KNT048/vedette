@@ -1770,6 +1770,7 @@
       "keyExplained": "This box keeps its own key, so any backup restores whole here. On another box, a backup without the key brings back devices, findings, users and settings, but not the saved secrets (AI and feed keys, alert channel passwords, tokens), and users with two-step sign-in cannot sign in. A backup you downloaded with a password carries the key inside the file; for one downloaded without, download the key above to keep that option.",
       "button": "Restore",
       "ask": {
+        "errSure": "Tick the box to confirm.",
         "title": "Restore the backup from {{when}}?",
         "lost": "Everything written since then is replaced: devices, findings, alerts, logs, the audit log, users and settings.",
         "kept": "Before it restores, the box keeps a copy of the data it has now, listed here as Before restore, so you can go back. The audit log goes back too: lines written after this backup stay only in that copy.",
@@ -1813,6 +1814,8 @@
         "reload": "Reload the page"
       },
       "ask": {
+        "errPassword": "Enter your current password.",
+        "errName": "Type the organization name exactly.",
         "title": "Delete all data on the box?",
         "body": "Download an export first if you still need the data.",
         "info": "You are signed out, the box restarts (the page is unreachable for a few seconds) and first-run setup opens again.",
@@ -2151,10 +2154,10 @@
         "left": "Vedette leaves this box's connection as it is."
       },
       "devicesOnlyInfo": "Devices you add under Devices are scanned automatically unless you turn that off. A network can be added there later too.",
-      "devicesOnly": "Ticked, with no network: Vedette scans only the devices you add, include or pick.",
+      "devicesOnly": "With no network, Vedette scans only the devices you add, include or pick.",
       "lanNone": "No network: Vedette sweeps nothing and scans only the devices you add, include or pick.",
       "title": "Network to watch",
-      "desc": "Vedette listens to your network and, once you confirm, scans these networks and the devices you add or include.",
+      "desc": "Vedette listens to your network, and scans these networks and the devices you add or include.",
       "lan": "Networks (optional)",
       "lanHint": "One per row, like 192.168.10.0/24, or leave it empty and add devices one by one later.",
       "lanInfo": "Write the prefix length too: a bare address such as 192.168.10.0 is refused. Printers and cameras should be inside the list.",
@@ -2172,11 +2175,11 @@
         "prefix": "\"{{from}}\" had no prefix length, so it was read as {{to}} (a /24 holds 254 addresses). Change it if your network is a different size.",
         "network": "\"{{from}}\" was changed to {{to}}, the first address of that range."
       },
-      "commitment": "I confirm the networks above, and the devices I include later, belong to my company and I am allowed to scan them.",
+      "commitment": "Scan these networks and the devices I add later",
       "scanTopic": "Scanning",
-      "passiveOnly": "Not ticked: Vedette does not scan yet. It learns devices from what they announce and from the discovery question it asks the whole network.",
-      "passiveOnlyInfo": "You can confirm later under Scans, Scan policy.",
-      "firstPass": "Ticked: active scanning is on. A first pass over these networks starts right away, then automatic scans run in tonight's scan window.",
+      "passiveOnly": "Off: Vedette does not scan. It learns devices from what they announce and from the discovery question it asks the whole network.",
+      "passiveOnlyInfo": "You can turn it on later under Scans, Advanced, Network discovery.",
+      "firstPass": "A first pass over these networks starts right away, then automatic scans run in tonight's scan window. Add only networks your company runs.",
       "firstPassInfo": "Vedette makes one first pass over these ranges right away (once, at most an hour), then scans only in the time window under Scans, Scan policy (22:00 to 05:00 by default).",
       "license": "Vedette is provided as is under the Apache-2.0 license; the Vedette authors are not responsible for how you use it.",
       "saveFailed": "Setup finished but the scan scope was not saved: {{message}} Open Scans, Scan policy to enter it again.",

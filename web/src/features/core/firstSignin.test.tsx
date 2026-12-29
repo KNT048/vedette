@@ -113,3 +113,17 @@ describe('Download logs sends the days as YYYY-MM-DD', () => {
     expect(seen!.searchParams.get('to')).toBe('2026-11-09')
   })
 })
+
+describe('Choose a new password: Sign out', () => {
+  it('a refusal is said and the page does not act as signed out', async () => {
+    const u = userEvent.setup()
+    addTempUser()
+    renderApp('/devices', { role: null })
+    sessionStore.set({ userId: 'u-new' })
+    await screen.findByRole('heading', { level: 1, name: 'Choose a new password' })
+    server.use(http.post('*/api/v1/auth/logout', () => HttpResponse.json({ error: { code: 'server_busy', message: 'The box is busy.' } }, { status: 503 })))
+    await u.click(screen.getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByText('The box is busy.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Choose a new password' })).toBeInTheDocument()
+  })
+})

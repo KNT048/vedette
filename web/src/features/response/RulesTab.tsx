@@ -58,14 +58,17 @@ function ManualRun({ rule }: { rule: Rule }) {
   const assets = useQuery({ queryKey: ['inventory', 'devices', 'pick'], queryFn: () => api.get<{ items: { id: string; ip: string; hostname: string | null; name: string | null; risk: DeviceRisk | null }[] }>('/inventory/devices') })
   const run = useRunManual()
   const [asset, setAsset] = useState('')
+  const [noDevice, setNoDevice] = useState(false)
+  const off = !operator ? t('common:needRole', { role: t('common:role.operator') }) : !rule.enabled ? t('rules.manualOff') : undefined
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <Field htmlFor={`man-${rule.id}`} label={t('rules.manualPick')} className="min-w-56">
-        <Combobox id={`man-${rule.id}`} value={asset} onChange={setAsset} placeholder={t('rules.manualChoose')} listLabel={t('common:combobox.devices')}
+      <Field htmlFor={`man-${rule.id}`} label={t('rules.manualPick')} className="min-w-56" error={noDevice ? t('rules.manualNoDevice') : undefined}>
+        <Combobox id={`man-${rule.id}`} value={asset} onChange={(v) => { setAsset(v); setNoDevice(false) }} placeholder={t('rules.manualChoose')} listLabel={t('common:combobox.devices')}
           options={(assets.data?.items ?? []).map((a) => ({ value: a.id, label: a.name ?? a.hostname ?? a.ip ?? a.id, hint: [a.ip, riskWord(t, a.risk)].filter(Boolean).join(', ') }))} />
       </Field>
-      <Button disabled={!operator || !asset || !rule.enabled} busy={run.isPending} busyLabel={t('common:busy.running')} title={!rule.enabled ? t('rules.manualOff') : undefined}
-        onClick={() => run.mutate({ id: rule.id, asset_id: asset }, { onSuccess: (r) => toast.success(t('det.ran', r)), onError: (e) => toast.error(errorText(e)) })}><Play className="size-4" aria-hidden />{t('rules.manualRun')}</Button>
+      <Button disabled={!!off} busy={run.isPending} busyLabel={t('common:busy.running')}
+        onClick={() => { if (!asset) { setNoDevice(true); return } run.mutate({ id: rule.id, asset_id: asset }, { onSuccess: (r) => toast.success(t('det.ran', r)), onError: (e) => toast.error(errorText(e)) }) }}><Play className="size-4" aria-hidden />{t('rules.manualRun')}</Button>
+      {off ? <p className="basis-full text-meta text-muted">{off}</p> : null}
     </div>
   )
 }

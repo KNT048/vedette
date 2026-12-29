@@ -21,7 +21,7 @@ export function BugReportDialog({ open, onOpenChange }: { open: boolean; onOpenC
   const set = (k: keyof typeof text) => (e: { target: { value: string } }) => setText((s) => ({ ...s, [k]: e.target.value }))
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent wide title={t('bug.title')} description={t('bug.desc')}>
+      <DialogContent wide dirty={false} title={t('bug.title')} description={t('bug.desc')}>
         <div className="grid gap-4">
           <Notice tone="off" role="note" className="mb-0" title={t('bug.noSend')} info={t('bug.noSendInfo')} />
           <Field label={t('bug.what')} htmlFor="bug-what"><Textarea id="bug-what" rows={3} value={text.what} onChange={set('what')} /></Field>

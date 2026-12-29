@@ -1859,7 +1859,7 @@ func snmpMessage(reason, name string, ip netip.Addr, r snmpRow, extra string) st
 	case reasonScanningOff:
 		return "Active scanning is off under Scans › Advanced, so nothing is sent."
 	case reasonScopeNotConfirmed:
-		return "The scan scope commitment is not ticked under Scans › Scan policy, so nothing is sent."
+		return "Scanning is not allowed on this box yet (Scans, Advanced, Network discovery), so nothing is sent."
 	case "declared_by_hand":
 		return "This device was added by hand and its SNMP is not turned on (Sources): save its SNMP settings, or turn SNMP on, to read it."
 	case reasonSNMPOff:

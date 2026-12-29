@@ -96,7 +96,7 @@ func (s scanningSafety) view(ctx context.Context, st inventory.Settings) (core.S
 	}, nil
 }
 
-// changed turns the inventory's *Changed (409 safety_changed, scope_changed) into core's, with the current block; other errors pass.
+// changed turns the inventory's *Changed (409 safety_changed) into core's, with the current block; other errors pass.
 func (s scanningSafety) changed(ctx context.Context, err error) error {
 	var ch *inventory.Changed
 	if !errors.As(err, &ch) {
@@ -125,7 +125,7 @@ func (s scanningSafety) SaveSafety(ctx context.Context, actor string, in core.Sa
 		return core.Safety{}, nil, errors.New("vedette: scanning: the inventory is not wired")
 	}
 	saved, err := s.inv.SaveSafety(ctx, actor, inventory.SafetyInput{
-		LANRanges: in.LANRanges, Confirmed: in.Confirmed, Days: in.Days, From: in.From, To: in.To, PacketsPerS: in.PacketsPerS,
+		LANRanges: in.LANRanges, Days: in.Days, From: in.From, To: in.To, PacketsPerS: in.PacketsPerS,
 		RequestsPerS: in.RequestsPerS, Exclusions: in.Exclusions, FragileKinds: in.FragileKinds, RegularScanKinds: in.RegularScanKinds,
 		Version: in.Version,
 	})
@@ -143,11 +143,11 @@ func (s scanningSafety) SaveSafety(ctx context.Context, actor string, in core.Sa
 	return v, adj, nil
 }
 
-func (s scanningSafety) AddRange(ctx context.Context, actor string, in core.RangeAdd) (core.Safety, []core.Adjustment, error) {
+func (s scanningSafety) AddRange(ctx context.Context, actor, raw string) (core.Safety, []core.Adjustment, error) {
 	if s.inv == nil {
 		return core.Safety{}, nil, errors.New("vedette: scanning: the inventory is not wired")
 	}
-	saved, err := s.inv.AddRange(ctx, actor, inventory.RangeAdd{Range: in.Range, Shown: in.Shown, ShownConfirmedAt: in.ShownConfirmedAt, Confirmed: in.Confirmed})
+	saved, err := s.inv.AddRange(ctx, actor, raw)
 	if err != nil {
 		return core.Safety{}, nil, s.changed(ctx, err)
 	}
@@ -237,11 +237,8 @@ func (e scanningEngines) list() []core.ScanEngine {
 		}
 		// Every refusal of SetDiscovery is checked here, before sensor-active is turned on with it (#857): a refused switch
 		// changes nothing. No network is no refusal: the devices included one by one are scanned, and no sweep runs.
-		switch {
-		case len(st.Active.Days) == 0:
+		if len(st.Active.Days) == 0 {
 			return apierr.New(400, "no_days", "Choose at least one day for the scan window, or turn active scanning off.")
-		case st.ScopeConfirmedAt == nil:
-			return apierr.New(400, "scope_not_confirmed", "Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.")
 		}
 		return nil
 	}
@@ -359,9 +356,6 @@ func (e scanningEngines) active(ctx context.Context, id string) (core.EngineStat
 		s.Next = nextStart(ctx, e.d, sensoractive.ScheduleKey)
 	}
 	switch {
-	case st.ScopeConfirmedAt == nil: // no network is no setup missing: the devices included one by one are scanned
-		s.State, s.Reason = core.EngineNeedsSetup, "Confirm the networks and devices Vedette may scan (the safety settings above)."
-		return s, nil
 	case v.Health.Status != "ok" && e.d.ScanStart.Starting(): // the box is bringing the scan container up (busy host after an update, #889)
 		s.State, s.Reason = core.EngineStarting, "The box is starting the scan container."
 		return s, nil

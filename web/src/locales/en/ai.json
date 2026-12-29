@@ -692,6 +692,7 @@
       "deleted": "Document deleted"
     },
     "hooks": {
+      "errSample": "Type some text to try.",
       "builtinTitle": "Built in",
       "body": "Hooks are checks that run before and after every AI call.",
       "locked": "Always on",

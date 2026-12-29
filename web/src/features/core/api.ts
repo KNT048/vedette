@@ -243,10 +243,10 @@ export function useMcpMutations() {
 
 // ---- data ----
 // ---- initial setup: written into the real module after the admin is created ----
-/** Inventory module: the LAN range + the scope confirmation (keeps the other fields of the existing settings). */
-export async function saveInventoryScope(lan: string[], scopeConfirmed: boolean) {
+/** Inventory module: the LAN ranges and whether Vedette scans them (keeps the other fields of the existing settings). */
+export async function saveInventoryScope(lan: string[], scan: boolean) {
   const cur = await api.get<Record<string, unknown>>('/inventory/settings')
-  return api.put<{ scope_confirmed_at: string | null }>('/inventory/settings', { ...cur, lan_ranges: lan, active: { ...(cur.active as object), enabled: scopeConfirmed }, scope_confirmed: scopeConfirmed })
+  return api.put<{ scope_confirmed_at: string | null }>('/inventory/settings', { ...cur, lan_ranges: lan, active: { ...(cur.active as object), enabled: scan } })
 }
 
 // ---- restore a backup on the box (S-CORE-1) ----

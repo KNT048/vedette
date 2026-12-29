@@ -149,7 +149,7 @@ func confirmScope(e *env) {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	in := inventory.SettingsInput{Settings: st, ScopeConfirmed: true}
+	in := inventory.SettingsInput{Settings: st}
 	in.LANRanges = []string{"10.142.0.0/24"}
 	in.Active.Enabled = true
 	if _, err := e.svc.SaveSettings(e.ctx(), "it@acme.example", in); err != nil {
@@ -262,7 +262,7 @@ func TestContract_PendingGentleScansKeepToTheScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := inventory.SettingsInput{Settings: st, ScopeConfirmed: true}
+	in := inventory.SettingsInput{Settings: st}
 	in.LANRanges = []string{"10.142.0.0/24"}
 	in.Active.Enabled = true
 	in.Active.Exclusions = []string{"10.142.0.60"}

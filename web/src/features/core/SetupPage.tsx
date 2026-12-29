@@ -51,7 +51,7 @@ const noRepeat = (e: React.MouseEvent) => { if (e.detail > 1) e.preventDefault()
 
 const INIT: State = {
   // the box's one time zone: this browser's (under its current name), as the reader's own clock is the likeliest
-  terms: false, org: '', timezone: browserTimeZone() ?? 'Asia/Ho_Chi_Minh', name: '', email: '', password: '', again: '', code: '', lan: [''], commitment: false, notes: [], share: true,
+  terms: false, org: '', timezone: browserTimeZone() ?? 'Asia/Ho_Chi_Minh', name: '', email: '', password: '', again: '', code: '', lan: [''], commitment: true, notes: [], share: true,
   bundle: 'custom', picked: null,
 }
 

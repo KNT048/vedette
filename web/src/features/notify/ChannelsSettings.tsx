@@ -214,7 +214,7 @@ export function ChannelDialog({ channel: opened, codeUsers, onClose, onSaved, on
     else showErrors({ secret: t('channels.f.email.secret.notKey') })
   }
   return (
-    <Drawer open onOpenChange={(o) => { if (!o) guard.requestClose() }} title={t('channels.dialogTitle', { name })} label={t('channels.dialogTitle', { name })}
+    <Drawer open dirty={false} onOpenChange={(o) => { if (!o) guard.requestClose() }} title={t('channels.dialogTitle', { name })} label={t('channels.dialogTitle', { name })}
       meta={<><ChannelState channel={channel} /><span className="text-meta text-muted">{t('channels.dialogDesc')}</span></>}
       footer={<>
         <Button {...cancelProps} onClick={guard.requestClose}>{t('common:cancel')}</Button>

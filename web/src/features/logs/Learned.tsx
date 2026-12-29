@@ -120,17 +120,19 @@ function Ready({ source, rules }: { source: LogSource; rules: LearnedRule[] }) {
   const decide = useDecideLearned(source.id)
   const [off, setOff] = useState<ReadonlySet<string>>(new Set())
   const ticked = rules.filter((r) => !off.has(r.id)).map((r) => r.id)
+  const [pressedEmpty, setPressedEmpty] = useState(false)
   const tick = (id: string, on: boolean) => setOff((prev) => { const next = new Set(prev); if (on) next.delete(id); else next.add(id); return next })
   return (
     <>
       <p className="[overflow-wrap:anywhere]"><span className="font-medium">{t('learned.ready.title', { name: source.name })}</span> {t('learned.ready.then', { name: source.name })}</p>
       {rules.map((r) => <Card key={r.id} rule={r} ticked={!off.has(r.id)} onTick={(on) => tick(r.id, on)} locked={!admin || decide.isPending} />)}
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" disabled={!admin || !ticked.length || (decide.isPending && decide.variables?.do !== 'use')} title={need}
-          busy={decide.isPending && decide.variables?.do === 'use'} busyLabel={t('common:busy.saving')} onClick={() => decide.mutate({ do: 'use', rules: ticked })}>{t('learned.ready.use')}</Button>
+        <Button variant="primary" disabled={!admin || (decide.isPending && decide.variables?.do !== 'use')} title={need}
+          busy={decide.isPending && decide.variables?.do === 'use'} busyLabel={t('common:busy.saving')} onClick={() => { setPressedEmpty(!ticked.length); if (ticked.length) decide.mutate({ do: 'use', rules: ticked }) }}>{t('learned.ready.use')}</Button>
         <Button disabled={!admin || (decide.isPending && decide.variables?.do !== 'not_now')} title={need}
           busy={decide.isPending && decide.variables?.do === 'not_now'} busyLabel={t('common:busy.saving')} onClick={() => decide.mutate({ do: 'not_now' })}>{t('learned.ready.notNow')}</Button>
       </div>
+      {pressedEmpty && !ticked.length ? <p role="alert" className="text-meta text-danger">{t('learned.ready.pickOne')}</p> : null}
       <Failed error={decide.error} />
     </>
   )

@@ -25,14 +25,14 @@ test.beforeEach(async ({ page }) => {
   }
   const cur = await api<St>(page.request, 'GET', '/inventory/settings')
   expect(cur.status).toBe(200)
-  const put = await api(page.request, 'PUT', '/inventory/settings', { ...cur.body, ...BASE, scope_confirmed: true })
+  const put = await api(page.request, 'PUT', '/inventory/settings', { ...cur.body, ...BASE })
   expect(put.status, `known scope: ${JSON.stringify(put.body)}`).toBe(200)
 })
 
 // Active scanning must never stay on after a test: a sensor of another spec could then scan these ranges. Back to the known scope, switched off.
 test.afterEach(async ({ page }) => {
   const cur = await api<St>(page.request, 'GET', '/inventory/settings')
-  const back = await api(page.request, 'PUT', '/inventory/settings', { ...cur.body, ...BASE, scope_confirmed: true })
+  const back = await api(page.request, 'PUT', '/inventory/settings', { ...cur.body, ...BASE })
   expect(back.status, `active scanning back off: ${JSON.stringify(back.body)}`).toBe(200)
   if (!activeWasOn) expect((await api(page.request, 'PATCH', '/modules/sensor-active', { enabled: false })).status, 'sensor-active back off').toBe(200)
 })
@@ -65,10 +65,6 @@ test('ranges: invalid, public, overlapping and duplicate ones are refused with t
   await page.getByRole('button', { name: 'Remove range 10.142.0.0/25' }).click()
   await expect(rows(page)).toHaveCount(3)
   await shot(page, 'real-scope', 'ranges-edited')
-  // the set of ranges changed, so the scope must be confirmed again before Save
-  await expect(page.getByLabel(/I confirm these network ranges/)).not.toBeChecked()
-  await expect(page.locator('#scope').getByRole('status').first()).toContainText('Tick to confirm before saving.')
-  await page.getByLabel(/I confirm these network ranges/).check()
   await page.getByLabel('Turn on active scanning', { exact: true }).check()
   await page.locator('#active-to').fill('23:00')
   await save(page).click()
@@ -89,34 +85,6 @@ test('ranges: invalid, public, overlapping and duplicate ones are refused with t
   await noVietnamese(page, 'scope')
   await expectAccessible(page, 'scope')
   noErrors(errors, /status of (4|5)\d\d/)
-})
-
-test('the scope is confirmed again only when the set of ranges changed; Enter adds a range', async ({ page }) => {
-  await page.goto('/devices/setup')
-  const bar = page.locator('#scope')
-  const confirm = bar.getByLabel(/I confirm these network ranges/)
-  await expect(confirm).toBeChecked() // the known scope was confirmed
-  await page.getByLabel('Turn on active scanning', { exact: true }).check()
-  await page.locator('#active-from').fill('21:00')
-  await bar.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('You have unsaved changes.')).toBeHidden()
-  await expect(page.getByRole('alert')).toHaveCount(0)
-  const before = (await api<St>(page.request, 'GET', '/inventory/settings')).body
-  expect(before.active).toMatchObject({ enabled: true, from: '21:00' })
-  expect(before.scope_confirmed_at, 'the earlier confirmation stays').toBeTruthy()
-  await page.waitForTimeout(1100) // the stored time has one-second resolution and the box has no fake clock
-  await page.locator('#range-input').fill('192.168.60.0/24')
-  await page.locator('#range-input').press('Enter')
-  await expect(rows(page)).toHaveCount(3)
-  await expect(confirm).not.toBeChecked()
-  await expect(bar.getByRole('status').first()).toContainText('Tick to confirm before saving.')
-  await shot(page, 'real-scope', 'confirm-inline')
-  await confirm.check()
-  await bar.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('You have unsaved changes.')).toBeHidden()
-  const after = (await api<St>(page.request, 'GET', '/inventory/settings')).body
-  expect(after.lan_ranges).toContain('192.168.60.0/24')
-  expect(after.scope_confirmed_at, 'confirmation time moved with the new range').not.toBe(before.scope_confirmed_at)
 })
 
 test('the backend refuses what the form refuses (INV-6, INV-7), and nothing is saved', async ({ page }) => {
@@ -148,7 +116,7 @@ test('who can read and change the scope: operator and viewer are refused by the 
     const ctx = await browser.newContext({ storageState: authFile(role) })
     const g = await api(ctx.request, 'GET', '/inventory/settings')
     expect(g.status, `${ACCOUNTS[role].email} GET /inventory/settings`).toBe(403)
-    const p = await api(ctx.request, 'PUT', '/inventory/settings', { ...BASE, fragile_kinds: [], regular_scan_kinds: [], scope_confirmed: true })
+    const p = await api(ctx.request, 'PUT', '/inventory/settings', { ...BASE, fragile_kinds: [], regular_scan_kinds: [] })
     expect(p.status, `${role} PUT /inventory/settings`).toBe(403)
     await ctx.close()
   }

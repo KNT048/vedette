@@ -21,8 +21,8 @@ async function sample(page: Page) {
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   await turnOnModules(page, ['Safe checks']) // A Preview module, off by default
 }
-/** Clean install; `commit` = mark the scan commitment at the network step (as a real user who chooses to scan right away). */
-async function clean(page: Page, commit = false) {
+/** Clean install; `scan` = leave scanning on at the network step, as it is; else switch it off. */
+async function clean(page: Page, scan = false) {
   await page.goto('/setup')
   await page.evaluate(() => localStorage.clear())
   await page.goto('/setup')
@@ -36,7 +36,7 @@ async function clean(page: Page, commit = false) {
   await page.getByLabel('Repeat password', { exact: true }).fill('a-long-test-password-123')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel(/^Range 1/).fill('10.20.0.0/24')
-  if (commit) await page.getByRole('checkbox', { name: /I confirm the networks above/ }).check()
+  if (!scan) await page.getByRole('checkbox', { name: 'Scan these networks and the devices I add later' }).uncheck()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('radio', { name: /Mid-size business/ }).click()
   await finishSetup(page)
@@ -281,10 +281,10 @@ test.describe('scan: admin sets engines and the shared safety block', () => {
     await expect(page.getByRole('region', { name: 'Optional deep scan: OpenVAS' })).toBeVisible()
   })
 
-  test('scan policy: scope and commitment, fragile types; bad input shows the error, typed data kept; good input saves and persists', async ({ page }) => {
+  test('scan policy: scope, fragile types; bad input shows the error, typed data kept; good input saves and persists', async ({ page }) => {
     await page.goto('/scans?tab=policy')
     await expect(page.getByRole('list', { name: 'Network ranges' })).toContainText('192.168.10.0/24')
-    await expect(page.getByText(/^Confirmed on .* by admin@acme\.example\.$/)).toBeVisible()
+    await expect(page.getByText(/^Allowed by admin@acme\.example on /)).toBeVisible()
     await expect(page.getByRole('button', { name: 'About Networks' })).toHaveAccessibleDescription(/Scans of your public targets follow their own testing terms and are not covered here yet/)
     await expect(page.getByRole('link', { name: /fragile devices? today/ })).toHaveAttribute('href', '/devices?show=fragile')
     const excl = page.getByRole('list', { name: 'Exclusions' })
@@ -405,12 +405,11 @@ test.describe('scan: director (viewer)', () => {
 })
 
 test.describe('scan: clean install', () => {
-  test('no history or sample numbers; what is missing is fixed where it is: the ranges and the commitment in a dialog', async ({ page }) => {
+  test('no history or sample numbers; what is missing is fixed where it is: network discovery is turned on by one switch', async ({ page }) => {
     const errors = collectErrors(page)
     const nf = notFound(page)
     await clean(page)
     await page.goto('/scans?tab=policy')
-    await expect(page.getByText('Not confirmed yet: no active scan leaves the box until you tick it.')).toBeVisible()
     await page.getByRole('button', { name: 'About What Vedette never does' }).click()
     await expect(page.getByRole('dialog', { name: 'About What Vedette never does' }).getByText(/Never plants a file/)).toBeVisible() // the never-do list is there before anything runs
     await page.goto('/scans?tab=runs')
@@ -421,15 +420,13 @@ test.describe('scan: clean install', () => {
       for (const sample of ['NAS-PHOTOS', 'FW-HQ', 'CVE-2022-27593', '192.168.10.250', '192.168.10.21']) await expect(page.locator('main'), `${tab}: ${sample}`).not.toContainText(sample)
     }
     await page.goto('/scans?tab=engines#nuclei')
-    await expect(page.getByText(/nothing runs until the scan scope commitment is ticked/)).toBeVisible()
+    await expect(page.getByText(/nothing runs until network discovery is turned on/)).toBeVisible()
     await page.goto('/devices')
-    await expect(page.getByText('The scan commitment is not given yet.')).toBeVisible()
-    await page.getByRole('button', { name: 'Confirm the scope' }).click()
-    const dlg = page.getByRole('dialog', { name: 'Confirm what Vedette may scan' })
-    await expect(dlg.getByRole('list', { name: 'Ranges now' })).toContainText('10.20.0.0/24')
-    await dlg.getByRole('checkbox', { name: /I confirm these network/ }).click()
-    await dlg.getByRole('button', { name: 'Confirm the scope' }).click()
-    await expect(page.getByText('Network ranges saved and confirmed').first()).toBeVisible()
+    await page.getByRole('button', { name: 'Scan network now' }).click({ force: true }) // inactive: it opens why
+    await page.getByRole('link', { name: 'Turn it on: Advanced, Network discovery' }).click()
+    const row = page.getByRole('listitem', { name: /Network discovery/ })
+    await row.getByRole('switch').click()
+    await expect(row.getByRole('switch')).toBeChecked()
     await english(page, 'clean scanning')
     expect(no404(errors, nf)).toEqual([])
   })

@@ -25,11 +25,11 @@ func okSettings(ranges ...string) inventory.SettingsInput {
 	}}
 }
 
-// confirmScope turns active scanning on for the ranges with the attestation ticked.
+// confirmScope turns active scanning on for the ranges.
 func (e *env) confirmScope(ranges ...string) {
 	e.t.Helper()
 	in := okSettings(ranges...)
-	in.Active.Enabled, in.ScopeConfirmed = true, true
+	in.Active.Enabled = true
 	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 		e.t.Fatalf("SaveSettings: %v", err)
 	}
@@ -144,13 +144,12 @@ func TestContract_INV7_ActiveScanNeedsScopeAndWindow(t *testing.T) {
 		_, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in)
 		return err
 	}
-	on := func(in *inventory.SettingsInput) { in.Active.Enabled, in.ScopeConfirmed = true, true }
+	on := func(in *inventory.SettingsInput) { in.Active.Enabled = true }
 	cases := []struct {
 		name string
 		edit func(*inventory.SettingsInput)
 		code string
 	}{
-		{"no attestation", func(in *inventory.SettingsInput) { in.Active.Enabled = true }, "scope_not_confirmed"},
 		{"no day", func(in *inventory.SettingsInput) { on(in); in.Active.Days = []int{} }, "no_days"},
 		{"day 0", func(in *inventory.SettingsInput) { on(in); in.Active.Days = []int{0} }, "bad_days"},
 		{"day 8", func(in *inventory.SettingsInput) { on(in); in.Active.Days = []int{8} }, "bad_days"},
@@ -197,11 +196,11 @@ func TestContract_INV7_ActiveScanNeedsScopeAndWindow(t *testing.T) {
 	if st, _ := e.svc.Settings(e.ctx()); strings.Join(st.RegularScanKinds, ",") != "nas" {
 		t.Fatalf("regular_scan_kinds = %v", st.RegularScanKinds)
 	}
-	// turning scanning off needs no attestation, and drops it
+	// turning scanning off keeps the record of who allowed it
 	if err := with(func(_ *inventory.SettingsInput) {}); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := e.svc.Settings(e.ctx()); st.Active.Enabled || st.ScopeConfirmedAt != nil {
+	if st, _ := e.svc.Settings(e.ctx()); st.Active.Enabled || st.ScopeConfirmedAt == nil {
 		t.Fatalf("settings = %+v", st)
 	}
 }
@@ -261,7 +260,7 @@ func TestContract_INV8_FragileDevicesAreScannedOnceGently(t *testing.T) {
 	}
 	// the type setting allows regular scans for NAS ...
 	in := okSettings("192.168.10.0/24")
-	in.Active.Enabled, in.ScopeConfirmed, in.RegularScanKinds = true, true, []string{"nas"}
+	in.Active.Enabled, in.RegularScanKinds = true, []string{"nas"}
 	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +307,7 @@ func TestContract_POST3_ScanPolicyAndInScope(t *testing.T) {
 		t.Fatal("in scope with no ranges")
 	}
 	in := okSettings("192.168.10.0/24", "10.1.0.0/16")
-	in.Active.Enabled, in.ScopeConfirmed = true, true
+	in.Active.Enabled = true
 	in.Active.Exclusions = []string{"192.168.10.10", "10.1.5.0/24"}
 	if _, err := e.svc.SaveSettings(ctx, "admin@acme.example", in); err != nil {
 		t.Fatal(err)
@@ -332,7 +331,7 @@ func TestContract_POST3_ScanPolicyAndInScope(t *testing.T) {
 		t.Fatalf("excluded = %+v", d)
 	}
 	// scanning off or scope not confirmed: nothing is allowed
-	in.Active.Enabled, in.ScopeConfirmed = false, false
+	in.Active.Enabled = false
 	if _, err := e.svc.SaveSettings(ctx, "admin@acme.example", in); err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +352,7 @@ func TestContract_POST5_SettingsKeepTheAttestationWhileTheRangesDoNotChange(t *t
 	t.Parallel()
 	e := newEnv(t)
 	in := okSettings("192.168.10.0/24", "10.0.0.0/8")
-	in.Active.Enabled, in.ScopeConfirmed = true, true
+	in.Active.Enabled = true
 	first, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in)
 	if err != nil {
 		t.Fatal(err)
@@ -372,7 +371,7 @@ func TestContract_POST5_SettingsKeepTheAttestationWhileTheRangesDoNotChange(t *t
 	if *again.ScopeConfirmedAt != *first.ScopeConfirmedAt || *again.ScopeConfirmedBy != "admin@acme.example" {
 		t.Fatalf("attestation changed: %v %v", *again.ScopeConfirmedAt, *again.ScopeConfirmedBy)
 	}
-	// a new range needs a new attestation, by the new admin, at the new time
+	// a new range is recorded as allowed by the admin who added it, at that time
 	e.tick(time.Hour)
 	in.LANRanges = []string{"10.0.0.0/8", "192.168.10.0/24", "172.16.0.0/16"}
 	third, err := e.svc.SaveSettings(e.ctx(), "other-admin@acme.example", in)
@@ -382,7 +381,14 @@ func TestContract_POST5_SettingsKeepTheAttestationWhileTheRangesDoNotChange(t *t
 	if *third.ScopeConfirmedAt == *first.ScopeConfirmedAt || *third.ScopeConfirmedBy != "other-admin@acme.example" {
 		t.Fatalf("attestation = %v by %v", *third.ScopeConfirmedAt, *third.ScopeConfirmedBy)
 	}
-	if n := len(e.ev.named(inventory.EventSettingsChanged)); n != 3 {
+	// a range taken out asks and records nothing
+	e.tick(time.Hour)
+	in.LANRanges = []string{"10.0.0.0/8"}
+	fourth, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in)
+	if err != nil || *fourth.ScopeConfirmedAt != *third.ScopeConfirmedAt || *fourth.ScopeConfirmedBy != "other-admin@acme.example" {
+		t.Fatalf("a removed range: %+v, %v", fourth.Settings, err)
+	}
+	if n := len(e.ev.named(inventory.EventSettingsChanged)); n != 4 {
 		t.Fatalf("%d settings events, want one per save", n)
 	}
 	if !has(e.auditActions(), "inventory.settings") {
@@ -394,16 +400,16 @@ func TestSettingsIgnoreTheClientsAttestationFields(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	bogusAt, bogusBy := "2001-01-01T00:00:00.000Z", "someone@else.example"
-	in := okSettings("192.168.10.0/24")
+	in := okSettings()
 	in.ScopeConfirmedAt, in.ScopeConfirmedBy = &bogusAt, &bogusBy
 	got, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in)
 	if err != nil || got.ScopeConfirmedAt != nil || got.ScopeConfirmedBy != nil {
-		t.Fatalf("unconfirmed: %+v, %v", got.Settings, err)
+		t.Fatalf("nothing added and scanning off: %+v, %v", got.Settings, err)
 	}
-	in.ScopeConfirmed, in.Active.Enabled = true, true
+	in.Active.Enabled = true
 	got, err = e.svc.SaveSettings(e.ctx(), "admin@acme.example", in)
 	if err != nil || *got.ScopeConfirmedAt != "2026-11-09T10:00:00.000Z" || *got.ScopeConfirmedBy != "admin@acme.example" {
-		t.Fatalf("confirmed: %+v, %v", got.Settings, err)
+		t.Fatalf("scanning on: %+v, %v", got.Settings, err)
 	}
 }
 
@@ -442,7 +448,7 @@ func TestContract_INV8_UnclassifiedDevicesAreScannedOnceGently(t *testing.T) {
 	// "pc" is in allKinds of okSettings, so it is fragile by type; take it out so the person's classification
 	// means "not fragile"
 	in := okSettings("192.168.10.0/24")
-	in.Active.Enabled, in.ScopeConfirmed = true, true
+	in.Active.Enabled = true
 	in.FragileKinds = []string{"printer"}
 	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 		t.Fatal(err)

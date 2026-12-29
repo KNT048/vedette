@@ -15,7 +15,6 @@ const openAdd = async (user: User) => { await user.click(await screen.findByRole
 const submitDialog = (user: User) => user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^(Add range|Save range|Add exclusion)$/ }))
 const save = (user: User) => user.click(screen.getByRole('button', { name: 'Save settings' }))
 const saved = () => screen.findByText(/^Scan policy saved/, undefined, T)
-const confirm = () => screen.getByRole('checkbox', { name: /I confirm these network/ })
 
 describe('scan scope: one editor, ranges in a dialog', () => {
   it('the ranges are a list with Edit and Remove, the dialog title is said once and its field is "Network range"; no a11y errors', async () => {
@@ -56,11 +55,11 @@ describe('scan scope: one editor, ranges in a dialog', () => {
     await user.clear(input)
     await user.type(input, '192.168.30.77/23')
     await submitDialog(user)
-    expect(screen.getByRole('button', { name: 'Remove range 192.168.30.0/23' })).toBeInTheDocument()
-    expect(screen.getByText('192.168.30.77/23 was added as 192.168.30.0/23, the first address of its range.')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Remove range 192.168.30.0/23' }, T)).toBeInTheDocument()
+    expect(await screen.findByText('192.168.30.77/23 was added as 192.168.30.0/23, the first address of its range.')).toBeInTheDocument()
   })
 
-  it('Edit opens the range filled in; a changed set of ranges asks for the confirmation again; the save stores it', async () => {
+  it('Edit opens the range filled in; the save stores a changed set of ranges, with nothing to tick', async () => {
     const user = userEvent.setup()
     renderApp(PAGE)
     await user.click(await screen.findByRole('button', { name: 'Edit range 192.168.20.0/24' }, T))
@@ -70,9 +69,7 @@ describe('scan scope: one editor, ranges in a dialog', () => {
     await user.type(input, '192.168.20.0/25')
     await submitDialog(user)
     await user.click(screen.getByRole('button', { name: 'Remove range 192.168.10.0/24' }))
-    expect(confirm()).not.toBeChecked()
-    expect(screen.getByText('The networks changed: tick the confirmation again.')).toBeInTheDocument()
-    await user.click(confirm())
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
     await save(user)
     await saved()
     expect(inventorySettingsStore.get().lan_ranges).toEqual(['192.168.20.0/25'])
@@ -93,7 +90,6 @@ describe('scan scope: one editor, ranges in a dialog', () => {
     await user.type(await screen.findByLabelText('Network range'), '/24')
     await submitDialog(user)
     expect(screen.queryByText(/marked in red/)).toBeNull()
-    await user.click(confirm())
     await save(user)
     await saved()
     expect(inventorySettingsStore.get().lan_ranges).toEqual(['192.168.10.0/24', '10.142.0.0/24', '10.9.0.0/16'])
@@ -132,11 +128,9 @@ describe('scan scope: one editor, ranges in a dialog', () => {
     await user.selectOptions(await screen.findByLabelText('Discovery and SNMP', undefined, T), '10')
     expect(await screen.findByText(/Saving is refused: raise the scan rate/, undefined, T)).toBeInTheDocument()
     expect(screen.getByText(/at least \d+ days at 10 packets\/s/)).toBeInTheDocument()
-    await user.click(confirm())
     expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled()
     expect(screen.getByText('Saving is refused: one pass of this scope does not fit a week of scan windows.')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Remove range 10.0.0.0/8' }))
-    await user.click(confirm())
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save settings' })).toBeEnabled(), T)
   })
 

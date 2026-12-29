@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Unsaved } from '@/components/common/SettingsLayout'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -158,7 +159,7 @@ export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: 
           {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
           {readOnly ? null : <div className="flex flex-wrap items-center gap-3">
             <Button type="submit" variant="primary" disabled={gate.disabled || !dirty} busy={span.isPending} busyLabel={t('common:busy.saving')} title={gate.title}>{t('network.span.save')}</Button>
-            {dirty ? <span className="text-meta text-muted">{t('network.span.unsaved')}</span> : null}
+            {dirty ? <Unsaved>{t('network.span.unsaved')}</Unsaved> : null}
           </div>}
           <BusyNote busy={span.isPending}>{t('network.applyWaiting')}</BusyNote>
         </form>

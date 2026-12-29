@@ -215,6 +215,7 @@ function NextStepDialog({ node, flow, open, onOpenChange, onAuto }: { node: Targ
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent title={t('nextStep.title', { value: node.value })} description={t('nextStep.body')} info={t('nextStep.info')}>
         <DialogFooter>
+          {scanLocked ? <p className="basis-full text-meta text-muted">{scanLocked}</p> : null}
           <Button onClick={() => onOpenChange(false)}>{t('nextStep.later')}</Button>
           <Button disabled={!admin} onClick={() => { onOpenChange(false); onAuto() }}>{t('auto.setUp')}</Button>
           <Button variant="primary" disabled={!!scanLocked} title={scanLocked ?? undefined} onClick={() => { onOpenChange(false); flow.start() }}>{t('scan.deepButton')}</Button>

@@ -6,12 +6,13 @@
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/input'
+import { errorText } from '@/lib/errorText'
 import { useCan } from '@/lib/session'
 import { useRunDiscovery, useScanning } from './api'
 import { boxLevel } from './canScan'
-import { ScopeButton } from './Fixes'
 import { isPrivateCidr } from '@/features/inventory/validate'
 
 /** The most devices one check takes (DiscoveryRunInput.targets max): an import checks the first ones now, the rest in the window. */
@@ -22,6 +23,7 @@ export const isLocalIp = (ip: string) => /^\d{1,3}(\.\d{1,3}){3}$/.test(ip.trim(
 
 /** The state of the box and the person's tick, and the first checks after the save. */
 export function useScanOnAdd() {
+  const { t } = useTranslation('scanning')
   const admin = useCan('admin')
   const scanning = useScanning(admin)
   const run = useRunDiscovery()
@@ -32,11 +34,14 @@ export function useScanOnAdd() {
     /** What the add sends: the administrator's tick; an operator sends nothing, which is the default (scanned automatically). */
     choice: admin ? { scan: on } : {},
     /** Asks for the first checks of the devices just added (the first 64): resolves to how many are checking now, 0 when the box
-     *  cannot scan or the ask failed (the next window checks them then). */
+     *  cannot scan or the ask failed (said in a toast; the next window checks them then). */
     async firstChecks(ids: string[]): Promise<number> {
       const now = ids.slice(0, FIRST_CHECKS)
       if (!admin || !on || box || !now.length) return 0
-      try { await run.mutateAsync({ targets: now }); return now.length } catch { return 0 }
+      try { await run.mutateAsync({ targets: now }); return now.length } catch (e) {
+        toast.error(t('addScan.checkFailed', { reason: errorText(e) }))
+        return 0
+      }
     },
   }
 }
@@ -59,7 +64,6 @@ export function ScanOnAddField({ s, label, ip, hint }: { s: ScanOnAdd; label: st
       <p id={`${id}-line`} className={`pl-7 text-meta ${notLocal || (s.on && s.box) ? 'text-warn' : 'text-muted'}`}>
         {notLocal ? t('addScan.notLocal')
           : !s.on ? t('addScan.off')
-          : s.box === 'scope' ? <>{t('addScan.noCommitment')} <ScopeButton /></>
           : s.box === 'discovery_off' ? <>{t('addScan.discoveryOff')} <Link to="/scans?tab=engines#engine-nmap-discovery-switch" className="link">{t('scanNow.turnOnDiscovery')}</Link></>
           : hint ?? t('addScan.onHint')}
       </p>

@@ -312,7 +312,6 @@ test.describe('P1 director, view only', () => {
 // The scan scope is the first group of Scans › Scan policy; a range is added and edited in a dialog, removed from its row.
 const POLICY = '/scans?tab=policy#scope'
 const rangeRows = (page: Page) => page.getByRole('list', { name: 'Network ranges' }).getByRole('listitem')
-const confirmBox = (page: Page) => page.getByRole('checkbox', { name: /I confirm these network/ })
 const rangeDialog = (page: Page) => page.getByRole('dialog')
 const rangeField = (page: Page) => rangeDialog(page).getByLabel('Network range', { exact: true })
 /** Type a range in the Add range dialog and press Enter; the dialog stays open when the range is refused. */
@@ -347,7 +346,7 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     await expect(rows).toHaveCount(3)
     // host bits are cleared (keeping the typed prefix), with a visible note
     await addRange(page, '192.168.30.77/24')
-    await expect(page.getByRole('status').filter({ hasText: '192.168.30.77/24 was added as 192.168.30.0/24' })).toBeVisible()
+    await expect(page.getByText(/192\.168\.30\.77\/24 was added as 192\.168\.30\.0\/24/)).toBeVisible()
     await expect(rows).toHaveCount(4)
     // edit: the dialog opens on the range; remove works on every row
     await page.getByRole('button', { name: 'Edit range 192.168.30.0/24' }).click()
@@ -358,12 +357,6 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     await expect(rows).toHaveCount(3)
     await expect(page.getByText(/One pass: 768 addresses/)).toBeVisible() // three /24 ranges
     await shot(page, 'inventory', 'ranges-edited')
-    // scope must be confirmed again after the ranges changed
-    await expect(confirmBox(page)).not.toBeChecked()
-    await expect(page.getByText('The ranges changed: tick the confirmation again to save.')).toBeVisible()
-    await page.getByRole('button', { name: 'Save settings' }).click()
-    await expect(page.getByRole('alert').filter({ hasText: /confirm/i })).toBeVisible()
-    await confirmBox(page).check()
     await page.getByLabel('From', { exact: true }).fill('23:00'); await page.getByLabel('Until', { exact: true }).fill('23:00')
     await page.getByRole('button', { name: 'Save settings' }).click()
     await expect(page.getByRole('alert').filter({ hasText: 'cannot be the same' })).toBeVisible()
@@ -378,27 +371,21 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     await expect(page.getByRole('list', { name: 'Exclusions' })).toContainText('192.168.31.0/24')
   })
 
-  test('scope confirmation: re-tick only when the set of networks changed; Enter adds a range', async ({ page }) => {
+  test('a range is stored when it is added (Enter in the field), with nothing to confirm; a refused save says why beside Save, and leaving asks first', async ({ page }) => {
     await page.goto(POLICY)
-    const scope = page.getByRole('region', { name: 'Networks' })
-    await expect(scope.getByRole('button', { name: 'Add range' })).toBeVisible()
-    const confirm = page.getByRole('checkbox', { name: /I confirm these network/ })
-    await expect(confirm).toBeChecked() // the sample scope was confirmed already
-    // changing only another setting keeps the existing confirmation and saves at once
-    await page.getByLabel('From', { exact: true }).fill('21:00')
-    await page.getByRole('button', { name: 'Save settings' }).click()
-    await saved(page)
-    await expect(page.getByRole('alert')).toHaveCount(0)
-    // adding a range (Enter in the field) asks for the confirmation again, before Save is pressed
     await addRange(page, '192.168.60.0/24')
+    await expect(page.getByText('192.168.60.0/24 added and saved.')).toBeVisible()
+    await expect(page.getByText('Unsaved changes')).toHaveCount(0)
+    await page.reload()
     await expect(rangeRows(page)).toHaveCount(3)
-    await expect(confirm).not.toBeChecked()
-    await expect(scope).toContainText('The ranges changed: tick the confirmation again to save.')
-    await shot(page, 'inventory', 'scope-confirm-inline')
-    await confirm.check()
+    await page.getByLabel('From', { exact: true }).fill('05:00'); await page.getByLabel('Until', { exact: true }).fill('05:00')
+    await page.evaluate(() => window.scrollTo(0, 0))
     await page.getByRole('button', { name: 'Save settings' }).click()
-    await saved(page)
-    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('alert').filter({ hasText: 'cannot be the same' })).toBeInViewport()
+    await shot(page, 'inventory', 'save-refused-in-view')
+    await page.getByRole('tab', { name: 'Runs' }).click()
+    await page.getByRole('button', { name: 'Keep editing' }).click()
+    await expect(page.getByLabel('From', { exact: true })).toHaveValue('05:00')
   })
 
   test('regression: a range stored without a prefix ("10.142.0.0") shows an error on its row and never blocks add, edit or remove', async ({ page }) => {
@@ -415,11 +402,9 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     await expect(rangeField(page)).toHaveValue('10.142.0.0')
     await rangeField(page).fill('10.142.0.0/25'); await rangeField(page).press('Enter')
     await expect(page.getByRole('alert').filter({ hasText: 'prefix' })).toHaveCount(0)
-    await confirmBox(page).check()
     await page.getByRole('button', { name: 'Save settings' }).click()
     await saved(page)
     await page.getByRole('button', { name: 'Remove range 192.168.19.0/24' }).click() // delete after a save works too
-    await confirmBox(page).check()
     await page.getByRole('button', { name: 'Save settings' }).click()
     await expect(page.getByText('Unsaved changes')).toBeHidden() // nothing is left unsaved
     await page.reload()
@@ -440,7 +425,6 @@ test.describe('Admin: scan scope, sensor, agents', () => {
     await page.getByRole('button', { name: 'Edit range not-a-range' }).click()
     await expect(rangeField(page)).toHaveValue('not-a-range')
     await rangeField(page).fill('192.168.50.0/24'); await rangeField(page).press('Enter')
-    await confirmBox(page).check()
     await expect(page.getByRole('button', { name: 'Save settings' })).toBeEnabled()
     await page.getByRole('button', { name: 'Save settings' }).click()
     await saved(page)
@@ -604,7 +588,6 @@ test.describe('Clean install: first-time user', () => {
     await expectEnglishOnly(page, 'clean setup')
     await addRange(page, '10.5.0.0/16')
     await page.getByRole('button', { name: 'Remove range 10.142.0.0/24' }).click()
-    await confirmBox(page).check()
     await page.getByRole('button', { name: 'Save settings' }).click()
     await saved(page)
     await page.reload()

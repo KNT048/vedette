@@ -349,7 +349,7 @@ test('a trap hit fires the honeypot rule and asks to block its source (S-RESP-3)
     const cur = await get<Record<string, unknown> & { lan_ranges: string[] }>(admin, '/inventory/settings')
     lan = cur.lan_ranges
     if (!lan.includes(LAN)) {
-      const next = { ...cur, lan_ranges: [...lan, LAN], scope_confirmed: true }
+      const next = { ...cur, lan_ranges: [...lan, LAN] }
       delete next.adjusted
       expect((await api(admin, 'PUT', '/inventory/settings', next)).status).toBe(200)
     }
@@ -386,7 +386,7 @@ test('a trap hit fires the honeypot rule and asks to block its source (S-RESP-3)
     if (trapOn) await cleanupTip()
     if (lan && !lan.includes(LAN)) {
       const cur = await get<Record<string, unknown>>(admin, '/inventory/settings')
-      const back = { ...cur, lan_ranges: lan, scope_confirmed: true }
+      const back = { ...cur, lan_ranges: lan }
       delete back.adjusted
       await api(admin, 'PUT', '/inventory/settings', back)
     }

@@ -8,7 +8,7 @@ import { collection, dataMode, newId, nowIso } from '@/mocks/db'
 import { assetsStore, installStore, isOn, modulesStore } from '@/mocks/stores'
 import type { ModuleId } from '@/lib/modules'
 import { mockDeviceProgress } from '@/lib/progress'
-import { BOX_ID, inventorySettingsStore, metaStore, SAFETY_CHANGED, safetyVersion, scopeOf, snmpCheckGate, snmpReasonWords, snmpStore } from '@/features/inventory/mocks'
+import { attest, BOX_ID, inventorySettingsStore, metaStore, SAFETY_CHANGED, safetyVersion, scopeOf, snmpCheckGate, snmpReasonWords, snmpStore } from '@/features/inventory/mocks'
 import { cidrRange, isPrivateCidr, LOCAL_RANGE_NAMES, normalizeRange, overlapping } from '@/features/inventory/validate'
 import { exposureMockRun, externalScanState, greenboneMock } from '@/features/exposure/mocks'
 import { exposureStepRuns, REASONS } from './runStepsMock'
@@ -121,7 +121,7 @@ function discoveryGate(targets: string[], override: string[] = []): { error: { s
   const st = inventorySettingsStore.get()
   if (!isOn('sensor-active')) return err(409, 'module_off', 'Active discovery (module sensor-active) is off. An admin can turn it on in Scans, Advanced.')
   if (!st.active.enabled) return err(409, 'engine_off', 'Network discovery is off. Turn it on in Scans, Advanced first.')
-  if (!st.scope_confirmed_at) return err(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
+  if (!st.scope_confirmed_at) return err(400, 'scope_not_confirmed', 'Scanning is not allowed on this box yet. An admin allows it by turning on Network discovery under Scans, Advanced.')
   if (targets.length === 0 && st.lan_ranges.length === 0) return err(409, 'no_ranges', 'There is no network to scan yet. Add a network in Scans, Scan policy, or check devices one by one.')
   if (targets.length === 0 && discoveryRuns().some((r) => r.target_id === null && r.label.startsWith('LAN sweep'))) return err(409, 'busy', 'A LAN sweep is already going on: it is the answer. Follow it on the Runs tab.')
   if (targets.length > 64) return err(400, 'not_scannable', 'One check takes at most 64 devices.')
@@ -194,7 +194,6 @@ function engine(d: Def, running: Run[]): EngineT {
   let state: EngineT['state'] = on ? 'ready' : 'off'
   let reason: string | null = null
   if (!appliance && (d.id === 'honeypot' || d.id === 'zap' || d.id === 'openvas')) { state = 'unavailable'; reason = 'This install has no operating system helper (container-only install), so it cannot run this.' }
-  else if (on && d.module === 'sensor-active' && !st.scope_confirmed_at) { state = 'needs_setup'; reason = 'Confirm what Vedette may scan.' }
   else if (d.id === 'openvas' && isOn('exposure')) {
     const g = greenboneMock.view()
     if (g.state === 'unavailable') { state = 'unavailable'; reason = g.reason }
@@ -320,7 +319,6 @@ const coveredBy = (c: string, list: string[]) => {
   const r = cidrRange(c.includes('/') ? c : `${c}/32`)
   return list.find((o) => { const q = cidrRange(o.includes('/') ? o : `${o}/32`); return r.base >= q.base && r.base + r.size <= q.base + q.size })
 }
-const SCOPE_NOT_CONFIRMED = 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.'
 
 // Runs (GET /runs, /runs/{id}, POST /runs/{id}/stop|resume): one model for every engine, as core/run keeps it. The seed holds a
 // sweep waiting for its window halfway through a /16, a device check running, one queued behind it in the same lane, finished
@@ -719,16 +717,12 @@ export const handlers = [
     const excl = b.exclusions ?? []
     if (excl.length > 200) return fail(400, 'too_many_exclusions', 'The exclusion list can have at most 200 lines.')
     for (const x of excl) if (!IPV4_RE.test(x) && !(CIDR_RE.test(x) && masked(x) === x)) return fail(400, 'bad_exclusion', `Exclusion "${x.slice(0, 30)}" is not valid. Enter an IP (192.168.10.10) or a valid range (192.168.10.0/28).`)
-    if (st.active.enabled && !b.scope?.confirmed) return fail(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
     if (!scopeCost(clean, excl, w.days, w.from!, w.to!, pps).fits_week) return fail(400, 'scope_too_large', TOO_LARGE)
-    const same = [...clean].sort().join() === [...st.lan_ranges].sort().join()
-    const who = currentUser()?.email ?? null
     inventorySettingsStore.set({
       ...st, lan_ranges: clean,
       active: { ...st.active, days: [...new Set(w.days)].sort(), from: w.from!, to: w.to!, rate: pps, exclusions: [...new Set(excl)] },
       fragile_kinds: b.fragile?.kinds ?? st.fragile_kinds, regular_scan_kinds: (b.fragile?.regular_scan_kinds ?? []).filter((k) => (b.fragile?.kinds ?? st.fragile_kinds).includes(k)),
-      scope_confirmed_at: b.scope?.confirmed ? (same && st.scope_confirmed_at ? st.scope_confirmed_at : nowIso()) : null,
-      scope_confirmed_by: b.scope?.confirmed ? (same && st.scope_confirmed_by ? st.scope_confirmed_by : who) : null,
+      ...attest(st, clean, st.active.enabled),
     })
     checkRate.set({ requests_per_s: rps })
     audit('inventory.settings', 'scan scope', `${clean.length} ranges`)
@@ -751,22 +745,14 @@ export const handlers = [
     if (IPV4_RE.test(r)) return fail(400, 'no_prefix', `"${r}" has no prefix length. Add it so Vedette scans the right size of network, for example ${r}/24 or ${r}/25.`)
     if (!CIDR_RE.test(r)) return fail(400, 'bad_cidr', `"${r.slice(0, 30)}" is not a valid network range. Enter something like 192.168.10.0/24.`)
     if (!isPrivateCidr(r)) return fail(400, 'public_range', `${r} is not an internal range (${LOCAL_RANGE_NAMES}). To scan public addresses, add them under External exposure after verifying ownership.`)
-    if (b.confirm !== true) return fail(400, 'scope_not_confirmed', SCOPE_NOT_CONFIRMED)
     const st = inventorySettingsStore.get()
-    const covered = coveredBy(r, st.lan_ranges)
-    if (covered && st.scope_confirmed_at) return HttpResponse.json({ ...scanningView().safety, adjusted })
-    // review #860 H1, r2 M1: the tick covers the ranges and the confirmation the dialog showed, and only those
-    const shown = [...new Set((b.shown_ranges ?? []).map((x) => normalizeRange(String(x)).value))].sort()
-    const sec = (v: string | null | undefined) => (v ? new Date(v).toISOString().slice(0, 19) : null)
-    if (shown.join() !== [...st.lan_ranges].sort().join() || sec(b.shown_confirmed_at) !== sec(st.scope_confirmed_at)) return fail(409, 'scope_changed', 'The network ranges changed since this dialog opened. Check the current list, then confirm again.', { safety: scanningView().safety })
-    const ranges = covered ? st.lan_ranges : [...st.lan_ranges, r]
+    if (coveredBy(r, st.lan_ranges)) return HttpResponse.json({ ...scanningView().safety, adjusted })
+    const ranges = [...st.lan_ranges, r]
     if (ranges.length > 16) return fail(400, 'too_many_ranges', 'At most 16 network ranges.')
     const clash = overlapping(r, st.lan_ranges)
-    if (!covered && clash) return fail(400, 'overlap_range', `Range ${r} overlaps ${clash}. Keep the larger range and drop the smaller one.`)
-    inventorySettingsStore.set({ ...st, lan_ranges: ranges, scope_confirmed_at: nowIso(), scope_confirmed_by: currentUser()?.email ?? null })
-    const was = st.scope_confirmed_at ? '' : `${st.lan_ranges.join(', ')} were shown`
-    const what = covered ? `confirmed the scope, which was not confirmed (${was}; ${r} is inside it)` : `added range ${r}${was && st.lan_ranges.length ? ` and confirmed the scope, which was not confirmed (${was})` : ''}`
-    audit('inventory.settings', 'scan scope', `${what}: ${ranges.length} ranges, active scanning ${st.active.enabled ? 'on' : 'off'}`)
+    if (clash) return fail(400, 'overlap_range', `Range ${r} overlaps ${clash}. Keep the larger range and drop the smaller one.`)
+    inventorySettingsStore.set({ ...st, lan_ranges: ranges, ...attest(st, ranges, st.active.enabled) })
+    audit('inventory.settings', 'scan scope', `added range ${r}: ${ranges.length} ranges, active scanning ${st.active.enabled ? 'on' : 'off'}`)
     return HttpResponse.json({ ...scanningView().safety, adjusted })
   }),
 
@@ -795,12 +781,11 @@ export const handlers = [
     const setModule = (id: ModuleId, on: boolean) => modulesStore.update((l) => l.map((m) => (m.id === id ? { ...m, enabled: on, enabled_at: on ? nowIso() : null } : m)))
     if (d.id === 'nmap-discovery') {
       const st = inventorySettingsStore.get()
-      if (b.enabled && !st.scope_confirmed_at) return fail(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
       if (b.enabled && !isOn('sensor-active')) {
         if (!b.with_dependencies) return fail(409, 'missing_dependencies', 'Module sensor-active also needs to be on.', { lacking: ['sensor-active'] })
         setModule('sensor-active', true)
       }
-      inventorySettingsStore.set({ ...st, active: { ...st.active, enabled: b.enabled } })
+      inventorySettingsStore.set({ ...st, ...attest(st, st.lan_ranges, b.enabled), active: { ...st.active, enabled: b.enabled } })
       audit('inventory.settings', 'scan scope', `active scanning ${b.enabled ? 'on' : 'off'}`)
     } else if (d.id === 'openvas') {
       if (!isOn('exposure')) return fail(409, 'module_off', 'The External exposure module is off. An admin can turn it on in Settings, Modules.')

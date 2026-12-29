@@ -56,10 +56,9 @@ type SafetyStore interface {
 	Safety(ctx context.Context) (Safety, error)
 	// SaveSafety validates and stores in; an error that is an *apierr.Error reaches the person as it is.
 	SaveSafety(ctx context.Context, actor string, in SafetyInput) (Safety, []Adjustment, error)
-	// AddRange adds one range to the scope in one transaction (read, append, store); the attestation covers what the dialog showed
-	// (in.Shown, in.ShownConfirmedAt) and the new range, and a stored list or confirmation other than that is a *SafetyChanged
-	// (scope_changed); a range the confirmed scope covers changes nothing. Its other errors as SaveSafety's.
-	AddRange(ctx context.Context, actor string, in RangeAdd) (Safety, []Adjustment, error)
+	// AddRange adds one range to the scope in one transaction (read, append, store) and records actor as the one who allowed scanning
+	// it; a range the scope covers changes nothing. Its errors as SaveSafety's.
+	AddRange(ctx context.Context, actor, raw string) (Safety, []Adjustment, error)
 	// AddExclusion adds one exclusion in one transaction; one an exclusion covers changes nothing. Its errors as SaveSafety's.
 	AddExclusion(ctx context.Context, actor, entry string) (Safety, error)
 }
@@ -82,21 +81,12 @@ type Safety struct {
 // SafetyInput is PUT /scanning/safety.
 type SafetyInput struct {
 	LANRanges                      []string
-	Confirmed                      bool
 	Days                           []int
 	From, To                       string
 	PacketsPerS, RequestsPerS      int
 	Exclusions                     []string
 	FragileKinds, RegularScanKinds []string
 	Version                        string // the version the page read: another one is a *SafetyChanged (safety_changed)
-}
-
-// RangeAdd is POST /scanning/safety/ranges: the range and what the dialog showed beside the tick.
-type RangeAdd struct {
-	Range            string
-	Shown            []string
-	ShownConfirmedAt *string // nil: shown as not confirmed
-	Confirmed        bool
 }
 
 // ScopeCostInput is POST /scanning/safety/estimate: the scope, window and rate as typed in the form.
@@ -118,7 +108,7 @@ type ScopeCost struct {
 	FitsWeek      bool `json:"fits_week"`
 }
 
-// SafetyChanged refuses a write built on a block that changed since the person read it (409 Code: safety_changed, scope_changed;
+// SafetyChanged refuses a write built on a block that changed since the person read it (409 Code: safety_changed;
 // review #860 H1/M1). Nothing was stored; Current is the block now, which the answer carries (error.safety) for the page to show.
 type SafetyChanged struct {
 	Code, Message string
@@ -549,7 +539,7 @@ func (h *ScanningHandlers) ScanningPutScanningSafety(ctx context.Context, req *o
 		return nil, apierr.Unauthenticated()
 	}
 	in := SafetyInput{
-		LANRanges: req.Scope.LanRanges, Confirmed: req.Scope.Confirmed, Days: req.Window.Days, From: req.Window.From, To: req.Window.To,
+		LANRanges: req.Scope.LanRanges, Days: req.Window.Days, From: req.Window.From, To: req.Window.To,
 		PacketsPerS: req.Speed.PacketsPerS, RequestsPerS: req.Speed.RequestsPerS, Exclusions: req.Exclusions, Version: req.Version,
 	}
 	for _, k := range req.Fragile.Kinds {
@@ -594,17 +584,13 @@ func (h *ScanningHandlers) ScanningPostScanningSafetyEstimate(ctx context.Contex
 }
 
 // ScanningPostScanningSafetyRanges implements POST /scanning/safety/ranges (admin): "+ New range" where the person is (#842). The
-// inventory adds the range in one transaction with the same rules, attestation, audit row (inventory.settings) and event as the PUT.
+// inventory adds the range in one transaction with the same rules, record of who allowed it, audit row (inventory.settings) and event as the PUT.
 func (h *ScanningHandlers) ScanningPostScanningSafetyRanges(ctx context.Context, req *oas.ScanningPostScanningSafetyRangesReq) (*oas.ScanningPostScanningSafetyRangesOK, error) {
 	p, ok := server.PrincipalFrom(ctx)
 	if !ok {
 		return nil, apierr.Unauthenticated()
 	}
-	in := RangeAdd{Range: req.Range, Shown: req.ShownRanges, Confirmed: req.Confirm}
-	if v, ok := req.ShownConfirmedAt.Get(); ok {
-		in.ShownConfirmedAt = &v
-	}
-	st, adjusted, err := h.cfg.Safety.AddRange(ctx, p.Email, in)
+	st, adjusted, err := h.cfg.Safety.AddRange(ctx, p.Email, req.Range)
 	if err != nil {
 		return nil, h.safetyErr(ctx, err)
 	}
@@ -793,7 +779,7 @@ func runError(err error) error {
 	case errors.Is(err, ErrNoRanges):
 		return apierr.New(http.StatusConflict, "no_ranges", "No network is set to sweep. Add a network under Scans, Scan policy, or check devices one by one.")
 	case errors.Is(err, ErrScopeNotConfirmed):
-		return apierr.New(http.StatusBadRequest, "scope_not_confirmed", "Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.")
+		return apierr.New(http.StatusBadRequest, "scope_not_confirmed", "Scanning is not allowed on this box yet. An admin allows it by turning on Network discovery under Scans, Advanced.")
 	case errors.Is(err, ErrNmapBusy):
 		return apierr.New(http.StatusConflict, "busy", "A LAN sweep is already going on: it is the answer. Follow it on the Runs tab.")
 	case errors.Is(err, ErrNmapUnavailable):

@@ -22,7 +22,6 @@ import { useCan } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { useForecast } from '@/features/scanning/api'
 import { ForecastLine, isRefused } from '@/features/scanning/ForecastLine'
-import { ScopeButton } from '@/features/scanning/Fixes'
 import { useDeviceAction, useDeviceSnmp, useDeviceSnmpActions, useDeviceSources, useDismissSnmpNotices, useSnmp } from './api'
 import { osOf } from './InstallAgent'
 import { nameOf } from './nameOf'
@@ -317,8 +316,7 @@ function Blocked({ d, s, onEdit }: { d: DeviceDetail; s: DeviceSnmp; onEdit: () 
       <Button size="sm" busy={approve.isPending} busyLabel={t('inventory:pending.adding')}
         onClick={() => approve.mutate(undefined, { onSuccess: () => toast.success(t('pending.approved', { name })), onError: (e) => toast.error(errorText(e)) })}>{t('deviceSnmp.blocked.fix.approve')}</Button>
     )
-    : reason === 'scope_not_confirmed' ? <ScopeButton />
-    : reason === 'scanning_off' ? <Link to="/scans?tab=engines" className="text-meta font-medium text-accent underline underline-offset-4">{t('deviceSnmp.blocked.fix.scanning')}</Link>
+    : reason === 'scanning_off' || reason === 'scope_not_confirmed' ? <Link to="/scans?tab=engines#engine-nmap-discovery-switch" className="text-meta font-medium text-accent underline underline-offset-4">{t('deviceSnmp.blocked.fix.scanning')}</Link>
     : null
   return (
     <Notice tone={reason === 'secret_lost' ? 'danger' : 'warn'} role="status" className="mb-0" title={t(`deviceSnmp.blocked.title.${reason === 'moved' || reason === 'secret_lost' ? reason : 'other'}`)} actions={fix}>

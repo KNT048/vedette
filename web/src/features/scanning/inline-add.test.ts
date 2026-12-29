@@ -14,38 +14,24 @@ async function post(path: string, body: unknown, user = 'u-admin') {
 const audits = () => auditStore.get().filter((a) => a.action === 'inventory.settings').length
 
 describe('inline adds of Scans (#842)', () => {
-  it('adds one range with the attestation, normalizes it, and changes nothing for a range already covered', async () => {
-    const shown_ranges = inventorySettingsStore.get().lan_ranges
-    const shown_confirmed_at = inventorySettingsStore.get().scope_confirmed_at
-    expect((await post('/ranges', { range: '192.168.30.0/24', confirm: true, shown_ranges, shown_confirmed_at }, 'u-op')).status).toBe(403)
-    expect((await post('/ranges', { range: '192.168.30.0/24', confirm: false, shown_ranges, shown_confirmed_at })).json.error.code).toBe('scope_not_confirmed')
-    expect((await post('/ranges', { range: '8.8.8.0/24', confirm: true, shown_ranges, shown_confirmed_at })).json.error.code).toBe('public_range')
-    expect((await post('/ranges', { range: '192.168.30.7', confirm: true, shown_ranges, shown_confirmed_at })).json.error.code).toBe('no_prefix')
-    expect((await post('/ranges', { range: '192.168.0.0/16', confirm: true, shown_ranges, shown_confirmed_at })).json.error.code).toBe('overlap_range')
-    const stale = await post('/ranges', { range: '192.168.30.0/24', confirm: true, shown_ranges: shown_ranges.slice(1), shown_confirmed_at })
-    expect(stale.status).toBe(409)
-    expect(stale.json.error.code).toBe('scope_changed')
-    expect(stale.json.error.safety.scope.lan_ranges).toEqual(shown_ranges)
+  it('adds one range, records who allowed it, normalizes it, and changes nothing for a range already covered', async () => {
+    expect((await post('/ranges', { range: '192.168.30.0/24' }, 'u-op')).status).toBe(403)
+    expect((await post('/ranges', { range: '8.8.8.0/24' })).json.error.code).toBe('public_range')
+    expect((await post('/ranges', { range: '192.168.30.7' })).json.error.code).toBe('no_prefix')
+    expect((await post('/ranges', { range: '192.168.0.0/16' })).json.error.code).toBe('overlap_range')
     const before = audits()
     const v0 = (await (await fetch(`${location.origin}/api/v1/scanning`)).json()).safety.version
-    const added = await post('/ranges', { range: '192.168.30.7/24', confirm: true, shown_ranges, shown_confirmed_at })
+    const added = await post('/ranges', { range: '192.168.30.7/24' })
     expect(added.status).toBe(200)
     expect(added.json.scope.lan_ranges).toContain('192.168.30.0/24')
     expect(added.json.adjusted).toEqual([{ from: '192.168.30.7/24', to: '192.168.30.0/24' }])
     expect(added.json.scope.confirmed_by).toBe('admin@acme.example')
     expect(added.json.version).not.toBe(v0)
     expect(audits()).toBe(before + 1)
-    const again = await post('/ranges', { range: '192.168.30.128/25', confirm: true, shown_ranges: [], shown_confirmed_at: null })
+    const again = await post('/ranges', { range: '192.168.30.128/25' })
     expect(again.status).toBe(200)
     expect(again.json.scope.lan_ranges).toEqual(added.json.scope.lan_ranges)
     expect(audits()).toBe(before + 1)
-    // r2 M1: the same list, but the scope was unconfirmed since the dialog showed it confirmed: refused
-    const st = inventorySettingsStore.get()
-    inventorySettingsStore.set({ ...st, scope_confirmed_at: null, scope_confirmed_by: null })
-    const withdrawn = await post('/ranges', { range: '192.168.40.0/24', confirm: true, shown_ranges: st.lan_ranges, shown_confirmed_at: st.scope_confirmed_at })
-    expect(withdrawn.status).toBe(409)
-    expect(withdrawn.json.error.code).toBe('scope_changed')
-    expect(inventorySettingsStore.get().scope_confirmed_at).toBeNull()
   })
 
   it('adds one exclusion, idempotent, and refuses the 201st', async () => {
@@ -66,7 +52,7 @@ describe('inline adds of Scans (#842)', () => {
     sessionStore.set({ userId: 'u-admin' })
     const page = (await (await fetch(`${location.origin}/api/v1/scanning`)).json()).safety
     expect((await post('/exclusions', { entry: '192.168.10.41' })).status).toBe(200)
-    const save = { scope: { lan_ranges: page.scope.lan_ranges, confirmed: true }, window: { days: page.window.days, from: page.window.from, to: page.window.to }, speed: page.speed, exclusions: page.exclusions, fragile: { kinds: page.fragile.kinds, regular_scan_kinds: page.fragile.regular_scan_kinds } }
+    const save = { scope: { lan_ranges: page.scope.lan_ranges }, window: { days: page.window.days, from: page.window.from, to: page.window.to }, speed: page.speed, exclusions: page.exclusions, fragile: { kinds: page.fragile.kinds, regular_scan_kinds: page.fragile.regular_scan_kinds } }
     const res = await fetch(BASE, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...save, version: page.version }) })
     const out = await res.json() as { error: { code: string; safety: { exclusions: string[]; version: string } } }
     expect(res.status).toBe(409)

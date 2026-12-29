@@ -56,7 +56,7 @@ describe('the first check of a device whose network scan is on', () => {
     setDisplayTimeZone(ZONE)
     expect(firstCheck(input({ inScope: false }))).toEqual({ when: 'waiting', why: 'outside' })
     expect(firstCheck(input({ discovery: { enabled: false, next_run_at: null } }))).toEqual({ when: 'waiting', why: 'off' })
-    expect(firstCheck(input({ scope: { confirmed_at: null } }))).toEqual({ when: 'waiting', why: 'scope' })
+    expect(firstCheck(input({ scope: { confirmed_at: null } }))).toEqual({ when: 'waiting', why: 'off' })
     expect(firstCheck(input({ discovery: { enabled: true, next_run_at: null }, now: new Date('2026-11-18T05:00:00.000Z') }))).toEqual({ when: 'next' })
   })
 })

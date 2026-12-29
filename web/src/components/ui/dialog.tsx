@@ -8,9 +8,10 @@ import { Button } from './button'
 import { cancelProps } from './input'
 import { InfoTip } from '@/components/common/InfoTip'
 import { errorText } from '@/lib/errorText'
+import { useDialogGuardUp } from '@/lib/unsaved'
 
 /** Asks before typed input is thrown away. Keep editing has the focus: Enter or Esc never loses anything. */
-function DiscardConfirm({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
+export function DiscardConfirm({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: () => void }) {
   const { t } = useTranslation()
   const [from] = useState(() => document.activeElement as HTMLElement | null)
   const discarded = useRef(false)
@@ -39,6 +40,7 @@ function DiscardConfirm({ onKeep, onDiscard }: { onKeep: () => void; onDiscard: 
 /** While a form holds typing: the browser's Back and Forward, and a link inside the dialog, ask first. Code that navigates after a
  *  successful save is not a person leaving and is never stopped. Mounted only while dirty (a router takes one blocker at a time). */
 function LeaveGuard({ close }: { close: () => void }) {
+  useDialogGuardUp()
   const back = useBlocker(useCallback<BlockerFunction>(({ historyAction }) => historyAction === 'POP', []))
   const location = useLocation()
   const navigate = useNavigate()
@@ -72,7 +74,7 @@ function LeaveGuard({ close }: { close: () => void }) {
 /** The guard of a form that holds unsaved typing. `requestClose` is what every way of closing calls (Esc, a press outside, X,
  *  Cancel): it closes at once when `dirty` is false, and asks first when it is true. Draw `confirm` beside the form. `Dialog` uses
  *  it by itself (see `dirty` on DialogContent); a `Drawer` calls it. */
-export function useDiscardGuard(dirty: boolean, close: () => void): { requestClose: () => void; confirm: ReactNode } {
+export function useDiscardGuard(dirty: boolean, close: () => void, /** Asked at the moment of closing, when `dirty` may be behind. */ still?: () => boolean): { requestClose: () => void; confirm: ReactNode } {
   const router = useContext(DataRouterContext)
   const [asking, setAsking] = useState(false)
   if (asking && !dirty) setAsking(false) // saved meanwhile: nothing left to ask about
@@ -86,7 +88,7 @@ export function useDiscardGuard(dirty: boolean, close: () => void): { requestClo
   useEffect(() => { latest.current = close })
   const stable = useCallback(() => latest.current(), [])
   return {
-    requestClose: () => { if (dirty) setAsking(true); else close() },
+    requestClose: () => { if (still ? still() : dirty) setAsking(true); else close() },
     confirm: (
       <>
         {dirty && router ? <LeaveGuard close={stable} /> : null}
@@ -103,30 +105,59 @@ export function useChanged(...values: unknown[]): boolean {
   return now !== first
 }
 
-const DirtyCtx = createContext<((id: string, dirty: boolean) => void) | null>(null)
+type TypedField = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+const typedField = (t: EventTarget | null): TypedField | null =>
+  (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && !['search', 'checkbox', 'radio'].includes(t.type) && t.getAttribute('role') !== 'searchbox') ? t : null)
 
-/** A form inside a dialog says it holds unsaved typing: the dialog then asks before it closes. Nothing happens outside a `Dialog`. */
-export function useDialogDirty(dirty: boolean) {
-  const report = useContext(DirtyCtx)
+type Dirty = { /** A form says itself whether it is dirty (null: it is gone). */ report: (id: string, dirty: boolean | null) => void
+  /** The dialog's action was done: what is typed is sent. */ done: () => void
+  /** On the dialog's content: they see typing in a form that says nothing itself. */ watch: { onFocusCapture: (e: { target: EventTarget }) => void; onInputCapture: (e: { target: EventTarget }) => void } }
+const DirtyCtx = createContext<Dirty | null>(null)
+
+/** A form inside a dialog or drawer says whether it holds unsaved typing. A form that says nothing is watched: a field typed in and not
+ *  put back counts. Say it when that is not right: ticks and pickers count too, or what is typed is kept (`false`). */
+export function useDialogDirty(dirty: boolean | undefined) {
+  const report = useContext(DirtyCtx)?.report
   const id = useId()
   useEffect(() => {
-    if (!report || !dirty) return
-    report(id, true)
-    return () => report(id, false)
+    if (!report || dirty === undefined) return
+    report(id, dirty)
+    return () => report(id, null)
   }, [report, id, dirty])
 }
+
+/** What `Dialog` and `Drawer` share: every way of closing them asks first over unsaved typing. */
+export function useCloseGuard(open: boolean, close: () => void) {
+  const [said, setSaid] = useState<Readonly<Record<string, boolean>>>({})
+  const [typed, setTyped] = useState(false)
+  const [first] = useState(() => new Map<TypedField, string>()) // each field's value when the person came to it
+  const stillTyped = useCallback(() => [...first].some(([el, v]) => el.isConnected && el.value !== v), [first])
+  const [ctx] = useState<Dirty>(() => ({
+    report: (id, dirty) => setSaid((m) => { const n = { ...m }; if (dirty === null) delete n[id]; else n[id] = dirty; return n }),
+    done: () => { first.clear(); setTyped(false) },
+    watch: {
+      onFocusCapture: (e) => { const el = typedField(e.target); if (el && !first.has(el)) first.set(el, el.value) },
+      onInputCapture: (e) => { if (typedField(e.target)) setTyped([...first].some(([el, v]) => el.isConnected && el.value !== v)) },
+    },
+  }))
+  useEffect(() => { if (!open) ctx.done() }, [open, ctx])
+  const own = Object.values(said)
+  const byForm = own.length > 0
+  const guard = useDiscardGuard(open && (byForm ? own.some(Boolean) : typed), close, () => (byForm ? own.some(Boolean) : stillTyped()))
+  return { ...guard, ctx }
+}
+export const CloseGuardProvider = DirtyCtx.Provider
+export const useTypingWatch = () => useContext(DirtyCtx)?.watch
 
 /** Radix's dialog root, which asks before it closes over unsaved typing. A close the code does itself (after a save) never asks:
  *  only what goes through `onOpenChange` does, so a Cancel button is a `DialogClose`. */
 export function Dialog({ open: openProp, defaultOpen = false, onOpenChange, ...props }: ComponentProps<typeof DialogPrimitive.Root>) {
   const [inner, setInner] = useState(defaultOpen)
   const open = openProp ?? inner
-  const [dirty, setDirty] = useState<readonly string[]>([])
-  const report = useCallback((id: string, on: boolean) => setDirty((l) => (on ? [...l.filter((x) => x !== id), id] : l.filter((x) => x !== id))), [])
   const set = (o: boolean) => { setInner(o); onOpenChange?.(o) }
-  const guard = useDiscardGuard(open && dirty.length > 0, () => set(false))
+  const guard = useCloseGuard(open, () => set(false))
   return (
-    <DirtyCtx.Provider value={report}>
+    <DirtyCtx.Provider value={guard.ctx}>
       <DialogPrimitive.Root {...props} open={open} onOpenChange={(o) => { if (o) set(true); else guard.requestClose() }} />
       {guard.confirm}
     </DirtyCtx.Provider>
@@ -145,11 +176,13 @@ export const keepUnderMessage = (e: { target: EventTarget | null; detail?: { ori
 }
 
 /** `description`: one short line (about 12 words); a long explanation goes into `info` (ⓘ next to the heading, #824). */
-export function DialogContent({ className, children, title, description, info, wide, onOpenAutoFocus, onCloseAutoFocus, dirty = false, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: ReactNode; info?: ReactNode; wide?: boolean
-  /** The form holds unsaved typing: Esc, a press outside, X and Cancel ask before closing. A form deeper inside may say it with `useDialogDirty`. */
+export function DialogContent({ className, children, title, description, info, wide, onOpenAutoFocus, onCloseAutoFocus, dirty, ...props }: ComponentProps<typeof DialogPrimitive.Content> & { title: string; description?: ReactNode; info?: ReactNode; wide?: boolean
+  /** The form holds unsaved typing: Esc, a press outside, X and Cancel ask before closing. Left out: typing in its fields is seen by
+   *  itself (see useDialogDirty); `false`: it never asks. */
   dirty?: boolean }) {
   const { t } = useTranslation()
   useDialogDirty(dirty)
+  const watch = useTypingWatch()
   // A dialog opened by state (no DialogTrigger): Radix does not know where to return focus when it closes.
   // Remember the element that had focus when it opened and return focus to it (WCAG 2.4.3). It is read when the content opens, not
   // when this component first renders: `<Dialog open={x}><DialogContent>` renders it long before the dialog is opened.
@@ -178,6 +211,7 @@ export function DialogContent({ className, children, title, description, info, w
         // No description: say so to Radix instead of repeating the title as hidden text, which a screen reader then reads
         // twice and which copies into the page text twice.
         {...(description ? {} : { 'aria-describedby': undefined })}
+        {...watch}
         {...props}
       >
         <div className="grid gap-1 pr-10">
@@ -219,6 +253,9 @@ export function DialogFooter({ className, error, result, children, ...props }: C
   // network loss (the box restarting) or a program error, never a browser's or a program's words.
   const message = !failed ? null : typeof failed.error === 'string' ? failed.error : errorText(failed.error)
   const shown = message ? null : result
+  const done = useContext(DirtyCtx)?.done
+  const sent = !!shown && shown.tone !== 'danger'
+  useEffect(() => { if (sent) done?.() }, [sent, done])
   return (
     <div className={cn('flex flex-wrap justify-end gap-2 pt-1', className)} {...props}>
       {message ? <p role="alert" className="basis-full text-meta text-danger">{message}</p> : null}

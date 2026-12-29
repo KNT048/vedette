@@ -135,7 +135,6 @@ describe('core: initial setup', () => {
     expect(await screen.findByText(/10.20.0.0\/16 is listed twice/)).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Remove range 3' }))
     expect(screen.getByText(/Vedette is provided as is under the Apache-2.0 license/)).toBeInTheDocument()
-    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     // step 3: Custom with every module this build offers ticked (Preview ones too; v1Scope.test checks no post-v1 one); dropping a module drops
     // those that need it, choosing one pulls in its dependencies
@@ -172,7 +171,7 @@ describe('core: initial setup', () => {
     expect(terms.accepted).toMatchObject({ by: 'lan@abc.vn', version: TERMS_VERSION, via: 'setup' })
   })
 
-  it('networks are optional: the last row can go, the tick is given with no network, and setup ends with an empty scope that scans', async () => {
+  it('networks are optional: the last row can go, scanning stays on with no network, and setup ends with an empty scope that scans', async () => {
     const u = user()
     renderApp('/setup', { role: null, setupComplete: false })
     await acceptTerms(u)
@@ -188,9 +187,10 @@ describe('core: initial setup', () => {
     await u.click(await screen.findByRole('button', { name: 'Remove range 1' }))
     expect(screen.queryByLabelText('Range 1')).toBeNull()
     expect(screen.getByTestId('setup-no-network')).toHaveTextContent('No network: Vedette sweeps nothing and scans only the devices you add, include or pick.')
-    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('Not ticked: Vedette does not scan yet.')
-    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
-    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('Ticked, with no network: Vedette scans only the devices you add, include or pick.')
+    await u.click(screen.getByRole('checkbox', { name: 'Scan these networks and the devices I add later' }))
+    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('Off: Vedette does not scan.')
+    await u.click(screen.getByRole('checkbox', { name: 'Scan these networks and the devices I add later' }))
+    expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('With no network, Vedette scans only the devices you add, include or pick.')
     await u.click(screen.getByRole('button', { name: 'Continue' }))
     await u.click(await screen.findByRole('button', { name: 'Finish setup' }))
     await screen.findByRole('button', { name: 'Skip for now' })
@@ -220,8 +220,7 @@ describe('core: initial setup', () => {
     await u.click(screen.getByRole('button', { name: 'Back' }))
     expect(await screen.findByLabelText('Range 1')).toHaveValue('10.0.0.0/24')
     expect(screen.queryByLabelText('Range 2')).toBeNull()
-    // with networks the tick starts a first pass and the window
-    await u.click(screen.getByRole('checkbox', { name: /I confirm the networks above/ }))
+    // with networks a first pass starts and the window
     expect(screen.getByTestId('setup-scan-help')).toHaveTextContent('A first pass over these networks starts right away')
   })
 
@@ -265,7 +264,7 @@ describe('core: initial setup', () => {
     expect(table.closest('#channels')).not.toBeNull() // the link's #channels lands on the list (docs/UI.md §0.2)
     const inv = (await (await fetch(`${location.origin}/api/v1/inventory/settings`)).json()) as { lan_ranges: string[]; active: { enabled: boolean } }
     expect(inv.lan_ranges).toEqual(['10.0.0.0/24'])
-    expect(inv.active.enabled).toBe(false) // the confirmation is not ticked: passive listening only
+    expect(inv.active.enabled).toBe(true) // the networks typed are scanned unless it is switched off
   })
 
   it('a wrong setup code sends you back to the first step with the error on the code field; nothing is created', async () => {
@@ -814,11 +813,12 @@ describe('core: data', () => {
     within(dlg).getByText(/Everything written since then is replaced/)
     within(dlg).getByText(/keeps a copy of the data it has now/)
     const confirm = within(dlg).getByRole('button', { name: 'Restore' })
-    expect(confirm).toBeDisabled()
+    await u.click(confirm)
+    within(dlg).getByText('Enter your current password.')
+    within(dlg).getByText('Tick the box to confirm.')
     within(dlg).getByText(/keeps the last 3 Before restore copies/)
     within(dlg).getByText(/so the oldest Before restore copy, from/)
     await u.click(within(dlg).getByLabelText(/I understand/))
-    expect(confirm).toBeDisabled()
     await u.type(within(dlg).getByLabelText('Your current password'), 'wrong')
     await u.click(confirm)
     await within(dlg).findByText(/Wrong password/)
@@ -935,14 +935,13 @@ describe('core: data', () => {
     await u.click(await screen.findByRole('button', { name: 'Delete all data' }))
     const dlg = await screen.findByRole('dialog', { name: 'Delete all data on the box?' })
     const confirm = within(dlg).getByRole('button', { name: 'Delete everything' })
-    expect(confirm).toBeDisabled()
-    await u.type(within(dlg).getByLabelText(/Type the organization name/), 'Sample')
-    expect(confirm).toBeDisabled()
-    await u.type(within(dlg).getByLabelText(/Type the organization name/), ' Company')
-    expect(confirm).toBeDisabled() // the password is needed too
+    await u.click(confirm)
+    within(dlg).getByText('Type the organization name exactly.')
+    await u.type(within(dlg).getByLabelText(/Type the organization name/), 'Sample Company')
+    await u.click(confirm)
+    within(dlg).getByText('Enter your current password.') // the password is needed too
     expect(within(dlg).queryByLabelText('Two-step code')).toBeNull() // no two-step on this account
     await u.type(within(dlg).getByLabelText('Your current password'), 'vedette-demo')
-    expect(confirm).toBeEnabled()
     // what is deleted and what is kept, said exactly
     expect(within(dlg).getByText(/Deleted: all data, users and backups.*decryption key is replaced/)).toBeInTheDocument()
     expect(within(dlg).getByText(/Kept: the TLS certificate, the system journal.*network settings/)).toBeInTheDocument()

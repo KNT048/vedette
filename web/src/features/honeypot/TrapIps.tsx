@@ -208,6 +208,8 @@ function ServicesSection({ data, hits, trapIps }: { data: HpOverview; hits: Hit[
     const reason = needOperator ?? (tr.state === 'conflict' ? t('traps.testConflictReason') : undefined)
     return <Button size="sm" variant="ghost" disabled={!!reason || test.isPending} busy={test.isPending && test.variables === tr.service} busyLabel={t('common:busy.testing')} title={reason} aria-label={t('traps.testLabel', { service: svc(tr.service) })} onClick={() => doTest(tr)}><FlaskConical />{t('traps.testShort')}</Button>
   }
+  // why a Test button below is off, said under the list
+  const testOff = needOperator ?? (on.some((x) => x.state === 'conflict') ? t('traps.testConflictReason') : undefined)
   if (!trapIps.length) return null
   // one compact row per service; the Trap IPs column only when more than one is on (with one, every row would name it)
   const several = trapIps.filter((x) => x.enabled).length > 1
@@ -228,9 +230,10 @@ function ServicesSection({ data, hits, trapIps }: { data: HpOverview; hits: Hit[
     </>}>
       <DataTable urlKey="trap-services" caption={t('traps.caption')} data={on} columns={columns} pageSize={Math.max(on.length, 1)} fillColumn="service"
         empty={<p className="text-meta text-muted">{t('traps.noneOn')}</p>} />
+      {testOff && on.length ? <p className="mt-2 text-meta text-muted">{testOff}</p> : null}
       <div className="mt-3"><RowList boxed label={t('trapIp.scan.title')}>
         <ListRow title={t('trapIp.scan.title')} badges={<InfoTip topic={t('trapIp.scan.title')}>{t('trapIp.scan.bodyInfo')}</InfoTip>}
-          meta={[t('trapIp.scan.body'), lastScan ? t('trapIp.scan.last', { when: fmtAgo(lastScan.ts), src: lastScan.src_name ?? lastScan.src_ip, trapIps: lastScan.trap_hostname || lastScan.trap_ip }) : t('trapIp.scan.never')]}
+          meta={[t('trapIp.scan.body'), !needOperator && scanReason ? scanReason : lastScan ? t('trapIp.scan.last', { when: fmtAgo(lastScan.ts), src: lastScan.src_name ?? lastScan.src_ip, trapIps: lastScan.trap_hostname || lastScan.trap_ip }) : t('trapIp.scan.never')]}
           actions={<Button size="sm" disabled={!!scanReason} busy={scan.isPending} busyLabel={t('common:busy.testing')} title={scanReason} onClick={() => scan.mutate(undefined, { onSuccess: (hit) => testAlertToast(t, t('trapIp.scan.testToast'), hit), onError: (e) => toast.error(errorText(e)) })}>
             <FlaskConical />{t('trapIp.scan.test')}
           </Button>} />

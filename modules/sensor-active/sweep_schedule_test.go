@@ -60,7 +60,7 @@ func TestSweepSchedule_SaysWhyItDoesNotStart(t *testing.T) {
 		want string
 	}{
 		"scanning off":    {func(s *sa.Settings) { s.Enabled = false }, "Active scanning is off"},
-		"scope not shown": {func(s *sa.Settings) { s.ScopeConfirmed = false }, "not confirmed"},
+		"scope not shown": {func(s *sa.Settings) { s.ScopeConfirmed = false }, "not allowed on this box yet"},
 		"no ranges":       {func(s *sa.Settings) { s.LANRanges = nil }, "No network is set to sweep"},
 	} {
 		t.Run(name, func(t *testing.T) {

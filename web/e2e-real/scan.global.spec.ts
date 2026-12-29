@@ -173,7 +173,7 @@ test('the shared safety block: a bad value is refused in place and keeps what wa
     noErrors(errors, /status of 400/)
     // put the block back as it was (global project)
     const b0 = before.safety
-    expect((await api(c, 'PUT', '/scanning/safety', { scope: { lan_ranges: b0.scope.lan_ranges, confirmed: true }, window: { days: b0.window.days, from: b0.window.from, to: b0.window.to }, speed: b0.speed, exclusions: b0.exclusions, fragile: { kinds: b0.fragile.kinds, regular_scan_kinds: b0.fragile.regular_scan_kinds } })).status).toBe(200)
+    expect((await api(c, 'PUT', '/scanning/safety', { scope: { lan_ranges: b0.scope.lan_ranges }, window: { days: b0.window.days, from: b0.window.from, to: b0.window.to }, speed: b0.speed, exclusions: b0.exclusions, fragile: { kinds: b0.fragile.kinds, regular_scan_kinds: b0.fragile.regular_scan_kinds } })).status).toBe(200)
   } finally { await c.dispose() }
 })
 
@@ -312,7 +312,7 @@ test.describe('with the scanner', () => {
       // the worker sits in the slot of the active sensor: with discovery on and its window open the box would send it sweeps of the scope,
       // which change what the sensors spec sees later; this block needs no discovery, so it is off while the worker runs
       inv = (await api(a, 'GET', '/inventory/settings')).body
-      const off = await api(a, 'PUT', '/inventory/settings', { ...inv, active: { ...inv.active, enabled: false }, scope_confirmed: true })
+      const off = await api(a, 'PUT', '/inventory/settings', { ...inv, active: { ...inv.active, enabled: false } })
       expect(off.status, `discovery off: ${JSON.stringify(off.body)}`).toBe(200)
     } finally { await a.dispose() }
     tplServer = createServer((_req, res) => {
@@ -345,7 +345,7 @@ test.describe('with the scanner', () => {
       // discovery back on only once the box no longer counts on the stopped worker (its heartbeat is fresh for 90 s): before that a sweep would be
       // queued for it, logged in the probe log, and never run
       await expect.poll(async () => (await cfg(c)).can_scan, { message: 'the box sees the worker gone', timeout: 150_000, intervals: [5_000] }).toBe(false)
-      expect((await api(c, 'PUT', '/inventory/settings', { ...inv, scope_confirmed: true })).status, 'discovery as it was').toBe(200)
+      expect((await api(c, 'PUT', '/inventory/settings', { ...inv })).status, 'discovery as it was').toBe(200)
       expect((await api<typeof inv>(c, 'GET', '/inventory/settings')).body.active).toEqual(inv.active)
     } finally {
       await c.dispose()

@@ -19,7 +19,7 @@ var refusalClauses = map[string]string{ //nolint:gosec // G101 reads a key such 
 	reasonFragilePassive:      "it is marked fragile, so it only gets its one gentle scan",
 	reasonUnclassifiedPassive: "its type is not known yet, so it only gets its one gentle scan",
 	reasonScanningOff:         "active scanning is turned off (Scans, Advanced)",
-	reasonScopeNotConfirmed:   "the scan scope is not confirmed (Scans, Scan policy)",
+	reasonScopeNotConfirmed:   "scanning is not allowed on this box yet (Scans, Advanced, Network discovery)",
 	reasonSNMPOff:             "SNMP is turned off for it (on its device page)",
 }
 

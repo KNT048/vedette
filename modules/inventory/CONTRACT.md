@@ -796,8 +796,10 @@ detail is in its doc comment.
 **Scanning scope and safety**
 - **INV-6** LAN ranges: at most 16, each with an explicit prefix and no host bits, private (RFC 1918) or shared (100.64.0.0/10)
   only.
-- **INV-7** Turning on active scanning needs one day and a confirmed scope (who and when are stored); no network is valid (the
-  automatic scope is then the devices included one by one, and no sweep runs). Setup's commitment with no network turns it on.
+- **INV-7** Turning on active scanning needs one day; no network is valid (the automatic scope is then the devices included one by
+  one, and no sweep runs). Adding a network, or turning active scanning on, is the administrator's word that the company runs what is
+  in the scope and may scan it (only internal ranges get in, INV-6): the write stores who and when (`attest`, `scope_confirmed_at/_by`)
+  and asks for no tick. A write that adds nothing keeps the record; without one no active packet leaves the box.
   `TestContract_INV7_ActiveScanNeedsScopeAndWindow`, `TestContract_INV7_SetupWithNoNetworkTurnsScanningOn`.
 - **INV-62** One function decides a device's place in the automatic scope (`ScopeOf`, `scope.go`): in order the box and its decoys
   (`BoxIPs`), ignored, no address, an address that is not local, an exclusion, the network scan turned off; then a device included as
@@ -845,7 +847,7 @@ detail is in its doc comment.
   fragile flags.
 - **PRE-4 / POST-4** `PATCH /inventory/devices/{id}`: operator; a kind or fragile edit adds a manual observation; a name sets
   `user_name`.
-- **PRE-5 / POST-5** `PUT /inventory/settings`: admin, INV-6/7; keeps the scope confirmation when ranges do not change; emits
+- **PRE-5 / POST-5** `PUT /inventory/settings`: admin, INV-6/7; keeps who allowed the scope, and when, unless a range is added; emits
   `inventory.settings.changed`. PRE-5b: `SetupScope` runs only inside core's setup transaction.
 
 ## Forbidden

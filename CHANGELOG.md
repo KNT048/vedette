@@ -43,6 +43,8 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - When a box cannot reach the Internet at all, Vedette says so once, with the cause, in Settings, Threat data, in the system log and wherever data is still missing, instead of an error on every source.
 
 ### Changed
+- Adding a network to the scan policy stores it at once and asks for no confirmation: only internal ranges are accepted, and Vedette records who added it and when. The same in setup and wherever a network can be added; in setup, scanning the networks you enter is on unless you switch it off. Turning on network discovery is one press.
+- In the API, `PUT /scanning/safety` no longer takes `scope.confirmed`, `POST /scanning/safety/ranges` takes only `range`, and `PUT /inventory/settings` no longer takes `scope_confirmed`.
 - Failed sign-ins no longer open an incident for each address that tries. Guessing at a sign-in page that is open to the internet is told once in 30 days for each device, and again, as high or critical, when somebody gets in.
 - New kinds of log message, and far more of one kind than usual, open an incident only for devices whose changes Vedette cannot read: one of low severity for each device. They are listed in Logs for every device, as before.
 - The list of open incidents is in two parts: what needs you now (critical, high, or a question for you) and what to check when you can. Long titles are shown in full on two lines.
@@ -71,6 +73,8 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 
 ### Fixed
+- Saving the scan policy, or any other settings page, could be refused with the reason out of sight: the page looked as if nothing had happened, and the change was gone after a reload. The reason now shows beside the Save button, a message or a wrong field outside the window is scrolled to, and leaving a page with unsaved changes asks first.
+- Some actions failed without a word (saving a data source, signing out, dismissing a notice, checking a device just added), and some buttons were grey without saying why. They say it now, on the page.
 - A restart or an update of a box that is loading or matching its vulnerability data ends at once. Before, the box needed longer than the ten seconds it is given to stop and was ended by force, mostly in the first minutes after a start.
 - An exploited CVE no longer warns for a fixed release when the exploited list and the CVE record name the product or its maker in two ways (Veeam Backup & Replication, XWiki, MongoDB, Grafana and others): the record's versions are read.
 - A version is read past what only says which build it is (a commit, a date, a distribution's or packager's words), and a release past the fix of its own line is no longer asked about because a later line has one too.

@@ -61,11 +61,11 @@ export function pickOf(d: ScanFacts): PickOutcome {
   return { kind: 'go' }
 }
 
-/** What the box itself lacks for any active packet: the commitment (the tick of Scans › Policy), or network discovery on. */
-export type BoxLevel = 'scope' | 'discovery_off'
+/** What the box itself lacks for any active packet: network discovery on (turning it on also records who allowed scanning). */
+export type BoxLevel = 'discovery_off'
 export function boxLevel(s?: Scanning): BoxLevel | null {
   if (!s) return null
-  if (!s.safety.scope.confirmed_at) return 'scope'
+  if (!s.safety.scope.confirmed_at) return 'discovery_off'
   const disc = s.engines.find((e) => e.id === 'nmap-discovery')
   if (disc && !disc.enabled) return 'discovery_off'
   return null

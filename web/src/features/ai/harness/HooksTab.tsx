@@ -90,8 +90,12 @@ function TestBox({ idPrefix, hook }: { idPrefix: string; hook?: HookInput }) {
   const [ran, setRan] = useState<{ r: HookTestResult; draft: string } | null>(null)
   const res = ran && ran.draft === draft ? ran.r : null
   const stage = hook ? hook.when : when
+  const [missing, setMissing] = useState<'text' | 'pattern' | null>(null)
+  const lacks = !text.trim() ? 'text' : hook && !hook.match.pattern ? 'pattern' : null
   function run() {
     setRan(null)
+    setMissing(lacks)
+    if (lacks) return
     test.mutate({ text: text.trim(), when: stage, hook }, { onSuccess: (r) => setRan({ r, draft }) })
   }
   return (
@@ -100,7 +104,8 @@ function TestBox({ idPrefix, hook }: { idPrefix: string; hook?: HookInput }) {
         <Field label={t('harness.hooks.sample')} htmlFor={`${idPrefix}-text`} hint={t('harness.hooks.sampleHint')}><Textarea id={`${idPrefix}-text`} className="min-h-16" value={text} maxLength={1000} onChange={(e) => { setText(e.target.value); setRan(null) }} /></Field>
         {!hook ? <Field label={t('harness.hooks.stage')} htmlFor={`${idPrefix}-when`}><Select id={`${idPrefix}-when`} value={when} onChange={(e) => { setWhen(e.target.value as HookWhen); setRan(null) }}>{WHENS.map((w) => <option key={w} value={w}>{t(`harness.hooks.when.${w}`)}</option>)}</Select></Field> : null}
       </div>
-      <div><Button onClick={run} disabled={!text.trim() || (!!hook && !hook.match.pattern)} busy={test.isPending} busyLabel={t('harness.hooks.testing')} title={hook && !hook.match.pattern ? t('harness.hooks.errPattern') : undefined}>{t('harness.hooks.test')}</Button></div>
+      <div><Button onClick={run} busy={test.isPending} busyLabel={t('harness.hooks.testing')}>{t('harness.hooks.test')}</Button></div>
+      {missing && missing === lacks ? <p role="alert" className="text-meta text-danger">{t(missing === 'text' ? 'harness.hooks.errSample' : 'harness.hooks.errPattern')}</p> : null}
       <ActionError error={test.error} />
       {res ? (
         <div role="status" className="grid gap-2 text-sm">

@@ -73,12 +73,12 @@ describe('Add a device by address: Scan this device automatically', () => {
   })
 
   it('the box cannot scan yet: the line says why, with the fix', async () => {
-    inventorySettingsStore.update((s) => ({ ...s, scope_confirmed_at: null, scope_confirmed_by: null }))
+    inventorySettingsStore.update((s) => ({ ...s, active: { ...s.active, enabled: false }, scope_confirmed_at: null, scope_confirmed_by: null }))
     renderApp('/devices?add=manual', { role: 'admin' })
     const dlg = await screen.findByRole('dialog', { name: 'Add a device' }, T)
     const field = within(dlg).getByTestId('scan-on-add')
-    expect(await within(field).findByText(/Vedette cannot scan yet: the scan commitment is not given\./, undefined, T)).toBeInTheDocument()
-    expect(within(field).getByRole('button', { name: 'Confirm the scope' })).toBeInTheDocument()
+    expect(await within(field).findByText(/Vedette cannot scan yet: network discovery is off\./, undefined, T)).toBeInTheDocument()
+    expect(within(field).getByRole('link', { name: 'Turn it on: Advanced, Network discovery' })).toBeInTheDocument()
   })
 
   it('an operator: no checkbox, a line that says it is scanned automatically; the add sends no scan and the device is in the scans', async () => {

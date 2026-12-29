@@ -10,9 +10,9 @@ import { Switch } from '@/components/ui/switch'
 import { fmtDate, fmtNumber } from '@/lib/format'
 import { useCan } from '@/lib/session'
 import { useRuns, useSaveConfig } from './api'
-import { ActionError } from './parts'
 import { Choice, UnitInput } from './SafetyLimits'
 import type { AiConfigView, AiRun } from './types'
+import { errorText } from '@/lib/errorText'
 
 /** Tokens per researched CVE from this box's own run log: the research tokens of the last 30 days over the distinct CVEs researched. null when none. */
 function measuredPerCve(runs: AiRun[] | undefined): number | null {
@@ -111,8 +111,7 @@ export function ResearchForm({ cfg }: { cfg: AiConfigView }) {
           <p className="text-sm text-muted">{t('settings.research.sentBody')}</p>
         </SettingsGroup>
       </SettingsGroups>
-      {save.error ? <ActionError error={save.error} /> : null}
-      {dirty ? <SaveBar dirty status={t('budgets.unsaved')} actions={<>
+      {dirty ? <SaveBar dirty error={save.error ? errorText(save.error) : null} status={t('budgets.unsaved')} actions={<>
         <Button type="button" onClick={() => { setD(draftOf(cfg)); setErrs({}); save.reset() }}>{t('budgets.discard')}</Button>
         <Button type="submit" variant="primary" disabled={!admin} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason}>{t('budgets.save')}</Button>
       </>} /> : null}

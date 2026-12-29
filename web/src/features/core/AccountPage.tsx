@@ -32,18 +32,20 @@ function Profile({ a }: { a: Account }) {
   const m = useAccountMutations()
   const [name, setName] = useState(a.user.name)
   const [error, setError] = useState<string | null>(null)
+  const [failed, setFailed] = useState<string | null>(null)
   async function save(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    setFailed(null)
     if (!name.trim()) { setError(t('account.profile.nameError')); return }
-    try { await m.rename.mutateAsync(name.trim()); toast.success(t('common:saved')) } catch (err) { setError(errorText(err)) }
+    try { await m.rename.mutateAsync(name.trim()); toast.success(t('common:saved')) } catch (err) { setFailed(errorText(err)) }
   }
   return (
     <SettingsGroup id="profile" title={t('account.profile.title')} description={t('account.profile.desc')}>
       <form onSubmit={(e) => void save(e)} className="grid gap-4" noValidate>
         <Field label={t('account.profile.name')} htmlFor="acc-name" error={error ?? undefined}><Input id="acc-name" value={name} maxLength={80} aria-invalid={!!error} onChange={(e) => setName(e.target.value)} className="max-w-sm" /></Field>
         <KeyValue items={[{ label: t('account.profile.email'), value: a.user.email }, { label: t('account.profile.role'), value: t(`common:role.${a.user.role}`) }, { label: t('account.profile.lastLogin'), value: a.user.last_login ? <span title={fmtDateTime(a.user.last_login)}>{fmtAgo(a.user.last_login)}</span> : t('account.profile.never') }]} />
-        <FormSaveBar dirty={name !== a.user.name} busy={m.rename.isPending} onDiscard={() => { setName(a.user.name); setError(null) }} />
+        <FormSaveBar error={failed} dirty={name !== a.user.name} busy={m.rename.isPending} onDiscard={() => { setName(a.user.name); setError(null); setFailed(null) }} />
       </form>
     </SettingsGroup>
   )

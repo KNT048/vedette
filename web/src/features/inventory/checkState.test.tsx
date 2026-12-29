@@ -667,3 +667,17 @@ describe('Add forms ask the version', () => {
     expect(await screen.findByText(/Without its version Vedette can't check it yet/, undefined, T)).toBeInTheDocument()
   })
 })
+
+describe('Undo of "Don\'t ask"', () => {
+  it('a refused undo is said', async () => {
+    const user = userEvent.setup()
+    const nvr = (await get<{ items: DeviceRow[] }>('/inventory/devices')).items.find((d) => d.check?.state === 'cannot_check' && !d.check.muted)!
+    renderApp(`/devices/${nvr.id}`, { role: 'operator' })
+    const card = await screen.findByTestId('check-card', undefined, T)
+    await user.click(within(card).getByRole('button', { name: "Don't ask" }))
+    const undo = await screen.findByRole('button', { name: 'Undo' }, T)
+    server.use(http.post('*/api/v1/findings/devices/:id/check-mute', () => HttpResponse.json({ error: { code: 'server_busy', message: 'The box is busy.' } }, { status: 503 })))
+    await user.click(undo)
+    expect(await screen.findByText('The box is busy.', undefined, T)).toBeInTheDocument()
+  })
+})

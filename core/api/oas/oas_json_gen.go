@@ -369998,10 +369998,6 @@ func (s *InventoryPutInventorySettingsReq) encodeFields(e *jx.Encoder) {
 		e.ArrEnd()
 	}
 	{
-		e.FieldStart("scope_confirmed")
-		e.Bool(s.ScopeConfirmed)
-	}
-	{
 		e.FieldStart("scope_confirmed_at")
 		s.ScopeConfirmedAt.Encode(e, json.EncodeDateTime)
 	}
@@ -370017,15 +370013,14 @@ func (s *InventoryPutInventorySettingsReq) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfInventoryPutInventorySettingsReq = [8]string{
+var jsonFieldsNameOfInventoryPutInventorySettingsReq = [7]string{
 	0: "active",
 	1: "fragile_kinds",
 	2: "lan_ranges",
 	3: "regular_scan_kinds",
-	4: "scope_confirmed",
-	5: "scope_confirmed_at",
-	6: "scope_confirmed_by",
-	7: "version",
+	4: "scope_confirmed_at",
+	5: "scope_confirmed_by",
+	6: "version",
 }
 
 // Decode decodes InventoryPutInventorySettingsReq from json.
@@ -370103,20 +370098,8 @@ func (s *InventoryPutInventorySettingsReq) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"regular_scan_kinds\"")
 			}
-		case "scope_confirmed":
-			requiredBitSet[0] |= 1 << 4
-			if err := func() error {
-				v, err := d.Bool()
-				s.ScopeConfirmed = bool(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"scope_confirmed\"")
-			}
 		case "scope_confirmed_at":
-			requiredBitSet[0] |= 1 << 5
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.ScopeConfirmedAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -370126,7 +370109,7 @@ func (s *InventoryPutInventorySettingsReq) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"scope_confirmed_at\"")
 			}
 		case "scope_confirmed_by":
-			requiredBitSet[0] |= 1 << 6
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.ScopeConfirmedBy.Decode(d); err != nil {
 					return err
@@ -370155,7 +370138,7 @@ func (s *InventoryPutInventorySettingsReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b01111111,
+		0b00111111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -590894,32 +590877,13 @@ func (s *ScanningPostScanningSafetyRangesReq) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ScanningPostScanningSafetyRangesReq) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("confirm")
-		e.Bool(s.Confirm)
-	}
-	{
 		e.FieldStart("range")
 		e.Str(s.Range)
 	}
-	{
-		e.FieldStart("shown_confirmed_at")
-		s.ShownConfirmedAt.Encode(e)
-	}
-	{
-		e.FieldStart("shown_ranges")
-		e.ArrStart()
-		for _, elem := range s.ShownRanges {
-			e.Str(elem)
-		}
-		e.ArrEnd()
-	}
 }
 
-var jsonFieldsNameOfScanningPostScanningSafetyRangesReq = [4]string{
-	0: "confirm",
-	1: "range",
-	2: "shown_confirmed_at",
-	3: "shown_ranges",
+var jsonFieldsNameOfScanningPostScanningSafetyRangesReq = [1]string{
+	0: "range",
 }
 
 // Decode decodes ScanningPostScanningSafetyRangesReq from json.
@@ -590931,20 +590895,8 @@ func (s *ScanningPostScanningSafetyRangesReq) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "confirm":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Bool()
-				s.Confirm = bool(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"confirm\"")
-			}
 		case "range":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
 				v, err := d.Str()
 				s.Range = string(v)
@@ -590954,36 +590906,6 @@ func (s *ScanningPostScanningSafetyRangesReq) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"range\"")
-			}
-		case "shown_confirmed_at":
-			requiredBitSet[0] |= 1 << 2
-			if err := func() error {
-				if err := s.ShownConfirmedAt.Decode(d); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"shown_confirmed_at\"")
-			}
-		case "shown_ranges":
-			requiredBitSet[0] |= 1 << 3
-			if err := func() error {
-				s.ShownRanges = make([]string, 0)
-				if err := d.Arr(func(d *jx.Decoder) error {
-					var elem string
-					v, err := d.Str()
-					elem = string(v)
-					if err != nil {
-						return err
-					}
-					s.ShownRanges = append(s.ShownRanges, elem)
-					return nil
-				}); err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"shown_ranges\"")
 			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
@@ -590995,7 +590917,7 @@ func (s *ScanningPostScanningSafetyRangesReq) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -592502,10 +592424,6 @@ func (s *ScanningPutScanningSafetyReqScope) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *ScanningPutScanningSafetyReqScope) encodeFields(e *jx.Encoder) {
 	{
-		e.FieldStart("confirmed")
-		e.Bool(s.Confirmed)
-	}
-	{
 		e.FieldStart("lan_ranges")
 		e.ArrStart()
 		for _, elem := range s.LanRanges {
@@ -592515,9 +592433,8 @@ func (s *ScanningPutScanningSafetyReqScope) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfScanningPutScanningSafetyReqScope = [2]string{
-	0: "confirmed",
-	1: "lan_ranges",
+var jsonFieldsNameOfScanningPutScanningSafetyReqScope = [1]string{
+	0: "lan_ranges",
 }
 
 // Decode decodes ScanningPutScanningSafetyReqScope from json.
@@ -592529,20 +592446,8 @@ func (s *ScanningPutScanningSafetyReqScope) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "confirmed":
-			requiredBitSet[0] |= 1 << 0
-			if err := func() error {
-				v, err := d.Bool()
-				s.Confirmed = bool(v)
-				if err != nil {
-					return err
-				}
-				return nil
-			}(); err != nil {
-				return errors.Wrap(err, "decode field \"confirmed\"")
-			}
 		case "lan_ranges":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 0
 			if err := func() error {
 				s.LanRanges = make([]string, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -592571,7 +592476,7 @@ func (s *ScanningPutScanningSafetyReqScope) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000001,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

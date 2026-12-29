@@ -1,14 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import i18n from 'i18next'
-import { loadNamespaces } from '@/lib/i18n'
-import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { useModuleEnabled } from '@/lib/modules'
 import type { AssetKind } from '@/lib/types'
 import type {
   AddDeviceInput, AddDeviceResult, AgentKind, AgentReport, AgentsResponse, CatalogResponse, CreateTokenResult, DeviceDetail, DevicesResponse, DeviceSourcesView,
-  ImportResult, InventorySettings, KeepSeparateInput, MergeChoice, MergeInput, MergePreview, RegularScan, SamePairs, SampleResult, Sensor, SensorPatch, SensorsResponse, SettingsInput, SettingsSaved, SourcesInput, SourcesState, SnmpResponse, SplitInput,
+  ImportResult, InventorySettings, KeepSeparateInput, MergeChoice, MergeInput, MergePreview, RegularScan, SamePairs, SampleResult, Sensor, SensorPatch, SensorsResponse, SourcesInput, SourcesState, SnmpResponse, SplitInput,
   DeviceSnmp, DeviceSnmpInput, DetectedField, SnmpCheckResult,
   WazuhConnection, WazuhInput, WazuhTestResult, AppliedValue, IdentityGate,
 } from './types'
@@ -258,37 +255,6 @@ export function useSplitAddress(id: string) {
 export function useNotifyNew() {
   const inv = useInvalidate()
   return useMutation({ mutationFn: (enabled: boolean) => api.put('/inventory/notify-new', { enabled }), onSuccess: inv })
-}
-export function useSaveSettings() {
-  const inv = useInvalidate()
-  // The toast is here (not in the form's callback): after saving, refreshing the settings changes the form's `key`, so the form is rebuilt and its callback never runs.
-  return useMutation({
-    mutationFn: (b: SettingsInput) => api.put<SettingsSaved>('/inventory/settings', b),
-    onSuccess: async (r) => {
-      await loadNamespaces('inventory') // the form may be on another feature's page: its words before the toast
-      toast.success(r.adjusted.length ? i18n.t('inventory:network.savedAdjusted', { list: r.adjusted.map((a) => `${a.from} → ${a.to}`).join(', ') }) : i18n.t('inventory:network.saved'))
-      await inv()
-    },
-    // review #860 r2 L2: the block changed since the page loaded (another admin, an inline add): read it again, so the form shows
-    // the current values and its version; the toast outlives the form, which is built again on the new values
-    onError: async (e) => {
-      if (e instanceof ApiError && e.code === 'safety_changed') {
-        await loadNamespaces('inventory')
-        toast.error(i18n.t('inventory:network.changedElsewhere'))
-        await inv()
-      }
-    },
-  })
-}
-/** Add one range to the scan scope without sending the whole block (#860, append-only): the ranges and confirmation the dialog showed
- *  go back with it, so a change made meanwhile is a 409 scope_changed instead of being overwritten. */
-export function useAddScopeRange() {
-  const inv = useInvalidate()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (b: { range: string; confirm: boolean; shown_ranges: string[]; shown_confirmed_at: string | null }) => api.post('/scanning/safety/ranges', b),
-    onSettled: async () => { await Promise.all([inv(), qc.invalidateQueries({ queryKey: ['scanning'] })]) },
-  })
 }
 export function useAgentActions() {
   const inv = useInvalidate()

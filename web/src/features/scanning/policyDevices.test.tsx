@@ -39,13 +39,10 @@ describe('Scan policy: the devices included one by one', () => {
     expect(guest).toHaveTextContent('Paused: another device answered at this address')
   })
 
-  it('no network is a valid scope: the Networks list says what happens without one; the tick says what saving without it does', async () => {
+  it('no network is a valid scope: the Networks list says what happens without one', async () => {
     inventorySettingsStore.update((s) => ({ ...s, lan_ranges: [] }))
     renderApp(POLICY, { role: 'admin' })
     expect(await screen.findByText('No automatic network scanning. Vedette scans only devices you add, include or pick.', undefined, T)).toBeInTheDocument()
-    // unticking says what saving without it does
-    await userEvent.click(screen.getByRole('checkbox', { name: /I confirm these network/ }))
-    expect(screen.getByText('Saving without the tick stops every active scan, picks and SNMP included.')).toBeInTheDocument()
   })
 
   it('Add devices: search, tick, include; "Scan them now too" runs their first check', async () => {

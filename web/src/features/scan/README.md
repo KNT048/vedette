@@ -2,7 +2,7 @@
 
 Modules `scan` and `scan-credentialed`. Stories: S-SCAN-1 (a confirmation scan, choose targets inside the scope), S-SCAN-2 (rescan by itself when a new KEV with a template appears, on/off + an event log), S-SCAN-3 (the result and evidence of each scan, linked back to the finding), S-SCAN-4 (a time window, speed, exclusions, auto-stop, "Stop now", a schedule, a probe log kept ≥90 days), S-SCAN-5 (a credentialed SSH scan).
 
-- Own tables: `scan_config`; the scope and the commitment box are read from inventory (`scope_confirmed_at`), external targets from exposure (a target whose stored ownership proof passed in the last 90 days), `scan_runs`, `scan_probes`, `scan_events`, `scc_target`.
+- Own tables: `scan_config`; the scope and who allowed it are read from inventory (`scope_confirmed_at`), external targets from exposure (a target whose stored ownership proof passed in the last 90 days), `scan_runs`, `scan_probes`, `scan_events`, `scc_target`.
 - The mock computes progress by the clock (`timing.stepMs` per device, `timing.stopMs` for "Stop now"); the UI polls every 5 seconds while a scan runs (every second while stopping). `a-cam03` is a sample device that does not answer, to illustrate auto-stop.
 - An SSH key is not stored or returned; only the last 4 characters are kept.
 - Slots provided/consumed: none. #850: no menu entry of its own; the history, the probe log and Nuclei's own settings (schedule, rescan, auto-stop) are tabs and cards of Scans (`/scans`, `features/scanning`). The old `/scans…` links of this module's page are forwarded there (`ScanningPage.tsx`): `?run=` → the page of that run (`/runs/<id>`), `?target=<device>` → the page of that device with "Check this device now", `?target=ext:<id>` → External exposure.

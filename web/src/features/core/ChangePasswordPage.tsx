@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, ApiError } from '@/lib/api'
 import { useMe } from '@/lib/session'
@@ -56,7 +57,14 @@ export default function ChangePasswordPage() {
   }
   async function signOut() {
     setLeaving(true)
-    try { await api.post('/auth/logout') } finally { qc.clear(); navigate('/login', { replace: true }) }
+    try {
+      await api.post('/auth/logout')
+    } catch (e2) {
+      // 401: the session has ended already, so this is signed out
+      if (!(e2 instanceof ApiError && e2.status === 401)) { toast.error(errorText(e2)); setLeaving(false); return }
+    }
+    qc.clear()
+    navigate('/login', { replace: true })
   }
 
   return (

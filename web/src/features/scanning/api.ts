@@ -91,16 +91,14 @@ export const useScopeCost = (b: ScopeCostInput, enabled = true) => useQuery({
   queryKey: ['scanning', 'estimate', b], queryFn: () => api.post<ScopeCost>('/scanning/safety/estimate', b), enabled, placeholderData: keepPreviousData, staleTime: 60_000,
 })
 
-/** POST /scanning/safety/ranges (#860): one range added, or the shown ranges confirmed, in one transaction on the server, never a
- *  read-modify-write of the block. The tick confirms exactly what the dialog showed (shown_ranges, shown_confirmed_at): another
- *  admin's change since is 409 scope_changed and nothing is stored; the page reads the block again. */
+/** POST /scanning/safety/ranges: one range added in one transaction on the server, never a read-modify-write of the block; the answer
+ *  is the whole block with its new version (a range already covered leaves it unchanged). */
 export function useAddRange() {
   const qc = useQueryClient()
   const refresh = useRefresh()
   return useMutation({
-    mutationFn: (b: z.infer<typeof RangeAdd>) => api.post<SafetySaved>('/scanning/safety/ranges', b),
+    mutationFn: (range: string) => api.post<SafetySaved>('/scanning/safety/ranges', { range } satisfies z.infer<typeof RangeAdd>),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['scanning'] }); refresh() },
-    onError: (e) => { if (e instanceof ApiError && e.code === 'scope_changed') void qc.invalidateQueries({ queryKey: ['scanning'] }) },
   })
 }
 
@@ -127,24 +125,6 @@ export function useRunDiscovery() {
       qc.setQueryData<Scanning>(['scanning'], (d) => (d && !d.running.some((r) => r.id === j.id) ? { ...d, running: [...d.running, j] } : d))
       return qc.invalidateQueries({ queryKey: ['scanning'] })
     },
-  })
-}
-
-/** The tick of Scans › Policy given where a scan needs it (the consent dialog, the scope dialog): with networks, through POST
- *  /scanning/safety/ranges confirming exactly the networks shown (409 scope_changed when another admin changed them); with none, the
- *  block as read saved with the tick (PUT /scanning/safety, 409 safety_changed when it moved since). */
-export function useConfirmScope() {
-  const qc = useQueryClient()
-  const refresh = useRefresh()
-  return useMutation({
-    mutationFn: (s: Safety) => (s.scope.lan_ranges.length
-      ? api.post<SafetySaved>('/scanning/safety/ranges', { range: s.scope.lan_ranges[0]!, confirm: true, shown_ranges: s.scope.lan_ranges, shown_confirmed_at: s.scope.confirmed_at } satisfies z.infer<typeof RangeAdd>)
-      : api.put<SafetySaved>('/scanning/safety', {
-        scope: { lan_ranges: [], confirmed: true }, window: { days: s.window.days, from: s.window.from, to: s.window.to }, speed: s.speed,
-        exclusions: s.exclusions, fragile: { kinds: s.fragile.kinds, regular_scan_kinds: s.fragile.regular_scan_kinds }, version: s.version,
-      } satisfies SafetyInput)),
-    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['scanning'] }); refresh() },
-    onError: () => { void qc.invalidateQueries({ queryKey: ['scanning'] }) },
   })
 }
 

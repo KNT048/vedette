@@ -6,6 +6,7 @@ import { InfoTip } from '@/components/common/InfoTip'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogFooter } from '@/components/ui/dialog'
 import { Field, Select } from '@/components/ui/input'
+import { errorText } from '@/lib/errorText'
 import { fmtRelative } from '@/lib/format'
 import { useNetworkActions } from './api'
 import { useGate } from './parts'
@@ -125,7 +126,7 @@ export function UpdateNotice({ d }: { d: NetworkState }) {
   if (!d.update_notice) return null
   return (
     <Notice tone="accent" role="status" className="mb-0" title={t('network.span.notice.title')} data-testid="network-update-notice"
-      actions={<Button disabled={gate.disabled} busy={dismissNotice.isPending} busyLabel={t('common:busy.saving')} title={gate.title} onClick={() => dismissNotice.mutate()}>{t('network.span.notice.dismiss')}</Button>}>
+      actions={<Button disabled={gate.disabled} busy={dismissNotice.isPending} busyLabel={t('common:busy.saving')} title={gate.title} onClick={() => dismissNotice.mutate(undefined, { onError: (e) => toast.error(errorText(e)) })}>{t('network.span.notice.dismiss')}</Button>}>
       {t('network.span.notice.text')}
     </Notice>
   )

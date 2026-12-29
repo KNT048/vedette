@@ -33,7 +33,7 @@ const row = (t: ScanTarget, template: string | null, result: RunResultRow['resul
 interface ExternalTarget { id: string; value: string; ip: string; verified: boolean; expired: boolean }
 const VERIFY_DAYS = 30
 
-// Inside scope = the LAN ranges in Scans › Scan policy (inventory) + the commitment box ticked there (scope_confirmed_at). There is no consent text any more.
+// Inside scope = the LAN ranges in Scans › Scan policy (inventory), once scanning was allowed (scope_confirmed_at).
 // External targets (exposure): only the IPs the box itself reaches the Internet with and the box has seen again in the last 30 days (the box probes and renews by itself; expired = not scanned); a domain is verified by a DNS TXT that does not expire. LEGAL §3.
 const scope = {
   get(): ScanScope {
@@ -211,7 +211,7 @@ const IDENT_NOTE: Record<IdentReason | 'identified', string> = {
   scanning_off: 'Active scanning is off under Scans › Advanced, so this device was not identified. Only what was already known was checked.',
   not_approved: 'Not approved in the inventory: not scanned, so not identified.',
   out_of_scope: 'Outside the confirmed scope now: not scanned, so not identified.',
-  scope_not_confirmed: 'The scan scope commitment is not ticked under Scans › Scan policy: not scanned, so not identified.',
+  scope_not_confirmed: 'Scanning is not allowed on this box yet (Scans, Advanced, Network discovery): not scanned, so not identified.',
   box: 'This address is the Vedette box itself or one of its decoys: it is never scanned.',
   regular_scan_never: 'Set to never be scanned on its device page: not identified. Change that setting to identify it.',
   no_ip: 'No IP address is known for this device, so it could not be scanned or identified.',
@@ -367,7 +367,7 @@ function configResponse(): ScanConfigResponse {
   const sc = scope.get()
   const c = config.get()
   const up = scannerStore.get().available
-  const block = !sc.commitment ? 'The scan scope commitment is not ticked yet. Do it under Scans › Scan policy.' : !up ? SCANNER_DOWN : null
+  const block = !sc.commitment ? 'Scanning is not allowed on this box yet. An admin allows it by turning on Network discovery under Scans, Advanced.' : !up ? SCANNER_DOWN : null
   return { config: c, scope: sc, can_scan: block === null, block_reason: block, dangerous_checks: false, version: safetyVersion() }
 }
 
@@ -392,7 +392,7 @@ const NOT_FOUND = () => fail(404, 'not_found', 'No such item.')
  */
 export function planManualRun(picks: unknown, override: string[] = []): { error: { status: number; code: string; message: string } } | { ids: string[]; title: string } {
   const err = (status: number, code: string, message: string) => ({ error: { status, code, message } })
-  if (!scope.get().commitment) return err(400, 'commitment_required', 'Vedette does not scan until the scope commitment is ticked. Do it under Scans › Scan policy.')
+  if (!scope.get().commitment) return err(400, 'commitment_required', 'Scanning is not allowed on this box yet. An admin allows it by turning on Network discovery under Scans, Advanced.')
   if (!Array.isArray(picks) || !picks.length) return err(400, 'no_targets', 'Choose at least one device to scan.')
   if (picks.length > 200) return err(400, 'too_many', 'A scan can include at most 200 devices.')
   const all = targets()

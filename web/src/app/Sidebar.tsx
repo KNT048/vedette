@@ -5,6 +5,7 @@
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import { Bug, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, PanelLeft, Settings, Tag as TagIcon, UserCog } from 'lucide-react'
 import { BugReportDialog } from '@/features/core/BugReportDialog'
@@ -17,6 +18,7 @@ import { scopeOf, type Scope } from '@/lib/v1'
 import { ScopeBadge } from '@/components/common/V1Scope'
 import { useMe } from '@/lib/session'
 import { api } from '@/lib/api'
+import { errorText } from '@/lib/errorText'
 import { setTheme, useTheme, type ThemePref } from '@/lib/theme'
 import { Logo } from '@/components/brand/Logo'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -193,7 +195,12 @@ export function UserMenu({ rail = false, onNavigate }: { rail?: boolean; onNavig
   const version = useUpdatesBanner().data?.components.find((c) => c.id === 'software')?.version
   const [bug, setBug] = useState(false)
   async function logout() {
-    await api.post('/auth/logout')
+    try {
+      await api.post('/auth/logout')
+    } catch (e) {
+      toast.error(errorText(e))
+      return // still signed in
+    }
     qc.clear()
     navigate('/login')
   }

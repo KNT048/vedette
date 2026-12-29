@@ -181,7 +181,7 @@ func TestContract_SNMPOutsideLANRangesNeedsTheSwitch(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
 	in := okSettings("192.168.30.0/24")
-	in.Active.Enabled, in.ScopeConfirmed = true, true
+	in.Active.Enabled = true
 	in.Active.Exclusions = []string{"100.66.255.9"}
 	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", in); err != nil {
 		t.Fatal(err)

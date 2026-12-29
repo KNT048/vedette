@@ -35,11 +35,13 @@ function Form({ initial }: { initial: GeneralView }) {
   const [v, setV] = useState<GeneralSettings>({ name: initial.name, timezone: initial.timezone })
   const [error, setError] = useState<string | null>(null)
   const [tzError, setTzError] = useState<string | null>(null)
+  const [failed, setFailed] = useState<string | null>(null) // a refusal that is about no field
   const here = browserTimeZone()
   const dirty = v.name !== initial.name || v.timezone !== initial.timezone
   async function submit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    setFailed(null)
     if (v.name.trim().length < 2) { setError(t('general.nameError')); return }
     if (!validTimeZone(v.timezone)) { setTzError(t('general.timezoneError')); return }
     setTzError(null)
@@ -49,10 +51,10 @@ function Form({ initial }: { initial: GeneralView }) {
       setV({ name: r.name, timezone: r.timezone }) // an old alias comes back under its current name
     } catch (err) { // under the field it is about
       if (err instanceof ApiError && /timezone/.test(`${err.code} ${String(err.details.field ?? '')}`)) setTzError(errorText(err))
-      else setError(errorText(err))
+      else setFailed(errorText(err))
     }
   }
-  const discard = () => { setV({ name: initial.name, timezone: initial.timezone }); setError(null); setTzError(null) }
+  const discard = () => { setV({ name: initial.name, timezone: initial.timezone }); setError(null); setTzError(null); setFailed(null) }
   return (
     <form onSubmit={(e) => void submit(e)} noValidate className="grid gap-3">
       <SettingsGroups>
@@ -69,7 +71,7 @@ function Form({ initial }: { initial: GeneralView }) {
           </Field>
         </SettingsGroup>
       </SettingsGroups>
-      <FormSaveBar dirty={dirty && !gate.disabled} busy={save.isPending} onDiscard={discard} title={gate.title} />
+      <FormSaveBar error={failed} dirty={dirty && !gate.disabled} busy={save.isPending} onDiscard={discard} title={gate.title} />
     </form>
   )
 }

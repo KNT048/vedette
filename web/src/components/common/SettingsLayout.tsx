@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { useUnsaved } from '@/lib/unsaved'
 import { InfoTip } from './InfoTip'
 
 // The settings page template: each group of settings is a row with its title and one line on the left and its controls on the right
@@ -30,12 +31,22 @@ export function SettingsGroup({ id, title, description, info, aside, children }:
   )
 }
 
+/** "Unsaved changes" beside the Save of a small form of the page that has no SaveBar. While it shows, leaving the page or its tab asks first. */
+export function Unsaved({ children, className }: { children: ReactNode; className?: string }) {
+  useUnsaved(true)
+  return <span className={cn('text-meta text-muted', className)}>{children}</span>
+}
+
 /** The bar that holds a form's Save: it sticks to the bottom of the view while the form has changes (`dirty`), and sits quietly at
- *  the end of the form otherwise. `status` says what blocks the save or what changed; `actions` holds Save (and Discard). */
-export function SaveBar({ dirty, status, actions }: { dirty: boolean; status?: ReactNode; actions: ReactNode }) {
+ *  the end of the form otherwise. `status` says what blocks the save or what changed; `actions` holds Save (and Discard). `error`
+ *  is why the save did not happen: it shows here, beside the button that was pressed, never elsewhere in the form. While `dirty`, leaving
+ *  the page or its tab asks first (UnsavedGuard). The bar is a direct child of the form's outer box: in a wrapper of its own it cannot stick. */
+export function SaveBar({ dirty, status, error, actions }: { dirty: boolean; status?: ReactNode; error?: ReactNode; actions: ReactNode }) {
+  useUnsaved(dirty)
   return (
-    <div className={cn('z-10 -mx-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-4 py-3 transition-shadow',
+    <div data-save-bar="" className={cn('z-10 -mx-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-4 py-3 transition-shadow',
       dirty ? 'sticky bottom-3 border border-transparent bg-surface shadow-md' : 'border border-transparent')}>
+      {error ? <p role="alert" className="basis-full text-sm text-danger">{error}</p> : null}
       <div role="status" className="min-w-0 text-meta text-muted">{status}</div>
       <div className="flex flex-wrap items-center gap-2">{actions}</div>
     </div>

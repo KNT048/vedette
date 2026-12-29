@@ -117,22 +117,22 @@ describe('scan: the API never scans outside the scope (LEGAL §3)', () => {
     expect((await getRuns()).filter((r) => !r.id.startsWith('run-seed'))).toHaveLength(0)
   })
 
-  it('no run history: the Nuclei schedule note blames the real reason, not always the commitment', async () => {
+  it('no run history: the Nuclei schedule note blames the real reason, not always that scanning is off', async () => {
     runs.set([])
     scannerStore.set({ available: false })
     renderApp('/scans?tab=engines#nuclei')
     const card = await screen.findByRole('listitem', { name: /Safe checks \(Nuclei\)/ })
     expect(await within(card).findByText(/nothing runs while the vulnerability scanner is not available/)).toBeInTheDocument()
-    expect(screen.queryByText(/until the scan scope commitment is ticked/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/until network discovery is turned on/)).not.toBeInTheDocument()
   })
 
-  it('no run history and no commitment: the Nuclei schedule note asks for the commitment', async () => {
+  it('scanning never turned on: the Nuclei schedule note says what turns it on', async () => {
     const { inventorySettingsStore } = await import('@/features/inventory/mocks')
     inventorySettingsStore.update((s) => ({ ...s, scope_confirmed_at: null, scope_confirmed_by: null }))
     runs.set([])
     renderApp('/scans?tab=engines#nuclei')
     const card = await screen.findByRole('listitem', { name: /Safe checks \(Nuclei\)/ })
-    expect(await within(card).findByText(/nothing runs until the scan scope commitment is ticked/)).toBeInTheDocument()
+    expect(await within(card).findByText(/nothing runs until network discovery is turned on/)).toBeInTheDocument()
   })
 
   it('a device in the exclusions is also refused when the API is called directly', async () => {
@@ -338,7 +338,7 @@ describe('scan: schedule and safety (S-SCAN-4)', () => {
     expect(await dlg.findByText(/Enter one IP \(192\.168\.10\.10\)/)).toBeInTheDocument()
     as('u-admin')
     const sf = (await (await fetch(`${base()}/scanning`)).json()).safety as { scope: { lan_ranges: string[] }; window: { days: number[]; from: string; to: string }; speed: unknown; fragile: { kinds: string[]; regular_scan_kinds: string[] }; version: string }
-    const r = await fetch(`${base()}/scanning/safety`, json('PUT', { scope: { lan_ranges: sf.scope.lan_ranges, confirmed: true }, window: { days: sf.window.days, from: sf.window.from, to: sf.window.to }, speed: sf.speed, exclusions: ['may-in'], fragile: sf.fragile, version: sf.version }))
+    const r = await fetch(`${base()}/scanning/safety`, json('PUT', { scope: { lan_ranges: sf.scope.lan_ranges }, window: { days: sf.window.days, from: sf.window.from, to: sf.window.to }, speed: sf.speed, exclusions: ['may-in'], fragile: sf.fragile, version: sf.version }))
     expect(((await r.json()) as { error: { message: string } }).error.message).toMatch(/Exclusion "may-in" is not valid/)
   })
 

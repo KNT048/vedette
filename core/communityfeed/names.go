@@ -16,31 +16,40 @@ const maxQuoteWords = 160
 const quoteBreaks = ",;()[]{}<>|\"“”‘’«»"
 
 // branchRE is a release branch written with a wildcard ("8.14.X", "2.x"); notAffectedRE the words that say releases are not affected;
+// affectedRE the words that say they are;
 // endWordsRE the words of a range that ends ("before 2.55.4", "through 1.5.2"); clauseRE what parts the clauses of a quote.
 var (
 	branchRE      = regexp.MustCompile(`(?i)\b([0-9]+(?:\.[0-9]+)*)\.(?:x\b|\*)`)
 	notAffectedRE = regexp.MustCompile(`(?i)(\b(not|never|no longer|cannot be)|n['’]t)( be| been| known to be| considered| believed to be)?[ -](affected|vulnerable|impacted)\b|\bunaffected\b`)
 	endWordsRE    = regexp.MustCompile(`(?i)\b(before|prior to|earlier than|older than|lower than|less than|below|through|up to|until|and earlier|and prior|and below|or earlier)\b|<`)
+	affectedRE    = regexp.MustCompile(`(?i)\b(affected|affects?|vulnerable|impacted|impacts?)\b`)
 	clauseRE      = regexp.MustCompile(`[.;,](\s|$)|(?i)\b(but|while|whereas)\b`)
 )
 
-// onlyNotAffected says the quote speaks of releases that are not affected and no clause of its own states a range that ends at end.
+// onlyNotAffected says the quote speaks of releases that are not affected and no clause of its own calls a range that ends at end affected.
 func onlyNotAffected(scheme, quote, end string) bool {
 	if !notAffectedRE.MatchString(quote) {
 		return false
 	}
 	for _, clause := range clauseRE.Split(quote, -1) {
-		if !notAffectedRE.MatchString(clause) && endWordsRE.MatchString(clause) && slices.Contains(QuoteReleases(scheme, clause), end) {
+		if !notAffectedRE.MatchString(clause) && affectedRE.MatchString(clause) && endWordsRE.MatchString(clause) && slices.Contains(QuoteReleases(scheme, clause), end) {
 			return false
 		}
 	}
 	return true
 }
 
-// endsBranch says the quote names end's own line as a branch ("the 8.14.X branch" of 8.14.4).
-func endsBranch(scheme, quote, end string) bool {
-	ls, ok := LineStart(scheme, end)
-	return ok && slices.ContainsFunc(branchRE.FindAllStringSubmatch(quote, -1), func(m []string) bool { return m[1] == ls })
+// EndBranch is the start of the widest branch the quote names that holds end ("2" of "2.x before 2.17.1", "8.14" of "8.14.4 in the
+// 8.14.X branch"), "" when it names none: what the quote says of end's range starts there, never at every earlier release.
+func EndBranch(scheme, quote, end string) string {
+	out := ""
+	for _, m := range branchRE.FindAllStringSubmatch(quote, -1) {
+		b, ok := CanonicalVersion(scheme, m[1])
+		if ok && strings.HasPrefix(end, b+".") && (out == "" || len(b) < len(out)) {
+			out = b
+		}
+	}
+	return out
 }
 
 // NamesBound says the claim's quote names every bound of the claim in the claim's scheme: each bound but "0" is the canonical form
@@ -50,7 +59,8 @@ func endsBranch(scheme, quote, end string) bool {
 // 2.55.3" among the fixes of other trains names the train by its fix. Introduced "0" (every release before the end) only when the
 // quote names no release of another train than the end's (oneTrain): a quote that lists the fixes of several trains never says that
 // every release before one of them is affected. Nor when the quote only says which releases are NOT
-// affected (onlyNotAffected) or speaks of the end's own branch (endsBranch): "Not affected versions: curl >= 8.14.4 in the 8.14.X branch"
+// affected (onlyNotAffected) or speaks of a branch that holds the end (EndBranch, which
+// introduced may then be): "Not affected versions: curl >= 8.14.4 in the 8.14.X branch"
 // says nothing of 7.x. A quote of one branch never carries an open range either, of either status. A default has no bound. A claim whose bounds the quote cannot spell in the scheme's
 // canonical form (a build the quote writes another way) is never sent: no bound is guessed.
 func NamesBound(c Claim) bool {
@@ -75,11 +85,11 @@ func NamesBound(c Claim) bool {
 	switch {
 	case c.Introduced == "":
 		return false
-	case c.Introduced == "0" && end != "" && (endsBranch(c.Scheme, c.Quote, end) || c.Status == StatusAffected && onlyNotAffected(c.Scheme, c.Quote, end)):
+	case c.Introduced == "0" && end != "" && (EndBranch(c.Scheme, c.Quote, end) != "" || c.Status == StatusAffected && onlyNotAffected(c.Scheme, c.Quote, end)):
 		return false
 	case c.Introduced == "0":
 		return end == "" || oneTrain(c.Scheme, releases, end)
-	case named[c.Introduced]:
+	case named[c.Introduced], end != "" && c.Introduced == EndBranch(c.Scheme, c.Quote, end):
 		return true
 	}
 	ls, ok := LineStart(c.Scheme, end)

@@ -18,6 +18,10 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - .NET: which parts of .NET a computer has (the runtime, the Windows Desktop runtime, the SDK) comes with the next report of its agent, within the hour. Until then a flaw of a part Vedette cannot place yet stays as it was.
 
 ### Added
+- The Software tab of a device says, per program, how many CVEs name it without a version Vedette can compare, with the list one press away.
+- Vulnerabilities whose record names the affected versions only in words are now compared too: the project's daily run has an AI model read them, and a device at such a version gets a finding marked "Read by AI". It never says a device is not affected.
+- Vedette learns which product many programs are from a list the project's daily run shares, so your AI model is not asked about those names. With shared research on, the names Vedette cannot place are sent once, sealed so that only that run can read them (Privacy, flow 17). A finding opened this way says so and offers Not this product.
+- Microsoft 365 and Office are checked by their build number, from Microsoft's update notes. Windows Server 2012, 2012 R2, 8.1, 7 and 2008 R2 are checked by their update revision, and a Windows computer whose agent gives no revision is asked about once instead of showing nothing.
 - With an AI model that reads your logs: Ask AI, the AI watch and the AI check can now compute over log lines (how often something repeats, the first time an account appears, how long a device was silent), with the statement they ran shown in the details of an answer.
 - Sign-ins and changes: Vedette reads in the logs of 37 kinds of device who signed in and from where, for 30 of them also which settings and accounts were changed, and makes what one person did one incident: what happened in order, what to do now, and at most one question that you answer with a click ("was this you?"). Somebody who gets in after guessing passwords, adds an administrator, deletes backups or switches logging off is told at once; ordinary work only goes into a list.
 - Logs → Activity: who signed in, who was refused and what was changed, one sentence each, with the log line behind it. An operator can say "This was not us" about any of them, and see and remove the sign-ins people said are theirs.
@@ -74,6 +78,11 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 
 ### Fixed
+- What a threat data source brings while your devices are being matched is used right after that match, no longer up to an hour later.
+- A CVE record that lists only the fixed releases as "unaffected" is no longer read as "no version is affected": such a CVE could be called not affected on every device.
+- Versions written as build strings or revisions (for example "R13", "r2117") are now compared for CVEs whose versions were read by AI.
+- Programs whose CVE record writes trademark marks in letters ("Intel(R)", "Ryzen(TM)") are now matched to a device that reports the name without them.
+- More CVE records are read from their own fields, so more devices are compared with a vulnerability, or asked about it, before NVD has analyzed it.
 - A device that only looked up a listed name is no longer said to have connected to it, in Incidents, Logs, Activity, Ask AI and the records sent to a SIEM (they have the new field `looked_up`, and their title is "Known-bad address"). The DNS lines of a FortiGate are read the same way; before, such a line also hid a connection that followed within a day. When a device goes further than a lookup, the incident says so and is new again for whoever acknowledged it; for a connection the alert channels are told once more. A lookup after a blocked attempt joins the incident of that attempt instead of opening a second one.
 - What an AI model wrote is cut at the end of a sentence where it is too long, no longer inside a word.
 - Shared research: a page that lists the fix of one release branch as "not affected" is no longer read as "every earlier release is affected". Shared claims made that way leave the feed by themselves, and a box ignores them.

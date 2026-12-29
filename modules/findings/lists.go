@@ -761,6 +761,8 @@ type FixBlockJS struct {
 	AIFound  int            `json:"ai_found"`
 	// CommunityFound is the part of AIFound that rests on the shared research feed (CveRow.community).
 	CommunityFound int `json:"community_found"`
+	// ReadByAI is how many of its findings rest on affected versions read by AI (CveRow.verification.read_by_ai).
+	ReadByAI int `json:"read_by_ai,omitempty"`
 	// Older is how many of its findings are older CVEs with no evidence of exploitation (CveRow.older).
 	Older int `json:"older"`
 	// Rest is the part of the step its release is not known to fix (StepRest), LineChange that the release is on another release line.
@@ -858,6 +860,9 @@ func block(key string, fx Fix, vs []View, blocks blockOf) FixBlockJS {
 		}
 		if foundByCommunity(v.Finding) {
 			b.CommunityFound++
+		}
+		if v.Finding.ReadByAI() {
+			b.ReadByAI++
 		}
 		if v.older {
 			b.Older++
@@ -1148,6 +1153,8 @@ type FixCardJS struct {
 	AIFound   int            `json:"ai_found"`
 	// CommunityFound is the part of AIFound that rests on the shared research feed (CveRow.community).
 	CommunityFound int `json:"community_found"`
+	// ReadByAI is how many of its findings rest on affected versions read by AI, on every device.
+	ReadByAI int `json:"read_by_ai,omitempty"`
 	// Older is how many of its findings are older CVEs with no evidence of exploitation (CveRow.older), on every device.
 	Older int           `json:"older"`
 	Items []FixDeviceJS `json:"items"`
@@ -1280,6 +1287,9 @@ func (s *Service) byFix(ctx context.Context, f ListFilter, p Page) (FixCards, er
 			}
 			if foundByCommunity(v.Finding) {
 				card.CommunityFound++
+			}
+			if v.Finding.ReadByAI() {
+				card.ReadByAI++
 			}
 			if v.older {
 				card.Older++

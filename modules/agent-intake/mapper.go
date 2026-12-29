@@ -318,18 +318,8 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		if ok && !umbrella && sql.authoritative(name, p) {
 			ok = false // a component of a release whose own version the setup registry gave: its version is not the release's
 		}
-		switch {
-		case ok:
-			version = p.OwnVersion(version) // without a vendor's word before the release ("ad 9.7.6": 9.7.6)
-			if p.Version != "" || p.VersionNotOwn {
-				version = p.Version // the release the name states ("Eclipse Temurin JDK with Hotspot 21.0.7+6": 21.0.7, not 21.0.7.6)
-			}
-			add(name, p.Vendor, p.Product, version, p.KEV, false, "", "", conf, observe.PkgMeta{})
-		case r["publisher"] != "":
-			add(name, r["publisher"], name, version, nil, false, "", "", conf, observe.PkgMeta{})
-		default:
-			add(name, name, name, version, nil, false, "", "", conf, observe.PkgMeta{})
-		}
+		vendor, product, release, kev := programNames(p, ok, name, r["publisher"], version)
+		add(name, vendor, product, release, kev, false, "", "", conf, observe.PkgMeta{})
 	}
 	dotnetParts(items, snaps)
 	return items, dropped

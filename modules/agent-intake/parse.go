@@ -195,6 +195,8 @@ type logIn struct {
 	dropped   int              // rows and events that did not fit (not clean, wrong type, unknown query)
 	truncated map[string]bool  // lists cut at their cap, and listening lists with a row that could not be read (not whole)
 	events    int              // events in the request
+	plainWin  winOS            // the node's release as stored, for a list it sends no release with (withPlainWindows)
+	young     bool             // the node is within its first hour
 }
 
 type event struct {

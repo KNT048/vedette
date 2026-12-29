@@ -12,6 +12,7 @@ import (
 	"time"
 
 	catalogdata "github.com/knt048/vedette/content/catalog"
+	"github.com/knt048/vedette/core/cvereadings"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/versionscheme"
 )
@@ -43,6 +44,9 @@ type Brief struct {
 	// CVE record's rows, whether every product's list says what an unlisted version is.
 	RangesFrom     string
 	RangesComplete bool
+	// Reading is the CVE's record as an AI model read it, where it counts (readings.go: NVD and the record's own fields give no
+	// version); nil otherwise. No part of Ranges, RangesFrom or RangesComplete.
+	Reading *BriefReading
 	// Fixes is the fixed release of each release train the ranges state, as the product's version scheme reads them (RangeScheme):
 	// VMware's 8.0 U3d (build 24585383) for train 8.0 U3. One per product and train, the vendor's (CNA, ADP) before NVD's; none for a
 	// product without a scheme. A row a scheme does not read keeps its fixed release in Ranges.
@@ -52,6 +56,54 @@ type Brief struct {
 	SSVC                 SSVC
 	EPSS                 *BriefEPSS // nil when epss-all holds no score for the CVE
 	NVDURL, RecordURL    string     // the CVE's pages at NVD and at the CVE Program
+}
+
+// BriefReading is the products and versions an AI model read as affected in the CVE record's text: the model's family, the day it
+// read the record, and one line per range.
+type BriefReading struct {
+	Model, Day string
+	Page       string // the maker's page read, "" for the record's own text (ReadByAI.Page)
+	Ranges     []BriefReadRange
+}
+
+// systemNames are the operating systems of a reading's entry in words.
+var systemNames = map[string]string{cvereadings.SystemAndroid: "Android", cvereadings.SystemIOS: "iOS", cvereadings.SystemLinux: "Linux",
+	cvereadings.SystemMacOS: "macOS", cvereadings.SystemOther: "another system", cvereadings.SystemWindows: "Windows"}
+
+// onSystems is " on macOS" or " on Android or iOS" for a range limited to systems, "" for every system.
+func onSystems(systems []string) string {
+	if len(systems) == 0 {
+		return ""
+	}
+	names := make([]string, len(systems))
+	for i, s := range systems {
+		names[i] = cmp.Or(systemNames[s], s)
+	}
+	return " on " + strings.Join(names, " or ")
+}
+
+// BriefReadRange is one range of a reading in words ("before 8.0.2"); names as the record's text gives them, keyed as the ranges are.
+type BriefReadRange struct{ Vendor, Product, Versions string }
+
+// briefReading is the CVE's reading where it counts beside its rows (readingCounts); nil otherwise.
+func briefReading(ctx context.Context, q queryer, cve, description string, rows []Range) (*BriefReading, error) {
+	part, err := json.Marshal([]string{cve})
+	if err != nil {
+		return nil, err
+	}
+	got, err := readingsOf(ctx, q, string(part))
+	if err != nil {
+		return nil, err
+	}
+	rd, ok := got[cve]
+	if !ok || len(rd.rows) == 0 || !readingCounts(rows, description) {
+		return nil, nil
+	}
+	out := &BriefReading{Model: rd.model, Day: rd.day, Page: rd.page, Ranges: []BriefReadRange{}}
+	for _, r := range rd.rows {
+		out.Ranges = append(out.Ranges, BriefReadRange{Vendor: r.Vendor, Product: r.Product, Versions: rangeVersions(r.Range) + onSystems(r.Systems)})
+	}
+	return out, nil
 }
 
 // Weakness is one CWE of a CVE with its name in MITRE's CWE List; Name is "" for an id the list does not hold.
@@ -218,6 +270,9 @@ ssvc_exploitation, ssvc_automatable, ssvc_impact FROM feeds_cve WHERE cve = ?`, 
 	}
 	b.Ranges, b.RangesFrom, b.RangesComplete = briefRanges(rows)
 	b.Fixes = briefFixes(b.Ranges)
+	if b.Reading, err = briefReading(ctx, db, cve, b.Description, rows); err != nil {
+		return Brief{}, false, err
+	}
 	b.Products = rangeProducts(b.Ranges)
 	switch {
 	case len(b.Lists) > 0:
@@ -621,6 +676,7 @@ type briefDTO struct {
 	Fixes          []fixDTO        `json:"fixes"`
 	RangesFrom     *string         `json:"ranges_from"`
 	RangesComplete bool            `json:"ranges_complete"`
+	ReadByAI       *readByAIDTO    `json:"read_by_ai"`
 	References     []referenceDTO  `json:"references"`
 	Solution       *string         `json:"solution"`
 	Workaround     *string         `json:"workaround"`
@@ -693,6 +749,19 @@ type signalDTO struct {
 	Qualifies  bool           `json:"qualifies"`
 	URL        *string        `json:"url"`
 	Detail     map[string]any `json:"detail" nullable:"true"`
+}
+
+type readByAIDTO struct {
+	Model  string         `json:"model"`
+	Day    string         `json:"day"`
+	Page   *string        `json:"page"`
+	Ranges []readRangeDTO `json:"ranges"`
+}
+
+type readRangeDTO struct {
+	Vendor   string `json:"vendor"`
+	Product  string `json:"product"`
+	Versions string `json:"versions"`
 }
 
 type rangeDTO struct {
@@ -835,6 +904,12 @@ func toBriefDTO(b Brief) briefDTO {
 	}
 	for _, f := range b.Fixes {
 		out.Fixes = append(out.Fixes, fixDTO(f))
+	}
+	if x := b.Reading; x != nil {
+		out.ReadByAI = &readByAIDTO{Model: x.Model, Day: x.Day, Page: httpOrNull(x.Page), Ranges: []readRangeDTO{}}
+		for _, r := range x.Ranges {
+			out.ReadByAI.Ranges = append(out.ReadByAI.Ranges, readRangeDTO(r))
+		}
 	}
 	for _, r := range b.References {
 		out.References = append(out.References, referenceDTO(r))

@@ -301,6 +301,30 @@ func sharesNameWord(product string, name []string) bool {
 	return false
 }
 
+// genericProduct says a product's name is made of numbers and words that never tell a product alone ("10", "enterprise edition",
+// "desktopclient"): another maker's product of such a name is not a program that happens to have them.
+func genericProduct(words []string) bool {
+	for _, w := range words {
+		if !genericWord(w) {
+			return false
+		}
+	}
+	return len(words) > 0
+}
+
+// genericWord says w is a number, a stopword, or stopwords written as one.
+func genericWord(w string) bool {
+	if identityStopwords[w] || strings.Trim(w, "0123456789+#") == "" {
+		return true
+	}
+	for i := 2; i < len(w)-1; i++ {
+		if identityStopwords[w[:i]] && genericWord(w[i:]) {
+			return true
+		}
+	}
+	return false
+}
+
 // identityCandidates is the candidates for a line of cleaned publisher and name, best first, at most identityCandidateMax, leaving out
 // the products a person said it is not (rejected, by CatalogueProduct.key). Every candidate shares a word that may tell the product
 // with the line's name, so any choice among them passes sharesNameWord.
@@ -326,7 +350,7 @@ func (ix *productIndex) identityCandidates(publisher, name []string, rejected ma
 	var out []identityCandidate
 	for i := range at {
 		p := ix.products[i]
-		if rejected[p.key()] {
+		if rejected[p.key()] || genericProduct(ix.words[i]) && !vendorIs(ix.vendors[i], publisher) {
 			continue
 		}
 		if sc, ok := ix.score(i, publisher, name, nw); ok {

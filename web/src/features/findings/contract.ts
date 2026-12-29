@@ -289,6 +289,7 @@ export const Verification = z.object({
   by: z.string().nullable().describe('verified person: who confirmed it, or whose entered version confirmed it (entered)'),
   entered: z.boolean().optional().describe('verified person: true when Vedette confirmed it because the version that person entered is affected, not a Confirm the person pressed ("Confirmed: the version <user> entered")'),
   at: iso.nullable().describe('When it was confirmed; null while not confirmed'),
+  read_by_ai: z.boolean().optional().describe('The affected versions were read by AI, from the CVE\'s own text or the maker\'s page it names, where NVD and the CVE record give none (range origin reading): rows and the finding page show the chip "Read by AI". Absent otherwise'),
 }).describe('The second line under the status: "Confirmed by a safe check", "Confirmed: the device reports this version", "Confirmed by <user>", "Confirmed: the version <user> entered", "Not confirmed yet: based on a scan banner"')
 export const MitigationSeen = z.object({
   at: iso.describe('When the reading was taken: the newest one after the mark'),
@@ -415,6 +416,7 @@ export const FixBlock = z.object({
   findings: z.array(CveRow).min(1).describe('Every open finding of the block: the most urgent status first, then the highest EPSS (none last), then the newer CVE, then the most severe (no score last), then the CVE id. cause is the first'),
   ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai): the block says "Found by your AI" without opening it'),
   community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says "N found by your AI" for the rest and "From the community" for these'),
+  read_by_ai: z.number().int().min(0).optional().describe('How many of its findings rest on affected versions read by AI (CveRow.verification.read_by_ai): the block says so without opening it. Absent when none'),
   older: z.number().int().min(0).describe('How many of its findings are older CVEs (CveRow.older): the block says "N of these are older CVEs, published before <day>" without opening it'),
   rest: z.array(StepRest).describe('What the block\'s release is not known to fix among its findings, the most findings first (their rows carry rest_fix). Empty when it fixes all'),
   line_change: z.boolean().describe('The block\'s release is on another release line than the device runs (Junos OS 15.1 → 23.2): the row says to check the device can run it, else protect it another way or plan to replace it'),
@@ -453,6 +455,7 @@ export const FixCard = z.object({
   severity: SeverityCounts,
   ai_found: z.number().int().min(0).describe('How many of its findings the AI found (CveRow.ai), on every device'),
   community_found: z.number().int().min(0).describe('How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device'),
+  read_by_ai: z.number().int().min(0).optional().describe('How many of its findings rest on affected versions read by AI, on every device. Absent when none'),
   older: z.number().int().min(0).describe('How many of its findings are older CVEs (CveRow.older), on every device'),
   items: z.array(FixDevice).min(1).describe('Every device the fix applies to, the most urgent first. A device\'s CVEs: its card in GET /findings/devices?device=<id> (the block with the same fix key)'),
 }).describe('One fix across devices: "Update OpenSSH to 10.6: 3 devices, 61 findings"')
@@ -646,7 +649,7 @@ export const FindingEvent = z.object({
   note: z.string().nullable(),
 })
 export const AiIdentity = z.object({
-  method: z.enum(['ai', 'ai_shared', 'metadata']).describe('ai: the customer\'s AI chose the product among candidates; ai_shared: another Vedette box\'s AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box\'s AI has not answered for the software\'s name (its own answer always wins; no reason or model is shared); metadata: the package\'s own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program\'s list of numbering authorities, and the package name spells one of that vendor\'s products'),
+  method: z.enum(['ai', 'ai_shared', 'ai_listed', 'metadata']).describe('ai: the customer\'s AI chose the product among candidates; ai_shared: another Vedette box\'s AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box\'s AI has not answered for the software\'s name (its own answer always wins; no reason or model is shared); ai_listed: the project\'s daily feed run read the software\'s name with an AI model and placed it under the product, shared as a salted hash of the name in the signed names file (Privacy flow 17); the box looks a name up there before asking the customer\'s AI, whose own product answer stands over it; no reason or model is shown; metadata: the package\'s own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program\'s list of numbering authorities, and the package name spells one of that vendor\'s products'),
   title: z.string().describe('The readable name of the chosen product ("Identified by AI as <title>", "Identified from package metadata as <title>")'),
   vendor: z.string(),
   product: z.string().describe('The catalogue product as the CVE data writes it (vendor and product of a CPE, or a CVE record\'s product key)'),
@@ -848,6 +851,13 @@ export const UndecidedGroup = z.object({
   reason: Undecided.shape.reason, count: z.number().int().min(0),
   examples: z.array(z.string()).describe('Distinct blocking rows or advisory snippets (with their address), at most 20'),
 })
+export const NotCompared = z.object({
+  items: z.array(z.object({
+    software: z.string().max(96).describe('The software line ("os:<device>" for an operating system the device states)'),
+    count: z.number().int().min(1).describe('The CVEs'),
+    cves: z.array(z.string().max(30)).describe('Them, the newest first, at most 500'),
+  })).describe('One entry per line, the most CVEs first; empty when every CVE that names a program of the device was compared'),
+})
 const coverageCount = z.number().int().min(0)
 export const Coverage = z.object({
   at: iso.nullable().describe('When the match pass ended; null when no pass was counted yet (every count 0)'),
@@ -986,6 +996,8 @@ export const endpoints = defineEndpoints([
     response: z.object({ groups: z.array(UndecidedGroup) }) },
   { method: 'get', path: '/findings/coverage', summary: 'Decision coverage of the last match pass: pairs decided by source, undecided by cause, lines by identity method', stories: ['S-MIT-1'], role: 'admin',
     response: Coverage, example: { query: {} } },
+  { method: 'get', path: '/findings/devices/{id}/not-compared', summary: 'Per software line of a device, the CVEs that name its program without a version Vedette can compare: in no list of findings and no count of them, since nobody can act on one there', stories: ['S-MIT-1'], role: 'viewer',
+    params: z.object({ id: z.string().min(1).max(96) }), response: NotCompared, example: { params: { id: 'a-1' } } },
   { method: 'get', path: '/findings/possible/check', summary: 'Whether a check of possible findings can run, and how the last one stands', stories: ['S-MIT-1'], role: 'viewer', response: PossibleCheckState },
   { method: 'post', path: '/findings/possible/check', summary: 'Check possible findings (of one device, or all): queued in front of the research worker, which checks them at once beside what is due, each possible CVE with no check yet (at most 40 evidence identities), once per evidence: the box reads the CVE\'s reference pages itself and decides when the vendor\'s ranges do; only the rest goes to the AI. 409 ai_unavailable, nothing_to_check. Audit findings.possible_checked', stories: ['S-MIT-1'], role: 'operator',
     body: z.object({ device: z.string().max(96).optional() }), response: PossibleCheckRun },

@@ -16,8 +16,17 @@ import { errorText } from '@/lib/errorText'
 
 type Community = PrivacyState['community']
 
+/** A list of program names as a box seals it (core/communityfeed/sealednames.go), with every field a real one can have. */
+const namesExample = {
+  schema: 'vedette.names.submission.v1', key_version: 1,
+  items: [
+    { publisher: 'acme software', name: 'payroll bridge', why: 'no_product' },
+    { publisher: 'example maker', name: 'tunnel server', why: 'version_not_comparable', cve: 'CVE-2026-0000', shape: 'brackets' },
+  ],
+}
+
 /** The example of what one submission carries, as it would be sent: shown at first-run setup and under Privacy (flow 17); with the
- *  example of a submission of software identifications when given. */
+ *  example of a submission of software identifications when given, and of a list of program names. */
 export function CommunityExample({ example, identity }: { example: Record<string, unknown>; identity?: Record<string, unknown> }) {
   const { t } = useTranslation('core')
   return (
@@ -31,6 +40,8 @@ export function CommunityExample({ example, identity }: { example: Record<string
           <pre className="mt-2 max-h-72 overflow-auto rounded bg-sunken p-2 font-mono text-caption leading-snug" data-testid="community-identity-example">{JSON.stringify(identity, null, 2)}</pre>
         </>
       ) : null}
+      <p className="mt-3 text-meta text-muted">{t('privacy.community.exampleNamesLine')}</p>
+      <pre className="mt-2 max-h-72 overflow-auto rounded bg-sunken p-2 font-mono text-caption leading-snug" data-testid="community-names-example">{JSON.stringify(namesExample, null, 2)}</pre>
     </details>
   )
 }

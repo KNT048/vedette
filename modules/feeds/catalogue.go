@@ -789,8 +789,10 @@ func (s *Store) rangeCVEs(ctx context.Context, keys []ProductKey) (map[string]bo
 		if err != nil {
 			return nil, fmt.Errorf("feeds: ranges: %w", err)
 		}
-		got, err := stringSet(ctx, s.db.Reader(), `SELECT DISTINCT r.cve FROM json_each(?) j
-JOIN feeds_cve_range r ON r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]')`, string(part))
+		got, err := stringSet(ctx, s.db.Reader(), `SELECT r.cve FROM json_each(?1) j
+JOIN feeds_cve_range r ON r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]')
+UNION SELECT r.cve FROM json_each(?1) j
+JOIN feeds_reading_range r ON r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]')`, string(part))
 		if err != nil {
 			return nil, err
 		}
@@ -818,7 +820,8 @@ func (s *Store) RangeCVEsOf(ctx context.Context, keys []ProductKey, cves []strin
 		if err != nil {
 			return nil, nil, fmt.Errorf("feeds: ranges: %w", err)
 		}
-		rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT cve, vendor, product, origin <> 'nvd' FROM feeds_cve_range WHERE cve IN (SELECT value FROM json_each(?))`,
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT cve, vendor, product, origin <> 'nvd' FROM feeds_cve_range WHERE cve IN (SELECT value FROM json_each(?1))
+UNION SELECT DISTINCT cve, vendor, product, 0 FROM feeds_reading_range WHERE cve IN (SELECT value FROM json_each(?1))`,
 			string(part))
 		if err != nil {
 			return nil, nil, fmt.Errorf("feeds: ranges: %w", err)
@@ -854,7 +857,7 @@ type RangeProduct struct {
 // RangeProducts is every product a catalogue range names, each once: the match pass keeps those its devices run and reads only their
 // ranges (RangeCVEs). One walk of the (vendor, product, cpe) index.
 func (s *Store) RangeProducts(ctx context.Context) ([]RangeProduct, error) {
-	rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT vendor, product, cpe = '' FROM feeds_cve_range`)
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT vendor, product, cpe = '' FROM feeds_cve_range UNION SELECT vendor, product, cpe = '' FROM feeds_reading_range`)
 	if err != nil {
 		return nil, fmt.Errorf("feeds: range products: %w", err)
 	}
@@ -880,7 +883,8 @@ func (s *Store) RangeProductsOf(ctx context.Context, cves []string) ([]RangeProd
 		if err != nil {
 			return nil, fmt.Errorf("feeds: range products: %w", err)
 		}
-		rows, err := s.db.Reader().QueryContext(ctx, `SELECT DISTINCT vendor, product, cpe = '' FROM feeds_cve_range WHERE cve IN (SELECT value FROM json_each(?))`, string(part))
+		rows, err := s.db.Reader().QueryContext(ctx, `SELECT vendor, product, cpe = '' FROM feeds_cve_range WHERE cve IN (SELECT value FROM json_each(?1))
+UNION SELECT vendor, product, cpe = '' FROM feeds_reading_range WHERE cve IN (SELECT value FROM json_each(?1))`, string(part))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: range products: %w", err)
 		}
@@ -918,7 +922,9 @@ func (s *Store) RangeProductsLive(ctx context.Context, products []RangeProduct) 
 		// a record's range has no CPE (cpe = ''), any other one has one: each a seek of the (vendor, product, cpe) index
 		live, err := s.db.Reader().QueryContext(ctx, `SELECT j.key FROM json_each(?) j WHERE CASE WHEN json_extract(j.value, '$[2]')
 THEN EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]') AND r.cpe = '')
-ELSE EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]') AND r.cpe > '') END
+  OR EXISTS (SELECT 1 FROM feeds_reading_range r WHERE r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]') AND r.cpe = '')
+ELSE EXISTS (SELECT 1 FROM feeds_cve_range r WHERE r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]') AND r.cpe > '')
+  OR EXISTS (SELECT 1 FROM feeds_reading_range r WHERE r.vendor = json_extract(j.value, '$[0]') AND r.product = json_extract(j.value, '$[1]') AND r.cpe > '') END
 ORDER BY j.key`, string(part))
 		if err != nil {
 			return nil, fmt.Errorf("feeds: range products: %w", err)
@@ -966,6 +972,50 @@ func (s *Store) CatalogueProducts(ctx context.Context) ([]CatalogueProduct, erro
 		var p CatalogueProduct
 		if err := rows.Scan(&p.Vendor, &p.Product, &p.Record, &p.CVEs, &p.Exploited, &p.Kev); err != nil {
 			return nil, fmt.Errorf("feeds: catalogue products: %w", err)
+		}
+		out = append(out, p)
+	}
+	if err := errors.Join(rows.Err(), rows.Close()); err != nil {
+		return nil, fmt.Errorf("feeds: catalogue products: %w", err)
+	}
+	return s.withReadingProducts(ctx, out)
+}
+
+// withReadingProducts adds to out the products of the readings in use (readingInUse): a product only a reading names is offered like
+// any other, and a CVE read by AI is counted on its product once, unless a range of the CVE names the product already.
+func (s *Store) withReadingProducts(ctx context.Context, out []CatalogueProduct) ([]CatalogueProduct, error) {
+	rows, err := s.db.Reader().QueryContext(ctx, `SELECT g.vendor, g.product, g.cpe = '', count(DISTINCT g.cve), count(DISTINCT k.cve)
+		FROM feeds_reading_range g JOIN feeds_reading x ON x.cve = g.cve
+		JOIN feeds_source s ON s.id = '`+readingsFeedID+`' AND s.enabled = 1
+		LEFT JOIN (SELECT DISTINCT cve FROM feeds_kev) k ON k.cve = g.cve
+		WHERE g.vendor NOT IN ('wordpressplugin', 'wordpresstheme') AND `+readingInUse+`
+		AND NOT EXISTS (SELECT 1 FROM feeds_cve_range n WHERE n.cve = g.cve AND n.vendor = g.vendor AND n.product = g.product AND (n.cpe = '') = (g.cpe = ''))
+		GROUP BY 1, 2, 3`)
+	if err != nil {
+		return nil, fmt.Errorf("feeds: catalogue products: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	type key struct {
+		vendor, product string
+		record          bool
+	}
+	var at map[key]int
+	for rows.Next() {
+		var p CatalogueProduct
+		if err := rows.Scan(&p.Vendor, &p.Product, &p.Record, &p.CVEs, &p.Exploited); err != nil {
+			return nil, fmt.Errorf("feeds: catalogue products: %w", err)
+		}
+		if at == nil {
+			at = make(map[key]int, len(out))
+			for i, o := range out {
+				if !o.Kev {
+					at[key{o.Vendor, o.Product, o.Record}] = i
+				}
+			}
+		}
+		if i, ok := at[key{p.Vendor, p.Product, p.Record}]; ok {
+			out[i].CVEs, out[i].Exploited = out[i].CVEs+p.CVEs, out[i].Exploited+p.Exploited
+			continue
 		}
 		out = append(out, p)
 	}
@@ -1102,6 +1152,12 @@ type MatchRead struct {
 	VendorUnread []AffectedRow
 	// Stamp is the CVE's record stamp (RecordStamps); "" when the catalogue does not hold the CVE.
 	Stamp string
+	// Reading is the CVE's record as an AI model read it, where it counts (readings.go); nil otherwise. No part of Ranges: it only
+	// ever says "affected", and a caller that reads it labels what it opens.
+	Reading *ReadByAI
+	// Answered: NVD or the record's own fields give the CVE's versions, so no reading of it counts (readingCounts); ReadingOff: the
+	// source of the readings is turned off. Findings tells a reading taken back from one that stopped counting by them.
+	Answered, ReadingOff bool
 }
 
 // matchChunk is the most CVEs MatchReads and RecordStamps read at once.
@@ -1120,17 +1176,42 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 	for chunk := range slices.Chunk(cves, matchChunk) {
 		err := s.readChunk(ctx, chunk, func(ctx context.Context, q queryer, c chunkRead) error {
 			var worded [][]Range // the rows of each CVE with a row of a product whose vendor may state its releases in the description
+			part, err := json.Marshal(chunk)
+			if err != nil {
+				return err
+			}
+			readings, err := readingsOf(ctx, q, string(part))
+			if err != nil {
+				return err
+			}
+			off, err := stringSet(ctx, q, `SELECT id FROM feeds_source WHERE id = '`+readingsFeedID+`' AND enabled = 0`)
+			if err != nil {
+				return err
+			}
+			var described map[string]string // the descriptions of the CVEs with a reading
+			if len(readings) > 0 {
+				if described, err = descriptionsOf(ctx, q, slices.Sorted(mapsKeys(boolKeys(readings)))); err != nil {
+					return err
+				}
+			}
 			groups := groupByCVE(c.rows)
+			stored := map[string][]Range{} // the rows of each CVE with a reading, as read (nameShared renames them in place)
+			for _, per := range groups {
+				if _, ok := readings[per[0].CVE]; ok {
+					stored[per[0].CVE] = per
+				}
+			}
 			if err := nameShared(ctx, q, groups); err != nil {
 				return err
 			}
 			for _, per := range groups {
+				answered := !readingCounts(per, described[per[0].CVE])
 				nvd := hasNVD(per)
 				unread := vendorUnread(per, nvd) // before describedAside: the vendor's rows it sets aside still name products
 				if nvd {
 					per = describedAside(per) // every reading below takes the CVE's rows the same way (matchRows)
 				}
-				m := MatchRead{Ranges: matchRows(per), Stamp: c.stamps[per[0].CVE]}
+				m := MatchRead{Ranges: matchRows(per), Stamp: c.stamps[per[0].CVE], Answered: answered}
 				m.Unlisted, m.Lists = unlistedUnaffected(per)
 				for _, r := range per {
 					if row, ok := r.UnaffectedRow(); ok {
@@ -1149,6 +1230,20 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 					out[cve] = MatchRead{Stamp: stamp}
 				}
 			}
+			if len(off) > 0 {
+				for _, cve := range chunk {
+					if m, ok := out[cve]; ok {
+						m.ReadingOff = true
+						out[cve] = m
+					}
+				}
+			}
+			for cve, rd := range readings {
+				if m, ok := out[cve]; ok {
+					m.Reading = readByAI(rd, stored[cve], described[cve])
+					out[cve] = m
+				}
+			}
 			if len(worded) == 0 {
 				return nil
 			}
@@ -1163,6 +1258,7 @@ func (s *Store) MatchReads(ctx context.Context, cves []string) (map[string]Match
 			for _, per := range worded {
 				m := out[per[0].CVE]
 				m.Schemed = describedSchemeRows(m.Schemed, per, desc[per[0].CVE])
+				m.Answered = !readingCounts(per, desc[per[0].CVE]) // releases the description states answer too
 				out[per[0].CVE] = m
 			}
 			return nil
@@ -1216,7 +1312,7 @@ func nameShared(ctx context.Context, q queryer, groups [][]Range) error {
 func vendorUnread(rows []Range, nvd bool) []AffectedRow {
 	var out []AffectedRow
 	for _, r := range rows {
-		if r.Origin != OriginCNA || !r.VendorCNA || r.Generic() && !recordSkipped(r) && (!nvd || !r.Described()) {
+		if r.Origin != OriginCNA || !r.VendorCNA || r.Generic() && !recordSkipped(r) && (!nvd || !r.Described()) && !winrel.LegacyEnd(r.Product, cmp.Or(r.EndExcl, r.EndIncl)) {
 			continue
 		}
 		if row, ok := r.RecordRow(); ok {
@@ -1427,7 +1523,7 @@ func windowsReleaseRow(r Range) bool {
 		return false
 	}
 	_, ok := winrel.ByProduct(r.Product)
-	return ok
+	return ok || winrel.LegacyEnd(r.Product, cmp.Or(r.EndExcl, r.EndIncl))
 }
 
 // recordBounded says a CVE record row states a version: a bound or a fixed release. A row of a product with no version at all (Synology's

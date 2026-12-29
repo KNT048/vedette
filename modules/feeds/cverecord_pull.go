@@ -159,7 +159,14 @@ const (
 	// unaffected releases inside one as each about its own release line (cverecord_lines.go); reads an entry that names only the releases a product is
 	// fixed from (complementEntry); knows the vendors of the CNAs that sign with another name (cnaVendors) or leave the vendor out (saysWhose); and
 	// takes the versions of a distribution's package for none of the distribution's.
-	recordReader = "ranges-29"
+	// "ranges-30" reads more of what a record states in its fields: a platform list with words that name no system (the known systems
+	// keep their rows; a list of models alone holds for the product and only says "affected"), a change at or past the end of a range,
+	// a source revision beside releases, CPE names with quoted characters and several CPEs of one entry, a package of a project's own
+	// repository the catalogue does not name, and a release written after "version" or the product's short name. What is left out is
+	// counted by why (LeftOut).
+	// "ranges-31" leaves a trademark mark written in letters out of a product's key ("Intel(R) Wireless Bluetooth(R)" was "rwirelessbluetoothr",
+	// which no device's name reaches: core/productid Norm).
+	recordReader = "ranges-31"
 	// recordRereadMark marks a cursor whose whole-list read replaces every stored record, a newer one too (recordsBulk).
 	recordRereadMark = "-reread"
 	// recordCopiesMark marks a cursor of a whole list read with the current reader while stored records an older reader read are left

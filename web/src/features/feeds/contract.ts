@@ -153,6 +153,11 @@ export const CveBrief = z.object({
   fixes: z.array(CveFix).describe('The fixed release of each product\'s release train, as its version scheme reads the ranges: the vendor\'s first, one per product and train; empty for a product without a scheme'),
   ranges_from: z.enum(['nvd', 'cna', 'adp']).nullable().describe('The origin of the rows that count; null when there are none'),
   ranges_complete: z.boolean().describe('CVE record rows only: every product\'s list says what an unlisted version is'),
+  read_by_ai: z.object({
+    model: z.string().describe('The model\'s family'), day: day.describe('The day it read the record'),
+    page: z.string().regex(/^https:\/\//).nullable().describe('The maker\'s page the versions were read from, the one the record names in their place; null when they were read from the record\'s own text'),
+    ranges: z.array(z.object({ vendor: z.string(), product: z.string(), versions: z.string().describe('The versions in words: "before 8.0.2", "up to 3.1", "7.0"') })),
+  }).nullable().describe('Affected versions read by AI (from the CVE\'s own text, or the maker\'s page it names), where NVD and the CVE record give none; null otherwise. Never part of ranges or ranges_complete, and no word on any other version'),
   references: z.array(CveReference).describe('Grouped: ordered by group, then by address'),
   solution: z.string().nullable().describe('The CNA\'s solution text; null when the record has none'),
   workaround: z.string().nullable().describe('The CNA\'s workaround text; null when the record has none'),

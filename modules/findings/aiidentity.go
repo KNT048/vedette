@@ -16,6 +16,7 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/namemap"
 	"github.com/knt048/vedette/core/observe"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
@@ -224,6 +225,7 @@ type identities struct {
 	ai         map[nameKey]identityRow
 	shared     map[nameKey]communityfeed.IdentityKey
 	sharedOK   bool                          // the identity feed was loaded when these were read (sharedSnapshot.loaded)
+	listed     map[string]namemap.Entry      // the placed program names by hash (namemap.go)
 	rejected   map[nameKey]map[string]bool   // CatalogueProduct.key
 	rejectedBy map[nameKey]map[string]string // CatalogueProduct.key -> the person who rejected it
 	confirmed  map[string]confirmedRow       // a person's confirmation of a line's metadata identity, by line (confirmidentity.go)
@@ -276,7 +278,7 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 	}
 	defer func() { _ = rows.Close() }()
 	snap := s.sharedIDs.current()
-	out := &identities{ai: map[nameKey]identityRow{}, shared: snap.by, sharedOK: snap.loaded, rejected: map[nameKey]map[string]bool{}, rejectedBy: map[nameKey]map[string]string{}}
+	out := &identities{ai: map[nameKey]identityRow{}, shared: snap.by, sharedOK: snap.loaded, listed: snap.listed, rejected: map[nameKey]map[string]bool{}, rejectedBy: map[nameKey]map[string]string{}}
 	for rows.Next() {
 		var r identityRow
 		var at string
@@ -316,7 +318,7 @@ func (s *Service) identities(ctx context.Context) (*identities, error) {
 // AI has no answer for the name, the identity feed's product for it (Shared), unless a person said the name is not that product: the
 // box's own answer, a product, none or unsure, always wins over the feed's.
 func (ids *identities) aiProductOf(sw Software, osName string) *AIProduct {
-	if len(ids.ai) == 0 && len(ids.shared) == 0 || sw.CPE != "" || sw.Guess ||
+	if len(ids.ai) == 0 && len(ids.shared) == 0 && len(ids.listed) == 0 || sw.CPE != "" || sw.Guess ||
 		len(aliasesOf(sw.Vendor, sw.Product)) > 0 {
 		return nil
 	}
@@ -329,6 +331,11 @@ func (ids *identities) aiProductOf(sw Software, osName string) *AIProduct {
 	}
 	k := nameKey{pub, name}
 	r, ok := ids.ai[k]
+	if !ok || r.Choice != ChoiceProduct { // the placed names, after the box's own product and before anything else
+		if p, listed := ids.listedOf(&sw, k); listed {
+			return p
+		}
+	}
 	if !ok {
 		if sh, ok := ids.shared[k]; ok && !ids.rejected[k][productid.NormKey(sh.Vendor, sh.Product)] {
 			return sharedProduct(sh, pub, name)
@@ -352,8 +359,9 @@ func (s *Service) withAIProducts(ctx context.Context, a *Asset) error {
 	if len(ids.rejectedBy) > 0 {
 		a.rejectedBy = ids.rejectedBy
 	}
+	// core hands over the placed names before the identity feed, so once the feed is loaded both are
 	a.sharedGone = sharedGone{loaded: ids.sharedOK, own: ids.ai}
-	if s.cfg.Makers == nil && len(ids.ai) == 0 && len(ids.shared) == 0 && len(ids.links) == 0 {
+	if s.cfg.Makers == nil && len(ids.ai) == 0 && len(ids.shared) == 0 && len(ids.listed) == 0 && len(ids.links) == 0 {
 		return nil
 	}
 	sws := slices.Clone(a.Software)
@@ -656,6 +664,9 @@ func (s *Service) identify(ctx context.Context, asks []identityAsk, devices map[
 	for _, a := range asks {
 		if ids.linked(a) {
 			continue // a first-match check linked the line since the pass: its link is the AI's answer
+		}
+		if _, listed := ids.listedOf(nil, a.key); listed {
+			continue // the project's feed run placed this name: nobody pays to have it read again
 		}
 		cands := withIndex(a.index, ix.identityCandidates(strings.Fields(a.key.publisher), strings.Fields(a.key.name), ids.rejected[a.key]),
 			ids.rejected[a.key])
@@ -1020,6 +1031,8 @@ func (s *Service) RejectIdentity(ctx context.Context, findingID, user string) er
 	switch {
 	case n.Method == IdentityMetadata:
 		action, as = "findings.metadata_identity_rejected", "as its package metadata pointed at"
+	case n.Basis == basisListed:
+		as = "as the Vedette project's daily AI reading of program names placed it"
 	case n.Shared:
 		as = "as another Vedette box's AI chose (a shared identification)"
 	}

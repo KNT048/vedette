@@ -24,6 +24,7 @@ import (
 	coreschedule "github.com/knt048/vedette/core/schedule"
 	"github.com/knt048/vedette/core/secrets"
 	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/winrel"
 )
 
 // The Wazuh pull (S-INV-4, (13)): the box signs in to the customer's own Wazuh server API with a
@@ -949,7 +950,22 @@ func wazuhKernel(a wzAgent) string {
 // release and its distribution (the OS platform, as osquery's os_version gives it) so a package's builder is read as for osquery (rpmMeta).
 func wazuhItems(a wzAgent, pkgs []wzPackage) ([]observe.Software, int) {
 	platform, _ := cleanValue(a.OS.Platform, maxValue)
-	return mapPackages(withDistro(withWindows(wazuhSnaps(pkgs, wazuhKernel(a)), wazuhWindows(a)), platform), maxRows)
+	snaps := withDistro(withWindows(wazuhSnaps(pkgs, wazuhKernel(a)), wazuhWindows(a)), platform)
+	items, dropped := mapPackages(snaps, maxRows)
+	return withPlainWindows(items, snaps, wazuhPlainWindows(a), false), dropped
+}
+
+// wazuhPlainWindows is the Windows release of an agent windowsRow takes no row of (withPlainWindows): 6.x, or 10.0 with no update
+// revision; zero for every other agent.
+func wazuhPlainWindows(a wzAgent) winOS {
+	name, ok := cleanValue(a.OS.Name, maxValue)
+	if a.OS.Platform != "windows" || !ok || !fits(name) {
+		return winOS{}
+	}
+	if _, _, legacy := winrel.ParseLegacyVersion(a.OS.Version); !legacy && !plainWinRE.MatchString(a.OS.Version) {
+		return winOS{}
+	}
+	return winOS{name: name, version: a.OS.Version, target: winTarget(a.OS.Arch)}
 }
 
 // wazuhRpm is an rpm package as osquery's rpm_packages gives it: Wazuh writes "[epoch:]version-release" in one field, osquery the

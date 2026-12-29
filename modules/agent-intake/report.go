@@ -82,7 +82,7 @@ func (s *Service) refresh(ctx context.Context, n nodeRow, newFact bool, taken []
 func osAnswer(n nodeRow, in logIn) (needed, got bool) {
 	if n.platform == "windows" || n.win.version != "" {
 		_, got = parseWinOS(in.snaps["os_revision"])
-		return n.win.version != "", got
+		return winFullRE.MatchString(n.win.version), got // only a node that gave a revision is waited for
 	}
 	if rows := in.snaps["kernel_info"]; len(rows) > 0 {
 		got = kernelReleaseRE.MatchString(strings.ToLower(rows[0]["version"]))

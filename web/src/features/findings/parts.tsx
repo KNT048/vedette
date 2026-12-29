@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { Globe, type LucideIcon } from 'lucide-react'
+import { Globe, type LucideIcon, Bot } from 'lucide-react'
 import { RowTitle } from '@/components/common/ListParts'
 import { Tag } from '@/components/common/Tag'
 import { StatusBadge } from '@/components/common/status'
@@ -46,6 +46,14 @@ export function CauseNote({ step, cve, fix }: { step: FixWords; cve: string; fix
 export function OlderTag() {
   const { t } = useTranslation('findings')
   return <Tag title={t('meta.olderHint')}>{t('meta.olderTag')}</Tag>
+}
+
+/** The chip of a finding whose affected versions were read by AI (CveRow.verification.read_by_ai), the sentence on hover; on a
+ *  block or card of fixes, with how many of its findings (nothing when none). */
+export function ReadByAiTag({ count }: { count?: number }) {
+  const { t } = useTranslation('findings')
+  if (count === 0) return null
+  return <Tag tone="accent" icon={Bot} title={t('readByAi.hint')}>{count ? t('readByAi.count', { count }) : t('readByAi.tag')}</Tag>
 }
 
 /** How many of a fix's findings are older CVEs (FixBlock.older, FixCard.older): "2 of these are older CVEs, published before 18 Dec

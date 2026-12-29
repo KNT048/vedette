@@ -25,7 +25,7 @@ import { useModuleEnabled } from '@/lib/modules'
 import { useCan, useMe } from '@/lib/session'
 import { cn } from '@/lib/utils'
 import { usePossibleCounts } from '@/features/findings/api'
-import { CauseNote, deviceLink, ExternalTag, RansomwareTag, RestTag, useFixTitle } from '@/features/findings/parts'
+import { CauseNote, deviceLink, ExternalTag, RansomwareTag, RestTag, useFixTitle, ReadByAiTag } from '@/features/findings/parts'
 import { causeRestOf, useStepWords } from '@/features/findings/rest'
 import { NotAddedMark } from '@/features/findings/NotAdded'
 import type { CveRow as Row, FirstItem, Overview, Reason } from '@/features/findings/types'
@@ -293,6 +293,7 @@ function NextFix({ item, open, onToggle }: { item: FirstItem; open: boolean; onT
       {block.findings.map((f) => (
         <CveRow key={f.id} cve={f.cve} note={note(f)} status={f.status as OpenFindingStatus} severity={f.severity} onOpen={() => navigate(`/findings/${encodeURIComponent(f.id)}`)}>
           {f.ransomware ? <RansomwareTag /> : null}
+          {f.verification.read_by_ai ? <ReadByAiTag /> : null}
           {f.rest_fix ? <RestTag step={block.fix} fix={f.rest_fix} /> : null}
         </CveRow>
       ))}

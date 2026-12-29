@@ -68,7 +68,8 @@ func TestParseCVERecord_RangeChanges(t *testing.T) {
 			`{"version":"3.12.0","lessThanOrEqual":"3.12.9","status":"affected","changes":[{"at":"3.12.10","status":"unaffected"}]},` +
 			`{"version":"3.13.0","lessThanOrEqual":"3.13.4","status":"affected","changes":[{"at":"3.13.5","status":"unaffected"}]}]}`,
 			[]row{{span{si: "3.12.0", ei: "3.12.9", fixed: "3.12.10", def: k}, false}, {span{si: "3.13.0", ei: "3.13.4", fixed: "3.13.5", def: k}, false}}},
-		{"a change at the included end: not read", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"0","lessThanOrEqual":"1.7.7","status":"affected","changes":[{"at":"1.7.7","status":"unaffected"}]}]}`, nil},
+		{"a change at the included end: nothing said of that release", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"0","lessThanOrEqual":"1.7.7","status":"affected","changes":[{"at":"1.7.7","status":"unaffected"}]}]}`,
+			[]row{{span{ee: "1.7.7", def: k}, true}}},
 		{"two changes the leading numbers do not order: not read", `{"vendor":"Acme","product":"Gateway","versions":[` +
 			ver("12.1.0", "12.1.9", `{"at":"12.1.4-h12","status":"unaffected"},{"at":"12.1.4-h20","status":"affected"}`) + `]}`, nil},
 		{"a fix past the line the range is about", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"6.4.0.0","lessThanOrEqual":"6.4.3.x","status":"affected","changes":[{"at":"6.6.2.0","status":"unaffected"}]}]}`,

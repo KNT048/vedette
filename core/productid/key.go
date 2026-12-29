@@ -23,18 +23,29 @@ func Key(vendor, product string) string {
 }
 
 // Norm keeps only [a-z0-9] of the lower-cased text, so a name and the NVD spelling of it compare equal: "Photo Station" and
-// "photo_station" are both "photostation", "Palo Alto Networks" is "paloaltonetworks".
+// "photo_station" are both "photostation", "Palo Alto Networks" is "paloaltonetworks". A trademark mark written in letters is no
+// part of a name: "Intel(R) Wireless Bluetooth(R)" is "intelwirelessbluetooth".
 func Norm(s string) string {
 	if normalised(s) {
 		return s // already [a-z0-9] only: no copy (the matcher normalises NVD names that mostly are)
 	}
 	var sb strings.Builder
-	for _, r := range strings.ToLower(s) {
+	for _, r := range strings.ToLower(unmarked(s)) {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
 			sb.WriteRune(r)
 		}
 	}
 	return sb.String()
+}
+
+// markLetters are the trademark marks written in letters; the signs themselves are no letters and go with every other sign.
+var markLetters = strings.NewReplacer("(R)", "", "(r)", "", "(TM)", "", "(tm)", "", "(Tm)", "")
+
+func unmarked(s string) string {
+	if !strings.Contains(s, "(") {
+		return s
+	}
+	return markLetters.Replace(s)
 }
 
 func normalised(s string) bool {
@@ -60,7 +71,7 @@ var companyWords = map[string]bool{
 
 // NormVendor is a vendor without its trailing company words, normalised: "Progress Software Corporation" is "progress".
 func NormVendor(s string) string {
-	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
+	words := strings.FieldsFunc(strings.ToLower(unmarked(s)), func(r rune) bool { return (r < 'a' || r > 'z') && (r < '0' || r > '9') })
 	for len(words) > 1 && companyWords[words[len(words)-1]] {
 		words = words[:len(words)-1]
 	}

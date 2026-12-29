@@ -587,6 +587,9 @@ func lineJudgeRank(in swInfo, v Vuln, p productid.Product, ver string, covers ma
 	for _, src := range slices.Sorted(maps.Keys(covers)) {
 		if c := covers[src]; c.rank() == rk && c.ranges() {
 			got, r, until := rangeVerdict(p, ver, c, v.Lines)
+			if got == lineNone {
+				got, r = statedHeld(p, ver, c, v.Lines)
+			}
 			pick(got, r, c, false, until)
 		}
 	}
@@ -718,6 +721,28 @@ func rangeVerdict(p productid.Product, ver string, c LineCover, lines []LineRow)
 		return lineFixed, *first, "" // before the first range: the flaw had not come in
 	}
 	return lineNone, LineRow{}, ""
+}
+
+// statedHeld reads what a range source states of a CVE it gives no affected range of: a row "unaffected" says its versions of the
+// product are not affected, a row "fixed" that they hold the fix; either is about the versions from Introduced to before Fixed, and
+// a version in none of them is not stated. Only a fresh source (LineCover.Stale false) and an explicit row prove it.
+func statedHeld(p productid.Product, ver string, c LineCover, lines []LineRow) (lineVerdict, LineRow) {
+	if c.Stale || !plainNumeric(ver) {
+		return lineNone, LineRow{}
+	}
+	for _, r := range lines {
+		if r.Source != c.Source || r.Product != c.Product || len(r.Platforms) > 0 || !r.Explicit {
+			continue
+		}
+		if r.Status != "unaffected" && r.Status != "fixed" || lineContains(p, LineRow{Introduced: r.Introduced, Fixed: r.Fixed}, ver) != Yes {
+			continue
+		}
+		if r.Status == "unaffected" {
+			return lineUnaffected, r
+		}
+		return lineFixed, r
+	}
+	return lineNone, LineRow{}
 }
 
 // rangeRows is the affected ranges a range source states for its cover's product.
@@ -960,6 +985,10 @@ func lineDecision(s Software, in swInfo, v Vuln, r lineRead) (Tri, VersionRange,
 // a range's last affected release, or at or past its fix.
 func rangeWhy(who, product, cve string, r lineRead) string {
 	switch {
+	case r.row.Status == "unaffected":
+		return fmt.Sprintf("according to %s and the maker's CVE record, %s is in no edition of %s of this kind", lowerWho(who), cve, product)
+	case r.row.Status == "fixed":
+		return fmt.Sprintf("%s was published before the first update %s lists; %s %s or later of this release holds the fixes published before it, and version %s is one", cve, lowerWho(who), product, clean(r.row.Introduced), clean(r.ver))
 	case r.row.Introduced != "" && (VersionRange{EndExcl: r.row.Introduced}).Contains(r.ver) == Yes:
 		return fmt.Sprintf("according to %s, %s affects %s from version %s on; version %s is older", lowerWho(who), cve, product, clean(r.row.Introduced), clean(r.ver))
 	case r.row.Fixed != "":

@@ -314,7 +314,7 @@ func TestBulletinSourcesFileReads(t *testing.T) {
 	for _, s := range srcs {
 		ids = append(ids, s.ID)
 	}
-	if !slices.Equal(ids, []string{"mikrotik-notices", "mikrotik-changelog"}) {
+	if !slices.Equal(ids, []string{"mikrotik-notices", "mikrotik-changelog", "microsoft-365-apps"}) {
 		t.Fatalf("sources %v", ids)
 	}
 	for _, c := range []struct {

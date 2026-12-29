@@ -190824,6 +190824,10 @@ func (s *FeedsGetFeedsCveIDOK) encodeFields(e *jx.Encoder) {
 		s.RangesFrom.Encode(e)
 	}
 	{
+		e.FieldStart("read_by_ai")
+		s.ReadByAi.Encode(e)
+	}
+	{
 		e.FieldStart("record_read_at")
 		s.RecordReadAt.Encode(e, json.EncodeDateTime)
 	}
@@ -190873,7 +190877,7 @@ func (s *FeedsGetFeedsCveIDOK) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFeedsGetFeedsCveIDOK = [28]string{
+var jsonFieldsNameOfFeedsGetFeedsCveIDOK = [29]string{
 	0:  "cve",
 	1:  "cvss",
 	2:  "cwe",
@@ -190893,15 +190897,16 @@ var jsonFieldsNameOfFeedsGetFeedsCveIDOK = [28]string{
 	16: "ranges",
 	17: "ranges_complete",
 	18: "ranges_from",
-	19: "record_read_at",
-	20: "record_url",
-	21: "references",
-	22: "scores",
-	23: "signals",
-	24: "solution",
-	25: "ssvc",
-	26: "title",
-	27: "workaround",
+	19: "read_by_ai",
+	20: "record_read_at",
+	21: "record_url",
+	22: "references",
+	23: "scores",
+	24: "signals",
+	25: "solution",
+	26: "ssvc",
+	27: "title",
+	28: "workaround",
 }
 
 // Decode decodes FeedsGetFeedsCveIDOK from json.
@@ -191170,8 +191175,18 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"ranges_from\"")
 			}
-		case "record_read_at":
+		case "read_by_ai":
 			requiredBitSet[2] |= 1 << 3
+			if err := func() error {
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
+		case "record_read_at":
+			requiredBitSet[2] |= 1 << 4
 			if err := func() error {
 				if err := s.RecordReadAt.Decode(d, json.DecodeDateTime); err != nil {
 					return err
@@ -191181,7 +191196,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"record_read_at\"")
 			}
 		case "record_url":
-			requiredBitSet[2] |= 1 << 4
+			requiredBitSet[2] |= 1 << 5
 			if err := func() error {
 				v, err := d.Str()
 				s.RecordURL = string(v)
@@ -191193,7 +191208,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"record_url\"")
 			}
 		case "references":
-			requiredBitSet[2] |= 1 << 5
+			requiredBitSet[2] |= 1 << 6
 			if err := func() error {
 				s.References = make([]FeedsGetFeedsCveIDOKReferencesItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -191211,7 +191226,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"references\"")
 			}
 		case "scores":
-			requiredBitSet[2] |= 1 << 6
+			requiredBitSet[2] |= 1 << 7
 			if err := func() error {
 				s.Scores = make([]FeedsGetFeedsCveIDOKScoresItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -191229,7 +191244,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"scores\"")
 			}
 		case "signals":
-			requiredBitSet[2] |= 1 << 7
+			requiredBitSet[3] |= 1 << 0
 			if err := func() error {
 				s.Signals = make([]FeedsGetFeedsCveIDOKSignalsItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -191247,7 +191262,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"signals\"")
 			}
 		case "solution":
-			requiredBitSet[3] |= 1 << 0
+			requiredBitSet[3] |= 1 << 1
 			if err := func() error {
 				if err := s.Solution.Decode(d); err != nil {
 					return err
@@ -191257,7 +191272,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"solution\"")
 			}
 		case "ssvc":
-			requiredBitSet[3] |= 1 << 1
+			requiredBitSet[3] |= 1 << 2
 			if err := func() error {
 				if err := s.Ssvc.Decode(d); err != nil {
 					return err
@@ -191267,7 +191282,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"ssvc\"")
 			}
 		case "title":
-			requiredBitSet[3] |= 1 << 2
+			requiredBitSet[3] |= 1 << 3
 			if err := func() error {
 				if err := s.Title.Decode(d); err != nil {
 					return err
@@ -191277,7 +191292,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"title\"")
 			}
 		case "workaround":
-			requiredBitSet[3] |= 1 << 3
+			requiredBitSet[3] |= 1 << 4
 			if err := func() error {
 				if err := s.Workaround.Decode(d); err != nil {
 					return err
@@ -191299,7 +191314,7 @@ func (s *FeedsGetFeedsCveIDOK) Decode(d *jx.Decoder) error {
 		0b11111111,
 		0b11111111,
 		0b11111111,
-		0b00001111,
+		0b00011111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -194138,6 +194153,291 @@ func (s FeedsGetFeedsCveIDOKRangesItemOrigin) MarshalJSON() ([]byte, error) {
 
 // UnmarshalJSON implements stdjson.Unmarshaler.
 func (s *FeedsGetFeedsCveIDOKRangesItemOrigin) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FeedsGetFeedsCveIDOKReadByAi) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FeedsGetFeedsCveIDOKReadByAi) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("day")
+		e.Str(s.Day)
+	}
+	{
+		e.FieldStart("model")
+		e.Str(s.Model)
+	}
+	{
+		e.FieldStart("page")
+		s.Page.Encode(e)
+	}
+	{
+		e.FieldStart("ranges")
+		e.ArrStart()
+		for _, elem := range s.Ranges {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfFeedsGetFeedsCveIDOKReadByAi = [4]string{
+	0: "day",
+	1: "model",
+	2: "page",
+	3: "ranges",
+}
+
+// Decode decodes FeedsGetFeedsCveIDOKReadByAi from json.
+func (s *FeedsGetFeedsCveIDOKReadByAi) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsCveIDOKReadByAi to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "day":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Day = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"day\"")
+			}
+		case "model":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Model = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"model\"")
+			}
+		case "page":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				if err := s.Page.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"page\"")
+			}
+		case "ranges":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				s.Ranges = make([]FeedsGetFeedsCveIDOKReadByAiRangesItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FeedsGetFeedsCveIDOKReadByAiRangesItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Ranges = append(s.Ranges, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"ranges\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FeedsGetFeedsCveIDOKReadByAi")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00001111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFeedsGetFeedsCveIDOKReadByAi) {
+					name = jsonFieldsNameOfFeedsGetFeedsCveIDOKReadByAi[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FeedsGetFeedsCveIDOKReadByAi) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsCveIDOKReadByAi) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("product")
+		e.Str(s.Product)
+	}
+	{
+		e.FieldStart("vendor")
+		e.Str(s.Vendor)
+	}
+	{
+		e.FieldStart("versions")
+		e.Str(s.Versions)
+	}
+}
+
+var jsonFieldsNameOfFeedsGetFeedsCveIDOKReadByAiRangesItem = [3]string{
+	0: "product",
+	1: "vendor",
+	2: "versions",
+}
+
+// Decode decodes FeedsGetFeedsCveIDOKReadByAiRangesItem from json.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FeedsGetFeedsCveIDOKReadByAiRangesItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "product":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Str()
+				s.Product = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"product\"")
+			}
+		case "vendor":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				v, err := d.Str()
+				s.Vendor = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"vendor\"")
+			}
+		case "versions":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Versions = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"versions\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FeedsGetFeedsCveIDOKReadByAiRangesItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFeedsGetFeedsCveIDOKReadByAiRangesItem) {
+					name = jsonFieldsNameOfFeedsGetFeedsCveIDOKReadByAiRangesItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) UnmarshalJSON(data []byte) error {
 	d := jx.DecodeBytes(data)
 	return s.Decode(d)
 }
@@ -215971,6 +216271,254 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) UnmarshalJSON(da
 }
 
 // Encode implements json.Marshaler.
+func (s *FindingsGetFindingsDevicesIDNotComparedOK) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsDevicesIDNotComparedOK) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("items")
+		e.ArrStart()
+		for _, elem := range s.Items {
+			elem.Encode(e)
+		}
+		e.ArrEnd()
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsDevicesIDNotComparedOK = [1]string{
+	0: "items",
+}
+
+// Decode decodes FindingsGetFindingsDevicesIDNotComparedOK from json.
+func (s *FindingsGetFindingsDevicesIDNotComparedOK) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsDevicesIDNotComparedOK to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "items":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				s.Items = make([]FindingsGetFindingsDevicesIDNotComparedOKItemsItem, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem FindingsGetFindingsDevicesIDNotComparedOKItemsItem
+					if err := elem.Decode(d); err != nil {
+						return err
+					}
+					s.Items = append(s.Items, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"items\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsDevicesIDNotComparedOK")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000001,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsDevicesIDNotComparedOK) {
+					name = jsonFieldsNameOfFindingsGetFindingsDevicesIDNotComparedOK[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsDevicesIDNotComparedOK) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsDevicesIDNotComparedOK) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) Encode(e *jx.Encoder) {
+	e.ObjStart()
+	s.encodeFields(e)
+	e.ObjEnd()
+}
+
+// encodeFields encodes fields.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) encodeFields(e *jx.Encoder) {
+	{
+		e.FieldStart("count")
+		e.Int(s.Count)
+	}
+	{
+		e.FieldStart("cves")
+		e.ArrStart()
+		for _, elem := range s.Cves {
+			e.Str(elem)
+		}
+		e.ArrEnd()
+	}
+	{
+		e.FieldStart("software")
+		e.Str(s.Software)
+	}
+}
+
+var jsonFieldsNameOfFindingsGetFindingsDevicesIDNotComparedOKItemsItem = [3]string{
+	0: "count",
+	1: "cves",
+	2: "software",
+}
+
+// Decode decodes FindingsGetFindingsDevicesIDNotComparedOKItemsItem from json.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) Decode(d *jx.Decoder) error {
+	if s == nil {
+		return errors.New("invalid: unable to decode FindingsGetFindingsDevicesIDNotComparedOKItemsItem to nil")
+	}
+	var requiredBitSet [1]uint8
+
+	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
+		switch string(k) {
+		case "count":
+			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				v, err := d.Int()
+				s.Count = int(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"count\"")
+			}
+		case "cves":
+			requiredBitSet[0] |= 1 << 1
+			if err := func() error {
+				s.Cves = make([]string, 0)
+				if err := d.Arr(func(d *jx.Decoder) error {
+					var elem string
+					v, err := d.Str()
+					elem = string(v)
+					if err != nil {
+						return err
+					}
+					s.Cves = append(s.Cves, elem)
+					return nil
+				}); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"cves\"")
+			}
+		case "software":
+			requiredBitSet[0] |= 1 << 2
+			if err := func() error {
+				v, err := d.Str()
+				s.Software = string(v)
+				if err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"software\"")
+			}
+		default:
+			return errors.Errorf("unexpected field %q", k)
+		}
+		return nil
+	}); err != nil {
+		return errors.Wrap(err, "decode FindingsGetFindingsDevicesIDNotComparedOKItemsItem")
+	}
+	// Validate required fields.
+	var failures []validate.FieldError
+	for i, mask := range [1]uint8{
+		0b00000111,
+	} {
+		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
+			// Mask only required fields and check equality to mask using XOR.
+			//
+			// If XOR result is not zero, result is not equal to expected, so some fields are missed.
+			// Bits of fields which would be set are actually bits of missed fields.
+			missed := bits.OnesCount8(result)
+			for bitN := 0; bitN < missed; bitN++ {
+				bitIdx := bits.TrailingZeros8(result)
+				fieldIdx := i*8 + bitIdx
+				var name string
+				if fieldIdx < len(jsonFieldsNameOfFindingsGetFindingsDevicesIDNotComparedOKItemsItem) {
+					name = jsonFieldsNameOfFindingsGetFindingsDevicesIDNotComparedOKItemsItem[fieldIdx]
+				} else {
+					name = strconv.Itoa(fieldIdx)
+				}
+				failures = append(failures, validate.FieldError{
+					Name:  name,
+					Error: validate.ErrFieldRequired,
+				})
+				// Reset bit.
+				result &^= 1 << bitIdx
+			}
+		}
+	}
+	if len(failures) > 0 {
+		return &validate.Error{Fields: failures}
+	}
+
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
+// Encode implements json.Marshaler.
 func (s *FindingsGetFindingsDevicesOK) Encode(e *jx.Encoder) {
 	e.ObjStart()
 	s.encodeFields(e)
@@ -216358,6 +216906,12 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) encodeFields(e *jx.Enc
 		e.Int(s.Older)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("rest")
 		e.ArrStart()
 		for _, elem := range s.Rest {
@@ -216379,7 +216933,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) encodeFields(e *jx.Enc
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItem = [12]string{
+var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItem = [13]string{
 	0:  "ai_found",
 	1:  "cause",
 	2:  "cause_rest",
@@ -216388,10 +216942,11 @@ var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItem = [12]string
 	5:  "fix",
 	6:  "line_change",
 	7:  "older",
-	8:  "rest",
-	9:  "severity",
-	10: "software",
-	11: "status",
+	8:  "read_by_ai",
+	9:  "rest",
+	10: "severity",
+	11: "software",
+	12: "status",
 }
 
 // Decode decodes FindingsGetFindingsDevicesOKItemsItemBlocksItem from json.
@@ -216503,8 +217058,18 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"older\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "rest":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				s.Rest = make([]FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -216522,7 +217087,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"rest\"")
 			}
 		case "severity":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -216532,7 +217097,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "software":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Software.Decode(d); err != nil {
 					return err
@@ -216542,7 +217107,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 				return errors.Wrap(err, "decode field \"software\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -216562,7 +217127,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) Decode(d *jx.Decoder) 
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -218336,17 +218901,24 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification
 		}
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification = [5]string{
+var jsonFieldsNameOfFindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification = [6]string{
 	0: "at",
 	1: "basis",
 	2: "by",
 	3: "entered",
-	4: "verified",
+	4: "read_by_ai",
+	5: "verified",
 }
 
 // Decode decodes FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification from json.
@@ -218398,8 +218970,18 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"entered\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -218418,7 +219000,7 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010111,
+		0b00100111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -220753,6 +221335,12 @@ func (s *FindingsGetFindingsFixesOKItemsItem) encodeFields(e *jx.Encoder) {
 		e.Int(s.Older)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("severity")
 		s.Severity.Encode(e)
 	}
@@ -220762,7 +221350,7 @@ func (s *FindingsGetFindingsFixesOKItemsItem) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsFixesOKItemsItem = [11]string{
+var jsonFieldsNameOfFindingsGetFindingsFixesOKItemsItem = [12]string{
 	0:  "ai_found",
 	1:  "cause",
 	2:  "cause_rest",
@@ -220772,8 +221360,9 @@ var jsonFieldsNameOfFindingsGetFindingsFixesOKItemsItem = [11]string{
 	6:  "fix",
 	7:  "items",
 	8:  "older",
-	9:  "severity",
-	10: "status",
+	9:  "read_by_ai",
+	10: "severity",
+	11: "status",
 }
 
 // Decode decodes FindingsGetFindingsFixesOKItemsItem from json.
@@ -220897,8 +221486,18 @@ func (s *FindingsGetFindingsFixesOKItemsItem) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"older\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "severity":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -220908,7 +221507,7 @@ func (s *FindingsGetFindingsFixesOKItemsItem) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -220928,7 +221527,7 @@ func (s *FindingsGetFindingsFixesOKItemsItem) Decode(d *jx.Decoder) error {
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00000111,
+		0b00001101,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -239563,6 +240162,8 @@ func (s *FindingsGetFindingsIDViewOKIdentityMethod) Decode(d *jx.Decoder) error 
 		*s = FindingsGetFindingsIDViewOKIdentityMethodAi
 	case FindingsGetFindingsIDViewOKIdentityMethodAiShared:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodAiShared
+	case FindingsGetFindingsIDViewOKIdentityMethodAiListed:
+		*s = FindingsGetFindingsIDViewOKIdentityMethodAiListed
 	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodMetadata
 	default:
@@ -241378,17 +241979,24 @@ func (s *FindingsGetFindingsIDViewOKVerification) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsIDViewOKVerification = [5]string{
+var jsonFieldsNameOfFindingsGetFindingsIDViewOKVerification = [6]string{
 	0: "at",
 	1: "basis",
 	2: "by",
 	3: "entered",
-	4: "verified",
+	4: "read_by_ai",
+	5: "verified",
 }
 
 // Decode decodes FindingsGetFindingsIDViewOKVerification from json.
@@ -241440,8 +242048,18 @@ func (s *FindingsGetFindingsIDViewOKVerification) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"entered\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -241460,7 +242078,7 @@ func (s *FindingsGetFindingsIDViewOKVerification) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010111,
+		0b00100111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -246076,6 +246694,12 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) encodeFields(e *jx.Encoder
 		e.Int(s.Older)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("rest")
 		e.ArrStart()
 		for _, elem := range s.Rest {
@@ -246097,7 +246721,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) encodeFields(e *jx.Encoder
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlock = [12]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlock = [13]string{
 	0:  "ai_found",
 	1:  "cause",
 	2:  "cause_rest",
@@ -246106,10 +246730,11 @@ var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlock = [12]string{
 	5:  "fix",
 	6:  "line_change",
 	7:  "older",
-	8:  "rest",
-	9:  "severity",
-	10: "software",
-	11: "status",
+	8:  "read_by_ai",
+	9:  "rest",
+	10: "severity",
+	11: "software",
+	12: "status",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKFirstItemBlock from json.
@@ -246221,8 +246846,18 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"older\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "rest":
-			requiredBitSet[1] |= 1 << 0
+			requiredBitSet[1] |= 1 << 1
 			if err := func() error {
 				s.Rest = make([]FindingsGetFindingsOverviewOKFirstItemBlockRestItem, 0)
 				if err := d.Arr(func(d *jx.Decoder) error {
@@ -246240,7 +246875,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"rest\"")
 			}
 		case "severity":
-			requiredBitSet[1] |= 1 << 1
+			requiredBitSet[1] |= 1 << 2
 			if err := func() error {
 				if err := s.Severity.Decode(d); err != nil {
 					return err
@@ -246250,7 +246885,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"severity\"")
 			}
 		case "software":
-			requiredBitSet[1] |= 1 << 2
+			requiredBitSet[1] |= 1 << 3
 			if err := func() error {
 				if err := s.Software.Decode(d); err != nil {
 					return err
@@ -246260,7 +246895,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 				return errors.Wrap(err, "decode field \"software\"")
 			}
 		case "status":
-			requiredBitSet[1] |= 1 << 3
+			requiredBitSet[1] |= 1 << 4
 			if err := func() error {
 				if err := s.Status.Decode(d); err != nil {
 					return err
@@ -246280,7 +246915,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) Decode(d *jx.Decoder) erro
 	var failures []validate.FieldError
 	for i, mask := range [2]uint8{
 		0b11111111,
-		0b00001111,
+		0b00011110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -248054,17 +248689,24 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) en
 		}
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification = [5]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification = [6]string{
 	0: "at",
 	1: "basis",
 	2: "by",
 	3: "entered",
-	4: "verified",
+	4: "read_by_ai",
+	5: "verified",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification from json.
@@ -248116,8 +248758,18 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) De
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"entered\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -248136,7 +248788,7 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) De
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010111,
+		0b00100111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -296858,6 +297510,8 @@ func (s *FindingsPostFindingsIDReopenOKIdentityMethod) Decode(d *jx.Decoder) err
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodAi
 	case FindingsPostFindingsIDReopenOKIdentityMethodAiShared:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodAiShared
+	case FindingsPostFindingsIDReopenOKIdentityMethodAiListed:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethodAiListed
 	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodMetadata
 	default:
@@ -298673,17 +299327,24 @@ func (s *FindingsPostFindingsIDReopenOKVerification) encodeFields(e *jx.Encoder)
 		}
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDReopenOKVerification = [5]string{
+var jsonFieldsNameOfFindingsPostFindingsIDReopenOKVerification = [6]string{
 	0: "at",
 	1: "basis",
 	2: "by",
 	3: "entered",
-	4: "verified",
+	4: "read_by_ai",
+	5: "verified",
 }
 
 // Decode decodes FindingsPostFindingsIDReopenOKVerification from json.
@@ -298735,8 +299396,18 @@ func (s *FindingsPostFindingsIDReopenOKVerification) Decode(d *jx.Decoder) error
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"entered\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -298755,7 +299426,7 @@ func (s *FindingsPostFindingsIDReopenOKVerification) Decode(d *jx.Decoder) error
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010111,
+		0b00100111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -304154,6 +304825,8 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) Decode(d *jx.Decoder) e
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAi
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiListed:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAiListed
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata
 	default:
@@ -305969,17 +306642,24 @@ func (s *FindingsPostFindingsIDUnverifyOKVerification) encodeFields(e *jx.Encode
 		}
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDUnverifyOKVerification = [5]string{
+var jsonFieldsNameOfFindingsPostFindingsIDUnverifyOKVerification = [6]string{
 	0: "at",
 	1: "basis",
 	2: "by",
 	3: "entered",
-	4: "verified",
+	4: "read_by_ai",
+	5: "verified",
 }
 
 // Decode decodes FindingsPostFindingsIDUnverifyOKVerification from json.
@@ -306031,8 +306711,18 @@ func (s *FindingsPostFindingsIDUnverifyOKVerification) Decode(d *jx.Decoder) err
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"entered\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -306051,7 +306741,7 @@ func (s *FindingsPostFindingsIDUnverifyOKVerification) Decode(d *jx.Decoder) err
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010111,
+		0b00100111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -311354,6 +312044,8 @@ func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) Decode(d *jx.Decoder) err
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAi
 	case FindingsPostFindingsIDVerifyOKIdentityMethodAiShared:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAiShared
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAiListed:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAiListed
 	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodMetadata
 	default:
@@ -313169,17 +313861,24 @@ func (s *FindingsPostFindingsIDVerifyOKVerification) encodeFields(e *jx.Encoder)
 		}
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfFindingsPostFindingsIDVerifyOKVerification = [5]string{
+var jsonFieldsNameOfFindingsPostFindingsIDVerifyOKVerification = [6]string{
 	0: "at",
 	1: "basis",
 	2: "by",
 	3: "entered",
-	4: "verified",
+	4: "read_by_ai",
+	5: "verified",
 }
 
 // Decode decodes FindingsPostFindingsIDVerifyOKVerification from json.
@@ -313231,8 +313930,18 @@ func (s *FindingsPostFindingsIDVerifyOKVerification) Decode(d *jx.Decoder) error
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"entered\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 4
+			requiredBitSet[0] |= 1 << 5
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -313251,7 +313960,7 @@ func (s *FindingsPostFindingsIDVerifyOKVerification) Decode(d *jx.Decoder) error
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00010111,
+		0b00100111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -406145,6 +406854,50 @@ func (s *NilFeedsGetFeedsCveIDOKRangesFrom) UnmarshalJSON(data []byte) error {
 	return s.Decode(d)
 }
 
+// Encode encodes FeedsGetFeedsCveIDOKReadByAi as json.
+func (o NilFeedsGetFeedsCveIDOKReadByAi) Encode(e *jx.Encoder) {
+	if o.Null {
+		e.Null()
+		return
+	}
+	o.Value.Encode(e)
+}
+
+// Decode decodes FeedsGetFeedsCveIDOKReadByAi from json.
+func (o *NilFeedsGetFeedsCveIDOKReadByAi) Decode(d *jx.Decoder) error {
+	if o == nil {
+		return errors.New("invalid: unable to decode NilFeedsGetFeedsCveIDOKReadByAi to nil")
+	}
+	if d.Next() == jx.Null {
+		if err := d.Null(); err != nil {
+			return err
+		}
+
+		var v FeedsGetFeedsCveIDOKReadByAi
+		o.Value = v
+		o.Null = true
+		return nil
+	}
+	o.Null = false
+	if err := o.Value.Decode(d); err != nil {
+		return err
+	}
+	return nil
+}
+
+// MarshalJSON implements stdjson.Marshaler.
+func (s NilFeedsGetFeedsCveIDOKReadByAi) MarshalJSON() ([]byte, error) {
+	e := jx.Encoder{}
+	s.Encode(&e)
+	return e.Bytes(), nil
+}
+
+// UnmarshalJSON implements stdjson.Unmarshaler.
+func (s *NilFeedsGetFeedsCveIDOKReadByAi) UnmarshalJSON(data []byte) error {
+	d := jx.DecodeBytes(data)
+	return s.Decode(d)
+}
+
 // Encode encodes FeedsGetFeedsCveIDOKSignalsItemDetail as json.
 func (o NilFeedsGetFeedsCveIDOKSignalsItemDetail) Encode(e *jx.Encoder) {
 	if o.Null {
@@ -465866,16 +466619,23 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) encodeFields(e *jx
 		s.By.Encode(e)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKNewItemsItemVerification = [4]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOKNewItemsItemVerification = [5]string{
 	0: "at",
 	1: "basis",
 	2: "by",
-	3: "verified",
+	3: "read_by_ai",
+	4: "verified",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKNewItemsItemVerification from json.
@@ -465917,8 +466677,18 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) Decode(d *jx.Decod
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"by\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -465937,7 +466707,7 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) Decode(d *jx.Decod
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -467953,16 +468723,23 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) encodeF
 		s.By.Encode(e)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification = [4]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification = [5]string{
 	0: "at",
 	1: "basis",
 	2: "by",
-	3: "verified",
+	3: "read_by_ai",
+	4: "verified",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification from json.
@@ -468004,8 +468781,18 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) Decode(
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"by\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -468024,7 +468811,7 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) Decode(
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -469691,16 +470478,23 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) encodeFields(
 		s.By.Encode(e)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsDocumentOKOpenMitigatedItemVerification = [4]string{
+var jsonFieldsNameOfReportsGetReportsDocumentOKOpenMitigatedItemVerification = [5]string{
 	0: "at",
 	1: "basis",
 	2: "by",
-	3: "verified",
+	3: "read_by_ai",
+	4: "verified",
 }
 
 // Decode decodes ReportsGetReportsDocumentOKOpenMitigatedItemVerification from json.
@@ -469742,8 +470536,18 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) Decode(d *jx.
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"by\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -469762,7 +470566,7 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) Decode(d *jx.
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -483173,16 +483977,23 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) encodeFie
 		s.By.Encode(e)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification = [4]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification = [5]string{
 	0: "at",
 	1: "basis",
 	2: "by",
-	3: "verified",
+	3: "read_by_ai",
+	4: "verified",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification from json.
@@ -483224,8 +484035,18 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) Decode(d 
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"by\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -483244,7 +484065,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) Decode(d 
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -485260,16 +486081,23 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification
 		s.By.Encode(e)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification = [4]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification = [5]string{
 	0: "at",
 	1: "basis",
 	2: "by",
-	3: "verified",
+	3: "read_by_ai",
+	4: "verified",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification from json.
@@ -485311,8 +486139,18 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"by\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -485331,7 +486169,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -486998,16 +487836,23 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) enco
 		s.By.Encode(e)
 	}
 	{
+		if s.ReadByAi.Set {
+			e.FieldStart("read_by_ai")
+			s.ReadByAi.Encode(e)
+		}
+	}
+	{
 		e.FieldStart("verified")
 		s.Verified.Encode(e)
 	}
 }
 
-var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification = [4]string{
+var jsonFieldsNameOfReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification = [5]string{
 	0: "at",
 	1: "basis",
 	2: "by",
-	3: "verified",
+	3: "read_by_ai",
+	4: "verified",
 }
 
 // Decode decodes ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification from json.
@@ -487049,8 +487894,18 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) Deco
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"by\"")
 			}
+		case "read_by_ai":
+			if err := func() error {
+				s.ReadByAi.Reset()
+				if err := s.ReadByAi.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"read_by_ai\"")
+			}
 		case "verified":
-			requiredBitSet[0] |= 1 << 3
+			requiredBitSet[0] |= 1 << 4
 			if err := func() error {
 				if err := s.Verified.Decode(d); err != nil {
 					return err
@@ -487069,7 +487924,7 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) Deco
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00001111,
+		0b00010111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

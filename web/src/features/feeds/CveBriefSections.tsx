@@ -3,6 +3,7 @@
 // only (GET /feeds/cve/{id}); the page around it adds what it knows (a device, its version).
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AiBlock } from '@/components/common/AiBlock'
 import { Card } from '@/components/common/Card'
 import { DrawerSection } from '@/components/common/Drawer'
 import { Section } from '@/components/common/PageHeader'
@@ -102,6 +103,25 @@ export function BriefEvidence({ b }: { b: CveBrief }) {
   )
 }
 
+/** The affected versions a model read in the record's text, where NVD and the record give none: the AI label, who read it and when. */
+export function BriefReadByAi({ b }: { b: CveBrief }) {
+  const { t } = useTranslation('feeds')
+  const read = b.read_by_ai
+  if (!read) return null
+  return (
+    <AiBlock origin="project">
+      <p>{t(read.page ? 'brief.readByAi.leadPage' : 'brief.readByAi.lead', { model: read.model, date: fmtDate(read.day) })}</p>
+      {read.page ? <p className="[overflow-wrap:anywhere]"><TextLink href={read.page} title={read.page}>{read.page}</TextLink></p> : null}
+      <ul className="grid gap-1">
+        {read.ranges.map((r) => (
+          <li key={`${r.vendor}-${r.product}-${r.versions}`} className="[overflow-wrap:anywhere]"><span className="font-medium">{r.vendor} {r.product}</span>: <span lang="en">{r.versions}</span></li>
+        ))}
+      </ul>
+      <p className="text-meta text-muted">{t('brief.readByAi.only')}</p>
+    </AiBlock>
+  )
+}
+
 /** The record's own words: the CNA's title, then NVD's (else the CNA's, else the list's) description. */
 export function BriefDescription({ b }: { b: CveBrief }) {
   const text = b.description || b.lists[0]?.description
@@ -130,6 +150,7 @@ export function CveBriefSections({ b, variant = 'page', todo = true, facts = fal
   return (
     <>
       {todo ? <Part id="todo" title={t('brief.todo.title')} variant={variant}><BriefTodo b={b} mark={mark} known={known} yours={yours} waiting={waiting} late={late} /></Part> : null}
+      {b.read_by_ai ? <Part id="read-by-ai" title={t(b.read_by_ai.page ? 'brief.readByAi.titlePage' : 'brief.readByAi.title')} variant={variant}><BriefReadByAi b={b} /></Part> : null}
       <Part id="evidence" title={t('brief.evidence.title')} variant={variant}><BriefEvidence b={b} /></Part>
       {described ? <Part id="description" title={t('cve.description')} variant={variant}><BriefDescription b={b} /></Part> : null}
       {refs ? <Part id="sources" title={t('brief.sources')} variant={variant}><BriefSources b={b} /></Part> : null}

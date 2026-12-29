@@ -191,6 +191,9 @@ func writeRecords(ctx context.Context, tx *sql.Tx, recs []CVERecord, k recordKee
 				return out, err
 			}
 		}
+		if err := markRejectedReading(ctx, tx, r.CVE, r.State == RecordRejected); err != nil {
+			return out, err
+		}
 		if r.State == RecordRejected {
 			if !k.have[r.CVE] {
 				continue

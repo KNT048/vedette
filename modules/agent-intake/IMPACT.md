@@ -160,3 +160,6 @@
 
 ## Modifying: `binary_only` catalogue entries (`mapper.go` `linuxProduct`, `core/productid.ResolveSourceName`)
 - `linuxProduct(name, source...)` tries the package's own name first, then its source package's (apk origin, deb Source). A catalogue entry with `"binary_only": true` is found by the first step only: the sibling binaries of the same source ("-openrc", "-doc", "lib…") keep their own name and get no product, so a library-only install never receives a daemon's CVEs. Any new branch of `mapPackages` that resolves a source name must go through `linuxProduct` (or `ResolveSourceName`), not `Resolve` directly.
+
+## Modifying: the names a Windows program row is read as (`program.go` `programNames`, `ProgramNames`)
+- Read by the box's own intake and, outside a box, by `cmd/vedette-feed names`, which asks the model only about programs these names do not reach: a change here changes what that run asks and publishes.

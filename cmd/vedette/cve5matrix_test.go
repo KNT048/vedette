@@ -262,9 +262,11 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 			cna:    `{` + acme + `,"versions":[{"version":"2.0","lessThanOrEqual":"*","status":"unaffected","versionType":"semver"}]}`,
 			nvd:    []cve5NVD{{cpe: "cpe:2.3:a:acme:gateway:1.0:*:*:*:*:*:*:*"}},
 			probes: probes("2.5", "undecided")},
+		// by the letter no version is affected at all; the makers who write this list the releases that hold the fix (CERT@VDE's
+		// "2.1.1340 to 2.1.1387 unaffected") and mark the rest wrongly, so a release outside the ranges gets no "not affected" from it
 		{name: "defaultStatus unaffected and only unaffected ranges", assigner: "acme",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"0","lessThan":"2.0","status":"unaffected"}]}`,
-			probes: probes("1.0", "na", "3.0", "na")},
+			probes: probes("1.0", "na", "3.0", "silent")},
 		{name: "an affected range in one entry wins over another entry's unaffected range", assigner: "acme",
 			cna: `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.4","lessThan":"1.6","status":"affected","versionType":"semver"}]},` +
 				`{` + acme + `,"versions":[{"version":"0","lessThan":"2.0","status":"unaffected","versionType":"semver"}]}`,
@@ -384,9 +386,10 @@ func TestCVE5Matrix_ReaderAndMatcher(t *testing.T) {
 			cna: `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"1.0","lessThan":"3.0","status":"affected","versionType":"semver",` +
 				`"changes":[{"at":"1.5","status":"unaffected"},{"at":"2.0","status":"affected"}]}]}`,
 			probes: probes("1.2", "undecided", "1.7", "undecided", "2.5", "undecided")},
-		{name: "a WordPress add-on's fix after its last affected version: not read, as before", assigner: "Patchstack",
+		// a change past the end of a range says nothing the range does not: the range is read, whoever wrote it
+		{name: "a WordPress add-on's fix after its last affected version: the range stands", assigner: "Patchstack",
 			cna:    `{` + acme + `,"defaultStatus":"unaffected","versions":[{"version":"n/a","lessThanOrEqual":"6.5.5","status":"affected","changes":[{"at":"6.5.6","status":"unaffected"}]}]}`,
-			probes: probes("6.5.5", "undecided", "6.5.6", "undecided")},
+			probes: probes("6.5.5", "open", "6.5.6", "undecided")},
 		// a fix inside the range the range does not leave: a fix per release line (EEF's, Hitachi's), where the schema's letter says
 		// every later version is unaffected; a hotfix closes the release it is of (Palo Alto's)
 		{name: "a change at a hotfix build: it closes its own release, and the range goes on to its end", assigner: "acme",

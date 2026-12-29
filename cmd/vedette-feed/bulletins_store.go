@@ -45,6 +45,8 @@ const (
 const (
 	kindRSSFull   = "rss-full"
 	kindChangelog = "release-changelog"
+	// kindChannels is a page of security updates of a product with update channels (bulletins_channels.go).
+	kindChannels = "channel-builds"
 )
 
 type bulletinSources struct {
@@ -69,6 +71,8 @@ type bulletinIndex struct {
 	Channels   []string `json:"channels,omitempty"`
 	Header     string   `json:"header,omitempty"`
 	LinesSince []string `json:"lines_since,omitempty"`
+	// VersionPrefix is what a device's version has before the build a channel-builds page states ("16.0.").
+	VersionPrefix string `json:"version_prefix,omitempty"`
 }
 
 type bulletinProduct struct {
@@ -78,6 +82,9 @@ type bulletinProduct struct {
 	// PageNames are the names one of which a notice must hold as a token for a statement about the product to count (an rss-full
 	// source's pages speak of many products): the product's own name, never a release label such as "v7".
 	PageNames []string `json:"page_names,omitempty"`
+	// Records are the names a channel-builds source's maker writes the product under in its CVE records (bulletinfacts Records).
+	Records []string `json:"records,omitempty"`
+	Apart   []string `json:"apart,omitempty"`
 }
 
 var (
@@ -86,6 +93,7 @@ var (
 	bsMajorRE   = regexp.MustCompile(`^[0-9]{1,4}$`)
 	bsVersionOK = regexp.MustCompile(`^v?[0-9][0-9a-z.x-]*$`) // a version after a product name ("RouterOS 7", "RouterOS v7", "RouterOS 7.x")
 	bsSpaceRE   = regexp.MustCompile(`\s+`)
+	bsPrefixRE  = regexp.MustCompile(`^(?:[0-9]{1,4}\.){1,2}$`)
 )
 
 // loadBulletinSources reads the sources file whole or not at all: known fields only, every source checked.
@@ -140,6 +148,9 @@ func (s bulletinSource) check() error {
 	case len(s.Products) == 0 || len(s.Products) > bsMaxProducts:
 		return errors.New("products")
 	}
+	if ix.VersionPrefix != "" && ix.Kind != kindChannels {
+		return errors.New("version_prefix is a channel-builds page's")
+	}
 	switch ix.Kind {
 	case kindRSSFull:
 		if !httpsURL(ix.URL) || !httpsURL(ix.LinkPrefix) || ix.Channels != nil || ix.Header != "" || ix.LinesSince != nil {
@@ -168,11 +179,19 @@ func (s bulletinSource) check() error {
 				return fmt.Errorf("lines_since %q is not major.minor", clipText(l, 20))
 			}
 		}
+	case kindChannels:
+		if !httpsURL(ix.URL) || !bsPrefixRE.MatchString(ix.VersionPrefix) || ix.LinkPrefix != "" || ix.Since != "" || ix.Channels != nil ||
+			ix.Header != "" || ix.LinesSince != nil || len(s.Products) != 1 || s.Products[0].PageNames != nil || len(s.Products[0].Records) > bsMaxNames || len(s.Products[0].Apart) > bsMaxNames {
+			return errors.New("a channel-builds page: url (https), version_prefix and one product without page_names, nothing else")
+		}
 	default:
 		return fmt.Errorf("the index kind %q", clipText(ix.Kind, 30))
 	}
 	keys := map[string]bool{}
 	for _, p := range s.Products {
+		if (p.Records != nil || p.Apart != nil) && ix.Kind != kindChannels {
+			return fmt.Errorf("the product %q: records and apart are a channel-builds page's", clipText(p.Key, 60))
+		}
 		if _, ok := productid.ByKey(p.Key); !ok || p.Key != productid.NormalizeKey(p.Key) {
 			return fmt.Errorf("the product %q is not a catalogue key", clipText(p.Key, 60))
 		}

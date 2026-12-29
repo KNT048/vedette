@@ -101,6 +101,39 @@ describe('Software tab: what each line needs, from any row of the software', () 
   })
 })
 
+describe('Software tab: CVEs that could not be compared', () => {
+  it('a program says in one line how many CVEs name it without a version to compare, and lists them on a press', async () => {
+    const user = userEvent.setup()
+    cards({})
+    const sid = assetsStore.get().find((a) => a.id === 'a-rt02')!.software[0]!
+    server.use(http.get('*/api/v1/findings/devices/:id/not-compared', () => HttpResponse.json({ items: [{ software: sid.id, count: 2, cves: ['CVE-2026-20805', 'CVE-2026-20816'] }] })))
+    renderApp('/devices/a-rt02?tab=software')
+    const say = '2 CVEs name this program without a version Vedette can compare'
+    await user.click(await within(await line(sid.display)).findByRole('button', { name: say }, T))
+    const dialog = await screen.findByRole('dialog', undefined, T)
+    expect(within(dialog).getByRole('link', { name: 'CVE-2026-20805' })).toHaveAttribute('href', '/cve/CVE-2026-20805')
+    expect(within(dialog).getAllByRole('link')).toHaveLength(2)
+    expect(dialog).not.toHaveTextContent('are listed')
+  })
+
+  it('a program with more CVEs than the list holds says how many there are, and that the newest are listed', async () => {
+    const user = userEvent.setup()
+    cards({})
+    const sid = assetsStore.get().find((a) => a.id === 'a-rt02')!.software[0]!
+    server.use(http.get('*/api/v1/findings/devices/:id/not-compared', () => HttpResponse.json({ items: [{ software: sid.id, count: 918, cves: ['CVE-2026-20805', 'CVE-2026-20816'] }] })))
+    renderApp('/devices/a-rt02?tab=software')
+    await user.click(await within(await line(sid.display)).findByRole('button', { name: '918 CVEs name this program without a version Vedette can compare' }, T))
+    expect(await screen.findByRole('dialog', undefined, T)).toHaveTextContent('The newest 2 of 918 are listed.')
+  })
+
+  it('the operating system a device states has its line above the table', async () => {
+    cards({})
+    server.use(http.get('*/api/v1/findings/devices/:id/not-compared', () => HttpResponse.json({ items: [{ software: 'os:a-rt02', count: 1, cves: ['CVE-2026-20805'] }] })))
+    renderApp('/devices/a-rt02?tab=software')
+    expect(await screen.findByRole('button', { name: '1 CVE names this program without a version Vedette can compare' }, T)).toBeInTheDocument()
+  })
+})
+
 describe('Software tab: every line can be corrected', () => {
   it('agent, SNMP and scan lines offer "Correct version…" in their menu; a person\'s software is changed or removed', async () => {
     const user = userEvent.setup()

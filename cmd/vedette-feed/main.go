@@ -71,6 +71,21 @@
 //	vedette-feed pack-build --dir DIR [--previous FILE]
 //
 // and joins the release through review --pack DIR.
+//
+// The CVE records whose affected versions stand only in words (pack-build --unread) are read by a model, once each, by
+//
+//	vedette-feed readings --unread FILE --base DIR --out DIR --state DIR
+//
+// (readings.go: a ledger of every answer, checks in code, a daily cap; a job of its own in the workflow, with the model's key and no
+// signing key), and join the release through review --readings DIR.
+//
+// The program names no box's own code can tie to a product are placed beside them (names.go), from a public package index and from
+// the sealed lists boxes send, each asked about once; also with the model's key and no signing key:
+//
+//	vedette-feed names --winget FILE (--pack DIR --kev FILE | --catalogue-db FILE) --state DIR --out DIR [--base DIR] [--submissions DIR]
+//	vedette-feed names-key
+//
+// and join the release through review --names DIR.
 package main
 
 import (
@@ -121,8 +136,12 @@ var errUsage = errors.New("usage: vedette-feed aggregate [--submissions DIR [--m
 	"       vedette-feed bulletins-fetch --dir DIR [--sources FILE] [--max-pages N] [--source ID]\n" +
 	"       vedette-feed bulletins-read --dir DIR [--sources FILE]\n" +
 	"       vedette-feed advisories-fetch --dir DIR [--sources FILE] [--kev FILE] [--max-docs N] [--source ID]\n" +
-	"       vedette-feed pack-build --dir DIR [--work DIR] [--previous FILE] [--accept-loss]\n" +
-	"       vedette-feed review --base DIR (--run DIR | --carry) --out DIR --state DIR --summary FILE [--pack DIR] [--identity-maintainer DIR] [--cap-usd X]\n" +
+	"       vedette-feed pack-build --dir DIR [--work DIR] [--previous FILE] [--accept-loss] [--unread FILE]\n" +
+	"       vedette-feed pack-build --unread FILE --records ZIP --nvd XZ --kev FILE\n" +
+	"       vedette-feed review --base DIR (--run DIR | --carry) --out DIR --state DIR --summary FILE [--pack DIR] [--readings DIR] [--names DIR] [--identity-maintainer DIR] [--cap-usd X]\n" +
+	"       vedette-feed readings --unread FILE --base DIR --out DIR --state DIR [--withdrawn FILE] [--cap-usd X] [--deadline D] [--calls N] [--eval N] [--questions DIR | --answers DIR --model NAME] [--mix-eval N] [--max-new N]\n" +
+	"       vedette-feed names --winget FILE (--pack DIR --kev FILE | --catalogue-db FILE) --state DIR --out DIR [--base DIR] [--submissions DIR] [--identity-dir DIR] [--identity-maintainer DIR] [--summary FILE] [--cap-usd X] [--max N] [--deadline D] [--accept-bounds]\n" +
+	"       vedette-feed names-key\n" +
 	"       vedette-feed sign --dir DIR --pubkey KEY\n" +
 	"       vedette-feed verify --dir DIR --pubkey KEY [--pubkey KEY ...] [--drop-bad-pack]")
 
@@ -142,6 +161,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, a *aggreg
 			return runAdvisoriesFetch(ctx, args[1:], stdout, stderr)
 		case "pack-build":
 			return runPackBuild(ctx, args[1:], newPackBuilder(stdout), stderr)
+		case "readings":
+			return runReadings(ctx, args[1:], stdout, stderr, os.Getenv)
+		case "names":
+			return newNamesRunner(stdout).run(ctx, args[1:], stderr)
+		case "names-key":
+			return runNamesKey(stdout)
 		case "sign":
 			return runSign(args[1:], stdout, stderr, os.Getenv)
 		case "verify":

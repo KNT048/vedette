@@ -1518,6 +1518,13 @@ type Handler interface {
 	//
 	// GET /findings/devices/{id}/first-match
 	FindingsGetFindingsDevicesIDFirstMatch(ctx context.Context, params FindingsGetFindingsDevicesIDFirstMatchParams) (*FindingsGetFindingsDevicesIDFirstMatchOK, error)
+	// FindingsGetFindingsDevicesIDNotCompared implements findings_get_findings_devices_id_not_compared operation.
+	//
+	// Per software line of a device, the CVEs that name its program without a version Vedette can compare:
+	// in no list of findings and no count of them, since nobody can act on one there.
+	//
+	// GET /findings/devices/{id}/not-compared
+	FindingsGetFindingsDevicesIDNotCompared(ctx context.Context, params FindingsGetFindingsDevicesIDNotComparedParams) (*FindingsGetFindingsDevicesIDNotComparedOK, error)
 	// FindingsGetFindingsFixes implements findings_get_findings_fixes operation.
 	//
 	// By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with

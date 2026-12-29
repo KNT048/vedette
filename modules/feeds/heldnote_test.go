@@ -138,6 +138,9 @@ func fillHeld(t *testing.T, db *store.DB) {
 			{CVE: "CVE-2026-0002", Date: epoch0}}); err != nil {
 			return err
 		}
+		if _, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_reading (cve, model, day) VALUES ('CVE-2026-0001', 'claude-haiku', '2026-11-04')`); err != nil {
+			return err
+		}
 		_, err := tx.ExecContext(t.Context(), `INSERT INTO feeds_winrel (build, server, product, display, line, ga, ga_rev) VALUES (26100, 1, 'windows_server_2025', 'Windows Server 2025', 26100, '2024-11-01', 2314)`)
 		return err
 	})

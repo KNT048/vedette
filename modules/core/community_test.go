@@ -20,6 +20,7 @@ import (
 
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/namemap"
 	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/core"
 )
@@ -41,6 +42,11 @@ type fakeShare struct {
 	idSince   []communityfeed.Mark
 	idVersion string
 	idFeed    []communityfeed.FeedIdentity
+	// the placed program names
+	nameVersion   string
+	names         []namemap.Entry
+	stuck         []communityfeed.StuckName
+	stuckNotReady bool
 	// what a new feed would close: closing of standing (CommunityClosing, IdentityClosing)
 	closing, idClosing   []string
 	standing, idStanding int
@@ -104,6 +110,26 @@ func (f *fakeShare) SetIdentityFeed(_ context.Context, version string, items []c
 	return len(items)
 }
 
+func (f *fakeShare) SetNameMap(_ context.Context, version string, entries []namemap.Entry) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.nameVersion, f.names = version, entries
+	return len(entries)
+}
+
+func (f *fakeShare) NamesClosing(context.Context, []namemap.Entry) ([]string, int, error) {
+	return nil, 0, nil
+}
+
+func (f *fakeShare) StuckNames(context.Context) ([]communityfeed.StuckName, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.stuckNotReady {
+		return nil, false, nil
+	}
+	return f.stuck, true, nil
+}
+
 func (f *fakeShare) CommunityClosing(context.Context, []communityfeed.FeedClaim) ([]string, int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -138,6 +164,8 @@ type relay struct {
 	// identity: the relay has the identity route (else it answers 404 there, as a relay of an older release does)
 	identity bool
 	idBodies [][]byte
+	// the sealed lists of program names
+	nameBodies [][]byte
 }
 
 func newRelay(t *testing.T) *relay {
@@ -146,6 +174,12 @@ func newRelay(t *testing.T) *relay {
 		b, _ := io.ReadAll(req.Body)
 		r.mu.Lock()
 		defer r.mu.Unlock()
+		if req.URL.Path == "/v1/submit-names" {
+			r.nameBodies = append(r.nameBodies, b)
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"accepted":1,"rejected":[]}`))
+			return
+		}
 		if req.URL.Path == "/v1/submit-identity" && r.identity && req.Header.Get("Content-Type") == "application/json" {
 			r.idBodies = append(r.idBodies, b)
 			w.WriteHeader(http.StatusAccepted)

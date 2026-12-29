@@ -8,7 +8,7 @@ package main
 //
 // sign signs every feed file in DIR that has no signature next to it (a file carried forward from the previous release keeps the
 // signature it was published with) over the statement a box rebuilds for it (each file's own header: communityfeed, openjdkfacts,
-// bulletinfacts, advisoryfacts), as minisign does (prehashed "ED", trusted comment "file:<name> version:<version>"), then verifies
+// bulletinfacts, advisoryfacts, cvereadings), as minisign does (prehashed "ED", trusted comment "file:<name> version:<version>"), then verifies
 // every signature in DIR with --pubkey. The secret key is the text of an unencrypted minisign secret key file (minisign -G -W), read
 // from VEDETTE_FEED_SIGNING_KEY only, never written to disk, printed or logged; its public half must be --pubkey, so a wrong secret
 // never publishes. verify checks every feed file in DIR against the keys given (a release's keys and the feed key: what a box
@@ -45,16 +45,27 @@ import (
 // signingKeyEnv is the environment variable that holds the feed key's secret half.
 const signingKeyEnv = "VEDETTE_FEED_SIGNING_KEY"
 
-// feedFiles are the files a release carries and a box verifies, with the statement a box rebuilds for each.
-var feedFiles = []struct {
+// feedFile is a file a release carries and a box verifies, with the statement a box rebuilds for it.
+type feedFile struct {
 	name      string
 	statement func(data []byte) ([]byte, error)
-}{
+}
+
+// feedFiles are these and the files a paid step makes with a ledger beside them (ledgeredFiles).
+var feedFiles = withLedgered([]feedFile{
 	{communityfeed.FeedFile, func(d []byte) ([]byte, error) { return communityfeed.FeedStatement(headVersion(d), d) }},
 	{communityfeed.IdentityFeedFile, func(d []byte) ([]byte, error) { return communityfeed.IdentityStatement(headVersion(d), d) }},
 	{openjdkfacts.File, func(d []byte) ([]byte, error) { return openjdkfacts.Statement(openjdkfacts.VersionOf(d), d) }},
 	{bulletinfacts.File, func(d []byte) ([]byte, error) { return bulletinfacts.Statement(bulletinfacts.VersionOf(d), d) }},
+	{bulletinfacts.ChannelsFile, func(d []byte) ([]byte, error) { return bulletinfacts.ChannelStatement(bulletinfacts.VersionOf(d), d) }},
 	{advisoryfacts.File, func(d []byte) ([]byte, error) { return advisoryfacts.Statement(advisoryfacts.VersionOf(d), d) }},
+})
+
+func withLedgered(files []feedFile) []feedFile {
+	for _, l := range ledgeredFiles {
+		files = append(files, feedFile{l.file, l.statement})
+	}
+	return files
 }
 
 // headVersion is the version field of a feed file ("" when it has none).
@@ -116,6 +127,25 @@ func (k secretKey) sign(msg []byte, tc string) []byte {
 	return []byte("untrusted comment: signature from the Vedette feed key\n" +
 		base64.StdEncoding.EncodeToString(append(append([]byte("ED"), k.id[:]...), sig...)) + "\ntrusted comment: " + tc + "\n" +
 		base64.StdEncoding.EncodeToString(global) + "\n")
+}
+
+// verifyLedger says the ledger beside l's signed file, when the directory has one, is the one the file names.
+func verifyLedger(dir string, l signedLedgered, signed []byte) error {
+	data, err := os.ReadFile(filepath.Join(dir, l.ledger)) //nolint:gosec // G304: a file of the directory the command was given
+	if errors.Is(err, iofs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, want, err := l.read(signed)
+	if err != nil {
+		return err
+	}
+	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != want {
+		return fmt.Errorf("%s is not the ledger %s names", l.ledger, l.file)
+	}
+	return nil
 }
 
 // keysFlag collects --pubkey.
@@ -229,6 +259,14 @@ func runVerify(args []string, stdout, stderr io.Writer) error {
 		}
 		if err := relkeys.VerifyFeedContent(stmt, sig, trust); err != nil {
 			return fmt.Errorf("verify: %s: %w", f.name, err)
+		}
+		for _, l := range ledgeredFiles {
+			if f.name != l.file {
+				continue
+			}
+			if err := verifyLedger(*dir, l, data); err != nil {
+				return fmt.Errorf("verify: %w", err)
+			}
 		}
 		sum := sha256.Sum256(data)
 		_, _ = fmt.Fprintf(stdout, "%s %s %s\n", f.name, headVersion(data), hex.EncodeToString(sum[:]))

@@ -8,6 +8,7 @@ import (
 	"sync/atomic"
 
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/namemap"
 	"github.com/knt048/vedette/core/productid"
 	"github.com/knt048/vedette/core/store"
 )
@@ -39,6 +40,9 @@ type sharedIdentityState struct {
 type sharedSnapshot struct {
 	by     map[nameKey]communityfeed.IdentityKey
 	loaded bool
+	// listed are the placed program names, by hash (namemap.go), loaded as above.
+	listed       map[string]namemap.Entry
+	listedLoaded bool
 }
 
 // current is the feed's state now (empty and not loaded when none was set).
@@ -79,7 +83,9 @@ func (s *Service) SetIdentityFeed(ctx context.Context, version string, items []c
 	if len(next) == 0 {
 		next = nil
 	}
-	s.sharedIDs.snap.Store(&sharedSnapshot{by: next, loaded: true})
+	snap := s.sharedIDs.current()
+	snap.by, snap.loaded = next, true
+	s.sharedIDs.snap.Store(&snap)
 	names := make(map[string]bool, len(changed))
 	for k := range changed {
 		names[k.String()] = true

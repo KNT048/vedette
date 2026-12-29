@@ -323,7 +323,11 @@ func (t *transition) detected(d Detection, answered bool) error {
 	if f.Verified != VerifiedPerson {
 		f.byEntry = false
 	}
-	f.RangeOrigin = d.RangeOrigin
+	// a finding another source opened stays that source's while a model's reading is what still calls it affected: the reading's
+	// withdrawal is no exit for it (reading.go)
+	if d.RangeOrigin != RangeReading || was.RangeOrigin == RangeReading {
+		f.RangeOrigin = d.RangeOrigin
+	}
 	daily := t.now.Sub(was.LastSeen) >= lastSeenStep
 	if daily || !sameEvidence(f.Evidence, d.Evidence) { // the times of the reading and of the check move with the daily step
 		f.Evidence = d.Evidence

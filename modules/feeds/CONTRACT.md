@@ -636,6 +636,18 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   the CPE's target_sw (`kevRecordRow`, `Range.MatchRow`), so the row speaks for that system only. NVD's running-on platforms are not
   read so: they reach the matcher with their NVD row (`AffectedRow.Platforms`, `KevAffected`, `Range.MatchRow`) as the environment
   the row's product runs on, never as an affected product (findings P-2). `TestKevAffected_CarriesNVDsRunningOnSystems`. An entry naming any other platform (a model) still leaves its product's generic rows out. `TestRecordSystems_EntryLimitedToSystems`.
+  **What a record states in its fields** (reader `ranges-30`). A platform that says itself that it is no system (hardware, an appliance or
+  a way of installing, a generation of a model ("Gen7"), the product's own name; a number alone says nothing, as systems are written with
+  one too; never one with a system's word or a negation: `certainlyNoSystem`) drops alone beside a system the reader knows; any other
+  platform it cannot place leaves the statement unread. A list of only such platforms, with a
+  stated range and one statement for the product, holds for the product and only says "affected" (not for Juniper, Microsoft or a product
+  with a version scheme). A change past a range's end says nothing more, and "up to X" with "X unaffected" says nothing of X. An
+  unaffected source revision beside a release range is ignored. CPE names keep quoted characters. Of several CPEs of one entry the
+  entry's own product is read, and each other named product the CNA's entries give no row gets an unread row (`cpeIdentity`). A code
+  host's repository names its package's project. What is left out is counted by why (`LeftOut`). `TestParseCVERecord_Structure`,
+  `TestParseCVERecord_APlatformThatMayBeASystem`, `TestParseCVERecord_ANumberIsNoModel`, `TestParseCVERecord_TheOtherProductsOfAnEntry`, `TestParseCVERecord_LeftOutByReason`.
+  The pack build can also list the records the reader finds no usable version in (`Unread`, `BuildUnread`, `PackSources.Unread`: the
+  readings step's list, INV-73); the pack is the same with or without it. `TestUnread_SaysWhyARecordGivesNoVersion`, `TestUnread_List`.
   A platform that names some releases, editions or a driver branch of a system ("Windows Server 2019", "Windows 10 Version 1809 for
   x64-based Systems", "Linux(R580)", "Ubuntu 24.04 LTS") is read as the system's family when every word of it is a family word or a
   release word, and a build of the product for one system (".NET 8.0 runtime installed on Linux", "Microsoft Teams for Android") when
@@ -841,7 +853,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   affected ranges reads: for a product with a version scheme the scheme reads them (`StatementScheme`), for any other the generic
   comparison as the vendor's stated ranges (`Range.UnaffectedRow`, `MatchRead.Unaffected`, findings `Vuln.StatedUnaffected`), each only
   from the vendor's own CNA (`Range.VendorCNA` as `trustRow` reads it): a third party's states what it looked at. An entry whose
-  unlisted versions are unaffected and that states no version of another status (Palo Alto's "Cloud NGFW", "All" unaffected) keeps one
+  unlisted versions are unaffected and that states no version of another status and names no release (`listsRelease`; Palo Alto's "Cloud NGFW", "All" unaffected; an entry that lists only single releases as unaffected names the fixed ones, and nothing is claimed of the product) keeps one
   such row of every version (from "0": no version of the product is affected).
   For a product with a version scheme, a record also keeps two kinds of rows that can only support "not affected", never "affected",
   and that no reader of affected ranges reads (`RangeScheme` refuses them; `StatementScheme` reads them): a range the vendor states
@@ -1208,6 +1220,49 @@ IDs are stable (code comments cite them); a retired ID is not reused.
   findings as `LineCover.In`, each own, beside or apart to the product (stored parts that do not read: the source says nothing about
   the CVE). `TestAnnouncementStatements_Real`, `TestAnnouncementReading`, `TestParseDotnetParts`, `TestAnnouncementPull`,
   `TestApplyLines_PartsOnlyForListedParts`.
+- **INV-73** **CVE records read by a model** (`readings.go`, source `cve-readings`, `core/cvereadings`, every 6 hours): the file is read
+  only with the release keys' signature over its statement, a version older than the one applied is refused, a release without the file
+  changes nothing before one was applied, and every refusal keeps what is stored. It is applied as differences: an unchanged file changes
+  no row, so nothing is matched again. What it states is stored apart from the record's and NVD's ranges (`feeds_reading`,
+  `feeds_reading_range`), for every CVE of the file, so a CVE that enters the catalogue later has its reading without a new download; a
+  CVE no longer in the file loses it. A reading **counts** only while the source is on, the catalogue holds the CVE, the box has read its
+  record and not as rejected (`feeds_record_rejected`, kept whether or not the reading has arrived), NVD has no row for it, and no row of the record is one a device's version is compared with (`comparableRow`,
+  the rule the feed run lists unread records by): the whole CVE, decided when it is read, so a later answer takes over at once. It is
+  never among a CVE's ranges (`Range`, `KevAffected`, `Catalogue`): no origin of them, no part of a complete list, nothing a "not
+  affected" or a closing rests on. A reader asks for it (`MatchRead.Reading`, `Brief.Reading`, API `read_by_ai`) and labels it as read
+  by AI, from the maker's page when the reading names one. The operating systems an entry is limited to are
+  kept with its ranges (`ReadRow.Systems`) and named in the brief's version words. Its entries are read by the record reader and, like the record's, a product
+  compared by a version scheme or by rules of its own (`recordSkipped`) gives no entry to the generic comparison. The product index
+  (`RangeProducts`, `RangeCVEs`) includes it, and so does the catalogue's products a program may be tied to
+  (`CatalogueProducts`: a product only a reading in use names, counted on CVEs no range names it for; `PackProducts` for the feed run's
+  names step, from the readings of the release before). `TestReadingProducts`. A release a **scheduled** pull reads is held like a project feed's (INV-65: the same
+  ledger, bounds, reason on the Feeds page and one notice) when it would take stored rows from an abnormal share of the CVEs with an
+  open finding and a reading in use, when it no longer reads at least 25 and 20% of the readings in use (`readingInUse`; records the
+  box has since read itself are not in use), or when it has the version applied and other content; Fetch now applies it.
+  `MatchRead.Answered` says NVD or the record give the CVE's versions, with a stored reading or without one, and `ReadingOff` that
+  the source is off (findings INV-72). `TestReadingsPull`, `TestReadingCounts`, `TestReadingsHeld`, `TestReadingAnswered`.
+
+- **INV-74** **Microsoft's Office security update notes** (`office-updates`, a line source, on by default, every 6 hours, rank
+  `vendor`, listed `ranges`, only Click-to-Run installs). The box never reads Microsoft's page: the project reads it into
+  `channel-builds.json` (`core/bulletinfacts` `Channels`: per dated entry the lowest fixed build of every release line and the CVE
+  ids; no text) and publishes it signed in the feed releases. A box pulls it only while a device runs Office, verifies the signature
+  before reading it, reads the file whole or not at all and refuses an older version (`lines_channels.go`). Statements per CVE:
+  what the page lists (`ChannelSource.Affected`: below a line's fixed build affected, a line the entry lists no build for fixed
+  from its next listed one, a line newer than every listed one not affected), dated for CVEs the page leaves out by the maker's
+  record when it names a build of the page (`Complete`); of a CVE of the product the page does not list, "not affected" when the
+  maker's record names only editions apart (`ChannelSource.Apart`: other platforms, hosted services, MSI editions), else, when
+  published before the page's first entry, "fixed" from each line's lowest listed build on and on every line newer than the first
+  entry's (`Floor`), nothing below; no publication date, no statement. The statements are of the catalogue as it is at a pull: a CVE
+  that arrives later gets its statement at the next one. `TestChannelAffected_ListedBuildsAreFixed`, `TestChannelStatements`,
+  `TestUnlistedStatements`.
+- **INV-75** **Windows releases before 10 in CVE records**: an entry that names one ("Windows Server 2012 R2", "Windows 7 Service
+  Pack 1": `winrel.LegacyByName`) is NVD's product of it, and a row ending at a 6.x build with its update revision is read by the
+  generic views although its maker is Microsoft (`windowsReleaseRow`, `winrel.LegacyEnd`); such rows are also in `VendorUnread`.
+  `TestCVERecord_WindowsBefore10`.
+
+`Store.LoadSample` (`sample.go`) stores records and a readings file as a pull of each would, with no download and no signature;
+only the repository's reverse test calls it (`cmd/vedette` `TestReverse`: a device that reports what a record names is told,
+asked, or counted as silent by reason, and the counts only go down).
 
 ## Preconditions and postconditions
 
@@ -1231,7 +1286,7 @@ IDs are stable (code comments cite them); a retired ID is not reused.
 - **FORBID-4** Reading or writing `inv_*` tables; matching goes through `feeds.Inventory`.
 
 ## Tables owned (`feeds_`)
-`feeds_cna`, `feeds_cve`, `feeds_cve_copy`, `feeds_cve_metric`, `feeds_cve_old`, `feeds_cve_range`, `feeds_cve_ref`, `feeds_data_loaded`, `feeds_distro_fix`, `feeds_distro_listed`, `feeds_distro_triage`, `feeds_epss`, `feeds_epss_baseline`, `feeds_epss_hist`, `feeds_fetch_log`, `feeds_fix_history`, `feeds_fix_history_read`, `feeds_identity`, `feeds_ioc`, `feeds_ioc_source`, `feeds_kev`, `feeds_line_cve`, `feeds_line_status`, `feeds_line_support`, `feeds_nvd_cursor`, `feeds_old_scope`, `feeds_release_line`, `feeds_signal`, `feeds_source`, `feeds_weekly_answer`, `feeds_winrel`, `feeds_winrel_update` (main database; migrations in `modules/feeds/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are findings' self-checks (`modules/findings/selfcheck.go`) and two queries of `feeds_signal` in the binary's wiring (`cmd/vedette/urgency.go`, `cmd/vedette/notifyfindings.go`). Everything else goes through the `feeds` service.
+`feeds_cna`, `feeds_cve`, `feeds_cve_copy`, `feeds_cve_metric`, `feeds_cve_old`, `feeds_cve_range`, `feeds_cve_ref`, `feeds_data_loaded`, `feeds_distro_fix`, `feeds_distro_listed`, `feeds_distro_triage`, `feeds_epss`, `feeds_epss_baseline`, `feeds_epss_hist`, `feeds_fetch_log`, `feeds_fix_history`, `feeds_fix_history_read`, `feeds_identity`, `feeds_ioc`, `feeds_ioc_source`, `feeds_kev`, `feeds_line_cve`, `feeds_line_status`, `feeds_line_support`, `feeds_nvd_cursor`, `feeds_old_scope`, `feeds_reading`, `feeds_reading_range`, `feeds_record_rejected`, `feeds_release_line`, `feeds_signal`, `feeds_source`, `feeds_weekly_answer`, `feeds_winrel`, `feeds_winrel_update` (main database; migrations in `modules/feeds/migrations/sqlite`, the schema of a fresh install in `docs/SCHEMA.sql`). No other module writes them; the read-only exceptions are findings' self-checks (`modules/findings/selfcheck.go`) and two queries of `feeds_signal` in the binary's wiring (`cmd/vedette/urgency.go`, `cmd/vedette/notifyfindings.go`). Everything else goes through the `feeds` service.
 
 ## Events
 

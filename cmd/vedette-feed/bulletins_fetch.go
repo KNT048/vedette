@@ -126,6 +126,8 @@ func (r *fetchRun) run(ctx context.Context, srcs []bulletinSource, only string) 
 			r.fetchRSS(ctx, s, rep)
 		case kindChangelog:
 			r.fetchChangelogs(ctx, s, rep)
+		case kindChannels:
+			r.fetchChannelPage(ctx, s, rep)
 		}
 		if rep.failed != "" {
 			failed++

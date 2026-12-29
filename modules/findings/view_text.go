@@ -110,6 +110,13 @@ func (v View) FixText() string {
 // provider and to MCP clients, and a user's name or address is personal data; the finding page shows the person.
 func (v View) ConfirmText() string {
 	cf := v.Confirmation()
+	if cf.ReadByAI {
+		return confirmText(cf) + " The affected versions were read by AI, not stated by NVD or the CVE record's fields."
+	}
+	return confirmText(cf)
+}
+
+func confirmText(cf Confirmation) string {
 	day := ""
 	if !cf.At.IsZero() {
 		day = " on " + cf.At.UTC().Format(time.DateOnly)

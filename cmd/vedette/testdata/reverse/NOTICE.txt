@@ -1,0 +1,7 @@
+records.jsonl.xz: CVE records of the CVE Program, cut to the fields Vedette reads. CVE records are copyright The MITRE
+Corporation; CVE is a registered trademark of The MITRE Corporation. Used under the CVE Program Terms of Use:
+https://www.cve.org/Legal/TermsOfUse
+
+readings.json.xz: affected versions an AI model read from those records (the form of the project's cve-readings.json).
+
+silent.txt: the (reason, CVE, product) pairs the reverse test (cmd/vedette/reverse_test.go) still gets no answer for.

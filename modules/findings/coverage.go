@@ -193,6 +193,8 @@ type deviceCover struct {
 	// identified (a person's "Not this product" matches these devices again at once).
 	unlinked map[nameKey]identityAsk
 	byAI     map[nameKey]bool
+	// stuck are the programs whose version could not be compared (stuckOf), by name
+	stuck map[nameKey]stuckVersion
 	// firsts are the lines a device states whose match found no CVE, the first-match check may ask about (silentLines), by key
 	firsts map[firstKey]firstAsk
 	gate   map[gateCount]int // the closing gate's answers in shadow (gateCount without n)
@@ -524,6 +526,7 @@ func coverOf(ctx context.Context, dm *devMatch, rows deviceRows, in causeInputs)
 		}
 	}
 	d.gate = gateCounts(state)
+	d.stuck = stuckOf(dm, state)
 	d.firsts = silentLines(dm, rows)
 	return d, state, nil
 }
@@ -557,7 +560,11 @@ func (d *deviceCover) countPair(st pairState) {
 	case st.cause == CoverageOutsideWindow: // counted apart, never undecided (M-15)
 		d.outside++
 	default:
-		d.possible[causeDetail{st.cause, st.detail}]++
+		detail := st.detail
+		if unnamed(st.cause) {
+			detail = "" // an unnamed class has no reason of its own to count by (answeredElsewhere is for the device's page)
+		}
+		d.possible[causeDetail{st.cause, detail}]++
 	}
 }
 
@@ -800,6 +807,7 @@ func pairStates(ctx context.Context, dm *devMatch, rows deviceRows, in causeInpu
 			state[key] = pairState{cause: class, exploited: hot[key]}
 		}
 	}
+	markAnswered(dm, state)
 	return state, linked, nil
 }
 

@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -231,32 +232,71 @@ type trAnswer struct {
 	} `json:"usage"`
 }
 
+// postMessages sends one request to the Messages API at base, for every step that asks a model. status is 0 when err says why no
+// answer was had; retryAfter is what a refusal asked to wait (0 when it named nothing).
+func postMessages(ctx context.Context, client *http.Client, base string, key provider.Secret, body []byte, timeout time.Duration,
+	maxAnswer int64) (status int, retryAfter time.Duration, data []byte, err error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/messages", bytes.NewReader(body))
+	if err != nil {
+		return 0, 0, nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-api-key", key.Reveal())
+	req.Header.Set("anthropic-version", provider.DefaultAnthropicVersion)
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, 0, nil, errNoAnswer
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if s, serr := strconv.Atoi(strings.TrimSpace(resp.Header.Get("Retry-After"))); serr == nil && s > 0 {
+		retryAfter = time.Duration(s) * time.Second
+	}
+	data, err = readAllLimit(resp.Body, maxAnswer)
+	if err != nil {
+		return 0, retryAfter, nil, errAnswerCut
+	}
+	return resp.StatusCode, retryAfter, data, nil
+}
+
+var (
+	errNoAnswer  = errors.New("the API could not be reached or did not answer in time (counted at its worst case)")
+	errAnswerCut = errors.New("the answer could not be read whole (counted at its worst case)")
+)
+
+// readAnswer reads a Messages API answer; ok is false when it gives no token usage that reads.
+func readAnswer(data []byte) (a trAnswer, ok bool) {
+	err := json.Unmarshal(data, &a)
+	return a, err == nil && a.Usage != nil && a.Usage.Input != nil && a.Usage.Output != nil &&
+		*a.Usage.Input >= 0 && *a.Usage.Output >= 0 && a.Usage.CacheWrite >= 0 && a.Usage.CacheRead >= 0
+}
+
+// text is the answer's text blocks, whatever other blocks (thinking) stand beside them.
+func (a trAnswer) text() string {
+	var b strings.Builder
+	for _, c := range a.Content {
+		if c.Type == "text" {
+			b.WriteString(c.Text)
+		}
+	}
+	return b.String()
+}
+
 // call makes one request and returns its cost (from the usage the API reported, or the worst case when it gave none) and the text.
 func (r *trustReviewer) call(ctx context.Context, body []byte, worst int64) (int64, string, error) {
-	ctx, cancel := context.WithTimeout(ctx, trTimeout)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.base+"/v1/messages", bytes.NewReader(body))
+	status, _, data, err := postMessages(ctx, r.client, r.base, r.key, body, trTimeout, trMaxAnswerBytes)
+	if errors.Is(err, errNoAnswer) || errors.Is(err, errAnswerCut) {
+		return worst, "", err
+	}
 	if err != nil {
 		return 0, "", err
 	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("x-api-key", r.key.Reveal())
-	req.Header.Set("anthropic-version", provider.DefaultAnthropicVersion)
-	resp, err := r.client.Do(req)
-	if err != nil {
-		return worst, "", errors.New("the API could not be reached or did not answer in time (counted at its worst case)")
+	if status != http.StatusOK {
+		return 0, "", fmt.Errorf("the API answered %d", status)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	data, err := readAllLimit(resp.Body, trMaxAnswerBytes)
-	if err != nil {
-		return worst, "", errors.New("the answer could not be read whole (counted at its worst case)")
-	}
-	if resp.StatusCode != http.StatusOK {
-		return 0, "", fmt.Errorf("the API answered %d", resp.StatusCode)
-	}
-	var a trAnswer
-	if err := json.Unmarshal(data, &a); err != nil || a.Usage == nil || a.Usage.Input == nil || a.Usage.Output == nil ||
-		*a.Usage.Input < 0 || *a.Usage.Output < 0 || a.Usage.CacheWrite < 0 || a.Usage.CacheRead < 0 {
+	a, ok := readAnswer(data)
+	if !ok {
 		return worst, "", errors.New("the answer gives no token usage (counted at its worst case)")
 	}
 	cost := *a.Usage.Input*trInNano + a.Usage.CacheRead*trCacheReadNano + a.Usage.CacheWrite*trCacheWriteNano + *a.Usage.Output*trOutNano
@@ -268,13 +308,7 @@ func (r *trustReviewer) call(ctx context.Context, body []byte, worst int64) (int
 	if a.StopReason != "end_turn" {
 		return cost, "", nil // cut or declined: no verdict, the item waits
 	}
-	var text strings.Builder
-	for _, c := range a.Content {
-		if c.Type == "text" {
-			text.WriteString(c.Text)
-		}
-	}
-	return cost, text.String(), nil
+	return cost, a.text(), nil
 }
 
 func usdText(nano int64) string { return fmt.Sprintf("$%.4f", float64(nano)/1e9) }

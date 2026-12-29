@@ -99,7 +99,16 @@ func (v View) ReasonsLine() string {
 // reads as the finding's page.
 func (v View) VerificationLine() string {
 	c := v.Confirmation()
-	return VerificationWords(c.Verified, c.Basis, c.By, c.Entered)
+	return WithReadByAI(VerificationWords(c.Verified, c.Basis, c.By, c.Entered), c.ReadByAI)
+}
+
+// WithReadByAI is a verification line that also says the affected versions were read by AI, so every text that carries the line (a
+// notice, the report's mail) labels them.
+func WithReadByAI(line string, readByAI bool) string {
+	if !readByAI {
+		return line
+	}
+	return line + " · versions read by AI"
 }
 
 // VerificationWords is the verification line of a confirmation given by its parts (a report keeps them apart from the finding): by is

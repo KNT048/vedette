@@ -23,7 +23,7 @@ const HeldNoticePrefix = "feed-held-"
 // findings stand on is not applied by a scheduled pull (core/feedguard): the stored statements stay, the Feeds page shows why and
 // the administrators get one notice. An administrator's "Fetch now" applies it: that is the way to take a change the project
 // announced.
-var projectFeeds = map[string]bool{openjdkFeedID: true, bulletinsFeedID: true, advisoriesFeedID: true}
+var projectFeeds = map[string]bool{openjdkFeedID: true, bulletinsFeedID: true, advisoriesFeedID: true, officeFeedID: true}
 
 // guardSettingKey is the core_setting row of the hold's ledger per project feed (feedguard.Ledger by source id): the hash of the
 // statements applied, and what the releases applied in the last week took away.

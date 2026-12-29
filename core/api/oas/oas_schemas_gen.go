@@ -101391,6 +101391,10 @@ type FeedsGetFeedsCveIDOK struct {
 	RangesComplete bool `json:"ranges_complete"`
 	// The origin of the rows that count; null when there are none.
 	RangesFrom NilFeedsGetFeedsCveIDOKRangesFrom `json:"ranges_from"`
+	// Affected versions read by AI (from the CVE's own text, or the maker's page it names), where NVD and
+	// the CVE record give none; null otherwise. Never part of ranges or ranges_complete, and no word on
+	// any other version.
+	ReadByAi NilFeedsGetFeedsCveIDOKReadByAi `json:"read_by_ai"`
 	// When the CVE record was last read.
 	RecordReadAt NilDateTime `json:"record_read_at"`
 	RecordURL    string      `json:"record_url"`
@@ -101503,6 +101507,11 @@ func (s *FeedsGetFeedsCveIDOK) GetRangesComplete() bool {
 // GetRangesFrom returns the value of RangesFrom.
 func (s *FeedsGetFeedsCveIDOK) GetRangesFrom() NilFeedsGetFeedsCveIDOKRangesFrom {
 	return s.RangesFrom
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *FeedsGetFeedsCveIDOK) GetReadByAi() NilFeedsGetFeedsCveIDOKReadByAi {
+	return s.ReadByAi
 }
 
 // GetRecordReadAt returns the value of RecordReadAt.
@@ -101643,6 +101652,11 @@ func (s *FeedsGetFeedsCveIDOK) SetRangesComplete(val bool) {
 // SetRangesFrom sets the value of RangesFrom.
 func (s *FeedsGetFeedsCveIDOK) SetRangesFrom(val NilFeedsGetFeedsCveIDOKRangesFrom) {
 	s.RangesFrom = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FeedsGetFeedsCveIDOK) SetReadByAi(val NilFeedsGetFeedsCveIDOKReadByAi) {
+	s.ReadByAi = val
 }
 
 // SetRecordReadAt sets the value of RecordReadAt.
@@ -103509,6 +103523,94 @@ func (s *FeedsGetFeedsCveIDOKRangesItemOrigin) UnmarshalText(data []byte) error 
 	default:
 		return errors.Errorf("invalid value: %q", data)
 	}
+}
+
+type FeedsGetFeedsCveIDOKReadByAi struct {
+	// The day it read the record.
+	Day string `json:"day"`
+	// The model's family.
+	Model string `json:"model"`
+	// The maker's page the versions were read from, the one the record names in their place; null when
+	// they were read from the record's own text.
+	Page   NilString                                `json:"page"`
+	Ranges []FeedsGetFeedsCveIDOKReadByAiRangesItem `json:"ranges"`
+}
+
+// GetDay returns the value of Day.
+func (s *FeedsGetFeedsCveIDOKReadByAi) GetDay() string {
+	return s.Day
+}
+
+// GetModel returns the value of Model.
+func (s *FeedsGetFeedsCveIDOKReadByAi) GetModel() string {
+	return s.Model
+}
+
+// GetPage returns the value of Page.
+func (s *FeedsGetFeedsCveIDOKReadByAi) GetPage() NilString {
+	return s.Page
+}
+
+// GetRanges returns the value of Ranges.
+func (s *FeedsGetFeedsCveIDOKReadByAi) GetRanges() []FeedsGetFeedsCveIDOKReadByAiRangesItem {
+	return s.Ranges
+}
+
+// SetDay sets the value of Day.
+func (s *FeedsGetFeedsCveIDOKReadByAi) SetDay(val string) {
+	s.Day = val
+}
+
+// SetModel sets the value of Model.
+func (s *FeedsGetFeedsCveIDOKReadByAi) SetModel(val string) {
+	s.Model = val
+}
+
+// SetPage sets the value of Page.
+func (s *FeedsGetFeedsCveIDOKReadByAi) SetPage(val NilString) {
+	s.Page = val
+}
+
+// SetRanges sets the value of Ranges.
+func (s *FeedsGetFeedsCveIDOKReadByAi) SetRanges(val []FeedsGetFeedsCveIDOKReadByAiRangesItem) {
+	s.Ranges = val
+}
+
+type FeedsGetFeedsCveIDOKReadByAiRangesItem struct {
+	Product string `json:"product"`
+	Vendor  string `json:"vendor"`
+	// The versions in words: "before 8.0.2", "up to 3.1", "7.0".
+	Versions string `json:"versions"`
+}
+
+// GetProduct returns the value of Product.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) GetProduct() string {
+	return s.Product
+}
+
+// GetVendor returns the value of Vendor.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) GetVendor() string {
+	return s.Vendor
+}
+
+// GetVersions returns the value of Versions.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) GetVersions() string {
+	return s.Versions
+}
+
+// SetProduct sets the value of Product.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) SetProduct(val string) {
+	s.Product = val
+}
+
+// SetVendor sets the value of Vendor.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) SetVendor(val string) {
+	s.Vendor = val
+}
+
+// SetVersions sets the value of Versions.
+func (s *FeedsGetFeedsCveIDOKReadByAiRangesItem) SetVersions(val string) {
+	s.Versions = val
 }
 
 type FeedsGetFeedsCveIDOKReferencesItem struct {
@@ -116448,6 +116550,61 @@ func (s *FindingsGetFindingsDevicesIDFirstMatchOKChecksItemWhy) UnmarshalText(da
 	}
 }
 
+type FindingsGetFindingsDevicesIDNotComparedOK struct {
+	// One entry per line, the most CVEs first; empty when every CVE that names a program of the device was
+	// compared.
+	Items []FindingsGetFindingsDevicesIDNotComparedOKItemsItem `json:"items"`
+}
+
+// GetItems returns the value of Items.
+func (s *FindingsGetFindingsDevicesIDNotComparedOK) GetItems() []FindingsGetFindingsDevicesIDNotComparedOKItemsItem {
+	return s.Items
+}
+
+// SetItems sets the value of Items.
+func (s *FindingsGetFindingsDevicesIDNotComparedOK) SetItems(val []FindingsGetFindingsDevicesIDNotComparedOKItemsItem) {
+	s.Items = val
+}
+
+type FindingsGetFindingsDevicesIDNotComparedOKItemsItem struct {
+	// The CVEs.
+	Count int `json:"count"`
+	// Them, the newest first, at most 500.
+	Cves []string `json:"cves"`
+	// The software line ("os:" for an operating system the device states).
+	Software string `json:"software"`
+}
+
+// GetCount returns the value of Count.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) GetCount() int {
+	return s.Count
+}
+
+// GetCves returns the value of Cves.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) GetCves() []string {
+	return s.Cves
+}
+
+// GetSoftware returns the value of Software.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) GetSoftware() string {
+	return s.Software
+}
+
+// SetCount sets the value of Count.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) SetCount(val int) {
+	s.Count = val
+}
+
+// SetCves sets the value of Cves.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) SetCves(val []string) {
+	s.Cves = val
+}
+
+// SetSoftware sets the value of Software.
+func (s *FindingsGetFindingsDevicesIDNotComparedOKItemsItem) SetSoftware(val string) {
+	s.Software = val
+}
+
 // True: only ignored devices (the Ignored devices tab); default false: none of them.
 type FindingsGetFindingsDevicesIgnored string
 
@@ -116642,6 +116799,9 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItem struct {
 	// How many of its findings are older CVEs (CveRow.older): the block says "N of these are older CVEs,
 	// published before " without opening it.
 	Older int `json:"older"`
+	// How many of its findings rest on affected versions read by AI (CveRow.verification.read_by_ai): the
+	// block says so without opening it. Absent when none.
+	ReadByAi OptInt `json:"read_by_ai"`
 	// What the block's release is not known to fix among its findings, the most findings first (their rows
 	// carry rest_fix). Empty when it fixes all.
 	Rest []FindingsGetFindingsDevicesOKItemsItemBlocksItemRestItem `json:"rest"`
@@ -116692,6 +116852,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetLineChange() bool {
 // GetOlder returns the value of Older.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetOlder() int {
 	return s.Older
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) GetReadByAi() OptInt {
+	return s.ReadByAi
 }
 
 // GetRest returns the value of Rest.
@@ -116752,6 +116917,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetLineChange(val bool
 // SetOlder sets the value of Older.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetOlder(val int) {
 	s.Older = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItem) SetReadByAi(val OptInt) {
+	s.ReadByAi = val
 }
 
 // SetRest sets the value of Rest.
@@ -118131,6 +118301,10 @@ type FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification str
 	// Verified person: true when Vedette confirmed it because the version that person entered is affected,
 	// not a Confirm the person pressed ("Confirmed: the version entered").
 	Entered OptBool `json:"entered"`
+	// The affected versions were read by AI, from the CVE's own text or the maker's page it names, where
+	// NVD and the CVE record give none (range origin reading): rows and the finding page show the chip
+	// "Read by AI". Absent otherwise.
+	ReadByAi OptBool `json:"read_by_ai"`
 	// No = not confirmed yet; device = the device itself reports the affected version (agent, SNMP,
 	// package list); scan = a safe check confirmed it; person = a person confirmed it.
 	Verified FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerificationVerified `json:"verified"`
@@ -118156,6 +118330,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification
 	return s.Entered
 }
 
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
+}
+
 // GetVerified returns the value of Verified.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification) GetVerified() FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerificationVerified {
 	return s.Verified
@@ -118179,6 +118358,11 @@ func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification
 // SetEntered sets the value of Entered.
 func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification) SetEntered(val OptBool) {
 	s.Entered = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsGetFindingsDevicesOKItemsItemBlocksItemFindingsItemVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -120125,6 +120309,8 @@ type FindingsGetFindingsFixesOKItemsItem struct {
 	Items []FindingsGetFindingsFixesOKItemsItemItemsItem `json:"items"`
 	// How many of its findings are older CVEs (CveRow.older), on every device.
 	Older int `json:"older"`
+	// How many of its findings rest on affected versions read by AI, on every device. Absent when none.
+	ReadByAi OptInt `json:"read_by_ai"`
 	// Findings by severity band: "2 Critical · 18 High · 5 Medium".
 	Severity FindingsGetFindingsFixesOKItemsItemSeverity `json:"severity"`
 	// The most urgent status inside the card.
@@ -120174,6 +120360,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) GetItems() []FindingsGetFindingsFi
 // GetOlder returns the value of Older.
 func (s *FindingsGetFindingsFixesOKItemsItem) GetOlder() int {
 	return s.Older
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsGetFindingsFixesOKItemsItem) GetReadByAi() OptInt {
+	return s.ReadByAi
 }
 
 // GetSeverity returns the value of Severity.
@@ -120229,6 +120420,11 @@ func (s *FindingsGetFindingsFixesOKItemsItem) SetItems(val []FindingsGetFindings
 // SetOlder sets the value of Older.
 func (s *FindingsGetFindingsFixesOKItemsItem) SetOlder(val int) {
 	s.Older = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsGetFindingsFixesOKItemsItem) SetReadByAi(val OptInt) {
+	s.ReadByAi = val
 }
 
 // SetSeverity sets the value of Severity.
@@ -132482,9 +132678,12 @@ type FindingsGetFindingsIDViewOKIdentity struct {
 	// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
 	// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
 	// this box's AI has not answered for the software's name (its own answer always wins; no reason or
-	// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
-	// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
-	// package name spells one of that vendor's products.
+	// model is shared); ai_listed: the project's daily feed run read the software's name with an AI model
+	// and placed it under the product, shared as a salted hash of the name in the signed names file
+	// (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product
+	// answer stands over it; no reason or model is shown; metadata: the package's own metadata (its
+	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+	// numbering authorities, and the package name spells one of that vendor's products.
 	Method FindingsGetFindingsIDViewOKIdentityMethod `json:"method"`
 	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
@@ -132598,14 +132797,18 @@ func (s *FindingsGetFindingsIDViewOKIdentityConfirmed) SetBy(val string) {
 // Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
 // it, shared through the signed community feed (Privacy flow 17), and it is used here only because
 // this box's AI has not answered for the software's name (its own answer always wins; no reason or
-// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
-// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
-// package name spells one of that vendor's products.
+// model is shared); ai_listed: the project's daily feed run read the software's name with an AI model
+// and placed it under the product, shared as a salted hash of the name in the signed names file
+// (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product
+// answer stands over it; no reason or model is shown; metadata: the package's own metadata (its
+// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+// numbering authorities, and the package name spells one of that vendor's products.
 type FindingsGetFindingsIDViewOKIdentityMethod string
 
 const (
 	FindingsGetFindingsIDViewOKIdentityMethodAi       FindingsGetFindingsIDViewOKIdentityMethod = "ai"
 	FindingsGetFindingsIDViewOKIdentityMethodAiShared FindingsGetFindingsIDViewOKIdentityMethod = "ai_shared"
+	FindingsGetFindingsIDViewOKIdentityMethodAiListed FindingsGetFindingsIDViewOKIdentityMethod = "ai_listed"
 	FindingsGetFindingsIDViewOKIdentityMethodMetadata FindingsGetFindingsIDViewOKIdentityMethod = "metadata"
 )
 
@@ -132614,6 +132817,7 @@ func (FindingsGetFindingsIDViewOKIdentityMethod) AllValues() []FindingsGetFindin
 	return []FindingsGetFindingsIDViewOKIdentityMethod{
 		FindingsGetFindingsIDViewOKIdentityMethodAi,
 		FindingsGetFindingsIDViewOKIdentityMethodAiShared,
+		FindingsGetFindingsIDViewOKIdentityMethodAiListed,
 		FindingsGetFindingsIDViewOKIdentityMethodMetadata,
 	}
 }
@@ -132624,6 +132828,8 @@ func (s FindingsGetFindingsIDViewOKIdentityMethod) MarshalText() ([]byte, error)
 	case FindingsGetFindingsIDViewOKIdentityMethodAi:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKIdentityMethodAiShared:
+		return []byte(s), nil
+	case FindingsGetFindingsIDViewOKIdentityMethodAiListed:
 		return []byte(s), nil
 	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
 		return []byte(s), nil
@@ -132640,6 +132846,9 @@ func (s *FindingsGetFindingsIDViewOKIdentityMethod) UnmarshalText(data []byte) e
 		return nil
 	case FindingsGetFindingsIDViewOKIdentityMethodAiShared:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodAiShared
+		return nil
+	case FindingsGetFindingsIDViewOKIdentityMethodAiListed:
+		*s = FindingsGetFindingsIDViewOKIdentityMethodAiListed
 		return nil
 	case FindingsGetFindingsIDViewOKIdentityMethodMetadata:
 		*s = FindingsGetFindingsIDViewOKIdentityMethodMetadata
@@ -133751,6 +133960,10 @@ type FindingsGetFindingsIDViewOKVerification struct {
 	// Verified person: true when Vedette confirmed it because the version that person entered is affected,
 	// not a Confirm the person pressed ("Confirmed: the version entered").
 	Entered OptBool `json:"entered"`
+	// The affected versions were read by AI, from the CVE's own text or the maker's page it names, where
+	// NVD and the CVE record give none (range origin reading): rows and the finding page show the chip
+	// "Read by AI". Absent otherwise.
+	ReadByAi OptBool `json:"read_by_ai"`
 	// No = not confirmed yet; device = the device itself reports the affected version (agent, SNMP,
 	// package list); scan = a safe check confirmed it; person = a person confirmed it.
 	Verified FindingsGetFindingsIDViewOKVerificationVerified `json:"verified"`
@@ -133776,6 +133989,11 @@ func (s *FindingsGetFindingsIDViewOKVerification) GetEntered() OptBool {
 	return s.Entered
 }
 
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsGetFindingsIDViewOKVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
+}
+
 // GetVerified returns the value of Verified.
 func (s *FindingsGetFindingsIDViewOKVerification) GetVerified() FindingsGetFindingsIDViewOKVerificationVerified {
 	return s.Verified
@@ -133799,6 +134017,11 @@ func (s *FindingsGetFindingsIDViewOKVerification) SetBy(val NilString) {
 // SetEntered sets the value of Entered.
 func (s *FindingsGetFindingsIDViewOKVerification) SetEntered(val OptBool) {
 	s.Entered = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsGetFindingsIDViewOKVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -137305,6 +137528,9 @@ type FindingsGetFindingsOverviewOKFirstItemBlock struct {
 	// How many of its findings are older CVEs (CveRow.older): the block says "N of these are older CVEs,
 	// published before " without opening it.
 	Older int `json:"older"`
+	// How many of its findings rest on affected versions read by AI (CveRow.verification.read_by_ai): the
+	// block says so without opening it. Absent when none.
+	ReadByAi OptInt `json:"read_by_ai"`
 	// What the block's release is not known to fix among its findings, the most findings first (their rows
 	// carry rest_fix). Empty when it fixes all.
 	Rest []FindingsGetFindingsOverviewOKFirstItemBlockRestItem `json:"rest"`
@@ -137355,6 +137581,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetLineChange() bool {
 // GetOlder returns the value of Older.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetOlder() int {
 	return s.Older
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) GetReadByAi() OptInt {
+	return s.ReadByAi
 }
 
 // GetRest returns the value of Rest.
@@ -137415,6 +137646,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetLineChange(val bool) {
 // SetOlder sets the value of Older.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetOlder(val int) {
 	s.Older = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlock) SetReadByAi(val OptInt) {
+	s.ReadByAi = val
 }
 
 // SetRest sets the value of Rest.
@@ -138794,6 +139030,10 @@ type FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification struct 
 	// Verified person: true when Vedette confirmed it because the version that person entered is affected,
 	// not a Confirm the person pressed ("Confirmed: the version entered").
 	Entered OptBool `json:"entered"`
+	// The affected versions were read by AI, from the CVE's own text or the maker's page it names, where
+	// NVD and the CVE record give none (range origin reading): rows and the finding page show the chip
+	// "Read by AI". Absent otherwise.
+	ReadByAi OptBool `json:"read_by_ai"`
 	// No = not confirmed yet; device = the device itself reports the affected version (agent, SNMP,
 	// package list); scan = a safe check confirmed it; person = a person confirmed it.
 	Verified FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerificationVerified `json:"verified"`
@@ -138819,6 +139059,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) Ge
 	return s.Entered
 }
 
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
+}
+
 // GetVerified returns the value of Verified.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) GetVerified() FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerificationVerified {
 	return s.Verified
@@ -138842,6 +139087,11 @@ func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) Se
 // SetEntered sets the value of Entered.
 func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) SetEntered(val OptBool) {
 	s.Entered = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsGetFindingsOverviewOKFirstItemBlockFindingsItemVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -171007,9 +171257,12 @@ type FindingsPostFindingsIDReopenOKIdentity struct {
 	// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
 	// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
 	// this box's AI has not answered for the software's name (its own answer always wins; no reason or
-	// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
-	// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
-	// package name spells one of that vendor's products.
+	// model is shared); ai_listed: the project's daily feed run read the software's name with an AI model
+	// and placed it under the product, shared as a salted hash of the name in the signed names file
+	// (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product
+	// answer stands over it; no reason or model is shown; metadata: the package's own metadata (its
+	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+	// numbering authorities, and the package name spells one of that vendor's products.
 	Method FindingsPostFindingsIDReopenOKIdentityMethod `json:"method"`
 	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
@@ -171123,14 +171376,18 @@ func (s *FindingsPostFindingsIDReopenOKIdentityConfirmed) SetBy(val string) {
 // Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
 // it, shared through the signed community feed (Privacy flow 17), and it is used here only because
 // this box's AI has not answered for the software's name (its own answer always wins; no reason or
-// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
-// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
-// package name spells one of that vendor's products.
+// model is shared); ai_listed: the project's daily feed run read the software's name with an AI model
+// and placed it under the product, shared as a salted hash of the name in the signed names file
+// (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product
+// answer stands over it; no reason or model is shown; metadata: the package's own metadata (its
+// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+// numbering authorities, and the package name spells one of that vendor's products.
 type FindingsPostFindingsIDReopenOKIdentityMethod string
 
 const (
 	FindingsPostFindingsIDReopenOKIdentityMethodAi       FindingsPostFindingsIDReopenOKIdentityMethod = "ai"
 	FindingsPostFindingsIDReopenOKIdentityMethodAiShared FindingsPostFindingsIDReopenOKIdentityMethod = "ai_shared"
+	FindingsPostFindingsIDReopenOKIdentityMethodAiListed FindingsPostFindingsIDReopenOKIdentityMethod = "ai_listed"
 	FindingsPostFindingsIDReopenOKIdentityMethodMetadata FindingsPostFindingsIDReopenOKIdentityMethod = "metadata"
 )
 
@@ -171139,6 +171396,7 @@ func (FindingsPostFindingsIDReopenOKIdentityMethod) AllValues() []FindingsPostFi
 	return []FindingsPostFindingsIDReopenOKIdentityMethod{
 		FindingsPostFindingsIDReopenOKIdentityMethodAi,
 		FindingsPostFindingsIDReopenOKIdentityMethodAiShared,
+		FindingsPostFindingsIDReopenOKIdentityMethodAiListed,
 		FindingsPostFindingsIDReopenOKIdentityMethodMetadata,
 	}
 }
@@ -171149,6 +171407,8 @@ func (s FindingsPostFindingsIDReopenOKIdentityMethod) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDReopenOKIdentityMethodAi:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKIdentityMethodAiShared:
+		return []byte(s), nil
+	case FindingsPostFindingsIDReopenOKIdentityMethodAiListed:
 		return []byte(s), nil
 	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
 		return []byte(s), nil
@@ -171165,6 +171425,9 @@ func (s *FindingsPostFindingsIDReopenOKIdentityMethod) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDReopenOKIdentityMethodAiShared:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodAiShared
+		return nil
+	case FindingsPostFindingsIDReopenOKIdentityMethodAiListed:
+		*s = FindingsPostFindingsIDReopenOKIdentityMethodAiListed
 		return nil
 	case FindingsPostFindingsIDReopenOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDReopenOKIdentityMethodMetadata
@@ -172276,6 +172539,10 @@ type FindingsPostFindingsIDReopenOKVerification struct {
 	// Verified person: true when Vedette confirmed it because the version that person entered is affected,
 	// not a Confirm the person pressed ("Confirmed: the version entered").
 	Entered OptBool `json:"entered"`
+	// The affected versions were read by AI, from the CVE's own text or the maker's page it names, where
+	// NVD and the CVE record give none (range origin reading): rows and the finding page show the chip
+	// "Read by AI". Absent otherwise.
+	ReadByAi OptBool `json:"read_by_ai"`
 	// No = not confirmed yet; device = the device itself reports the affected version (agent, SNMP,
 	// package list); scan = a safe check confirmed it; person = a person confirmed it.
 	Verified FindingsPostFindingsIDReopenOKVerificationVerified `json:"verified"`
@@ -172301,6 +172568,11 @@ func (s *FindingsPostFindingsIDReopenOKVerification) GetEntered() OptBool {
 	return s.Entered
 }
 
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsPostFindingsIDReopenOKVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
+}
+
 // GetVerified returns the value of Verified.
 func (s *FindingsPostFindingsIDReopenOKVerification) GetVerified() FindingsPostFindingsIDReopenOKVerificationVerified {
 	return s.Verified
@@ -172324,6 +172596,11 @@ func (s *FindingsPostFindingsIDReopenOKVerification) SetBy(val NilString) {
 // SetEntered sets the value of Entered.
 func (s *FindingsPostFindingsIDReopenOKVerification) SetEntered(val OptBool) {
 	s.Entered = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsPostFindingsIDReopenOKVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -176354,9 +176631,12 @@ type FindingsPostFindingsIDUnverifyOKIdentity struct {
 	// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
 	// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
 	// this box's AI has not answered for the software's name (its own answer always wins; no reason or
-	// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
-	// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
-	// package name spells one of that vendor's products.
+	// model is shared); ai_listed: the project's daily feed run read the software's name with an AI model
+	// and placed it under the product, shared as a salted hash of the name in the signed names file
+	// (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product
+	// answer stands over it; no reason or model is shown; metadata: the package's own metadata (its
+	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+	// numbering authorities, and the package name spells one of that vendor's products.
 	Method FindingsPostFindingsIDUnverifyOKIdentityMethod `json:"method"`
 	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
@@ -176470,14 +176750,18 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentityConfirmed) SetBy(val string) {
 // Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
 // it, shared through the signed community feed (Privacy flow 17), and it is used here only because
 // this box's AI has not answered for the software's name (its own answer always wins; no reason or
-// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
-// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
-// package name spells one of that vendor's products.
+// model is shared); ai_listed: the project's daily feed run read the software's name with an AI model
+// and placed it under the product, shared as a salted hash of the name in the signed names file
+// (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product
+// answer stands over it; no reason or model is shown; metadata: the package's own metadata (its
+// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+// numbering authorities, and the package name spells one of that vendor's products.
 type FindingsPostFindingsIDUnverifyOKIdentityMethod string
 
 const (
 	FindingsPostFindingsIDUnverifyOKIdentityMethodAi       FindingsPostFindingsIDUnverifyOKIdentityMethod = "ai"
 	FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared FindingsPostFindingsIDUnverifyOKIdentityMethod = "ai_shared"
+	FindingsPostFindingsIDUnverifyOKIdentityMethodAiListed FindingsPostFindingsIDUnverifyOKIdentityMethod = "ai_listed"
 	FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata FindingsPostFindingsIDUnverifyOKIdentityMethod = "metadata"
 )
 
@@ -176486,6 +176770,7 @@ func (FindingsPostFindingsIDUnverifyOKIdentityMethod) AllValues() []FindingsPost
 	return []FindingsPostFindingsIDUnverifyOKIdentityMethod{
 		FindingsPostFindingsIDUnverifyOKIdentityMethodAi,
 		FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared,
+		FindingsPostFindingsIDUnverifyOKIdentityMethodAiListed,
 		FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata,
 	}
 }
@@ -176496,6 +176781,8 @@ func (s FindingsPostFindingsIDUnverifyOKIdentityMethod) MarshalText() ([]byte, e
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodAi:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared:
+		return []byte(s), nil
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiListed:
 		return []byte(s), nil
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
 		return []byte(s), nil
@@ -176512,6 +176799,9 @@ func (s *FindingsPostFindingsIDUnverifyOKIdentityMethod) UnmarshalText(data []by
 		return nil
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAiShared
+		return nil
+	case FindingsPostFindingsIDUnverifyOKIdentityMethodAiListed:
+		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodAiListed
 		return nil
 	case FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDUnverifyOKIdentityMethodMetadata
@@ -177623,6 +177913,10 @@ type FindingsPostFindingsIDUnverifyOKVerification struct {
 	// Verified person: true when Vedette confirmed it because the version that person entered is affected,
 	// not a Confirm the person pressed ("Confirmed: the version entered").
 	Entered OptBool `json:"entered"`
+	// The affected versions were read by AI, from the CVE's own text or the maker's page it names, where
+	// NVD and the CVE record give none (range origin reading): rows and the finding page show the chip
+	// "Read by AI". Absent otherwise.
+	ReadByAi OptBool `json:"read_by_ai"`
 	// No = not confirmed yet; device = the device itself reports the affected version (agent, SNMP,
 	// package list); scan = a safe check confirmed it; person = a person confirmed it.
 	Verified FindingsPostFindingsIDUnverifyOKVerificationVerified `json:"verified"`
@@ -177648,6 +177942,11 @@ func (s *FindingsPostFindingsIDUnverifyOKVerification) GetEntered() OptBool {
 	return s.Entered
 }
 
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsPostFindingsIDUnverifyOKVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
+}
+
 // GetVerified returns the value of Verified.
 func (s *FindingsPostFindingsIDUnverifyOKVerification) GetVerified() FindingsPostFindingsIDUnverifyOKVerificationVerified {
 	return s.Verified
@@ -177671,6 +177970,11 @@ func (s *FindingsPostFindingsIDUnverifyOKVerification) SetBy(val NilString) {
 // SetEntered sets the value of Entered.
 func (s *FindingsPostFindingsIDUnverifyOKVerification) SetEntered(val OptBool) {
 	s.Entered = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsPostFindingsIDUnverifyOKVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -181687,9 +181991,12 @@ type FindingsPostFindingsIDVerifyOKIdentity struct {
 	// Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
 	// it, shared through the signed community feed (Privacy flow 17), and it is used here only because
 	// this box's AI has not answered for the software's name (its own answer always wins; no reason or
-	// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
-	// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
-	// package name spells one of that vendor's products.
+	// model is shared); ai_listed: the project's daily feed run read the software's name with an AI model
+	// and placed it under the product, shared as a salted hash of the name in the signed names file
+	// (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product
+	// answer stands over it; no reason or model is shown; metadata: the package's own metadata (its
+	// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+	// numbering authorities, and the package name spells one of that vendor's products.
 	Method FindingsPostFindingsIDVerifyOKIdentityMethod `json:"method"`
 	// The model that chose; "" when the choice is no longer stored and for metadata.
 	Model string `json:"model"`
@@ -181803,14 +182110,18 @@ func (s *FindingsPostFindingsIDVerifyOKIdentityConfirmed) SetBy(val string) {
 // Ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose
 // it, shared through the signed community feed (Privacy flow 17), and it is used here only because
 // this box's AI has not answered for the software's name (its own answer always wins; no reason or
-// model is shared); metadata: the package's own metadata (its maintainer address, homepage or
-// repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the
-// package name spells one of that vendor's products.
+// model is shared); ai_listed: the project's daily feed run read the software's name with an AI model
+// and placed it under the product, shared as a salted hash of the name in the signed names file
+// (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product
+// answer stands over it; no reason or model is shown; metadata: the package's own metadata (its
+// maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of
+// numbering authorities, and the package name spells one of that vendor's products.
 type FindingsPostFindingsIDVerifyOKIdentityMethod string
 
 const (
 	FindingsPostFindingsIDVerifyOKIdentityMethodAi       FindingsPostFindingsIDVerifyOKIdentityMethod = "ai"
 	FindingsPostFindingsIDVerifyOKIdentityMethodAiShared FindingsPostFindingsIDVerifyOKIdentityMethod = "ai_shared"
+	FindingsPostFindingsIDVerifyOKIdentityMethodAiListed FindingsPostFindingsIDVerifyOKIdentityMethod = "ai_listed"
 	FindingsPostFindingsIDVerifyOKIdentityMethodMetadata FindingsPostFindingsIDVerifyOKIdentityMethod = "metadata"
 )
 
@@ -181819,6 +182130,7 @@ func (FindingsPostFindingsIDVerifyOKIdentityMethod) AllValues() []FindingsPostFi
 	return []FindingsPostFindingsIDVerifyOKIdentityMethod{
 		FindingsPostFindingsIDVerifyOKIdentityMethodAi,
 		FindingsPostFindingsIDVerifyOKIdentityMethodAiShared,
+		FindingsPostFindingsIDVerifyOKIdentityMethodAiListed,
 		FindingsPostFindingsIDVerifyOKIdentityMethodMetadata,
 	}
 }
@@ -181829,6 +182141,8 @@ func (s FindingsPostFindingsIDVerifyOKIdentityMethod) MarshalText() ([]byte, err
 	case FindingsPostFindingsIDVerifyOKIdentityMethodAi:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKIdentityMethodAiShared:
+		return []byte(s), nil
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAiListed:
 		return []byte(s), nil
 	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
 		return []byte(s), nil
@@ -181845,6 +182159,9 @@ func (s *FindingsPostFindingsIDVerifyOKIdentityMethod) UnmarshalText(data []byte
 		return nil
 	case FindingsPostFindingsIDVerifyOKIdentityMethodAiShared:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAiShared
+		return nil
+	case FindingsPostFindingsIDVerifyOKIdentityMethodAiListed:
+		*s = FindingsPostFindingsIDVerifyOKIdentityMethodAiListed
 		return nil
 	case FindingsPostFindingsIDVerifyOKIdentityMethodMetadata:
 		*s = FindingsPostFindingsIDVerifyOKIdentityMethodMetadata
@@ -182956,6 +183273,10 @@ type FindingsPostFindingsIDVerifyOKVerification struct {
 	// Verified person: true when Vedette confirmed it because the version that person entered is affected,
 	// not a Confirm the person pressed ("Confirmed: the version entered").
 	Entered OptBool `json:"entered"`
+	// The affected versions were read by AI, from the CVE's own text or the maker's page it names, where
+	// NVD and the CVE record give none (range origin reading): rows and the finding page show the chip
+	// "Read by AI". Absent otherwise.
+	ReadByAi OptBool `json:"read_by_ai"`
 	// No = not confirmed yet; device = the device itself reports the affected version (agent, SNMP,
 	// package list); scan = a safe check confirmed it; person = a person confirmed it.
 	Verified FindingsPostFindingsIDVerifyOKVerificationVerified `json:"verified"`
@@ -182981,6 +183302,11 @@ func (s *FindingsPostFindingsIDVerifyOKVerification) GetEntered() OptBool {
 	return s.Entered
 }
 
+// GetReadByAi returns the value of ReadByAi.
+func (s *FindingsPostFindingsIDVerifyOKVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
+}
+
 // GetVerified returns the value of Verified.
 func (s *FindingsPostFindingsIDVerifyOKVerification) GetVerified() FindingsPostFindingsIDVerifyOKVerificationVerified {
 	return s.Verified
@@ -183004,6 +183330,11 @@ func (s *FindingsPostFindingsIDVerifyOKVerification) SetBy(val NilString) {
 // SetEntered sets the value of Entered.
 func (s *FindingsPostFindingsIDVerifyOKVerification) SetEntered(val OptBool) {
 	s.Entered = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *FindingsPostFindingsIDVerifyOKVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -255291,6 +255622,51 @@ func (o NilFeedsGetFeedsCveIDOKRangesFrom) Or(d FeedsGetFeedsCveIDOKRangesFrom) 
 	return d
 }
 
+// NewNilFeedsGetFeedsCveIDOKReadByAi returns new NilFeedsGetFeedsCveIDOKReadByAi with value set to v.
+func NewNilFeedsGetFeedsCveIDOKReadByAi(v FeedsGetFeedsCveIDOKReadByAi) NilFeedsGetFeedsCveIDOKReadByAi {
+	return NilFeedsGetFeedsCveIDOKReadByAi{
+		Value: v,
+	}
+}
+
+// NilFeedsGetFeedsCveIDOKReadByAi is nullable FeedsGetFeedsCveIDOKReadByAi.
+type NilFeedsGetFeedsCveIDOKReadByAi struct {
+	Value FeedsGetFeedsCveIDOKReadByAi
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilFeedsGetFeedsCveIDOKReadByAi) SetTo(v FeedsGetFeedsCveIDOKReadByAi) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilFeedsGetFeedsCveIDOKReadByAi) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilFeedsGetFeedsCveIDOKReadByAi) SetToNull() {
+	o.Null = true
+	var v FeedsGetFeedsCveIDOKReadByAi
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilFeedsGetFeedsCveIDOKReadByAi) Get() (v FeedsGetFeedsCveIDOKReadByAi, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilFeedsGetFeedsCveIDOKReadByAi) Or(d FeedsGetFeedsCveIDOKReadByAi) FeedsGetFeedsCveIDOKReadByAi {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilFeedsGetFeedsCveIDOKSignalsItemDetail returns new NilFeedsGetFeedsCveIDOKSignalsItemDetail with value set to v.
 func NewNilFeedsGetFeedsCveIDOKSignalsItemDetail(v FeedsGetFeedsCveIDOKSignalsItemDetail) NilFeedsGetFeedsCveIDOKSignalsItemDetail {
 	return NilFeedsGetFeedsCveIDOKSignalsItemDetail{
@@ -306450,7 +306826,9 @@ type ReportsGetReportsDocumentOKNewItemsItemVerification struct {
 	At    NilDateTime                                              `json:"at"`
 	Basis ReportsGetReportsDocumentOKNewItemsItemVerificationBasis `json:"basis"`
 	// Verified person: who confirmed it.
-	By       NilString                                                   `json:"by"`
+	By NilString `json:"by"`
+	// The affected versions were read by AI (the findings contract): the row shows the chip "Read by AI".
+	ReadByAi OptBool                                                     `json:"read_by_ai"`
 	Verified ReportsGetReportsDocumentOKNewItemsItemVerificationVerified `json:"verified"`
 }
 
@@ -306467,6 +306845,11 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) GetBasis() Reports
 // GetBy returns the value of By.
 func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) GetBy() NilString {
 	return s.By
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
 }
 
 // GetVerified returns the value of Verified.
@@ -306487,6 +306870,11 @@ func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) SetBasis(val Repor
 // SetBy sets the value of By.
 func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) SetBy(val NilString) {
 	s.By = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *ReportsGetReportsDocumentOKNewItemsItemVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -307766,7 +308154,9 @@ type ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification struct {
 	At    NilDateTime                                                         `json:"at"`
 	Basis ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerificationBasis `json:"basis"`
 	// Verified person: who confirmed it.
-	By       NilString                                                              `json:"by"`
+	By NilString `json:"by"`
+	// The affected versions were read by AI (the findings contract): the row shows the chip "Read by AI".
+	ReadByAi OptBool                                                                `json:"read_by_ai"`
 	Verified ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerificationVerified `json:"verified"`
 }
 
@@ -307783,6 +308173,11 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) GetBasi
 // GetBy returns the value of By.
 func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) GetBy() NilString {
 	return s.By
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
 }
 
 // GetVerified returns the value of Verified.
@@ -307803,6 +308198,11 @@ func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) SetBasi
 // SetBy sets the value of By.
 func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) SetBy(val NilString) {
 	s.By = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *ReportsGetReportsDocumentOKOpenGroupsItemItemsItemVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -308980,7 +309380,9 @@ type ReportsGetReportsDocumentOKOpenMitigatedItemVerification struct {
 	At    NilDateTime                                                   `json:"at"`
 	Basis ReportsGetReportsDocumentOKOpenMitigatedItemVerificationBasis `json:"basis"`
 	// Verified person: who confirmed it.
-	By       NilString                                                        `json:"by"`
+	By NilString `json:"by"`
+	// The affected versions were read by AI (the findings contract): the row shows the chip "Read by AI".
+	ReadByAi OptBool                                                          `json:"read_by_ai"`
 	Verified ReportsGetReportsDocumentOKOpenMitigatedItemVerificationVerified `json:"verified"`
 }
 
@@ -308997,6 +309399,11 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) GetBasis() Re
 // GetBy returns the value of By.
 func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) GetBy() NilString {
 	return s.By
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
 }
 
 // GetVerified returns the value of Verified.
@@ -309017,6 +309424,11 @@ func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) SetBasis(val 
 // SetBy sets the value of By.
 func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) SetBy(val NilString) {
 	s.By = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *ReportsGetReportsDocumentOKOpenMitigatedItemVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -316593,7 +317005,9 @@ type ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification struct {
 	At    NilDateTime                                                       `json:"at"`
 	Basis ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerificationBasis `json:"basis"`
 	// Verified person: who confirmed it.
-	By       NilString                                                            `json:"by"`
+	By NilString `json:"by"`
+	// The affected versions were read by AI (the findings contract): the row shows the chip "Read by AI".
+	ReadByAi OptBool                                                              `json:"read_by_ai"`
 	Verified ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerificationVerified `json:"verified"`
 }
 
@@ -316610,6 +317024,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) GetBasis(
 // GetBy returns the value of By.
 func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) GetBy() NilString {
 	return s.By
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
 }
 
 // GetVerified returns the value of Verified.
@@ -316630,6 +317049,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) SetBasis(
 // SetBy sets the value of By.
 func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) SetBy(val NilString) {
 	s.By = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *ReportsGetReportsHistoryIDOKDocumentNewItemsItemVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -317909,7 +318333,9 @@ type ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification str
 	At    NilDateTime                                                                  `json:"at"`
 	Basis ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerificationBasis `json:"basis"`
 	// Verified person: who confirmed it.
-	By       NilString                                                                       `json:"by"`
+	By NilString `json:"by"`
+	// The affected versions were read by AI (the findings contract): the row shows the chip "Read by AI".
+	ReadByAi OptBool                                                                         `json:"read_by_ai"`
 	Verified ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerificationVerified `json:"verified"`
 }
 
@@ -317926,6 +318352,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification
 // GetBy returns the value of By.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification) GetBy() NilString {
 	return s.By
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
 }
 
 // GetVerified returns the value of Verified.
@@ -317946,6 +318377,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification
 // SetBy sets the value of By.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification) SetBy(val NilString) {
 	s.By = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenGroupsItemItemsItemVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.
@@ -319123,7 +319559,9 @@ type ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification struct {
 	At    NilDateTime                                                            `json:"at"`
 	Basis ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationBasis `json:"basis"`
 	// Verified person: who confirmed it.
-	By       NilString                                                                 `json:"by"`
+	By NilString `json:"by"`
+	// The affected versions were read by AI (the findings contract): the row shows the chip "Read by AI".
+	ReadByAi OptBool                                                                   `json:"read_by_ai"`
 	Verified ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerificationVerified `json:"verified"`
 }
 
@@ -319140,6 +319578,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) GetB
 // GetBy returns the value of By.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) GetBy() NilString {
 	return s.By
+}
+
+// GetReadByAi returns the value of ReadByAi.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) GetReadByAi() OptBool {
+	return s.ReadByAi
 }
 
 // GetVerified returns the value of Verified.
@@ -319160,6 +319603,11 @@ func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) SetB
 // SetBy sets the value of By.
 func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) SetBy(val NilString) {
 	s.By = val
+}
+
+// SetReadByAi sets the value of ReadByAi.
+func (s *ReportsGetReportsHistoryIDOKDocumentOpenMitigatedItemVerification) SetReadByAi(val OptBool) {
+	s.ReadByAi = val
 }
 
 // SetVerified sets the value of Verified.

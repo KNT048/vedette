@@ -17,6 +17,9 @@ type PackSources struct {
 	RecordsZip     string          // the CVE Program's daily archive of the whole list
 	RecordsAsOf    time.Time       // the midnight that archive is of
 	KEV            map[string]bool // the CVEs of CISA's list: their records are in the recent part whatever their age
+	// Unread, when set, is written the list of records the reader finds no usable version in (BuildUnread). The pack is the same with it
+	// or without.
+	Unread io.Writer
 }
 
 // BuildPack reads the sources with the readers a box reads them with and writes the two parts and the manifest into dir. The caller
@@ -57,6 +60,10 @@ func BuildPack(ctx context.Context, src PackSources, dir, version, tag string, n
 		return nil
 	}
 
+	var unread *unreadList
+	if src.Unread != nil {
+		unread = newUnreadList(src.Unread, src.KEV, now)
+	}
 	stream, err := openMirror(src.NVDXZ, meta, true)
 	if err != nil {
 		return none, err
@@ -66,6 +73,9 @@ func BuildPack(ctx context.Context, src PackSources, dir, version, tag string, n
 		for _, r := range recs {
 			if strings.EqualFold(r.Status, "Rejected") {
 				continue
+			}
+			if unread != nil {
+				unread.nvd(r)
 			}
 			if p := partOf(r.CVE, r.Published); p != nil {
 				if err := p.putNVD(r); err != nil {
@@ -105,6 +115,11 @@ func BuildPack(ctx context.Context, src PackSources, dir, version, tag string, n
 		r, err := ParseCVERecord(b, e.CVE)
 		if err != nil || r.State != RecordPublished { // a record the box could not read either
 			return nil //nolint:nilerr // left out, as a box leaves it out
+		}
+		if unread != nil {
+			if err := unread.record(r); err != nil {
+				return err
+			}
 		}
 		if p := partOf(r.CVE, r.Published); p != nil {
 			return p.putRecord(r)

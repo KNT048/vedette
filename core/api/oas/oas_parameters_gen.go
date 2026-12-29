@@ -9351,6 +9351,91 @@ func decodeFindingsGetFindingsDevicesIDFirstMatchParams(args [1]string, argsEsca
 	return params, nil
 }
 
+// FindingsGetFindingsDevicesIDNotComparedParams is parameters of findings_get_findings_devices_id_not_compared operation.
+type FindingsGetFindingsDevicesIDNotComparedParams struct {
+	ID string
+}
+
+func unpackFindingsGetFindingsDevicesIDNotComparedParams(packed middleware.Parameters) (params FindingsGetFindingsDevicesIDNotComparedParams) {
+	{
+		key := middleware.ParameterKey{
+			Name: "id",
+			In:   "path",
+		}
+		params.ID = packed[key].(string)
+	}
+	return params
+}
+
+func decodeFindingsGetFindingsDevicesIDNotComparedParams(args [1]string, argsEscaped bool, r *http.Request) (params FindingsGetFindingsDevicesIDNotComparedParams, _ error) {
+	// Decode path: id.
+	if err := func() error {
+		param := args[0]
+		if argsEscaped {
+			unescaped, err := url.PathUnescape(args[0])
+			if err != nil {
+				return errors.Wrap(err, "unescape path")
+			}
+			param = unescaped
+		}
+		if len(param) > 0 {
+			d := uri.NewPathDecoder(uri.PathDecoderConfig{
+				Param:   "id",
+				Value:   param,
+				Style:   uri.PathStyleSimple,
+				Explode: false,
+			})
+
+			if err := func() error {
+				val, err := d.DecodeValue()
+				if err != nil {
+					return err
+				}
+
+				c, err := conv.ToString(val)
+				if err != nil {
+					return err
+				}
+
+				params.ID = c
+				return nil
+			}(); err != nil {
+				return err
+			}
+			if err := func() error {
+				if err := (validate.String{
+					MinLength:     1,
+					MinLengthSet:  true,
+					MaxLength:     96,
+					MaxLengthSet:  true,
+					Email:         false,
+					Hostname:      false,
+					Regex:         nil,
+					MinNumeric:    0,
+					MinNumericSet: false,
+					MaxNumeric:    0,
+					MaxNumericSet: false,
+				}).Validate(string(params.ID)); err != nil {
+					return errors.Wrap(err, "string")
+				}
+				return nil
+			}(); err != nil {
+				return err
+			}
+		} else {
+			return validate.ErrFieldRequired
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "id",
+			In:   "path",
+			Err:  err,
+		}
+	}
+	return params, nil
+}
+
 // FindingsGetFindingsFixesParams is parameters of findings_get_findings_fixes operation.
 type FindingsGetFindingsFixesParams struct {
 	Q        OptString `json:",omitempty,omitzero"`

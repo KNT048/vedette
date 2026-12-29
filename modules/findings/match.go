@@ -285,6 +285,8 @@ type Affected struct {
 	// names (feeds adpBeside): it only ever says "affected" (AffectedOnly), and a finding it alone opens names the ADP as the origin of
 	// the ranges (recordDecidedBy).
 	ADPRow bool
+	// Systems are the operating systems a model's reading limits the row to (RecordReading rows only; reading.go), none for every one.
+	Systems []string
 	// DefaultUnaffected: a CVE record row of an entry whose defaultStatus is "unaffected" as the row is read (feeds
 	// AffectedRow.DefaultUnaffected: a third party's is read as unknown): the entry states every version it does not list unaffected.
 	DefaultUnaffected bool
@@ -336,6 +338,9 @@ func ParseCPEs(vulns []Vuln) {
 		parse(vulns[i].Affected)
 		parse(vulns[i].VendorLists)
 		parse(vulns[i].StatedUnaffected)
+		if r := vulns[i].Read; r != nil {
+			parse(r.Affected)
+		}
 		vulns[i].readTogether()
 		vulns[i].oracle, vulns[i].oracleRows, vulns[i].rowsVendors = oracleScan(vulns[i].Affected), vulns[i].Affected, affectedVendors(vulns[i].Affected)
 	}
@@ -408,6 +413,11 @@ type Vuln struct {
 	// feeds MatchRead.Unaffected) of products the generic comparison reads: a version inside one is not affected by the vendor's word
 	// when no row that names the line may say it is affected (statedUnaffected); the closing gate reads them as such (rangeProofs).
 	StatedUnaffected []Affected
+	// Read is the CVE's record as an AI model read it, where it counts (reading.go); nil otherwise. No part of Affected: it only opens.
+	Read *RecordReading
+	// ReadAnswered: NVD or the record's own fields answer for the CVE now (feeds MatchRead.Answered), so no model's reading of it
+	// counts, and a finding one opened is judged like any other; ReadOff: the source of the readings is turned off.
+	ReadAnswered, ReadOff bool
 	// Origin is who stated Affected: RangeNVD, RangeCNA or RangeADP ("" reads RangesFrom): NVD's when NVD has any, the CVE record's
 	// rows read beside them marked (Affected.AffectedOnly, VendorList); the finding stores it (range_origin), RangeCNA when the record's
 	// rows beside NVD's are what call it affected (recordDecided).
@@ -652,6 +662,9 @@ type Evidence struct {
 	// instead of "Found by your AI". A copy of the reading's mode, set where the reading opens the finding (checked.go) and written
 	// again with the evidence on every match, so it follows the reading the finding stands on now.
 	Community bool `json:",omitempty"`
+	// ByReading: the versions the device was compared with are a model's reading of the CVE's record (reading.go), whatever opened the
+	// finding: what words the finding says so (Finding.ReadByAI). Written again with the evidence on every match.
+	ByReading bool `json:",omitempty"`
 	// Hardware is, on an open finding of a Junos OS line whose CVE the vendor's own record lists only on other hardware than the model
 	// the device states (hardwareNoteOf), that record's hardware, the model and why Vedette keeps it open: the finding page and the
 	// lists offer a person's "Not relevant" with it. Written again with the evidence on every match and with a hold of cause
@@ -735,6 +748,8 @@ type Match struct {
 	// upstream: a match on NVD's upstream ranges of a package whose distribution names no fix of it (upstreamJudges, for data of fixed
 	// releases only), or the suspected finding of a triaged exploited CVE (triagedAffected): never the device's confirmed word
 	upstream bool
+	// byReading: the finding rests on a model's reading of the record's text alone (readingMatch): range origin RangeReading
+	byReading bool
 	// every: a product match on a line without a version Vedette can read whose entry's rows list every version of the product as
 	// affected. Only whether the product runs here is missing, so it is no version evidence (INV-4f): the CVE is asked about on the line
 	// (Unchecked.every), never a finding, until a person confirms it or a version typed on the line decides it.
@@ -1247,8 +1262,11 @@ func (d *devMatch) read(vi int) *entryRead {
 	if v.Vendor == "" && v.Product == "" { // a catalogue CVE on no list: only a row its NVD list may name can be reached
 		rows = d.namedRows[vi]
 	}
-	var asks []Unchecked    // askRow's rows, kept below only on a line no other row of it has a word on
-	every := d.speakRows(v) // false: only the rows speakRows marked (and keyed ones) can say anything about v
+	var asks []Unchecked                                    // askRow's rows, kept below only on a line no other row of it has a word on
+	every := d.speakRows(v)                                 // false: only the rows speakRows marked (and keyed ones) can say anything about v
+	if v.Read != nil && v.Vendor == "" && v.Product == "" { // a row only the reading names is read too
+		rows = d.withRead(rows, every)
+	}
 	for _, i := range rows {
 		keyed := keyedBy(d.keys[i], r.ek)
 		if !keyed && !every && d.speakAt[i] != d.speakGen {
@@ -1352,6 +1370,13 @@ func (r *rowReader) row(e *entryRead, asks *[]Unchecked, i int, keyed bool) {
 			if chosen != outNone && out == outNone && !held && !m.lineUnlisted {
 				e.weak = append(e.weak, i)
 			}
+		}
+	}
+	// a model's reading of the record's text opens what nothing else decides (reading.go): never over a finding, a proof of "not
+	// affected", a person's answer, data still loading or an identity rule
+	if out != outMatch && out != outNotAffected && out != outSaid && !m.otherProduct && !m.waits {
+		if rm, ok := readingMatch(a, s, info, v, keyed, now); ok {
+			m, out, held = rm, outMatch, false
 		}
 	}
 	if out == outNone && info.pkgBuilt() && distroSilence(info, v) == DistroNoFixYet {
@@ -1554,6 +1579,9 @@ func (d *devMatch) aiGuard(i, vi int, ek entryKey, key []identity, m Match, out 
 		} else if s.AIProduct.Linked {
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " The first match of this product found no CVE under its own names: the AI linked it to " +
 				clean(s.AIProduct.Vendor+":"+s.AIProduct.Product) + ", a product name NVD's CPE dictionary has.")
+		} else if s.AIProduct.Basis == basisListed {
+			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the Vedette project's daily AI reading of program names placed it as " +
+				clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + ", shared through the signed community feed.")
 		} else if s.AIProduct.Shared {
 			m.Evidence.Summary = strings.TrimSpace(m.Evidence.Summary + " No standard data names this software: the AI of another Vedette box identified it as " +
 				clean(cmpNonEmpty(s.AIProduct.Title, s.AIProduct.Product)) + ", shared through the signed community feed; this box's AI has not answered for it.")
@@ -1644,7 +1672,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			r.Evidence.Summary, r.why = r.why, ""
 			res.OtherPlatform = append(res.OtherPlatform, r)
 		}
-		if best == nil && asked != nil {
+		if asked != nil && (best == nil || best.byReading) { // a finding only a reading opened takes no other line's question away
 			res.Asked = append(res.Asked, *asked)
 		}
 		switch {
@@ -1722,7 +1750,7 @@ func (d *devMatch) result(idx []int, have map[string]bool) MatchResult {
 			decided[v.CVE] = needs
 			continue
 		}
-		decided[v.CVE] = true
+		decided[v.CVE] = !best.byReading || needs
 		b := *best
 		b.Lines = otherLines(b, e.matched, v, now)
 		found := map[string]bool{storedLine(b.SoftwareID): true} // the lines of the finding
@@ -2205,6 +2233,9 @@ func nvdReaches(a Asset, s Software, in swInfo, v Vuln) bool {
 // An exact row that pins a patch level (namesPatchLevel: "1.9.17:p2") names it too, on the affirming side only. affirming false leaves
 // out the record rows that only say "affected" (AffectedOnly): viaNVD's proof of "not affected" never rests on them.
 func nvdNames(in swInfo, v Vuln, affirming bool) bool {
+	if _, ok := legacyDecide(in, v); ok { // a Windows release before 10: the maker's record states its fix (windows_legacy.go)
+		return true
+	}
 	_, win := winDevice(in)
 	for _, af := range v.Affected {
 		c, err := af.cpe()
@@ -2923,6 +2954,9 @@ func agentSummary(name string, s Software, in swInfo, v Vuln, within VersionRang
 		via := ""
 		if w.via != "" {
 			via = fmt.Sprintf(", read with the range NVD gives %s, which takes the same monthly update", w.via)
+		}
+		if _, ok := legacyWinDevice(in); ok { // the record's end, not NVD's (windows_legacy.go)
+			return fmt.Sprintf("The agent on %s reports %s. %s", name, sw, w.note)
 		}
 		if end := clean(within.EndExcl); end != "" {
 			head := fmt.Sprintf("The agent on %s reports %s build %s. Microsoft fixed %s in build %s (NVD: %s%s)", name, sw, build, v.CVE, strings.TrimPrefix(end, "10.0."), clean(within.String()), via)
@@ -4407,7 +4441,35 @@ func (d *devMatch) speakRows(v Vuln) bool {
 	for _, f := range v.Distro {
 		mark(x.byPkg[f.Distro+"|"+f.Package])
 	}
+	if v.Read != nil { // the rows a reading names (withRead takes them for an entry on no list)
+		for _, af := range v.Read.Affected {
+			c, err := af.cpe()
+			if err != nil {
+				continue
+			}
+			cv, cp, ok := c.normNames()
+			if !ok {
+				return true
+			}
+			mark(x.byKey[cv+"\x00"+cp])
+			if wk := productid.WithoutKind(cp); wk != cp {
+				mark(x.byKey[cv+"\x00"+wk])
+			}
+			loose(c.listName())
+		}
+	}
 	return false
+}
+
+// withRead is rows (the rows an entry's NVD list may name) with every row speakRows marked, in row order: every row when all is true.
+func (d *devMatch) withRead(rows []int, all bool) []int {
+	var out []int
+	for i := range d.sws {
+		if all || d.speakAt[i] == d.speakGen || slices.Contains(rows, i) {
+			out = append(out, i)
+		}
+	}
+	return out
 }
 
 // personsModelNote is the sentence that names the person whose model the device's notes read ("" when none): a model nobody states in

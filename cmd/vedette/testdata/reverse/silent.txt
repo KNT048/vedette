@@ -1,0 +1,245 @@
+no_version_no_reading	CVE-2026-127143	LMS
+no_version_no_reading	CVE-2026-132226	CAPEv2
+reading_other_name	CVE-2021-47744	ONE
+reading_other_name	CVE-2025-59103	Access Manager 92xx-k5
+reading_other_name	CVE-2026-0481	AMD Instinct™ MI210
+reading_other_name	CVE-2026-0481	AMD Instinct™ MI250
+reading_other_name	CVE-2026-0481	AMD Instinct™ MI300A
+reading_other_name	CVE-2026-103509	P4 (Helix core)
+reading_other_name	CVE-2026-115306	JP1/Automatic Job Management System 3 - Agent
+reading_other_name	CVE-2026-115306	JP1/Automatic Job Management System 3 - Manager
+reading_other_name	CVE-2026-115306	JP1/Integrated Management 3 - Manager
+reading_other_name	CVE-2026-24317	SAP GUI for Windows with active GuiXT
+reading_other_name	CVE-2026-26171	.NET 10.0 runtime
+reading_other_name	CVE-2026-26171	.NET 8.0 runtime
+reading_other_name	CVE-2026-26171	.NET 9.0 runtime
+reading_other_name	CVE-2026-32203	.NET 10.0 runtime
+reading_other_name	CVE-2026-32203	.NET 8.0 runtime
+reading_other_name	CVE-2026-32203	.NET 9.0 runtime
+reading_other_name	CVE-2026-34021	Wertheim SafeController 5400 Hardware for VAULT ROOMS (Safe Deposit Locker System - Microcontroller)
+reading_other_name	CVE-2026-34025	Wertheim SafeController Software for VAULT ROOMS (Safe Deposit Locker System)
+reading_other_name	CVE-2026-34028	Wertheim SafeController Software for VAULT ROOMS (Safe Deposit Locker System)
+reading_other_name	CVE-2026-34029	Wertheim SafeController Software for VAULT ROOMS (Safe Deposit Locker System)
+reading_other_name	CVE-2026-34030	Wertheim SafeController Software for VAULT ROOMS (Safe Deposit Locker System)
+reading_other_name	CVE-2026-34711	Content Credentials JS SDK
+reading_other_name	CVE-2026-42847	clipbucket-v5
+reading_other_name	CVE-2026-45433	GX Earth 2022
+reading_other_name	CVE-2026-47238	clipbucket-v5
+reading_other_name	CVE-2026-48287	Content Credentials JS SDK
+reading_other_name	CVE-2026-48445	Content Credentials JS SDK
+reading_other_name	CVE-2026-50752	Spark Firewalls
+reading_other_name	CVE-2026-66768	SAP NetWeaver (SAP GUI for Java)
+reading_other_name	CVE-2026-6877	ServiceNow AI Platform
+reading_other_name	CVE-2026-6957	Mattermost
+reading_other_name	CVE-2026-86575	JP1/Automatic Job Management System 3 - Agent
+reading_other_name	CVE-2026-86575	JP1/Automatic Job Management System 3 - Manager
+reading_other_name	CVE-2026-86575	JP1/Integrated Management 3 - Manager
+reading_other_name	CVE-2026-86576	JP1/Automatic Job Management System 3 - Agent
+reading_other_name	CVE-2026-86576	JP1/Automatic Job Management System 3 - Manager
+reading_other_name	CVE-2026-86576	JP1/Integrated Management 3 - Manager
+reading_version_form	CVE-2019-25724	Infinity M300
+reading_version_form	CVE-2025-27940	TDX Module
+reading_version_form	CVE-2025-31944	TDX Module
+reading_version_form	CVE-2025-32467	TDX Module
+reading_version_form	CVE-2026-110971	Płatnik
+reading_version_form	CVE-2026-110972	Płatnik
+reading_version_form	CVE-2026-116516	Mattermost
+reading_version_form	CVE-2026-12026	Chrome
+reading_version_form	CVE-2026-121593	Mattermost
+reading_version_form	CVE-2026-126793	aws-advanced-go-wrapper
+reading_version_form	CVE-2026-146442	Canarytokens
+reading_version_form	CVE-2026-22716	Workstation
+reading_version_form	CVE-2026-33357	com.meari.sdk
+reading_version_form	CVE-2026-48133	Quantum Security Gateway
+reading_version_form	CVE-2026-48134	Quantum Security Gateway
+reading_version_form	CVE-2026-50752	Quantum Security Gateway
+reading_version_form	CVE-2026-5755	Mattermost
+reading_version_form	CVE-2026-63227	Koollab LMS
+reading_version_form	CVE-2026-76361	Splunk SOAR
+reading_version_form	CVE-2026-9699	Mattermost
+record_not_reached	CVE-2025-13096	Business Automation Workflow containers
+record_not_reached	CVE-2025-13096	Business Automation Workflow traditional
+record_not_reached	CVE-2025-15324	Engage
+record_not_reached	CVE-2026-102960	zephyr
+record_not_reached	CVE-2026-108124	wp-post-author
+record_not_reached	CVE-2026-108125	wp-post-author
+record_not_reached	CVE-2026-109300	open-webui
+record_not_reached	CVE-2026-113233	Chrome
+record_not_reached	CVE-2026-113368	Nexus Repository 3
+record_not_reached	CVE-2026-116337	Qt Framework
+record_not_reached	CVE-2026-127139	pretixSCAN Proxy
+record_not_reached	CVE-2026-138002	Sysbox Enterprise Edition
+record_not_reached	CVE-2026-141740	Chrome
+record_not_reached	CVE-2026-14696	zephyr
+record_not_reached	CVE-2026-147913	Chrome
+record_not_reached	CVE-2026-1664	agents
+record_not_reached	CVE-2026-19377	Cato Client for Linux
+record_not_reached	CVE-2026-19377	Cato Client for macOS
+record_not_reached	CVE-2026-28741	Mattermost
+record_not_reached	CVE-2026-34479	Apache Log4j 1 to Log4j 2 bridge
+record_not_reached	CVE-2026-34926	TrendAI Apex One
+record_not_reached	CVE-2026-34926	TrendAI Apex One as a Service
+record_not_reached	CVE-2026-57021	Junos OS
+record_not_reached	CVE-2026-6669	PgBouncer
+record_not_reached	CVE-2026-77099	Commvault Cloud
+record_not_reached	CVE-2026-77099	Grid(HSX) CVFS
+record_not_reached	CVE-2026-9320	WebSphere Application Server
+unread_no_reading	CVE-2021-35402	PRC2402M
+unread_no_reading	CVE-2025-0577	glibc
+unread_no_reading	CVE-2025-1272	Fedora Linux
+unread_no_reading	CVE-2025-14769	FreeBSD
+unread_no_reading	CVE-2025-15284	qs
+unread_no_reading	CVE-2025-24293	activestorage
+unread_no_reading	CVE-2025-27380	AES
+unread_no_reading	CVE-2025-5089	EOS / CloudVision eXchange (CVX)
+unread_no_reading	CVE-2025-59464	node
+unread_no_reading	CVE-2025-66606	FAST/TOOLS
+unread_no_reading	CVE-2025-8308	INFOREX- General Information Management System
+unread_no_reading	CVE-2026-0318	PAN-OS
+unread_no_reading	CVE-2026-0330	PAN-OS
+unread_no_reading	CVE-2026-0863	n8n
+unread_no_reading	CVE-2026-10037	Ubuntu
+unread_no_reading	CVE-2026-1011	Altium Live
+unread_no_reading	CVE-2026-102514	PeaZip
+unread_no_reading	CVE-2026-102579	moodle
+unread_no_reading	CVE-2026-102588	moodle
+unread_no_reading	CVE-2026-103390	Session Smart Conductor
+unread_no_reading	CVE-2026-103390	Session Smart Router
+unread_no_reading	CVE-2026-103391	Session Smart Router
+unread_no_reading	CVE-2026-103393	Session Smart Router
+unread_no_reading	CVE-2026-103400	Session Smart Conductor
+unread_no_reading	CVE-2026-103400	Session Smart Router
+unread_no_reading	CVE-2026-103404	Session Smart Conductor
+unread_no_reading	CVE-2026-106079	Session Smart Conductor
+unread_no_reading	CVE-2026-106079	Session Smart Router
+unread_no_reading	CVE-2026-106639	HiRDB Developer's Suite Version 10
+unread_no_reading	CVE-2026-106639	HiRDB/Developer's Kit Version 10(64)
+unread_no_reading	CVE-2026-106639	HiRDB/Run Time Version 10(64)
+unread_no_reading	CVE-2026-107106	JP1/Integrated Management - Manager
+unread_no_reading	CVE-2026-107106	JP1/Integrated Management 2 - Manager
+unread_no_reading	CVE-2026-107106	JP1/Integrated Management 3 - Manager
+unread_no_reading	CVE-2026-107440	JP1/Integrated Management - Manager
+unread_no_reading	CVE-2026-107440	JP1/Integrated Management 2 - Manager
+unread_no_reading	CVE-2026-107440	JP1/Integrated Management 3 - Manager
+unread_no_reading	CVE-2026-110756	Text-CSV_XS
+unread_no_reading	CVE-2026-114768	Hitachi Advanced Data Binder
+unread_no_reading	CVE-2026-114768	Hitachi Advanced Database
+unread_no_reading	CVE-2026-114773	Hitachi Advanced Database
+unread_no_reading	CVE-2026-114775	Hitachi Advanced Data Binder
+unread_no_reading	CVE-2026-114775	Hitachi Advanced Database
+unread_no_reading	CVE-2026-115193	mautic/core
+unread_no_reading	CVE-2026-115646	HiRDB Server Version 10
+unread_no_reading	CVE-2026-115646	HiRDB Server Version 9
+unread_no_reading	CVE-2026-115646	HiRDB Server with Additional Function Version 9
+unread_no_reading	CVE-2026-116266	MIME-tools
+unread_no_reading	CVE-2026-118985	Mattermost
+unread_no_reading	CVE-2026-121350	Adobe Connect
+unread_no_reading	CVE-2026-121896	Adobe Connect
+unread_no_reading	CVE-2026-124954	CollabOS
+unread_no_reading	CVE-2026-126698	GearUp HyperV Router
+unread_no_reading	CVE-2026-128797	Connect M6E 5G Portable WiFi Router
+unread_no_reading	CVE-2026-130147	Microsoft SharePoint Server Subscription Edition
+unread_no_reading	CVE-2026-130413	varsel
+unread_no_reading	CVE-2026-134591	varsel
+unread_no_reading	CVE-2026-135272	Kotlinx-io
+unread_no_reading	CVE-2026-135761	FlexNet Publisher
+unread_no_reading	CVE-2026-136567	.NET 10.0 installed on Linux
+unread_no_reading	CVE-2026-136567	.NET 10.0 installed on Mac OS
+unread_no_reading	CVE-2026-136567	.NET 10.0 installed on Windows
+unread_no_reading	CVE-2026-13986	Chrome
+unread_no_reading	CVE-2026-141229	RAR
+unread_no_reading	CVE-2026-141229	UnRAR
+unread_no_reading	CVE-2026-141233	RAR
+unread_no_reading	CVE-2026-141233	UnRAR
+unread_no_reading	CVE-2026-142125	OpenVPN
+unread_no_reading	CVE-2026-146984	IOMAD
+unread_no_reading	CVE-2026-1470	n8n
+unread_no_reading	CVE-2026-149851	Cookie
+unread_no_reading	CVE-2026-153074	Vulnerability Manager
+unread_no_reading	CVE-2026-153075	Vulnerability Manager
+unread_no_reading	CVE-2026-159266	grommunio-archive
+unread_no_reading	CVE-2026-160590	Vim
+unread_no_reading	CVE-2026-160592	Vim
+unread_no_reading	CVE-2026-16626	JasperReports Server
+unread_no_reading	CVE-2026-17637	Financial Transaction Manager (FTM) for RedHat OpenShift
+unread_no_reading	CVE-2026-18123	Financial Transaction Manager (FTM) for RedHat OpenShift
+unread_no_reading	CVE-2026-21666	Backup and Replication
+unread_no_reading	CVE-2026-22755	Affected device model numbers are FD8365, FD8365v2, FD9165, FD9171, FD9187, FD9189, FD9365, FD9371, FD9381, FD9387, FD9389, FD9391,FE9180,FE9181, FE9191, FE9381, FE9382, FE9391, FE9582, IB9365, IB93587LPR, IB9371,IB9381, IB9387, IB9389, IB939,IP9165,IP9171, IP9172, IP9181, IP9191, IT9389, MA9321, MA9322, MS9321, MS9390, TB9330
+unread_no_reading	CVE-2026-22880	Mattermost
+unread_no_reading	CVE-2026-2391	qs
+unread_no_reading	CVE-2026-28701	DMP-5000
+unread_no_reading	CVE-2026-28701	DMP-8000
+unread_no_reading	CVE-2026-28701	VFC-DMP-5000
+unread_no_reading	CVE-2026-35343	coreutils
+unread_no_reading	CVE-2026-35362	coreutils
+unread_no_reading	CVE-2026-3611	IQ412
+unread_no_reading	CVE-2026-3611	IQ422
+unread_no_reading	CVE-2026-3611	IQ4E
+unread_no_reading	CVE-2026-40002	Red Magic 11 Pro (NX809J)
+unread_no_reading	CVE-2026-40417	Microsoft Dynamics 365 Business Central 2024 Release Wave 2
+unread_no_reading	CVE-2026-40417	Microsoft Dynamics 365 Business Central 2026 Release Wave 1
+unread_no_reading	CVE-2026-40417	Microsoft Dynamics 365 Business Central Release Wave 1 2025
+unread_no_reading	CVE-2026-40470	hackage-server
+unread_no_reading	CVE-2026-40471	hackage-server
+unread_no_reading	CVE-2026-40472	hackage-server
+unread_no_reading	CVE-2026-4377	DWR-X1820
+unread_no_reading	CVE-2026-44931	malcontent
+unread_no_reading	CVE-2026-45258	FreeBSD
+unread_no_reading	CVE-2026-46402	UFO
+unread_no_reading	CVE-2026-46544	UFO
+unread_no_reading	CVE-2026-47326	Ubuntu Linux
+unread_no_reading	CVE-2026-47329	Ubuntu Linux
+unread_no_reading	CVE-2026-47330	Ubuntu Linux
+unread_no_reading	CVE-2026-47337	Ubuntu Linux
+unread_no_reading	CVE-2026-4932	PowerVM Hypervisor
+unread_no_reading	CVE-2026-49413	FreeBSD
+unread_no_reading	CVE-2026-49414	FreeBSD
+unread_no_reading	CVE-2026-49420	FreeBSD
+unread_no_reading	CVE-2026-49425	FreeBSD
+unread_no_reading	CVE-2026-49426	FreeBSD
+unread_no_reading	CVE-2026-50082	Cloud Developer Portal
+unread_no_reading	CVE-2026-50084	Cloud Production API
+unread_no_reading	CVE-2026-50086	Aqara IAM/SSO Gateway
+unread_no_reading	CVE-2026-50087	Aqara IAM/SSO Gateway
+unread_no_reading	CVE-2026-5164	virtio-win
+unread_no_reading	CVE-2026-55821	AIStor
+unread_no_reading	CVE-2026-58089	FreeBSD
+unread_no_reading	CVE-2026-58092	FreeBSD
+unread_no_reading	CVE-2026-58288	Microsoft Edge (Chromium-based)
+unread_no_reading	CVE-2026-58289	Microsoft Edge (Chromium-based)
+unread_no_reading	CVE-2026-58317	TTSSH2
+unread_no_reading	CVE-2026-66321	Microsoft Edge (Chromium-based)
+unread_no_reading	CVE-2026-6739	Mattermost
+unread_no_reading	CVE-2026-69285	Microsoft 365 Apps for Enterprise
+unread_no_reading	CVE-2026-69285	Microsoft Office 2016
+unread_no_reading	CVE-2026-69285	Microsoft Office 2019
+unread_no_reading	CVE-2026-6961	Mattermost
+unread_no_reading	CVE-2026-73462	EOS
+unread_no_reading	CVE-2026-76356	Splunk SOAR
+unread_no_reading	CVE-2026-76359	Splunk SOAR
+unread_no_reading	CVE-2026-76366	Splunk SOAR
+unread_no_reading	CVE-2026-78426	neuvector
+unread_no_reading	CVE-2026-78427	github.com/neuvector/neuvector
+unread_no_reading	CVE-2026-7992	Chrome
+unread_no_reading	CVE-2026-80074	Remote Desktop client for Windows Desktop
+unread_no_reading	CVE-2026-81378	Visual Studio Code
+unread_no_reading	CVE-2026-82116	HiRDB Server Version 10
+unread_no_reading	CVE-2026-82116	HiRDB Server Version 9
+unread_no_reading	CVE-2026-82116	HiRDB Server with Additional Function Version 9
+unread_no_reading	CVE-2026-82120	HiRDB Server Version 10
+unread_no_reading	CVE-2026-82120	HiRDB Server Version 9
+unread_no_reading	CVE-2026-82120	HiRDB Server with Additional Function Version 9
+unread_no_reading	CVE-2026-82985	Server
+unread_no_reading	CVE-2026-84941	Omada Software Controller (Linux)
+unread_no_reading	CVE-2026-84941	Omada Software Controller (Windows)
+unread_no_reading	CVE-2026-85897	Microsoft Edge (Chromium-based)
+unread_no_reading	CVE-2026-86474	DUOX PLUS monitor firmware (VEO Wi-Fi range)
+unread_no_reading	CVE-2026-90794	GPAC
+unread_no_reading	CVE-2026-90882	open-vsx.org
+unread_no_reading	CVE-2026-93571	Szafir
+unread_no_reading	CVE-2026-96251	PowerShell 7.4
+unread_no_reading	CVE-2026-96251	PowerShell 7.5
+unread_no_reading	CVE-2026-96251	PowerShell 7.6
+unread_no_reading	CVE-2026-9808	mautic/core
+unread_no_reading	CVE-2026-9809	mautic/core
+unread_no_reading	CVE-2026-9831	Extreme Platform ONE

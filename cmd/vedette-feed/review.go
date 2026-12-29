@@ -3,7 +3,7 @@ package main
 // review: the step between the aggregator and the signature in the feed repository's daily workflow. It decides what of the day's run
 // is released, with no person in the loop:
 //
-//	vedette-feed review --base DIR (--run DIR | --carry) --out DIR --state DIR --summary FILE [--pack DIR] [--identity-maintainer DIR] [--cap-usd X]
+//	vedette-feed review --base DIR (--run DIR | --carry) --out DIR --state DIR --summary FILE [--pack DIR] [--readings DIR] [--names DIR] [--identity-maintainer DIR] [--cap-usd X]
 //
 // --base holds the files of the latest release, verified (vedette-feed verify), with their signatures; --run what the aggregator
 // wrote this run from them (research.json, report.json, and identity.json, bulletins.json, advisories.json when those steps ran).
@@ -25,7 +25,10 @@ package main
 //
 // --pack is a new CVE pack (pack-build, cvepack.go): it makes a release even when no feed file changed, and gets the release's version.
 // A pack that does not check out never stops the release: the base release's manifest is carried with its signature. --carry stands for
-// --run when no aggregator ran (nothing it reads changed): every feed file is carried, and only a new pack makes a release.
+// --run when no aggregator ran (nothing it reads changed): every feed file is carried, and only a new pack or new readings make a
+// release. --readings is what the readings job wrote (readings.go): a new file of CVE readings makes a release like a new pack; one
+// that may not be released, or none, leaves the base release's file and ledger carried (readings_release.go). --names is what the
+// names step wrote (names.go), carried and released the same way.
 
 import (
 	"bytes"
@@ -83,6 +86,7 @@ type reviewPlan struct {
 	Files   []string `json:"files"`
 	Signed  []string `json:"carried"` // the files carried with the signature they were published with
 	Parts   []string `json:"parts"`   // the parts of a new CVE pack: assets of the release only, too large for a commit
+	Assets  []string `json:"assets"`  // other unsigned assets of the release only: the ledgers beside the signed files
 }
 
 // maxAttempts is how many runs the model may fail to answer about an item before it is quarantined.
@@ -99,6 +103,7 @@ type reviewRun struct {
 	// counts for the summary
 	passed, waited, newlyQuarantined, skipped int
 	notes                                     []string
+	readingsDir, namesDir                     string // --readings, --names
 	newQ                                      []quarantined
 }
 
@@ -122,6 +127,8 @@ func runReview(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	summary := fs.String("summary", "", "where to write the run's Markdown summary")
 	packDir := fs.String("pack", "", "a new CVE pack to release (pack-build's --dir)")
 	carry := fs.Bool("carry", false, "no aggregator ran: carry every feed file")
+	readingsDir := fs.String("readings", "", "what the readings job wrote (readings' --out)")
+	namesDir := fs.String("names", "", "what the names step wrote (names' --out)")
 	idMaint := fs.String("identity-maintainer", "", "the maintainer's identity withdrawals the aggregator was given")
 	capUSD := fs.Float64("cap-usd", trMaxCapUSD, "the most the model review may spend in a day (UTC), in US dollars (at most 2)")
 	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *base == "" || (*runDir == "") != *carry || *out == "" || *stateDir == "" || *summary == "" {
@@ -135,6 +142,7 @@ func runReview(ctx context.Context, args []string, stdout, stderr io.Writer, get
 	if err != nil {
 		return err
 	}
+	r.readingsDir, r.namesDir = *readingsDir, *namesDir
 	budgetPath := filepath.Join(*stateDir, "budget.json")
 	budget, err := loadBudget(budgetPath, r.day)
 	if err != nil {
@@ -285,7 +293,7 @@ type claimItem struct {
 
 // review decides the release of one run; runDir is "" when no aggregator ran.
 func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint, packDir string) (reviewPlan, error) {
-	plan := reviewPlan{Files: []string{}, Signed: []string{}, Parts: []string{}}
+	plan := reviewPlan{Files: []string{}, Signed: []string{}, Parts: []string{}, Assets: []string{}}
 	if err := os.MkdirAll(outDir, 0o750); err != nil {
 		return plan, err
 	}
@@ -408,6 +416,7 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 	}{
 		{bulletinfacts.File, bulletinCVEs},
 		{advisoryfacts.File, advisoryCVEs},
+		{bulletinfacts.ChannelsFile, channelCVEs},
 	} {
 		nb, err := os.ReadFile(filepath.Join(runDir, f.name)) //nolint:gosec // G304: the run's own file
 		if err != nil {
@@ -457,6 +466,11 @@ type runRelease struct {
 func (r *reviewRun) release(plan reviewPlan, base communityfeed.Feed, rel runRelease, baseDir, outDir, packDir string) (reviewPlan, error) {
 	changed := rel.researchChanged || rel.identity != nil || len(rel.facts) > 0
 	pack := r.checkNewPack(packDir)
+	paid := make([]*ledgeredFile, len(ledgeredFiles))
+	for i, l := range ledgeredFiles {
+		paid[i] = r.newLedgered(l, baseDir)
+		changed = changed || paid[i] != nil
+	}
 	if !changed && pack == nil {
 		return plan, nil
 	}
@@ -501,7 +515,7 @@ func (r *reviewRun) release(plan reviewPlan, base communityfeed.Feed, rel runRel
 			return plan, err
 		}
 	}
-	for _, name := range []string{bulletinfacts.File, advisoryfacts.File} {
+	for _, name := range []string{bulletinfacts.File, advisoryfacts.File, bulletinfacts.ChannelsFile} {
 		if b, ok := rel.facts[name]; ok {
 			if err := write(name, b); err != nil {
 				return plan, err
@@ -509,7 +523,7 @@ func (r *reviewRun) release(plan reviewPlan, base communityfeed.Feed, rel runRel
 		}
 	}
 	// every other file of the base release goes with its signature: a release without it would make boxes drop it
-	for _, name := range []string{communityfeed.IdentityFeedFile, openjdkfacts.File, bulletinfacts.File, advisoryfacts.File} {
+	for _, name := range []string{communityfeed.IdentityFeedFile, openjdkfacts.File, bulletinfacts.File, advisoryfacts.File, bulletinfacts.ChannelsFile} {
 		if slices.Contains(plan.Files, name) {
 			continue
 		}
@@ -531,6 +545,11 @@ func (r *reviewRun) release(plan reviewPlan, base communityfeed.Feed, rel runRel
 			return plan, err
 		}
 		plan.Signed = append(plan.Signed, name)
+	}
+	for i, l := range ledgeredFiles {
+		if err := r.releaseLedgered(&plan, l, paid[i], baseDir, outDir); err != nil {
+			return plan, err
+		}
 	}
 	if pack != nil {
 		plan.Files = append(plan.Files, feeds.PackManifestFile)
@@ -898,4 +917,21 @@ func reviewCell(s string) string {
 	}
 	// a code span: a box's or the model's text never renders as a link or markup on the public page
 	return "`" + strings.NewReplacer("|", "\\|", "`", "'").Replace(s) + "`"
+}
+
+// channelCVEs are the CVEs a channel build facts file lists.
+func channelCVEs(b []byte) (map[string]bool, error) {
+	f, err := bulletinfacts.ParseChannels(b)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, s := range f.Sources {
+		for _, r := range s.Releases {
+			for _, c := range r.CVEs {
+				out[c] = true
+			}
+		}
+	}
+	return out, nil
 }

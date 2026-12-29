@@ -273,6 +273,14 @@ func (c findingCase) briefText(links []caseLink, volatile bool) string {
 		}
 		p("Affected versions: %s%s", strings.Join(rs, "; "), more)
 	}
+	if x := b.Reading; x != nil {
+		var rs []string
+		for _, r := range x.Ranges[:min(len(x.Ranges), 8)] {
+			rs = append(rs, aiVal(r.Vendor+" "+r.Product+" "+r.Versions, 160))
+		}
+		p("%s (AI-generated, %s, %s; not a statement of the maker, the CVE Program or CISA): %s. It says nothing about other versions.", findings.ReadingSource(aiVal(x.Page, 400)),
+			aiVal(x.Model, 40), aiVal(x.Day, 10), strings.Join(rs, "; "))
+	}
 	if len(b.Fixes) > 0 {
 		var fs []string
 		for _, f := range b.Fixes[:min(len(b.Fixes), 8)] {
@@ -335,6 +343,13 @@ func (c findingCase) deviceFactsText() string {
 	}
 	if f.RangeOrigin == feeds.OriginCNA || f.RangeOrigin == feeds.OriginADP {
 		p("The affected versions it was compared with are the vendor's own, from the CVE record; NVD has not analysed this CVE yet.")
+	}
+	if f.ReadByAI() {
+		source := findings.ReadingSource("")
+		if x := c.Brief.Reading; x != nil {
+			source = findings.ReadingSource(aiVal(x.Page, 400))
+		}
+		p("The affected versions it was compared with are AI-generated: %s (not a statement of the maker, the CVE Program or CISA). NVD and the CVE record give none.", source)
 	}
 	p("Fix for this device: %s", c.FixText())
 	if r := c.matchingRange(); r != nil {

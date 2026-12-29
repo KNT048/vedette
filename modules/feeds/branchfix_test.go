@@ -105,8 +105,8 @@ func TestParseCVERecord_VendorUnaffectedAndModelRows(t *testing.T) {
 		}
 	}
 	// a product without a version scheme keeps the range stated unaffected too (the generic comparison reads it: UnaffectedRow); its
-	// model-limited affected range is left out, which the unread row says
-	other, err := ParseCVERecord(record(`{"vendor":"Example","product":"Router","defaultStatus":"unaffected","platforms":["R100"],"versions":[`+
+	// affected range on another system is left out, which the unread row says
+	other, err := ParseCVERecord(record(`{"vendor":"Example","product":"Router","defaultStatus":"unaffected","platforms":["Unix"],"versions":[`+
 		`{"version":"2.0","lessThan":"2.4","status":"affected","versionType":"semver"},{"version":"0","lessThan":"2.0","status":"unaffected","versionType":"semver"}]}`), "CVE-2026-1000")
 	if err != nil {
 		t.Fatal(err)

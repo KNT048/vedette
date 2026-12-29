@@ -101,7 +101,7 @@ func (s *Service) View(ctx context.Context, id string) (View, error) {
 		switch {
 		case iv.Method == IdentityMetadata: // no AI took part: the reason is which of the package's fields pointed at the vendor
 			iv.Reason = iv.Basis
-		case iv.Shared: // another box's AI chose it: its reason and model never leave that box
+		case iv.Shared: // another box's AI or the feed run chose it: no reason or model travels with it
 		default:
 			if iv.Reason, iv.Model, err = identityReason(ctx, q, iv.IdentityNote); err != nil {
 				s.cfg.Log.WarnContext(ctx, "findings: the AI's identification of a finding could not be read", "finding", f.ID, "error", err)
@@ -691,6 +691,9 @@ type verificationJS struct {
 	By       *string `json:"by"`
 	Entered  bool    `json:"entered"` // verified person: Vedette confirmed it on the version By entered (Finding.byEntry)
 	At       *string `json:"at"`
+	// ReadByAI: the affected versions the match compared were read by AI from the CVE's own text or the maker's page it names (range
+	// origin RangeReading), whoever confirmed the finding.
+	ReadByAI bool `json:"read_by_ai,omitempty"`
 }
 
 // knownBases are the bases the API names; a stored basis it does not know reads as banner_version (not confirmed by itself).
@@ -701,7 +704,7 @@ func verificationOf(f Finding, evs []Event) verificationJS {
 	if !slices.Contains(knownBases, b) {
 		b = DetectBannerVersion
 	}
-	out := verificationJS{Verified: string(f.Verified), Basis: string(b), Entered: f.Verified == VerifiedPerson && f.byEntry}
+	out := verificationJS{Verified: string(f.Verified), Basis: string(b), Entered: f.Verified == VerifiedPerson && f.byEntry, ReadByAI: f.ReadByAI()}
 	if !f.Confirmed() {
 		return out
 	}
@@ -937,6 +940,9 @@ type identityJS struct {
 // identityAISharedJS is contract.ts AiIdentity.method of a product the identity feed gave the line (IdentityNote.Shared).
 const identityAISharedJS = "ai_shared"
 
+// identityAIListedJS is contract.ts AiIdentity.method of a product the placed program names gave the line (basisListed).
+const identityAIListedJS = "ai_listed"
+
 // confirmedJS is contract.ts AiIdentity.confirmed.
 type confirmedJS struct {
 	By string `json:"by"`
@@ -948,7 +954,9 @@ func identityOfView(v *IdentityView) *identityJS {
 		return nil
 	}
 	m := v.Method
-	if v.Shared && m == IdentityAI {
+	if v.Shared && v.Basis == basisListed && m == IdentityAI {
+		m = identityAIListedJS
+	} else if v.Shared && m == IdentityAI {
 		m = identityAISharedJS
 	}
 	out := &identityJS{Method: m, Title: cmpNonEmpty(v.Title, v.Product), Vendor: v.Vendor, Product: v.Product, Reason: v.Reason, Model: v.Model}
@@ -1055,6 +1063,7 @@ type Confirmation struct {
 	By       string    // the person, for Verified person; "" otherwise
 	At       time.Time // zero when the finding is not confirmed
 	Entered  bool      // Verified person: Vedette confirmed it on the version By entered, not on a Confirm they pressed
+	ReadByAI bool      // the affected versions were read by AI (range origin RangeReading)
 }
 
 // Confirmation reads the confirmation of the finding from its row and its history.
@@ -1064,7 +1073,7 @@ func (v View) Confirmation() Confirmation {
 	if j.By != nil {
 		c.By = *j.By
 	}
-	c.Entered = j.Entered
+	c.Entered, c.ReadByAI = j.Entered, j.ReadByAI
 	if j.At != nil {
 		c.At, _ = parseTS(*j.At)
 	}

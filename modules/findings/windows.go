@@ -272,6 +272,9 @@ type winVerdict struct {
 // or the entry is not an NVD Windows entry this reads (no NVD data, "Multiple Products", ranges from CVE.org): the ordinary rules
 // decide. named says whether NVD names the device's release in any entry of the list (MatchAsset, review H2).
 func windowsDecide(in swInfo, v Vuln, named bool, now time.Time) (winVerdict, bool) {
+	if w, ok := legacyDecide(in, v); ok { // a release before 10 (windows_legacy.go)
+		return w, true
+	}
 	d, ok := winDevice(in)
 	if !ok || len(v.Affected) == 0 || isMultiProduct(v.Product) || v.RangesFrom != "" {
 		return winVerdict{}, false

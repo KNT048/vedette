@@ -66,7 +66,13 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 		if s.ID == bulletinsFeedID { // the bulletin facts (a few kB and a signature), only while a device runs RouterOS: a new release's fixes within hours
 			want = 6
 		}
+		if s.ID == officeFeedID { // the Office update facts (about 60 kB and a signature), only while a device runs Office: monthly, within hours
+			want = 6
+		}
 		if s.ID == advisoriesFeedID { // the advisory facts (a few hundred kB and a signature): a new release of them within hours
+			want = 6
+		}
+		if s.ID == readingsFeedID { // the CVE readings (a file and a signature): a new release of them within hours
 			want = 6
 		}
 		if s.ID == dropFeedID { // Spamhaus asks for at most one download a day
@@ -93,8 +99,8 @@ func TestContract_INV1_BuiltinSourcesAreDeclaredHTTPS(t *testing.T) {
 			t.Errorf("%s: dedicated decoder must not carry a parser", s.ID)
 		}
 	}
-	if len(seenID) != 42 {
-		t.Fatalf("expected the 42 built-ins of sourcesMock.ts, got %d", len(seenID))
+	if len(seenID) != 44 {
+		t.Fatalf("expected the 44 built-ins of sourcesMock.ts, got %d", len(seenID))
 	}
 }
 

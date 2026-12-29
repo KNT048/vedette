@@ -1,5 +1,5 @@
 {
-  "description": "Test vectors of communityfeed.NamesBound (Go only: the relay does not read versions): every bound of a claim but \"0\" is the canonical form, in the claim's scheme, of a word or of two or three words in a row of its quote (a list or a bracket never joins two releases), a word right after \"CVSS\" or \"score\" never counts, and introduced may instead be the line start of the claim's own end (communityfeed.LineStart: in dotted/1 the release a qualified bound qualifies, else the numbers without their last, and only a start before the bound), and introduced \"0\" only when the quote names no release of another train than the end's, does not say releases are not affected, and is not about one branch written with a wildcard (\"8.14.X\"), which gives no open range either. named is whether the claim with these bounds and this quote passes. Builds and spellings the quote writes another way than the scheme's canonical form are not named: such a claim is not sent (an accepted loss).",
+  "description": "Test vectors of communityfeed.NamesBound (Go only: the relay does not read versions): every bound of a claim but \"0\" is the canonical form, in the claim's scheme, of a word or of two or three words in a row of its quote (a list or a bracket never joins two releases), a word right after \"CVSS\" or \"score\" never counts, and introduced may instead be the line start of the claim's own end (communityfeed.LineStart: in dotted/1 the release a qualified bound qualifies, else the numbers without their last, and only a start before the bound), and introduced \"0\" only when the quote names no release of another train than the end's, does not only say which releases are not affected, and does not name the end's own line as a branch (\"8.14.X\"); a branch gives no open range either. named is whether the claim with these bounds and this quote passes. Builds and spellings the quote writes another way than the scheme's canonical form are not named: such a claim is not sent (an accepted loss).",
   "vectors": [
     {
       "name": "java 6u113 from its line start",
@@ -455,6 +455,69 @@
       "name": "a fix of one branch says nothing before the branch",
       "scheme": "dotted/1",
       "quote": "Fixed in 2.55.4 for the 2.55.x series.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "the affected side stated beside the not affected one",
+      "scheme": "dotted/1",
+      "quote": "Versions before 2.55.4 are affected; 2.55.4 and later are not affected.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "the affected side in a sentence of its own",
+      "scheme": "dotted/1",
+      "quote": "All versions prior to 2.55.4 are vulnerable. Version 2.55.4 is not vulnerable.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a branch wider than the end's line",
+      "scheme": "dotted/1",
+      "quote": "Tool 1.x through 1.5.2 is vulnerable.",
+      "introduced": "0",
+      "fixed": "",
+      "last_affected": "1.5.2",
+      "named": true
+    },
+    {
+      "name": "a contracted not affected",
+      "scheme": "dotted/1",
+      "quote": "Git 2.55.4 and later aren't affected.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "not known to be affected",
+      "scheme": "dotted/1",
+      "quote": "Git 2.55.4 and later are not known to be affected.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "no longer affected",
+      "scheme": "dotted/1",
+      "quote": "Git 2.55.4 is no longer affected.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a range that is itself not affected",
+      "scheme": "dotted/1",
+      "quote": "Versions before 2.55.4 are not affected.",
       "introduced": "0",
       "fixed": "2.55.4",
       "last_affected": "",

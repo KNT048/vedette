@@ -74,6 +74,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 
 ### Fixed
+- Shared research: a page that lists the fix of one release branch as "not affected" is no longer read as "every earlier release is affected". Shared claims made that way leave the feed by themselves, and a box ignores them.
 - Saving the scan policy, or any other settings page, could be refused with the reason out of sight: the page looked as if nothing had happened, and the change was gone after a reload. The reason now shows beside the Save button, a message or a wrong field outside the window is scrolled to, and leaving a page with unsaved changes asks first.
 - Some actions failed without a word (saving a data source, signing out, dismissing a notice, checking a device just added), and some buttons were grey without saying why. They say it now, on the page.
 - A restart or an update of a box that is loading or matching its vulnerability data ends at once. Before, the box needed longer than the ten seconds it is given to stop and was ended by force, mostly in the first minutes after a start.

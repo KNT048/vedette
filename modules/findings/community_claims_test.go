@@ -89,6 +89,16 @@ func TestProductClaims_EveryTrainItsOwnClaimAFailingOneDroppedAlone(t *testing.T
 	if got := researchClaims("CVE-2026-82002", git, rec, lone, t0); len(got) != 0 {
 		t.Errorf("a lone default was kept: %v", claimBounds(got))
 	}
+	// a page's "not affected" line of one branch, answered as an affected range: the branch's own range, never every release before it;
+	// answered as an open unaffected range it is not kept (it says nothing of later branches)
+	branch := "Not affected versions: git >= 2.54.4 in the 2.54.X branch"
+	perBranch := ResearchAnswer{Model: "gpt-5", Claims: []AnswerClaim{
+		answerClaim(communityfeed.StatusAffected, "2.54.4", "", branch),
+		{Status: communityfeed.StatusUnaffected, Introduced: "2.54.4", URL: "https://vendor.example.com/advisory", Quote: branch, QuoteCheck: QuoteTool},
+	}}
+	if g := claimBounds(researchClaims("CVE-2026-82002", git, rec, perBranch, t0)); strings.Join(g, ";") != "affected range 2.54/2.54.4/" {
+		t.Errorf("a line of one branch: %v", g)
+	}
 	// a product with no standard id keeps nothing
 	if got := researchClaims("CVE-2026-82002", productid.Key("Nobody", "Unknown Tool"), rec, gitAns, t0); len(got) != 0 {
 		t.Errorf("an unknown product kept %v", claimBounds(got))

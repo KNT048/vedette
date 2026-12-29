@@ -14,13 +14,21 @@ const maxQuoteWords = 160
 // ("6u113, 7u99, and 8u77") or a bracket never joins two releases into one.
 const quoteBreaks = ",;()[]{}<>|\"“”‘’«»"
 
+// branchRE is a release branch written with a wildcard ("8.14.X", "2.x"); notAffectedRE the words that say releases are not affected.
+var (
+	branchRE      = regexp.MustCompile(`(?i)\b[0-9]+(\.[0-9]+)*\.(x\b|\*)`)
+	notAffectedRE = regexp.MustCompile(`(?i)\b(not|never|n't) (affected|vulnerable|impacted)\b|\b(unaffected|not[- ]affected)\b`)
+)
+
 // NamesBound says the claim's quote names every bound of the claim in the claim's scheme: each bound but "0" is the canonical form
 // (CanonicalVersion) of a word, or of two or three words in a row, of the quote ("8u77" is java/1 "1.8.0_77", "4.3 patch 30" is
 // dotted/1 "4.3p30"); a number right after "CVSS" or "score" never counts (it is a severity, not a release). Introduced may instead be
 // the line start of the claim's own end (LineStart: "2.55" of "2.55.3", Java "8" of "1.8.0_77"): a vendor that writes "fixed in
 // 2.55.3" among the fixes of other trains names the train by its fix. Introduced "0" (every release before the end) only when the
 // quote names no release of another train than the end's (oneTrain): a quote that lists the fixes of several trains never says that
-// every release before one of them is affected. A default has no bound. A claim whose bounds the quote cannot spell in the scheme's
+// every release before one of them is affected. Nor when the quote says which releases are NOT affected (notAffectedRE) or speaks of one
+// branch only (branchRE): "Not affected versions: curl >= 8.14.4 in the 8.14.X branch" says nothing of 7.x; for the same reason a quote
+// of one branch never carries an open range, of either status. A default has no bound. A claim whose bounds the quote cannot spell in the scheme's
 // canonical form (a build the quote writes another way) is never sent: no bound is guessed.
 func NamesBound(c Claim) bool {
 	if c.Scope == ScopeDefault {
@@ -38,8 +46,14 @@ func NamesBound(c Claim) bool {
 	if end != "" && !named[end] {
 		return false
 	}
+	oneBranch := branchRE.MatchString(c.Quote)
+	if end == "" && oneBranch {
+		return false
+	}
 	switch {
 	case c.Introduced == "":
+		return false
+	case c.Introduced == "0" && (oneBranch || c.Status == StatusAffected && notAffectedRE.MatchString(c.Quote)):
 		return false
 	case c.Introduced == "0":
 		return end == "" || oneTrain(c.Scheme, releases, end)

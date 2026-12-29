@@ -966,3 +966,44 @@ func TestAggregate_TheEvidencePublishedIsATrustedBoxs(t *testing.T) {
 		}
 	}
 }
+
+// misread is a claim an earlier version of the rules published: a page's "not affected" line of one branch, read as every release
+// before that branch's fix.
+func misread() communityfeed.FeedClaim {
+	c := communityfeed.FeedClaim{Claim: affectedItem(), Contributors: 1}
+	c.Introduced, c.Fixed, c.LastAffected = "0", "8.14.4", ""
+	c.Quote = "Not affected versions: curl >= 8.14.4 in the 8.14.X branch"
+	return c
+}
+
+// A rule made stricter cleans the feed by itself: the claim it no longer accepts leaves on the next run, with a new version and a line
+// in the summary, and the others stay. One that would empty the feed of its CVEs writes nothing.
+func TestAggregate_AClaimTodaysRulesRefuseLeavesTheFeed(t *testing.T) {
+	t.Parallel()
+	dir, out := t.TempDir(), filepath.Join(t.TempDir(), "research.json")
+	kept := communityfeed.FeedClaim{Claim: affectedItem(), Contributors: 2}
+	f := communityfeed.Feed{Schema: communityfeed.FeedSchema, Version: "2026.11.20.1", Published: "2026-11-20T00:00:00Z",
+		Claims: []communityfeed.FeedClaim{misread(), kept}}
+	write := func() {
+		raw, err := json.Marshal(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		writeText(t, out, string(raw))
+	}
+	write()
+	r := aggregateOnce(t, newTestAggregator(pageWeb()), dir, out)
+	if len(r.feed.Claims) != 1 || r.feed.Claims[0] != kept || r.feed.Version != "2026.11.29.1" || len(r.rep.leftOut) != 1 {
+		t.Fatalf("feed %+v, left out %+v", r.feed, r.rep.leftOut)
+	}
+
+	for i := range 40 {
+		c := misread()
+		c.CVE = fmt.Sprintf("CVE-2026-%d", 10000+i)
+		f.Claims = append(f.Claims, c)
+	}
+	write()
+	if _, _, err := newTestAggregator(&fakeWeb{}).aggregate(context.Background(), dir, out); err == nil {
+		t.Fatal("a rule that leaves out most of the feed was applied")
+	}
+}

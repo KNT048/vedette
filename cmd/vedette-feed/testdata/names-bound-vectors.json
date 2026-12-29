@@ -1,5 +1,5 @@
 {
-  "description": "Test vectors of communityfeed.NamesBound (Go only: the relay does not read versions): every bound of a claim but \"0\" is the canonical form, in the claim's scheme, of a word or of two or three words in a row of its quote (a list or a bracket never joins two releases), a word right after \"CVSS\" or \"score\" never counts, and introduced may instead be the line start of the claim's own end (communityfeed.LineStart: in dotted/1 the release a qualified bound qualifies, else the numbers without their last, and only a start before the bound), and introduced \"0\" only when the quote names no release of another train than the end's. named is whether the claim with these bounds and this quote passes. Builds and spellings the quote writes another way than the scheme's canonical form are not named: such a claim is not sent (an accepted loss).",
+  "description": "Test vectors of communityfeed.NamesBound (Go only: the relay does not read versions): every bound of a claim but \"0\" is the canonical form, in the claim's scheme, of a word or of two or three words in a row of its quote (a list or a bracket never joins two releases), a word right after \"CVSS\" or \"score\" never counts, and introduced may instead be the line start of the claim's own end (communityfeed.LineStart: in dotted/1 the release a qualified bound qualifies, else the numbers without their last, and only a start before the bound), and introduced \"0\" only when the quote names no release of another train than the end's, does not say releases are not affected, and is not about one branch written with a wildcard (\"8.14.X\"), which gives no open range either. named is whether the claim with these bounds and this quote passes. Builds and spellings the quote writes another way than the scheme's canonical form are not named: such a claim is not sent (an accepted loss).",
   "vectors": [
     {
       "name": "java 6u113 from its line start",
@@ -403,6 +403,60 @@
       "quote": "Fixed in 2.4.0-rc1 and 2.3.9.",
       "introduced": "2.4",
       "fixed": "2.4.0-rc1",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a not affected line of one branch says nothing before the branch",
+      "scheme": "dotted/1",
+      "quote": "Not affected versions: curl >= 8.14.4 in the 8.14.X branch",
+      "introduced": "0",
+      "fixed": "8.14.4",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a not affected line of one branch gives that branch's range",
+      "scheme": "dotted/1",
+      "quote": "Not affected versions: curl >= 8.14.4 in the 8.14.X branch",
+      "introduced": "8.14",
+      "fixed": "8.14.4",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "a line of one branch gives no open range",
+      "scheme": "dotted/1",
+      "quote": "Not affected versions: curl >= 8.14.4 in the 8.14.X branch",
+      "introduced": "8.14.4",
+      "fixed": "",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a not affected line with both ends of the affected range",
+      "scheme": "dotted/1",
+      "quote": "Not affected versions: curl < 7.69.0 and >= 8.24.0",
+      "introduced": "7.69.0",
+      "fixed": "8.24.0",
+      "last_affected": "",
+      "named": true
+    },
+    {
+      "name": "not affected with no branch says nothing of every earlier release",
+      "scheme": "dotted/1",
+      "quote": "Git 2.55.4 and later are not affected.",
+      "introduced": "0",
+      "fixed": "2.55.4",
+      "last_affected": "",
+      "named": false
+    },
+    {
+      "name": "a fix of one branch says nothing before the branch",
+      "scheme": "dotted/1",
+      "quote": "Fixed in 2.55.4 for the 2.55.x series.",
+      "introduced": "0",
+      "fixed": "2.55.4",
       "last_affected": "",
       "named": false
     }

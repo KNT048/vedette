@@ -127,6 +127,12 @@ func TestAnnouncementReading(t *testing.T) {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
+	// how Microsoft's titles write the id
+	for _, title := range []string{"Microsoft Security Advisory " + cve + " | .NET", "Microsoft Security Advisory  CVE 2026-1001 | .NET", "Microsoft Security AdvisoryCVE-2026-1001 – .NET"} {
+		if sts, _ := read(t, []announcementIssue{announcement(7, title, winPack)}); len(sts) != 1 || sts[0].CVE != cve {
+			t.Errorf("title %q: %s", title, saidOf(sts))
+		}
+	}
 	// not announcements of the repository: they state nothing
 	unlabelled, pull, foreign, lookalike, undated := announcement(1, cve, winPack), announcement(2, cve, winPack), announcement(3, cve, winPack),
 		announcement(4, cve, winPack), announcement(5, cve, winPack)

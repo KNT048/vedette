@@ -287,7 +287,7 @@ var (
 	sdkNameRE    = regexp.MustCompile(`^(?:\.net sdk\b|[0-9]+\.[0-9]+\.[0-9]xx\b)`)
 	installedRE  = regexp.MustCompile(`^\.net [0-9]+\.[0-9]+ installed on (windows|linux|macos|mac os)$`)
 	packRIDRE    = regexp.MustCompile(`^(?:runtime\.)?(win|linux-musl|linux|osx|rhel\.6)-(?:x64|x86|arm64|arm)$`)
-	titleCVERE   = regexp.MustCompile(`\bCVE[- ]([0-9]{4}-[0-9]{4,19})\b`) // some titles write "CVE 2022-41089"
+	titleCVERE   = regexp.MustCompile(`CVE[- ]([0-9]{4}-[0-9]{4,19})`) // some titles write "CVE 2022-41089", or "AdvisoryCVE-2026-26131"
 	ridSystems   = map[string]string{"win": "windows", "linux": "linux", "linux-musl": "linux", "osx": "macos", "rhel.6": "linux"}
 )
 

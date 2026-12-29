@@ -102,7 +102,7 @@ test.describe('logs: log sources (S-LOG-1)', () => {
     await expect(guide).toContainText('set mode reliable')
     await expect(guide).toContainText('set enc-algorithm high')
     await expect(guide).toContainText('set port 6514')
-    await expect(guide).toContainText('Reads traffic logs')
+    await expect(guide).toContainText('What Vedette reads from this source: Sign-ins')
     if (!isMobile) await shot(page, 'logs', 'config-dialog-fortigate')
     await page.keyboard.press('Escape')
     await expect(guide).toBeHidden()

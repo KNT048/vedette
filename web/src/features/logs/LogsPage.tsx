@@ -550,7 +550,11 @@ function Content() {
     const unmatched = total === 0 && b.length === 0 && (feedsOn === false || !digest.data.ioc_matching)
     if (total + n.length + s.length === 0) status = mirrorOnly ? t('titleMirrorOnly') : learning ? t('titleLearning', { n: digest.data.history_days, days: digest.data.baseline_days }) : t('titleQuiet')
     else {
-      const bad = (['connections', 'attempts', 'lookups'] as const).filter((k) => listed?.[k]).map((k) => t(`headline.${k}`, { count: listed![k] })).join(', ')
+      const bad = [
+        listed?.connections ? t('headline.connections', { count: listed.connections }) : '',
+        listed?.attempts ? t('headline.attempts', { count: listed.attempts }) : '',
+        listed?.lookups ? t('headline.lookups', { count: listed.lookups }) : '',
+      ].filter(Boolean).join(', ')
       const rest = { fresh: t('headline.fresh', { count: n.length }), spikes: t('headline.spikes', { count: s.length }) }
       status = unmatched || total === 0 ? t('titleNoIoc', rest) : t('titleRange', { bad, range: t(`headline.range.${badWin}`), ...rest })
     }

@@ -561,6 +561,12 @@ detail is in its doc comment.
   `TestAListWithTheSourcePackageKeepsItsLines`. A deb reading's `source_version` (the source package's version when it differs from
   the binary's) is kept and carried the same way, among the readings of the same package version and source package
   (`lineSourceVersion`; `TestMatchInputKeepsTheSourceVersionOfTheLine`).
+  **Parts of a release.** `pkg_meta` also keeps an agent reading's `parts` (`core/observe.PkgMeta.Parts`: the parts of the product the
+  same list shows installed at the version, for .NET `desktop`, `runtime`, `sdk`; agent-intake INV-27). The parts of a line's release
+  are the union over its agent readings of that version (`lineParts`): each agent sees its own list, so a part one of them does not
+  name may still be there. A list that changes only the parts of a reading changes what findings reads of it:
+  `inventory.software.changed`, and the device is matched again. A reading with no parts (stored before the field, a person's entry, a
+  sensor) says nothing about them. `TestPackageParts_AChangeIsMatchedAgain`, `TestPackageParts_Stored`, `TestClean_Parts`.
 - **INV-41** A person corrects what a device runs (OS, a software's version); the correction drives matching until cleared or
   lapsed (INV-52). A person's value outranks every applied identity (INV-67), and a person's "Not this" of an applied value holds for
   the source they saw and every source ranked below it and never lapses. A person can mark a line not installed; it holds until a reading first seen after the mark. A person's OS lapses

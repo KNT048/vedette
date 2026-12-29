@@ -150,6 +150,24 @@ func PublicIdentity(publisher, name string, k IdentityKey) bool {
 	return true
 }
 
+// Valid says the key has a known kind and its vendor and product the form the public CVE data writes them in.
+func (k IdentityKey) Valid() bool {
+	part := keyPartRE
+	switch k.Kind {
+	case KeyCPE, KeyRecord:
+	case KeyKEV:
+		part = kevPartRE // the exploited list's own vendor and product, lower-cased (productid.Key's halves)
+	default:
+		return false
+	}
+	for _, x := range []string{k.Vendor, k.Product} {
+		if !part.MatchString(x) || x != strings.Join(strings.Fields(x), " ") {
+			return false
+		}
+	}
+	return true
+}
+
 // Validate checks an item's shape and that its words are public (PublicIdentity).
 func (it Identity) Validate() error {
 	if it.Kind != KindSoftware {
@@ -168,19 +186,8 @@ func (it Identity) Validate() error {
 			}
 		}
 	}
-	switch it.MapsTo.Kind {
-	case KeyCPE, KeyRecord, KeyKEV:
-	default:
-		return invalid("identity key kind")
-	}
-	part := keyPartRE
-	if it.MapsTo.Kind == KeyKEV {
-		part = kevPartRE // the exploited list's own vendor and product, lower-cased (productid.Key's halves)
-	}
-	for _, x := range []string{it.MapsTo.Vendor, it.MapsTo.Product} {
-		if !part.MatchString(x) || x != strings.Join(strings.Fields(x), " ") {
-			return invalid("identity key")
-		}
+	if !it.MapsTo.Valid() {
+		return invalid("identity key")
 	}
 	if !cveRE.MatchString(it.CVE) {
 		return invalid("identity cve")

@@ -95,6 +95,7 @@ export const Verification = z.object({
   basis: Basis,
   by: z.string().nullable().describe('verified person: who confirmed it'),
   at: iso.nullable().describe('When it was confirmed; null while not confirmed'),
+  read_by_ai: z.boolean().optional().describe('The affected versions were read by AI (the findings contract): the row shows the chip "Read by AI"'),
 })
 // Same shape as the findings contract; import it when the findings branch merges.
 export const Fix = z.object({

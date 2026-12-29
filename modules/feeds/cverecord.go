@@ -88,19 +88,37 @@ type CVERecord struct {
 	SSVC   SSVC
 	Refs   []RecordRef
 	Ranges []Range // the affected versions Vedette can compare (recordRanges); CVE and Origin set
-	// Skipped is the affected entries whose versions could not be read without guessing (git commits, wildcards, text, holes);
-	// their product has no range from this record.
-	Skipped int
-	// StatedDropped is the products of Skipped whose versions are not kept as the vendor states them either: more rows than
-	// recordMaxStatedProduct, or past recordMaxStated for the record.
-	StatedDropped int
-
+	// LeftOut is what the reader left out, counted by why (the Left constants): nothing is left out without a reason.
+	LeftOut LeftOut
 	// asOf is the time an archive's copy is current as of (the daily list's midnight, the end of a day of changes), stored as the record's
 	// read time so it never claims a change logged after it; zero: read by ID now.
 	asOf time.Time
 	// raw is the record's bytes as read (ParseCVERecord), packed its compressed copy (packCopies): writeRecords keeps it in
 	// feeds_cve_copy so a new reader reads the record again on the box. Neither is set for a record read from its stored copy.
 	raw, packed []byte
+}
+
+// Why the reader leaves a part of a record out. LeftName counts affected entries; the others count products of a record that no
+// compared row was read for.
+const (
+	LeftName     = "product"  // the entry names no product the reader can tell
+	LeftPlatform = "platform" // limited to platforms the reader cannot place
+	LeftVersion  = "version"  // versions in a form that cannot be compared without guessing
+	LeftSize     = "size"     // more entries or versions than the reader keeps
+	LeftUnkept   = "unkept"   // of those, the products whose versions are not kept as the vendor states them either
+)
+
+// LeftOut counts what a reader left out of a record, by why.
+type LeftOut map[string]int
+
+// Products is the products named that no compared row was read for.
+func (l LeftOut) Products() int { return l[LeftPlatform] + l[LeftVersion] + l[LeftSize] }
+
+func (l *LeftOut) add(why string) {
+	if *l == nil {
+		*l = LeftOut{}
+	}
+	(*l)[why]++
 }
 
 // SSVC is CISA's SSVC decision points for a CVE, lower case as stored ("" = not given).
@@ -244,7 +262,7 @@ func ParseCVERecord(data []byte, cve string) (CVERecord, error) {
 			out.SSVC = ssvcOf(c)
 		}
 	}
-	out.Ranges, out.Skipped, out.StatedDropped = recordRanges(cve, out.Assigner, out.Description, cna.Affected, r.Containers.ADP, newWPHints(refURLs(out.Refs)))
+	out.Ranges, out.LeftOut = recordRanges(cve, out.Assigner, out.Description, cna.Affected, r.Containers.ADP, newWPHints(refURLs(out.Refs)))
 	return out, nil
 }
 

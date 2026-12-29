@@ -2162,6 +2162,16 @@ func (UnimplementedHandler) FindingsGetFindingsDevicesIDFirstMatch(ctx context.C
 	return r, ht.ErrNotImplemented
 }
 
+// FindingsGetFindingsDevicesIDNotCompared implements findings_get_findings_devices_id_not_compared operation.
+//
+// Per software line of a device, the CVEs that name its program without a version Vedette can compare:
+// in no list of findings and no count of them, since nobody can act on one there.
+//
+// GET /findings/devices/{id}/not-compared
+func (UnimplementedHandler) FindingsGetFindingsDevicesIDNotCompared(ctx context.Context, params FindingsGetFindingsDevicesIDNotComparedParams) (r *FindingsGetFindingsDevicesIDNotComparedOK, _ error) {
+	return r, ht.ErrNotImplemented
+}
+
 // FindingsGetFindingsFixes implements findings_get_findings_fixes operation.
 //
 // By fix: one card per fix across devices (ignored devices left out), the most urgent first, each with

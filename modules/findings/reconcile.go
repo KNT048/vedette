@@ -26,8 +26,11 @@ const ReconcileEvery = time.Hour
 // silent. An entry with no known date is backlog.
 const RecentKEV = 7 * 24 * time.Hour
 
+// pairSep parts the CVE from the software line in a lineKey.
+const pairSep = "\x1f"
+
 // lineKey is a finding's identity on its device: the CVE and the software line ("" for none).
-func lineKey(cve, softwareID string) string { return cve + "\x1f" + softwareID }
+func lineKey(cve, softwareID string) string { return cve + pairSep + softwareID }
 
 // storedLine is the software id a match's row is stored under: "" for a row the inventory has no line for (the network OS a device
 // states without one).
@@ -247,7 +250,9 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 		if !f.Detected && !stale && !undecided && !spoken {
 			continue
 		}
-		how := goneVia(a, lines, f, proofs, said.withdrawn[k]) // a safe check's proof or a person's confirmation holds against data alone (Transition)
+		withdrawn := said.withdrawn[k] || judged[f.CVE] && readingGone(a, lines, byCVE[f.CVE], f)
+		how := goneVia(a, lines, f, proofs, withdrawn) // a safe check's proof or a person's confirmation holds against data alone (Transition)
+		how.readingOff = how.reading && byCVE[f.CVE].ReadOff
 		if !judged[f.CVE] && !stale && (f.held() == "" || how.via != ViaSoftwareRemoved && how.via != ViaNotInstalled) {
 			// a CVE this pass does not read decides nothing; a held finding still ends when its software goes from the device
 			continue
@@ -479,12 +484,16 @@ func detectionOf(x Match, lines map[string]line) Detection {
 	default:
 		d.Basis = DetectBannerVersion
 	}
+	if x.byReading {
+		d.RangeOrigin, ev.ByReading, ev.OnSystem = RangeReading, true, x.onSystem
+	}
 	if d.Verified == "" {
 		d.Verified = VerifiedNo
 		switch {
 		case ev.Identity != nil && ev.Identity.ConfirmedBy == "": // a chosen product (the AI's or the package metadata's, aiGuard): the device states its version, not that the CVE is about it
 		case ev.deviceStated():
 			d.Verified = VerifiedDevice
+		case x.byReading: // a person's word on the version says nothing of the versions a model read
 		case x.Basis == BasisVersion && d.entryConfirms(): // the version a person entered is inside the range: their word
 			d.Verified = VerifiedPerson
 		}
@@ -497,7 +506,8 @@ func detectionOf(x Match, lines map[string]line) Detection {
 // to read (the fix the finding had stays).
 func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 	d.Urgency = v.StartUrgency()
-	if d.Basis != DetectScan && d.Basis != DetectPackage {
+	byReading := d.RangeOrigin == RangeReading
+	if d.Basis != DetectScan && d.Basis != DetectPackage && !byReading {
 		d.RangeOrigin = v.rangeOrigin()
 	}
 	l, ok := lines[d.SoftwareID]
@@ -506,7 +516,7 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 	}
 	sw := readRow(a, l, d.MatchedVersion) // the reading the match compared: a line read twice has a row per reading
 	d.Fix = FixOf(a, sw, v)
-	if d.Basis != DetectScan && d.Basis != DetectPackage {
+	if d.Basis != DetectScan && d.Basis != DetectPackage && !byReading {
 		in := swInfoOn(sw, a)
 		if lr := lineJudge(a, sw, in, v); lr.decides() { // a vendor's release-line statement or a reviewed database decided it (M-13)
 			d.RangeOrigin = lr.origin()
@@ -536,6 +546,8 @@ func resolve(d *Detection, a Asset, lines map[string]line, v Vuln) {
 //     feed withdrew while it still calls the installed version affected (withdrawn: checkedDetections): shared_research_withdrawn, an
 //     exit that only undoes what the item did (the CVE is undecided again on the line). Before a version move: the withdrawal, not the
 //     move, is why it went;
+//   - a finding only a model's reading of the CVE record's text opened (range origin reading) whose reading no longer calls the matched
+//     version affected (withdrawn: readingGone): shared_research_withdrawn too, with its own note;
 //   - a finding that rested on a shared identification (Evidence.Identity.Shared) whose product the line no longer takes because the
 //     loaded identity feed withdrew it and this box's own AI has not answered for the name (a.sharedGone): shared_research_withdrawn
 //     too, the same exit, with its own note; the box's own answer is data_corrected, judged by the closing gate;
@@ -560,6 +572,9 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 	if withdrawn && f.RangeOrigin == RangeAIRead && f.Evidence != nil && f.Evidence.Community {
 		return goneHow{via: ViaSharedWithdrawn}
 	}
+	if withdrawn && f.RangeOrigin == RangeReading { // only a model's reading of the record's text opened it (readingGone)
+		return goneHow{via: ViaSharedWithdrawn, reading: true}
+	}
 	if a.sharedGone.gone(l.sw, f) {
 		return goneHow{via: ViaSharedWithdrawn, identity: true}
 	}
@@ -571,7 +586,8 @@ func goneVia(a Asset, lines map[string]line, f Finding, proofs map[string]Match,
 	if l.reading.Pkg != "" && f.Basis != DetectDeviceVersion {
 		cur, pkg = l.reading.Pkg, true
 	}
-	if moved(f.MatchedVersion, cur, pkg) && !stillRead(a, f, pkg) {
+	// a finding a reading opened moves by the order that opened it, too (writtenMoved); readingPast decides whether it ends
+	if (moved(f.MatchedVersion, cur, pkg) || f.RangeOrigin == RangeReading && !pkg && writtenMoved(f.MatchedVersion, cur)) && !stillRead(a, f, pkg) {
 		if l.sw.Source == "manual" && l.sw.ReportedSource != "" {
 			return goneHow{via: ViaDataCorrected, corrected: true} // a person corrected what a source reads
 		}
@@ -607,12 +623,15 @@ type goneHow struct {
 	corrected, rejected bool
 	answer              bool // by's own "not affected" answer to the pair's question closes it as their handling (Trigger.Answered)
 	identity            bool // shared_research_withdrawn of a shared identification, not of a reading (sharedGone)
+	reading             bool // shared_research_withdrawn of a model's reading of the CVE record's text (readingGone)
+	readingOff          bool // that reading went because its source was turned off (Vuln.ReadOff)
 }
 
 // sharedGone is how a pass tells that a finding resting on a shared identification (Evidence.Identity.Shared) lost it because the feed
 // withdrew it: only once the box holds a verified identity feed or receiving is off (loaded: an index left empty by a restart or a
 // failed download withdraws nothing), only when nothing identifies the line any more, and only when this box's own AI has not answered
-// for the name. Any other change (the box's own answer, another product) is a change of data the closing gate judges.
+// for the name (for a finding of a placed name: has not named a product, since a placed name stands over "none" and "unsure", and
+// its withdrawal is then what ends the finding). Any other change (the box's own answer, another product) is a change of data the closing gate judges.
 type sharedGone struct {
 	loaded bool
 	own    map[nameKey]identityRow
@@ -623,8 +642,8 @@ func (g sharedGone) gone(sw Software, f Finding) bool {
 		return false
 	}
 	n := f.Evidence.Identity
-	_, own := g.own[nameKey{n.Publisher, n.Name}]
-	return !own
+	r, own := g.own[nameKey{n.Publisher, n.Name}]
+	return !own || n.Basis == basisListed && r.Choice != ChoiceProduct
 }
 
 // enteredBy is the person who entered the version of a line that is a person's entry ("" for a source's reading, or when not known).

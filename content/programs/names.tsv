@@ -258,13 +258,13 @@ idrive|cloudbackupclientforwindows	IDrive Inc.|IDrive
 mcmilk|7zip mcmilk|7zipzstd	Igor Pavlov, Tino Reichardt, Sergey Brester|7-Zip ZS	Igor Pavlov, Tino Reichardt, Sergey Brester|7-Zip ZS Non Darkmode	Igor Pavlov, Tino Reichardt|7-Zip ZS
 mcmilk|7zip	Igor Pavlov|7-Zip
 imagemagick|imagemagick	ImageMagick Studio LLC|ImageMagick Q16	ImageMagick Studio LLC|ImageMagick Q16-HDRI	ImageMagick Studio LLC|ImageMagick Q8
-intel|rcomputingimprovementprogramadvisory	Intel Corporation|Intel Computing Improvement Program
-intel|rgraphicssoftware	Intel Corporation|Intel Graphics Software
+intel|computingimprovementprogramadvisory	Intel Corporation|Intel Computing Improvement Program
+intel|graphicssoftware	Intel Corporation|Intel Graphics Software
 !intelnuckitnuc6i7kykthunderbolt3frimwareupdatetoolinstallationsoftware|intelnuckitnuc6i7kykthunderbolt3frimwareupdatetoolinstallationsoftware	Intel Corporation|Intel Software Installer
-intel|graphicsdriver intel|rgraphicsdriver intel|rgraphicsdrivers intel|rgraphicsdriverforwindows intel|rgraphicsdriverinstallers intel|rgraphicsdriversoftwareinstallers	Intel Corporation|Intel(R) Processor Graphics
-intel|prosetwirelesswifi intel|rprosetwirelesswifisoftware intel|rprosetwirelesswifisoftwareforwindows	Intel Corporation|Intel(R) PROSet/Wireless Software
-intel|oneapi intel|vtunetmprofilersoftwareandintelroneapibasetoolkits	Intel Corporation|Intel oneAPI Base Toolkit
-intel|rdsasoftware intel|rdriversupportassistant intel|dsasoftware intel|rdriversupportassistantadvisory intel|dsasoftwareuninstallers intel|rdriverandsupportassistant intel|rdsasoftwarefor intel|rdsasoftwareuninstallers	Intel|Intel Driver & Support Assistant
+intel|graphicsdriver intel|graphicsdrivers intel|graphicsdriverforwindows intel|graphicsdriverinstallers intel|graphicsdriversoftwareinstallers	Intel Corporation|Intel(R) Processor Graphics
+intel|prosetwirelesswifi intel|prosetwirelesswifisoftware intel|prosetwirelesswifisoftwareforwindows	Intel Corporation|Intel(R) PROSet/Wireless Software
+intel|oneapi intel|vtuneprofilersoftwareandinteloneapibasetoolkits	Intel Corporation|Intel oneAPI Base Toolkit
+intel|dsasoftware intel|driversupportassistant intel|driversupportassistantadvisory intel|dsasoftwareuninstallers intel|driverandsupportassistant intel|dsasoftwarefor	Intel|Intel Driver & Support Assistant
 intel|endpointmanagementassistantemasoftware	Intel|Intel Endpoint Management Assistant
 !cceinteract|interact !interactlearningcommunity|interact !tryinteract|interact	Interact|Interact
 isc|bind9 isc|bind	Internet Systems Consortium|Bind 9	isc-bind-bind

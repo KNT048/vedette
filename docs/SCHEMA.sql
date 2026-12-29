@@ -799,6 +799,36 @@ CREATE TABLE feeds_data_loaded (
     gave_up TEXT NOT NULL DEFAULT ''
 ) WITHOUT ROWID;
 
+CREATE TABLE feeds_reading (
+    cve      TEXT    NOT NULL PRIMARY KEY CHECK (length(cve) BETWEEN 9 AND 30),
+    model    TEXT    NOT NULL CHECK (length(model) BETWEEN 2 AND 40),
+    day      TEXT    NOT NULL CHECK (length(day) = 10),
+    page     TEXT    NOT NULL DEFAULT '' CHECK (page = '' OR (page GLOB 'https://*' AND length(page) <= 400))
+) WITHOUT ROWID;
+
+CREATE TABLE feeds_record_rejected (
+    cve TEXT NOT NULL PRIMARY KEY CHECK (length(cve) BETWEEN 9 AND 30)
+) WITHOUT ROWID;
+
+CREATE TABLE feeds_reading_range (
+    id         INTEGER NOT NULL PRIMARY KEY,
+    cve        TEXT    NOT NULL REFERENCES feeds_reading (cve) ON DELETE CASCADE,
+    part       TEXT    NOT NULL CHECK (length(part) <= 1),
+    vendor     TEXT    NOT NULL CHECK (length(vendor) <= 200),
+    product    TEXT    NOT NULL CHECK (length(product) <= 200),
+    cpe        TEXT    NOT NULL CHECK (cpe = '' OR (cpe GLOB 'cpe:2.3:*' AND length(cpe) <= 500)),
+    start_incl TEXT    NOT NULL CHECK (length(start_incl) <= 100),
+    start_excl TEXT    NOT NULL CHECK (length(start_excl) <= 100),
+    end_incl   TEXT    NOT NULL CHECK (length(end_incl) <= 100),
+    end_excl   TEXT    NOT NULL CHECK (length(end_excl) <= 100),
+    -- the operating systems the entry is limited to (cvereadings System constants, joined by ","), '' for every system
+    systems    TEXT    NOT NULL DEFAULT '' CHECK (length(systems) <= 100)
+);
+
+CREATE INDEX feeds_reading_range_cve_idx ON feeds_reading_range (cve);
+
+CREATE INDEX feeds_reading_range_product_idx ON feeds_reading_range (vendor, product, cpe);
+
 -- module inventory
 
 CREATE TABLE inv_service (

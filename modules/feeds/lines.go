@@ -210,7 +210,8 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		}
 		// a maker's ranges say nothing of a version outside them; a source named by its makers' names lists no catalogue product and only
 		// ever opens a finding
-		if s.Listed == ListedRanges && (!s.RaiseOnly || s.Absent != AbsentUnknown) || s.ByName && (s.Listed != ListedRanges || len(s.Products) > 0 || len(s.CSAF) > 0 || len(s.Builds) > 0 || len(s.OnlyBuilds) > 0) {
+		// Microsoft's update notes (office-updates) state every release a CVE affects: their ranges also close.
+		if s.Listed == ListedRanges && (!s.RaiseOnly && src.ID != officeFeedID || s.Absent != AbsentUnknown) || s.ByName && (s.Listed != ListedRanges || len(s.Products) > 0 || len(s.CSAF) > 0 || len(s.Builds) > 0 || len(s.OnlyBuilds) > 0) {
 			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: listed ranges only raise-only with absent unknown; by_name only with listed ranges and no products", s.Source)
 		}
 		if err := checkListedParts(s, src.Decoder); err != nil {

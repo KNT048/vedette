@@ -593,6 +593,9 @@ func windowsRelease(vendor, product string) (string, bool) {
 			return r.Product, true
 		}
 	}
+	if r, ok := winrel.LegacyByName(name); ok { // before 10: NVD's name of it, its builds in the revision's form
+		return r.Product, true
+	}
 	return "", false
 }
 
@@ -610,6 +613,14 @@ func packageIdentity(a cnaAffected) (part, vendor, product, cpe string, ok bool)
 	}
 	p, found := productid.ResolveSourceName(name)
 	if !found {
+		// a project the catalogue does not name: its repository's owner and name, as its CNA would write vendor and product
+		if u, err := url.Parse(strings.TrimSpace(a.CollectionURL)); err == nil {
+			if segs := strings.FieldsFunc(u.Path, func(r rune) bool { return r == '/' }); len(segs) == 2 && codeHosts[strings.ToLower(u.Hostname())] {
+				if k := RecordProductKey(segs[0], name); !noVendor[k.Vendor] && !noVendor[k.Product] {
+					return "", k.Vendor, k.Product, "", true
+				}
+			}
+		}
 		return "", "", "", "", false
 	}
 	for _, c := range p.CPEs {

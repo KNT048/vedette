@@ -840,10 +840,17 @@ func (a findingsFeeds) listEntries(ctx context.Context, only []string) ([]findin
 		read := rangeReads[v.CVE]
 		out[i] = findings.Vuln{CVE: v.CVE, Vendor: v.Vendor, Product: v.Product, Name: v.Name, Ransomware: v.Ransomware, Source: v.SourceID, HasTemplate: v.HasTemplate,
 			Stamp: read.Stamp, UnlistedUnaffected: read.Unlisted, VendorLists: vendorLists(read.Lists), StatedUnaffected: statedUnaffected(read.Unaffected),
-			RequiredAction: v.RequiredAction}
+			RequiredAction: v.RequiredAction, Read: recordReading(read.Reading),
+			ReadAnswered: read.Answered, ReadOff: read.ReadingOff}
 		facts.set(&out[i])
 		ds.set(&out[i])
 		_, out[i].NVDAnswered = affected[v.CVE] // KevAffected has an entry, even empty, for every CVE NVD or the CVE record answered for
+		for _, row := range read.VendorUnread { // the maker's ends for Windows releases before 10, which NVD states without builds
+			if findings.LegacyWindowsEnd(row.EndExcl, row.EndIncl) {
+				out[i].VendorRecord = append(out[i].VendorRecord, findings.Affected{CPE: row.CPE, AffectedOnly: true, Lost: row.Lost, VendorCNA: true,
+					Range: findings.VersionRange{StartIncl: row.StartIncl, EndIncl: row.EndIncl, EndExcl: row.EndExcl}})
+			}
+		}
 		out[i].RangesFrom = rangesFrom(fromCVEOrg[v.CVE])
 		for _, r := range affected[v.CVE] {
 			out[i].Affected = append(out[i].Affected, findings.Affected{CPE: r.CPE, AffectedOnly: r.AffectedOnly, VendorList: r.VendorList, Lost: r.Lost, VendorCNA: r.VendorCNA, ADPRow: r.ADPRow, DefaultUnaffected: r.DefaultUnaffected, LineFix: r.LineFix,
@@ -1385,7 +1392,7 @@ func (a findingsFeeds) catalogueEntries(ctx context.Context, scope findings.Matc
 }
 
 // scopeCVEs are the catalogue CVEs the scope reaches beyond the exploited lists (listed), sorted, and which of their entries the match
-// set holds (keep): an entry with rows or a distribution's word, and any entry of a pinned CVE or of one a vendor's, a distribution's
+// set holds (keep): an entry with rows, a model's reading or a distribution's word, and any entry of a pinned CVE or of one a vendor's, a distribution's
 // or a line source's word reaches. g is the kept state the reach is read in (reachedCVEs); nil: read now.
 func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope, listed map[string]bool, g *matchKept) ([]string, func(findings.Vuln) bool, error) {
 	named, more, line, err := a.reachedCVEs(ctx, scope, g)
@@ -1415,7 +1422,7 @@ func (a findingsFeeds) scopeCVEs(ctx context.Context, scope findings.MatchScope,
 		}
 	}
 	keep := func(v findings.Vuln) bool {
-		return len(v.Affected) > 0 || len(v.Distro) > 0 || pinSet[v.CVE] || more[v.CVE] || lineSet[v.CVE]
+		return len(v.Affected) > 0 || v.Read != nil || len(v.Distro) > 0 || pinSet[v.CVE] || more[v.CVE] || lineSet[v.CVE]
 	}
 	return slices.Sorted(maps.Keys(want)), keep, nil // a pinned CVE whose ranges are all gone (rejected) is still judged: its findings go away
 }
@@ -1580,6 +1587,7 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 		}
 		v := findings.Vuln{CVE: cve, NVDAnswered: true, HasTemplate: safeCheckFor(cve), Origin: recordOrigin(base), Stamp: read.Stamp,
 			UnlistedUnaffected: read.Unlisted, StatedUnaffected: statedUnaffected(read.Unaffected), Signalled: signalled[cve]}
+		v.Read, v.ReadAnswered, v.ReadOff = recordReading(read.Reading), read.Answered, read.ReadingOff
 		facts.set(&v)
 		complete := !onlyBranch
 		for _, r := range rows {
@@ -1597,7 +1605,8 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 			}
 		}
 		for _, row := range read.VendorUnread { // the vendor's own rows the match does not compare: their products and systems only
-			v.VendorRecord = append(v.VendorRecord, findings.Affected{CPE: row.CPE, AffectedOnly: true, Lost: row.Lost, VendorCNA: true})
+			v.VendorRecord = append(v.VendorRecord, findings.Affected{CPE: row.CPE, AffectedOnly: true, Lost: row.Lost, VendorCNA: true,
+				Range: findings.VersionRange{StartIncl: row.StartIncl, EndIncl: row.EndIncl, EndExcl: row.EndExcl}})
 		}
 		switch {
 		case v.Origin == feeds.OriginNVD || len(rows) == 0:
@@ -1618,6 +1627,20 @@ func (a findingsFeeds) entriesOf(ctx context.Context, cves []string) (_ []findin
 		out = append(out, v)
 	}
 	return out, reads, nil
+}
+
+// recordReading is a CVE's record as a model read it (feeds MatchRead.Reading) as findings reads it: apart from the affected entries,
+// each only ever "affected" (findings reading.go).
+func recordReading(r *feeds.ReadByAI) *findings.RecordReading {
+	if r == nil {
+		return nil
+	}
+	out := &findings.RecordReading{Model: r.Model, Day: r.Day, Page: r.Page, Affected: make([]findings.Affected, len(r.Rows))}
+	for i, row := range r.Rows {
+		out.Affected[i] = findings.Affected{CPE: row.CPE, AffectedOnly: true, Systems: row.Systems, Range: findings.VersionRange{StartIncl: row.StartIncl, StartExcl: row.StartExcl,
+			EndIncl: row.EndIncl, EndExcl: row.EndExcl}}
+	}
+	return out
 }
 
 // unreadLine is the release line a vendor's row that does not read as a range names: it has a start and an end, every bound it states
@@ -2372,9 +2395,11 @@ func rangesUpdated(d *deps) func(ctx context.Context, data any) error {
 		}
 		ctx, cancel := context.WithTimeout(ctx, rematchTimeout)
 		defer cancel()
+		// now, or right after the pass that runs (a plain wake-up of a running job is dropped, and two feeds of one pull reach the box
+		// seconds apart: the second one's answers would wait for the next hour)
 		wake := func() {
-			if d.Wake != nil {
-				d.Wake("findings", "reconcile")
+			if d.Findings != nil {
+				d.Findings.NoteNews()
 			}
 		}
 		if len(ev.CVEs) == 0 {

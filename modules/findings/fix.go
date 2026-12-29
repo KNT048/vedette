@@ -88,6 +88,9 @@ func FixOf(a Asset, s Software, v Vuln) Fix {
 	if fx, ok := exact(); ok {
 		return fx
 	}
+	if f, ok := readingFix(in, s, v); ok { // a finding only a model's reading of the record's text opened (reading.go)
+		return f
+	}
 	// the exploited list states the product end of life, and the line is that product (the entry's key names it, or its own rows do
 	// with no bound): no fix will come (INV-4n)
 	if _, eol := v.endOfLife(); eol && (keyedTo(s, in, v) || eolUnbounded(in, v, nil)) {

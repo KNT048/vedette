@@ -433,6 +433,12 @@ export const handlers = [
     const checks = line && aiAvailable('explain-finding') ? [{ line: line.display, version: line.version ?? '', state: 'waiting', name: null, said: null, cves: [], at: null }] : []
     return HttpResponse.json({ checks })
   }),
+  // the sample's Windows machines: one program some CVEs name without a version to compare
+  http.get(`${API}/findings/devices/:id/not-compared`, ({ params }) => {
+    const a = assetsStore.get().find((x) => x.id === String(params.id))
+    const line = a?.os?.value?.startsWith('Windows') ? a.software?.[0] : undefined
+    return HttpResponse.json({ items: line ? [{ software: line.id, count: 3, cves: ['CVE-2026-20805', 'CVE-2026-20816', 'CVE-2026-20820'] }] : [] })
+  }),
   http.post(`${API}/findings/devices/:id/check-mute`, async ({ request, params }) => {
     const denied = guard('operator')
     if (denied) return denied

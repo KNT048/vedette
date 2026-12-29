@@ -314,7 +314,7 @@ func TestBulletinSourcesFileReads(t *testing.T) {
 	for _, s := range srcs {
 		ids = append(ids, s.ID)
 	}
-	if !slices.Equal(ids, []string{"mikrotik-notices", "mikrotik-changelog"}) {
+	if !slices.Equal(ids, []string{"mikrotik-notices", "mikrotik-changelog", "microsoft-365-apps"}) {
 		t.Fatalf("sources %v", ids)
 	}
 	for _, c := range []struct {
@@ -341,7 +341,7 @@ func TestBulletinSourcesRefuseAFaultySource(t *testing.T) {
 		"products": [{"key": "` + rosKey + `", "names": ["RouterOS"], "majors": ["7"], "page_names": ["RouterOS"]}], "terms_url": "https://a.example/t", "notice": "n"}`
 	write := func(src string) string {
 		p := filepath.Join(t.TempDir(), "s.json")
-		if err := os.WriteFile(p, []byte(`{"sources": [`+src+`]}`), 0o600); err != nil {
+		if err := os.WriteFile(p, []byte(`{"sources": [`+src+`]}`), 0o600); err != nil { //nolint:gosec // G703: a file of this test's own directory
 			t.Fatal(err)
 		}
 		return p

@@ -2,6 +2,7 @@ package feeds
 
 import (
 	"net/url"
+	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -100,15 +101,16 @@ type recordGroup struct {
 	leftOut   []cnaAffected // the affected versions its entries' rows leave out, kept as the vendor states them
 	complete  bool          // every entry of the product says what a version it does not list is
 	unusable  bool
-	noRowPart bool // an entry gave no row and does not say what an unlisted version is
-	lostPart  bool // such an entry states an affected version (or may: not only unaffected ones), which no row carries
-	older     bool // an entry of the maker's was read as its ranges beside defaultStatus "affected" (endsAffected): affected before the lowest start
-	unread    bool // an entry of it did not read; the rows are its other entries'
-	commits   bool // an entry of it names git commits only: its releases are its other entries'
+	noRowPart bool   // an entry gave no row and does not say what an unlisted version is
+	lostPart  bool   // such an entry states an affected version (or may: not only unaffected ones), which no row carries
+	older     bool   // an entry of the maker's was read as its ranges beside defaultStatus "affected" (endsAffected): affected before the lowest start
+	unread    bool   // an entry of it did not read; the rows are its other entries'
+	commits   bool   // an entry of it names git commits only: its releases are its other entries'
+	why       string // why an entry of it did not read (a Left constant); "" for a form of version
 }
 
-// recordRanges converts the CNA's affected list and each ADP's into ranges of cve (recordGroup rules above). skipped is the products
-// that had entries but no usable rows.
+// recordRanges converts the CNA's affected list and each ADP's into ranges of cve (recordGroup rules above). leftOutBy counts what
+// gave no compared row, by why.
 //
 // An entry of a product the reader cannot keep is a statement about the product the rows do not carry: it may be affected on another
 // system, at another version. Such an entry gives no generic row (noRowPart: an "unspecified", "n/a" or unknown-status version and no
@@ -117,7 +119,7 @@ type recordGroup struct {
 // "affected" (Range.Lost, markLost): a version inside it is affected; outside it, past its fix, on another system or by a complete
 // list nothing is proved. An entry whose product cannot be told (entryIdentity), or a container with more entries than the reader
 // keeps, makes every row of the record so.
-func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []rawContainer, wp wpHints) (rows []Range, skipped, statedDropped int) {
+func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []rawContainer, wp wpHints) (rows []Range, leftOutBy LeftOut) {
 	stated := 0                   // the rows kept as the vendor states them, at most recordMaxStated a record
 	lost := map[ProductKey]bool{} // the products an entry of which the reader could not keep (lostKey)
 	allLost := false              // an entry or a container the reader could not keep names no product it can tell
@@ -128,11 +130,14 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 			return
 		}
 		if len(list) > recordMaxEntries {
-			skipped++
+			leftOutBy.add(LeftSize)
 			*unknown, lostIn[origin] = true, true
 			return
 		}
 		var groups []*recordGroup
+		var others []Range // unread rows of the other products an entry's CPEs name
+		start := len(rows)
+		index := &entryIndex{list: list, fallback: fallback}
 		worded, used := esxiTextRows(list, fallback) // VMware's ESXi versions written as words (esxitext.go)
 		for i, a := range list {
 			if len(used) > 0 {
@@ -147,6 +152,7 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				}
 				a.Versions = kept
 			}
+			a.Versions = withoutRevisions(a.Versions)
 			part, vendor, product, cpe, ok := entryIdentity(a, fallback)
 			slugged := false
 			if origin == OriginCNA { // a plugin or theme whose folder is known is that folder, wherever the record says its name (cverecord_wp.go)
@@ -156,25 +162,23 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					}
 				}
 			}
+			if ok && index.component(a) {
+				continue
+			}
 			if !ok {
 				if placeholderEntry(a) {
 					continue // "n/a" for the product and every version: no statement about any product
 				}
 				if len(a.Versions) > 0 || cnaDefault(a.DefaultStatus) == DefaultAffected { // a statement about a product it cannot tell
+					leftOutBy.add(LeftName)
 					if names := cpeProducts(a.CPEs); len(names) > 0 {
 						for _, n := range names { // its CPEs name the products (CPE 2.2, or more than one): only theirs are lost
 							lost[lostKey(n[0], n[1])] = true
 							if origin != OriginCNA {
 								continue
 							}
-							// and the CNA's word on them was left out: an unread row per system the entry names (leftOutSystems)
-							for _, sys := range leftOutSystems([]cnaAffected{a}) {
-								r := Range{CVE: cve, Origin: origin, Vendor: n[0], Product: n[1], VersionType: UnreadNotation, DefaultStatus: DefaultUnknown}
-								if sys != "" {
-									r.Platforms = []string{sys}
-								}
-								rows = append(rows, r)
-							}
+							// and the CNA's word on them was left out
+							rows = append(rows, unreadRows(cve, origin, n[0], n[1], a)...)
 						}
 						lostIn[origin] = true
 					} else {
@@ -184,6 +188,25 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				continue
 			}
 			a.changesRead = slugged || !wordpressEntry(a, assigner)
+			// the other products the CPEs of an entry name: the rows are not the CNA's whole word on them, and each the container gives no
+			// row of its own is named by an unread row, so a device that runs it is asked
+			if names, ok := cpeNames(a.CPEs); ok && len(names) > 1 {
+				for _, n := range names {
+					if k := lostKey(n[1], n[2]); k != lostKey(vendor, product) {
+						lost[k], lostIn[origin] = true, true
+						if origin == OriginCNA {
+							others = append(others, unreadRows(cve, origin, n[1], n[2], a)...)
+						}
+					}
+				}
+			}
+			// platforms that name models or ways of installing, no system a device reports: the ranges hold for the product, and only
+			// ever say "affected" (Range.Lost), unless another statement of the product says something else for other platforms
+			modelsOnly := len(a.Platforms) > 0 && !recordSkipVendors[vendor] && statesRange(a) && namesNoSystem(a.Platforms, a.Product) &&
+				schemeReads(part, vendor, product) == nil && index.oneStatement(part, vendor, product)
+			if modelsOnly {
+				a.Platforms = nil
+			}
 			// the entry's word as CVE JSON 5 states it, written in the form the rules below read (cverecord_statements.go): a range
 			// that ends where it starts (not for a product with a version scheme: its scheme reads that form itself, Synology's "7.2.1"
 			// lessThan "7.2.1" being the whole line not affected), and the unaffected ranges of an entry whose unlisted versions are affected
@@ -258,6 +281,7 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 				g.leftOut = append(g.leftOut, b)
 			}
 			if !ok {
+				g.why = leftWhy(a, reads)
 				if reads != nil {
 					g.unusable, g.rows = true, nil
 				} else { // the product's other entries are read, and only ever say "affected"
@@ -265,6 +289,12 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					g.leftOut = append(g.leftOut, a)
 				}
 				continue
+			}
+			if modelsOnly {
+				for i := range got {
+					got[i].VersionType = LostNotation
+				}
+				complete = false
 			}
 			// a range whose changes leave versions it cannot say (changeRows): every generic row of the product only says "affected"
 			g.lostPart = g.lostPart || slices.ContainsFunc(got, Range.Lost)
@@ -325,7 +355,7 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					stated += len(got)
 					own(got)
 				} else {
-					statedDropped++
+					leftOutBy.add(LeftUnkept)
 				}
 			}
 			// a product with a version scheme whose group left out an affected statement: one unread row under the group's own identity,
@@ -349,10 +379,14 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 			}
 			switch {
 			case g.unusable:
-				skipped++
+				why := g.why
+				if why == "" {
+					why = LeftVersion
+				}
+				leftOutBy.add(why)
 				got, partial, ok := statedRows(g.entries, min(recordMaxStatedProduct, recordMaxStated-stated), schemed)
 				if !ok { // more rows than a product or the record may keep: none of the product's, counted
-					statedDropped++
+					leftOutBy.add(LeftUnkept)
 					if schemed {
 						own([]Range{unread()})
 					} else {
@@ -401,7 +435,7 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 					stated += len(got)
 					own(got)
 				} else {
-					statedDropped++
+					leftOutBy.add(LeftUnkept)
 				}
 			}
 			if !g.complete && g.noRowPart {
@@ -428,6 +462,18 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 			r.CVE, r.Origin = cve, origin
 			rows = append(rows, r)
 		}
+		stated, named := len(rows), map[ProductKey]bool{} // the products the container's own entries give a row
+		for _, r := range rows[start:stated] {
+			named[lostKey(r.Vendor, r.Product)] = true
+		}
+		for _, r := range others {
+			same := func(h Range) bool {
+				return h.Vendor == r.Vendor && h.Product == r.Product && slices.Equal(h.Platforms, r.Platforms)
+			}
+			if !named[lostKey(r.Vendor, r.Product)] && !slices.ContainsFunc(rows[stated:], same) {
+				rows = append(rows, r)
+			}
+		}
 	}
 	conv(OriginCNA, cna, assigner, &allLost)
 	var adpLost [][2]int // the rows of a third party's container that holds an entry naming no product the reader can tell
@@ -444,7 +490,7 @@ func recordRanges(cve, assigner, description string, cna []cnaAffected, adps []r
 		markLost(rows[sp[0]:sp[1]], nil, true)
 	}
 	cnaSpelling(rows)
-	return markUnread(rows, lostIn), skipped, statedDropped
+	return markUnread(rows, lostIn), leftOutBy
 }
 
 // cnaSpelling writes a third party's version in the record's own CNA spelling when the CNA writes the same version with other letter
@@ -701,6 +747,18 @@ func cpeProducts(cpes []string) [][2]string {
 // lostKey names a product the same way whether an entry names it by its CPE ("acme", "meeting_app") or by its own words ("Acme",
 // "Meeting App"): a lost entry of either form marks the rows of both (markLost).
 func lostKey(vendor, product string) ProductKey { return RecordProductKey(vendor, product) }
+
+// unreadRows are the rows that say a CNA's entry a names the product and nothing of it was read: one per system the entry names.
+func unreadRows(cve, origin, vendor, product string, a cnaAffected) (out []Range) {
+	for _, sys := range leftOutSystems([]cnaAffected{a}) {
+		r := Range{CVE: cve, Origin: origin, Vendor: vendor, Product: product, VersionType: UnreadNotation, DefaultStatus: DefaultUnknown}
+		if sys != "" {
+			r.Platforms = []string{sys}
+		}
+		out = append(out, r)
+	}
+	return out
+}
 
 // leftOutSystems are the operating systems (target_sw words, recordSystems) a product's entries are limited to, once each: one ""
 // (every system) when an entry is limited to none or names a platform that is not one the reader can tell.
@@ -1253,6 +1311,23 @@ func splitModels(ps []string) []string {
 	return out
 }
 
+// listsRelease says an unaffected version of an entry names a release or a range of releases, not every version of the product.
+func listsRelease(v cnaVersion) bool {
+	word := func(s string) bool {
+		w := strings.ToLower(strings.TrimSpace(s))
+		return w == "" || w == "?" || saysNothing[w] || everyVersion[w]
+	}
+	if !word(v.Version) {
+		return true
+	}
+	for _, bound := range []*string{v.LessThan, v.LessThanOrEqual} {
+		if bound != nil && !word(*bound) {
+			return true
+		}
+	}
+	return false
+}
+
 // unaffectedRows keeps the version ranges an entry explicitly states as unaffected ("0" lessThan "24.4R1", "0" lessThan "6.19",
 // "149.0.2" lessThanOrEqual "*"), for every product: the record's word that those versions do not have the flaw, read for a product's
 // version scheme (StatementScheme) or by the generic comparison (Range.UnaffectedRow), each only from the vendor's own CNA. An entry
@@ -1263,8 +1338,8 @@ func splitModels(ps []string) []string {
 // a range: an unaffected version alone is a fixed release (read as such elsewhere), a list as the end says nothing a scheme reads, and
 // a range with changes is left out. An end of "*" is no end; a wildcard of a line ("6.19.*", "115.*") ends before the next line ("6.20",
 // "116"), as CVE JSON 5's arbitrarily large number at the star means; a range of every version ("0" lessThanOrEqual "*") starts at
-// "0", and so does the row of an entry whose unlisted versions are unaffected that states no version of another status (no version of
-// the product is affected: Palo Alto's "Cloud NGFW"). A start written as words that name no release (no digit: "all version prior to" lessThan "23.4R1") is read as no start, as "0"
+// "0", and so does the row of an entry whose unlisted versions are unaffected that states no version of another status and names no
+// release (listsRelease: no version of the product is affected: Palo Alto's "Cloud NGFW"). A start written as words that name no release (no digit: "all version prior to" lessThan "23.4R1") is read as no start, as "0"
 // is: the range is every release before its end.
 func unaffectedRows(entries []cnaAffected) []Range {
 	var first []string
@@ -1290,9 +1365,13 @@ func unaffectedRows(entries []cnaAffected) []Range {
 			// and Vedette does not know the device's model
 			continue
 		}
-		if def == DefaultUnaffected && !slices.ContainsFunc(a.Versions, func(v cnaVersion) bool { return !strings.EqualFold(strings.TrimSpace(v.Status), "unaffected") }) {
-			// unlisted versions unaffected and no version of another status (not even a commit): no version of the product is
-			// affected (Palo Alto's "Cloud NGFW", defaultStatus unaffected, "All" unaffected)
+		if def == DefaultUnaffected && !slices.ContainsFunc(a.Versions, func(v cnaVersion) bool {
+			return !strings.EqualFold(strings.TrimSpace(v.Status), "unaffected") || listsRelease(v)
+		}) {
+			// unlisted versions unaffected, no version of another status (not even a commit) and no release named: no version of
+			// the product is affected (Palo Alto's "Cloud NGFW", defaultStatus unaffected, "All" unaffected). An entry that lists
+			// only single releases as unaffected names the releases the flaw is fixed in and marks the rest wrongly: nothing is
+			// claimed of the product
 			if k := [3]string{"0", "", ""}; !seen[k] {
 				seen[k] = true
 				out = append(out, Range{StartIncl: "0", VersionType: UnaffectedNotation, DefaultStatus: def, Platforms: plats})
@@ -1489,14 +1568,10 @@ func entryIdentity(a cnaAffected, fallback string) (part, vendor, product, cpe s
 		return "", "", "", "", false
 	}
 	if len(a.CPEs) > 0 {
-		for _, c := range a.CPEs {
-			p, v, pr := cpeParts(strings.TrimSpace(c))
-			if p != "a" && p != "o" && p != "h" || !cpeName(v) || !cpeName(pr) || part != "" && (p != part || v != vendor || pr != product) {
-				return "", "", "", "", false
-			}
-			part, vendor, product = p, v, pr
+		if n, one := cpeIdentity(a); one {
+			return n[0], n[1], n[2], "cpe:2.3:" + n[0] + ":" + n[1] + ":" + n[2] + ":*:*:*:*:*:*:*:*", true
 		}
-		return part, vendor, product, "cpe:2.3:" + part + ":" + vendor + ":" + product + ":*:*:*:*:*:*:*:*", true
+		return "", "", "", "", false
 	}
 	v := a.Vendor
 	if noVendor[productid.NormVendor(v)] && noVendor[productid.NormProduct(a.Product, "")] && strings.TrimSpace(a.PackageName) != "" {
@@ -1654,6 +1729,15 @@ versions:
 				if at == end && st == "unaffected" && !incl {
 					changedAtEnd = true
 					continue
+				}
+				if reads == nil && bounded && st == "unaffected" && cnaVersionOK(at) {
+					if o, ok := cmpLead(at, end); incl && at == end {
+						// "up to X" and "X is not affected": nothing is said of X itself
+						incl, lost = false, true
+						continue
+					} else if !a.changesRead && ok && o > 0 && trainEndRE.MatchString(at) {
+						continue // past the end the range says so already
+					}
 				}
 				if !a.changesRead || reads != nil || !bounded || st != "affected" && st != "unaffected" { // holes it cannot say
 					if reads != nil {
@@ -2111,7 +2195,7 @@ func recordSystems(ps []string, vendor, product string) (systems []string, some,
 			systems = append(systems, sys)
 		}
 	}
-	unknown := false
+	unknown, other := false, false
 	for _, p := range ps {
 		w := platformWord(p)
 		switch {
@@ -2131,7 +2215,11 @@ func recordSystems(ps []string, vendor, product string) (systems []string, some,
 		}
 		fams, known := systemFamilies(w, vendor+" "+product)
 		if !known {
-			return nil, false, false
+			if !certainlyNoSystem(w, product) {
+				return nil, false, false
+			}
+			other = true
+			continue
 		}
 		for _, sys := range fams {
 			add(sys)
@@ -2141,8 +2229,11 @@ func recordSystems(ps []string, vendor, product string) (systems []string, some,
 	if unknown {
 		return nil, false, true
 	}
+	if other && len(systems) == 0 {
+		return nil, false, false // no system beside the words that are none
+	}
 	slices.Sort(systems)
-	return systems, some, true
+	return systems, some || other, true
 }
 
 // familyWords are the words of a platform that name an operating system's family, as target_sw words (systemWords): the system's
@@ -2383,4 +2474,222 @@ func schemeReads(part, vendor, product string) func(start, end string, incl bool
 		}
 		return ok && !sp.Words
 	}
+}
+
+// negates says platform w is about other systems than it names, or a part of one (negationWords).
+func negates(w string) bool {
+	return slices.ContainsFunc(letterRun.FindAllString(w, -1), func(t string) bool { return negationWords[t] })
+}
+
+// foreignSystems are the words of operating systems no device is compared by, hardwareWords those of a platform that is a model, an
+// appliance or a way of installing, and generation a model's generation ("Gen7", "gen 8").
+var (
+	foreignSystems = map[string]bool{
+		"unix": true, "solaris": true, "sunos": true, "aix": true, "hpux": true, "ux": true, "bsd": true, "freebsd": true, "netbsd": true,
+		"openbsd": true, "zos": true, "z": true, "vms": true, "openvms": true, "qnx": true, "vxworks": true, "rtos": true, "tizen": true,
+		"webos": true, "chromeos": true, "chrome": true, "nonstop": true, "i": true,
+	}
+	hardwareWords = map[string]bool{"series": true, "appliance": true, "appliances": true, "hardware": true, "premises": true, "prem": true}
+	generation    = regexp.MustCompile(`\bgen ?[0-9]`)
+)
+
+// certainlyNoSystem says platform w (platformWord) of product surely names no operating system, because something in it says so: it is
+// hardware or a way of installing, a generation of a model, or named for the product itself ("cEOS-lab" of EOS). A number proves
+// nothing, as systems are written with one too ("OS X 10.11", "el9", "Win10"): any text that does not say what it is may be a system.
+func certainlyNoSystem(w, product string) bool {
+	runs := letterRun.FindAllString(w, -1)
+	if !printableASCII(w) || negates(w) || slices.ContainsFunc(runs, func(t string) bool { return familyWords[t] != "" || foreignSystems[t] }) {
+		return false
+	}
+	own := nameKey(product)
+	return slices.ContainsFunc(runs, func(t string) bool { return hardwareWords[t] }) || generation.MatchString(w) ||
+		len(own) >= 3 && strings.Contains(nameKey(w), own)
+}
+
+// namesNoSystem says every platform of an entry surely names no operating system, and they are not all processors: the list is of
+// models or ways of installing the product.
+func namesNoSystem(ps []string, product string) bool {
+	if anyPlatform(ps) {
+		return false
+	}
+	return !slices.ContainsFunc(ps, func(p string) bool {
+		w := platformWord(p)
+		return !printableASCII(strings.Join(strings.Fields(p), " ")) || !archWords[w] && !certainlyNoSystem(w, product)
+	})
+}
+
+// entryIndex is what the entries of one container state of each product, read once however many entries there are: each question
+// about an entry's siblings is then one lookup.
+type entryIndex struct {
+	list     []cnaAffected
+	fallback string
+	// others holds the products whose entries do not all state the same versions; releases the CPE names an entry states in the
+	// product's own releases (not those of a part of it). Both are filled at the first question (read).
+	others   map[[3]string]bool
+	releases map[[3]string]bool
+}
+
+func (x *entryIndex) read() {
+	if x.others != nil {
+		return
+	}
+	x.others, x.releases = map[[3]string]bool{}, map[[3]string]bool{}
+	first := map[[3]string]cnaAffected{}
+	for _, b := range x.list {
+		if n, ok := cpeIdentity(b); ok && b.PackageName != "" && !ofPart(b) {
+			x.releases[n] = true
+		}
+		part, vendor, product, _, ok := entryIdentity(b, x.fallback)
+		if !ok {
+			continue
+		}
+		k := [3]string{part, vendor, product}
+		if f, seen := first[k]; !seen {
+			first[k] = b
+		} else if f.DefaultStatus != b.DefaultStatus || !reflect.DeepEqual(f.Versions, b.Versions) {
+			x.others[k] = true
+		}
+	}
+}
+
+// oneStatement says every entry that names this product states the same versions: no other platforms have others.
+func (x *entryIndex) oneStatement(part, vendor, product string) bool {
+	x.read()
+	return !x.others[[3]string{part, vendor, product}]
+}
+
+// ofPart says entry e names a package that is not the product it names: a part of it.
+func ofPart(e cnaAffected) bool {
+	return e.PackageName != "" && !strings.Contains(nameKey(e.PackageName), nameKey(e.Product))
+}
+
+// component says entry a, named by a CPE with a quoted name, states the versions of a part of that product (a package of it, with its
+// own numbering), which another entry of the same CPE states in the product's releases: Erlang's "public_key" 1.21 beside OTP's 28.5.
+func (x *entryIndex) component(a cnaAffected) bool {
+	if !ofPart(a) || !slices.ContainsFunc(a.CPEs, func(c string) bool { return strings.Contains(c, `\`) }) {
+		return false
+	}
+	n, ok := cpeIdentity(a)
+	if !ok {
+		return false
+	}
+	x.read()
+	return x.releases[n]
+}
+
+// leftWhy says why entry a gave no rows (entryRows).
+func leftWhy(a cnaAffected, reads func(start, end string, incl bool) bool) string {
+	if systems, _, ok := recordSystems(a.Platforms, a.Vendor, a.Product); !ok || len(systems) > 0 && reads != nil {
+		return LeftPlatform
+	}
+	changes := 0
+	for _, v := range a.Versions {
+		changes += len(v.Changes)
+	}
+	if len(a.Versions) > recordMaxVersions || changes > recordMaxVersions {
+		return LeftSize
+	}
+	return LeftVersion
+}
+
+// statesRange says an entry states affected releases as ranges, and not that every release it does not list is affected: a list of
+// hardware platforms also carries chip and model names where a version stands, which only a range tells from one.
+func statesRange(a cnaAffected) bool {
+	return cnaDefault(a.DefaultStatus) != DefaultAffected && slices.ContainsFunc(a.Versions, func(v cnaVersion) bool {
+		end := v.LessThan
+		if end == nil {
+			end = v.LessThanOrEqual
+		}
+		return affectedVersion(v) && end != nil && cnaVersionOK(*end)
+	})
+}
+
+// withoutRevisions is versions without the unaffected ones that name a source revision (a commit's hash), where the entry states a
+// release range beside them: no device reports a revision, so it says nothing about any release. Without such a range they stay, as
+// an entry whose unlisted versions are affected would else read as every version with no end.
+func withoutRevisions(versions []cnaVersion) []cnaVersion {
+	revision := func(v cnaVersion) bool {
+		if strings.EqualFold(strings.TrimSpace(v.Status), "affected") {
+			return false
+		}
+		for _, s := range []*string{&v.Version, v.LessThan, v.LessThanOrEqual} {
+			if s == nil {
+				continue
+			}
+			if t := strings.TrimSpace(*s); commitRE.MatchString(t) && strings.ContainsAny(t, "abcdef") && strings.ContainsAny(t, "0123456789") {
+				return true
+			}
+		}
+		return false
+	}
+	release := func(v cnaVersion) bool {
+		end := v.LessThan
+		if end == nil {
+			end = v.LessThanOrEqual
+		}
+		return affectedVersion(v) && end != nil && cnaVersionOK(*end) && !commitRE.MatchString(*end)
+	}
+	if !slices.ContainsFunc(versions, revision) || !slices.ContainsFunc(versions, release) {
+		return versions
+	}
+	return slices.DeleteFunc(slices.Clone(versions), revision)
+}
+
+// cpeIdentity is the one product the CPE names of an entry give: part, vendor and product, the names as NVD writes them (a quoted
+// character stays quoted). Of several products it is the one the entry itself names as its product, else the vendor's own (the suite
+// "qt:qt" of an entry "Qt Framework" that lists its modules too). ok is false when a name does not read or none of several is the entry's.
+func cpeIdentity(a cnaAffected) (name [3]string, ok bool) {
+	names, ok := cpeNames(a.CPEs)
+	if !ok {
+		return name, false
+	}
+	if len(names) > 1 {
+		product := nameKey(a.Product)
+		pick := func(is func(n [3]string) bool) [][3]string {
+			return slices.DeleteFunc(slices.Clone(names), func(n [3]string) bool { return !is(n) })
+		}
+		got := pick(func(n [3]string) bool { return nameKey(n[2]) == product })
+		if len(got) == 0 {
+			got = pick(func(n [3]string) bool { return n[1] == n[2] && strings.HasPrefix(product, nameKey(n[2])) })
+		}
+		names = got
+	}
+	if len(names) != 1 {
+		return name, false
+	}
+	return names[0], true
+}
+
+// cpeNames is every product the CPE names of an entry give, each once: part, vendor and product as NVD writes them. ok is false when
+// one does not read, or there are more than the reader keeps.
+func cpeNames(cpes []string) (names [][3]string, ok bool) {
+	if len(cpes) > recordMaxVersions {
+		return nil, false
+	}
+	seen := map[[3]string]bool{}
+	for _, c := range cpes {
+		p, v, pr := cpeParts(strings.TrimSpace(c))
+		if p != "a" && p != "o" && p != "h" || !keptCPEName(v) || !keptCPEName(pr) {
+			return nil, false
+		}
+		if n := [3]string{p, v, pr}; !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
+	}
+	return names, true
+}
+
+// keptCPEName is cpeName, and a name with quoted punctuation as NVD writes it ("erlang\/otp").
+func keptCPEName(s string) bool {
+	var plain strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] == '\\' && i+1 < len(s) && !isAlnumByte(s[i+1]) && !strings.ContainsRune(`*?:\ `, rune(s[i+1])) {
+			i++
+			plain.WriteByte('_')
+			continue
+		}
+		plain.WriteByte(s[i])
+	}
+	return len(s) <= recordMaxName && cpeName(plain.String())
 }

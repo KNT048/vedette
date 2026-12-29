@@ -195,7 +195,7 @@ func TestRecordSystems_AReleaseWordNeverStatesTheRestUnaffected(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rows := genericRows(got.Ranges); len(rows) != 0 || got.Skipped != 1 {
-		t.Errorf("hypervisors: rows %+v skipped %d", rows, got.Skipped)
+	if rows := genericRows(got.Ranges); len(rows) != 0 || got.LeftOut.Products() != 1 {
+		t.Errorf("hypervisors: rows %+v skipped %d", rows, got.LeftOut.Products())
 	}
 }

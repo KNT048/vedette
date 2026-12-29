@@ -76,7 +76,7 @@ export const esxiBrief: CveBrief = {
     ...esxiFixes.map(vendorRow),
   ],
   fixes: esxiFixes.map(([, , train, release]) => ({ vendor: 'vmware', product: 'esxi', origin: 'cna' as const, train, release })),
-  ranges_from: 'nvd', ranges_complete: false,
+  ranges_from: 'nvd', ranges_complete: false, read_by_ai: null,
   references: [
     { url: ADVISORY, tags: ['vendor-advisory'], source: 'nvd', group: 'vendor-advisory' },
     { url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2025-22225', tags: ['government-resource'], source: 'nvd', group: 'government-resource' },
@@ -102,7 +102,7 @@ export function briefOfVuln(v: Vuln, published: string | null): CveBrief {
       { kind: 'exploited', source: 'cisa-kev', source_name: 'CISA KEV', first_seen: `${v.date_added}T00:00:00Z`, last_seen: `${v.date_added}T00:00:00Z`, qualifies: true, url: null, detail: null },
       ...(v.has_template ? [{ kind: 'public_exploit', source: 'nuclei-templates', source_name: 'nuclei-templates', first_seen: `${v.date_added}T00:00:00Z`, last_seen: `${v.date_added}T00:00:00Z`, qualifies: true, url: null, detail: null }] : []),
     ],
-    ranges: [], fixes: [], ranges_from: null, ranges_complete: false,
+    ranges: [], fixes: [], ranges_from: null, ranges_complete: false, read_by_ai: null,
     references: links.map((url) => ({ url, tags: [], source: 'cna' as const, group: 'other' as const })),
     solution: null, workaround: null, ssvc: { exploitation: null, automatable: null, technical_impact: null },
     epss: v.epss === null ? null : { score: v.epss, percentile: Math.min(0.999, 0.5 + v.epss), day: null, week_ago: v.epss_7d_ago, history: [] },
@@ -115,7 +115,7 @@ export function briefOfTier(f: { cve: string; published: string; last_modified: 
   return {
     cve: f.cve, title: null, description: '', display: f.products[0] ?? null, products: f.products.map((p) => p.toLowerCase()), published: f.published,
     modified: f.last_modified, nvd_status: f.nvd_status, nvd_checked_at: null, record_read_at: null, cwe: [], cvss: null, scores: [], lists: [], signals: [],
-    ranges: [], fixes: [], ranges_from: null, ranges_complete: false, references: [], solution: null, workaround: null,
+    ranges: [], fixes: [], ranges_from: null, ranges_complete: false, read_by_ai: null, references: [], solution: null, workaround: null,
     ssvc: { exploitation: null, automatable: null, technical_impact: null },
     epss: f.epss === null ? null : { score: f.epss, percentile: f.percentile ?? 0, day: null, week_ago: null, history: [] },
     ...ids(f.cve),

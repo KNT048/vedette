@@ -2421,6 +2421,14 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   `TestWindowsBuildOnlyLineNeverYesFromARevisionBound`, `TestWindowsBuildOnly_EveryPathIsOneQuestion`,
   `TestWindowsBuildOnly_NoAdvisoryCheck`, `TestWindowsBuildOnly_NoFixStep`, `TestWindowsBuildOnly_NotReached`,
   `TestWindowsBuildOnly_AnAgentLineBesideIsTheOnlyOneRead`, `TestWindowsPatchWaiting_OneEntryPerLine`, `TestWindowsPatchWaiting_Items`.
+- **INV-15y** **Windows before 10** (6.0 to 6.3: a CPE of `windows_server_2012`, `windows_8.1`, `windows_7` or
+  `windows_server_2008` and a version "6.3.9600.22000"): the update revision is compared with the fixed revision a row of the CVE
+  states for that build (`legacyDecide`, NVD's or the maker's record's, Extended Security Updates' revisions included): below it
+  affected, at or past it not affected; NVD naming the release with no build is "not checked"; without the revision it is one
+  `windows_patch_level` question per device as INV-15w. `TestLegacyDecide`, `TestLegacyBuildOnly`.
+- **INV-15z** **What a range source states of a CVE it gives no affected range of** (feeds INV-74): a row `unaffected` closes it
+  for the product; a row `fixed` closes it from its `Introduced` (before its `Fixed`); a version in none is not stated. Only a
+  fresh source and only as INV-40 lets a line source close. `TestStatedHeld`.
 - **INV-15x** A Windows line with its full build ("10.0.26100.1000") and no CPE naming its release (a network read's "Windows
   (build 26100)" after a person typed the full build winver shows, or a person's "Windows 11" with its build) is read as every
   release `core/winrel` says its build is (`withWindowsCandidates`, `winrel.ByBuildBoth`): one row per release with that release's CPE
@@ -2746,6 +2754,48 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   CVEs with an open finding whose stored, not withdrawn, shared reading the new claims no longer carry, of those with such a reading;
   `IdentityClosing` the names the applied identity feed gives a product that the new one drops or changes, on a device with an open
   finding, of all such names. Both are upper bounds and change nothing. `TestCommunity_ClosingCountsWhatANewFeedTakesAway`.
+- **INV-75** **Program names the project's feed run placed** (`namemap.go`, `stucknames.go`, `namecatalogue.go`; core INV-44n). `SetNameMap` takes
+  core's verified file, a salted hash of a cleaned name to a product (nil: none). A program no code of the box names is looked up in it
+  before the customer's AI is asked, so a name it holds costs nobody a question. The box's own AI answer that names a product stands, and a
+  person's "Not this product" and the box's own reviewed names (`SaysAnother`) win over it; a hash given two products is left out. Like every
+  chosen product it only opens findings, and a part of a product's family opens none. A name whose entry changed or left has its devices
+  matched again at once, and a finding that rested on it alone ends as `shared_research_withdrawn`, whatever "none" or "unsure" this box's
+  own AI had said. `NamesClosing` counts the applied names on a device with an open finding that a new file would change, for core's hold.
+  `StuckNames` lists what this box cannot place or compare in the form it may leave the box: cleaned names, none with an address, a path, a
+  person's or this customer's word (`namesLeak`, asked of the raw name too); for a version that cannot be compared, the product's public
+  name and never the program's. It says not ready until the placed names are loaded and a pass since the start counted every device.
+  `NameCatalogue` gives the feed run the box's own naming and checks over a catalogue, without a box. `TestNameMap_AnswersBeforeTheAI`,
+  `TestNameMap_FamilyOpensNothing`, `TestNameMap_APersonAndTheBoxsOwnAnswerWin`, `TestNameMap_WithdrawnOverAnOwnNoneCloses`,
+  `TestStuckNames_OnlyWhatNothingPlacedAndNothingThatNamesTheOwner`, `TestNamesLeak`, `TestNameCatalogue`.
+- **INV-72** **A model's reading of a CVE record only opens** (`reading.go`; feeds INV-73). `Vuln.Read` is apart from `Affected`, and no
+  rule over `Affected`, the closing gate or the advisories' checks reads it. A row the rest of the data gives no finding, no proof of
+  "not affected" and no person's answer of it gets one when its version is inside a range the reading states, or is an exact release it
+  names, or, for releases the comparison does not order, an included bound or one written the same way but for its numbers inside the
+  bounds (`writtenOrder`: "R13" before "R14"): never for a distribution's package build, a sensor's guess, a version read from the network of a CVE on
+  no list, or a CVE with a listed platform limit. A row the reading limits to operating systems holds only on a line known to run one of
+  them (its own CPE's, else the system the matcher reads it on): an unknown system opens nothing and, on a finding such a row
+  opened (`Evidence.OnSystem`), withdraws nothing; a finding opened by a reading of every system ends when the reading is limited
+  (`TestReading_LimitedLater`). The finding is range origin `reading`, never verified, its fix the excluded end of the
+  range, its evidence "Read by AI from the CVE's own text" or "Read by AI from the maker's page" with the address, the model's family
+  and the day. It takes no other line's question away. A finding another source opened keeps its origin while only the reading calls it
+  affected, and is shown as read by AI while it does (`Evidence.ByReading`, `Finding.ReadByAI`). A finding a reading opened ends as `shared_research_withdrawn` when the reading no longer calls the matched version affected
+  (withdrawn, replaced, its source turned off, each with a note that says which of the two) while NVD and the record still give no
+  version (`Vuln.ReadAnswered` false) and nothing else calls it affected. NVD or the record starting to answer is no exit: the finding
+  is judged like any other (`data_corrected`), closed only on a proof and held otherwise. It ends as a version move when the line reads a release past
+  the end of every range of the reading for its product, by the order that opened it (`writtenPast`, `writtenMoved` where releases do not compare otherwise); a
+  placeholder version ("0.0.0") opens nothing; a person's handling of it stands. `TestReading_*`,
+  `TestMatchSet_CarriesReadings`.
+  Every surface that words the finding labels it: the verification of the view and of each list row carries `read_by_ai` (the pages' chip
+  "Read by AI"), the verification line of notices and the report mail ends "versions read by AI", the sentence the assistant and MCP
+  give says so, a block and a card of fixes count them (`read_by_ai`), and the coverage names the source `reading`
+  (`TestReading_IsLabelledWhereverTheFindingIsWorded`, `TestReading_TheLabelFollowsTheEvidence`, `TestReading_Outranked`).
+
+`GET /findings/devices/{id}/not-compared` (`notcompared.go`) lists, per software line, the CVEs of the last match that name its
+program and whose rows gave nothing to compare (the coverage's unnamed classes, `fnd_verdict.cause`). They are in no list of findings
+and no count: the device's Software tab says how many per program, the ids one press away. Left out, as answered: a CVE with a
+finding on the device in any state, and one decided on another line of the same product (an entry of the CVE names both lines:
+`markAnswered`, stored as the verdict's detail `answered_elsewhere`). The line of a stated operating system is `os:<device>`.
+`TestNotCompared`, `TestMarkAnswered`.
 
 ## Preconditions and postconditions
 

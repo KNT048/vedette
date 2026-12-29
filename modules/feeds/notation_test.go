@@ -102,8 +102,8 @@ func TestParseCVERecord_RecordNotation(t *testing.T) {
 		{"a name that is not the product's", `{"vendor":"acme","product":"Ledger OS","versions":[{"version":"unspecified","lessThan":"Ledger OS Mojave 10.14.5","status":"affected"}]}`, nil, 1},
 	} {
 		got, err := ParseCVERecord(record(c.affected), "CVE-2026-1000")
-		if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), append([]span{}, c.want...)) || got.Skipped != c.skipped {
-			t.Errorf("%s: %+v skipped %d %v, want %+v skipped %d", c.name, spansOf(genericRows(got.Ranges)), got.Skipped, err, c.want, c.skipped)
+		if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), append([]span{}, c.want...)) || got.LeftOut.Products() != c.skipped {
+			t.Errorf("%s: %+v skipped %d %v, want %+v skipped %d", c.name, spansOf(genericRows(got.Ranges)), got.LeftOut.Products(), err, c.want, c.skipped)
 		}
 	}
 }
@@ -179,8 +179,8 @@ func TestParseCVERecord_HyphenRange(t *testing.T) {
 			[]span{{si: "2.0", ei: "2.0", def: k}}, 0},
 	} {
 		got, err := ParseCVERecord(record(c.affected), "CVE-2026-1000")
-		if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), append([]span{}, c.want...)) || got.Skipped != c.skipped {
-			t.Errorf("%s: %+v skipped %d %v, want %+v skipped %d", c.name, spansOf(genericRows(got.Ranges)), got.Skipped, err, c.want, c.skipped)
+		if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), append([]span{}, c.want...)) || got.LeftOut.Products() != c.skipped {
+			t.Errorf("%s: %+v skipped %d %v, want %+v skipped %d", c.name, spansOf(genericRows(got.Ranges)), got.LeftOut.Products(), err, c.want, c.skipped)
 		}
 	}
 }

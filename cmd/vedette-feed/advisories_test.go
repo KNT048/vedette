@@ -564,13 +564,13 @@ func TestAdvisoriesFetch_SitemapAndRobots(t *testing.T) {
 
 func TestParseRobots(t *testing.T) {
 	t.Parallel()
-	r := parseRobots([]byte("User-agent: other\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nAllow: /private/open\nDisallow: /*.pdf$\n"), "vedette")
+	r := parseRobots([]byte("User-agent: other\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nAllow: /private/open\nDisallow: /*.pdf$\n"))
 	for path, want := range map[string]bool{"/": true, "/private/x": false, "/private/open/x": true, "/a.pdf": false, "/a.pdf?x": true} {
 		if got := r.allows(path); got != want {
 			t.Errorf("%s: %v", path, got)
 		}
 	}
-	if !parseRobots([]byte("User-agent: Vedette\nAllow: /\nUser-agent: *\nDisallow: /\n"), "vedette").allows("/x") {
+	if !parseRobots([]byte("User-agent: Vedette\nAllow: /\nUser-agent: *\nDisallow: /\n")).allows("/x") {
 		t.Error("the group naming the tool wins")
 	}
 	if (&robotsRules{all: true}).allows("/") {

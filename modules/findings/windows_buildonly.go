@@ -24,6 +24,11 @@ import (
 // or a Microsoft row CISA's "Microsoft | Windows" key reaches.
 func winBuildOnlyOf(s Software, in swInfo) int {
 	b, ok := winrel.ParseBuildVersion(strings.TrimSpace(in.ver))
+	if !ok { // a release before 10 without its update revision (windows_legacy.go)
+		var rev int
+		b, rev, ok = winrel.ParseLegacyVersion(strings.TrimSpace(in.ver))
+		ok = ok && rev == 0
+	}
 	if !ok || !windowsLine(s, in) {
 		return 0
 	}
@@ -72,6 +77,10 @@ func winBuildOnlyReaches(in swInfo, v Vuln, keyed, named bool) bool {
 	}
 	if !named {
 		return false
+	}
+	if rel, ok := legacyRelease(in); ok { // a release before 10: the entry states its fix or names it
+		rev, _ := legacyFix(v, in.winOnly)
+		return rev > 0 || legacyNames(v, rel)
 	}
 	var rels []winrel.Release
 	for _, af := range v.Affected {
@@ -125,6 +134,11 @@ func (r *rowReader) buildOnlyRow(e *entryRead, i int, keyed bool) {
 // winPatchWaitOf is what a build-only line's question waits for: the build and the releases it may be.
 func winPatchWaitOf(in swInfo) *WindowsPatchWait {
 	w := &WindowsPatchWait{Build: winrel.BuildVersion(in.winOnly), Releases: []string{}}
+	if rel, ok := legacyRelease(in); ok {
+		w.Build = strings.TrimSpace(in.ver)
+		w.Releases = append(w.Releases, rel.Display)
+		return w
+	}
 	for _, r := range winBuildReleases(in) {
 		w.Releases = append(w.Releases, r.Display)
 	}

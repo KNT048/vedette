@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/knt048/vedette/core/audit"
+	"github.com/knt048/vedette/core/cvereadings"
 	"github.com/knt048/vedette/core/cveset"
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/feedguard"
@@ -189,13 +190,16 @@ type pullPlan struct {
 	winRelUpd []winrel.Update  // windows-releases: the monthly updates of the pages read, replaced per release
 	hasWinRel bool
 
-	lines      []lineStatement   // nodejs-security-wg: what the line source states, replaced whole (applyLines)
-	guard      *feedguard.Ledger // a project feed's hold ledger to store with its lines (guard.go); nil: none
-	factsHash  string            // a project feed: the hash of the file and signature downloaded (factsHash)
-	hasLines   bool
-	support    []lineSupport // endoflife-date: the line support of the catalogue's products, replaced whole (applySupport)
-	releases   []releaseLine // endoflife-date: the release lines of every product it names by CPE, replaced whole (applyReleaseLines)
-	hasSupport bool
+	lines     []lineStatement   // nodejs-security-wg: what the line source states, replaced whole (applyLines)
+	guard     *feedguard.Ledger // a project feed's hold ledger to store with what it gives (guard.go); nil: none
+	factsHash string            // a project feed: the hash of the file and signature downloaded (factsHash)
+	hasLines  bool
+	// cve-readings: the file, applied as differences (applyReadings)
+	readings    cvereadings.Readings
+	hasReadings bool
+	support     []lineSupport // endoflife-date: the line support of the catalogue's products, replaced whole (applySupport)
+	releases    []releaseLine // endoflife-date: the release lines of every product it names by CPE, replaced whole (applyReleaseLines)
+	hasSupport  bool
 
 	history    []historyRead // nvd-fix-history: the change histories read, each CVE's rows replaced (applyFixHistory)
 	hasHistory bool
@@ -361,6 +365,8 @@ func (s *Service) build(ctx context.Context, src sourceRow) (pullPlan, error) {
 		return s.buildCNAList(ctx, src, p)
 	case DecoderNVDHistory:
 		return s.buildFixHistory(ctx, src, p)
+	case DecoderReadings:
+		return s.buildReadings(ctx, src, p)
 	case DecoderNodeLines, DecoderEOL, DecoderOracleCSAF, DecoderOSVGo, DecoderDotnet, DecoderAnnouncements, DecoderOpenJDK, DecoderBulletins, DecoderAdvisories:
 		return s.buildLines(ctx, src, p, dec)
 	case DecoderMetasploit, DecoderExploitDB, DecoderPoCGitHub:
@@ -568,6 +574,9 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 	if perr == nil && p.hasLines && p.out.OK { // a project feed's release that would close too much (guard.go)
 		p.guard, perr = s.heldRelease(ctx, src, actor, p.out.CatalogVersion, p.factsHash, p.lines)
 	}
+	if perr == nil && p.hasReadings {
+		p.guard, perr = s.heldReadingsRelease(ctx, src, actor, p.out.CatalogVersion, p.factsHash, p.readings)
+	}
 	s.noteAnswer(src.ID, perr)
 	if perr != nil {
 		s.Log.WarnContext(ctx, "feed pull failed", "feed", src.ID, "name", src.Name, "error", perr) // the name too: an admin knows the feed by it
@@ -724,6 +733,20 @@ func (s *Service) pullOne(ctx context.Context, id, actor string) (sourceRow, int
 					}
 				}
 				rangesFirst, catalogue = cur.LastSuccess == nil, len(rangesChanged) > 0 // most are CVEs on no exploited list
+			case p.hasReadings: // findings matches the CVEs whose reading changed
+				ids, err := applyReadings(ctx, tx, p.readings)
+				if err != nil {
+					return err
+				}
+				if rangesChanged, catalogue, err = readingsChanged(ctx, tx, ids); err != nil {
+					return err
+				}
+				if p.guard != nil {
+					if err := s.saveGuardLedger(ctx, tx, src.ID, *p.guard, p.out.Finished); err != nil {
+						return err
+					}
+				}
+				rangesFirst = cur.LastSuccess == nil
 			case p.hasSupport: // a line's support decides what a line a source does not list means: every device is matched again
 				if catalogue, err = applySupport(ctx, tx, src.ID, p.support); err != nil {
 					return err

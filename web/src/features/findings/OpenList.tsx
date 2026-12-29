@@ -37,7 +37,7 @@ import { HandleDialog } from './HandleDialog'
 import { NotAdded, NotAddedMark } from './NotAdded'
 import { OtherHardwareDevice, OtherHardwareLine, OtherHardwareTag, type Handling } from './OtherHardware'
 import { rowOrder } from './order'
-import { asAsset, deviceIcon, deviceLink, endedName, ExternalTag, FixLink, OlderCount, OlderTag, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind } from './parts'
+import { asAsset, deviceIcon, deviceLink, endedName, ExternalTag, FixLink, OlderCount, OlderTag, RansomwareTag, RestTag, shortLine, useFixTitle, usePublicKind, ReadByAiTag } from './parts'
 import { useStepWords } from './rest'
 import { when } from './sections'
 import { fmtDate } from '@/lib/format'
@@ -288,6 +288,7 @@ function FixCardBody({ card, title, state, activeId, onOpen, onHandle, pairs, co
         <OtherHardwareLine groups={blocks.map(({ device, block }) => ({ device, rows: block.findings }))} onHandle={onHandle} partial={rows.hasNextPage} />
         <FixLink fix={card.fix} cve={card.cause} />
         <AiFoundCount count={card.ai_found} community={card.community_found} />
+        <ReadByAiTag count={card.read_by_ai ?? 0} />
         {card.findings > 1 || card.cause_rest ? <span>{t(card.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: card.cause })}</span> : null}
         <OlderCount count={card.older} />
         {/* the undecided CVEs of these devices' software that this update already covers: part of the fix, listed under Maybe affected */}
@@ -345,6 +346,7 @@ function CveRows({ items, total, withDevice, activeId, onOpen, more }: { items: 
           {i.row.ransomware ? <RansomwareTag /> : null}
           {i.row.other_hardware ? <OtherHardwareTag hw={i.row.other_hardware} cve={i.row.cve} /> : null}
           {i.row.rest_fix ? <RestTag step={i.block.fix} fix={i.row.rest_fix} /> : null}
+          {i.row.verification.read_by_ai ? <ReadByAiTag /> : null}
           {i.row.older ? <OlderTag /> : null}
         </CveRow>
       ))}
@@ -476,6 +478,7 @@ function BlockRow({ device, block, twice = false, state, open, onToggle, activeI
         <HandleFix title={title} blocks={[{ device, block }]} state={state} onHandle={onHandle} />
         <FixLink fix={block.fix} cve={block.cause} />
         <AiFoundCount count={block.ai_found} community={block.community_found} />
+        <ReadByAiTag count={block.read_by_ai ?? 0} />
         {block.findings.length > 1 || block.cause_rest ? <span>{t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause })}</span> : null}
         <OlderCount count={block.older} />
         {notes ? <span className="[overflow-wrap:anywhere]" data-testid="step-rest">{notes}</span> : null}

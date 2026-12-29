@@ -624,6 +624,13 @@
     "epssValue": "{{score}} in the next 30 days, higher than {{percentile}} of CVEs",
     "ssvcValue": "Exploitation {{exploitation}} · automatable {{automatable}} · impact {{impact}}",
     "notKnown": "not known",
+    "readByAi": {
+      "title": "Read by AI from the CVE's own text",
+      "titlePage": "Read by AI from the maker's page",
+      "leadPage": "NVD and the CVE record give no version to compare: the record names the maker's page instead. A model ({{model}}) read that page on {{date}} and found these versions named as affected.",
+      "lead": "NVD and the CVE record give no version to compare. A model ({{model}}) read the record's text on {{date}} and found these versions named as affected.",
+      "only": "Nothing is said about other versions."
+    },
     "affected": {
       "product": "Product",
       "versions": "Affected",

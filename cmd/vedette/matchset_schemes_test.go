@@ -178,6 +178,44 @@ func TestRangesUpdated_CatalogueChangeWakesTheMatchPass(t *testing.T) {
 	}
 }
 
+// onLog is a log that calls it with every message.
+type onLog func(msg string)
+
+func (onLog) Enabled(context.Context, slog.Level) bool { return true }
+func (f onLog) Handle(_ context.Context, r slog.Record) error {
+	f(r.Message)
+	return nil
+}
+func (f onLog) WithAttrs([]slog.Attr) slog.Handler { return f }
+func (f onLog) WithGroup(string) slog.Handler      { return f }
+
+// Two feeds of one pull reach the box seconds apart: what the second one changed while the match pass of the first runs is matched
+// right after that pass, not at the next hour.
+func TestRangesUpdated_DuringThePassRunsOneMoreRightAfter(t *testing.T) {
+	t.Parallel()
+	passes := 0
+	during := func() {}
+	s := newStackWith(t, func(d *deps) {
+		d.Wake = func(string, string) {} // the scheduler drops a wake-up of a job that runs
+		d.Log = slog.New(onLog(func(msg string) {
+			if msg == "findings: reconcile pass done" {
+				if passes++; passes == 1 {
+					during()
+				}
+			}
+		}))
+	})
+	ctx := t.Context()
+	during = func() {
+		if err := rangesUpdated(s.d)(ctx, feeds.RangesUpdatedEvent{CVEs: []string{"CVE-2026-7202"}, Catalogue: true}); err != nil {
+			t.Error(err)
+		}
+	}
+	if err := findings.Jobs(s.d.Findings)[0].Run(ctx); err != nil || passes != 2 {
+		t.Fatalf("%d passes, %v; want the pass and one more for the change that came during it", passes, err)
+	}
+}
+
 // A detected finding's version must be one its software line runs (a self-check reading inventory's lines).
 func TestSelfcheck_MatchedVersionOnLine(t *testing.T) {
 	t.Parallel()

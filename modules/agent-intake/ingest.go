@@ -83,7 +83,11 @@ func (s *Service) Log(ctx context.Context, src netip.Addr, in logIn) error {
 		in.snaps = withoutPackages(in.snaps)
 	}
 	// The distribution the node enrolled on tells who built its packages when the request has no os_version row (pkgorigin.go).
-	in.snaps = withDistro(withWindows(withKernel(in.snaps, kernel), win), n.platform)
+	stored := win
+	if !winFullRE.MatchString(win.version) {
+		win = winOS{} // no update revision, or a release before 10: its row is withPlainWindows' (deliver)
+	}
+	in.plainWin, in.young, in.snaps = stored, s.young(n), withDistro(withWindows(withKernel(in.snaps, kernel), win), n.platform)
 	taken, err := s.deliver(ctx, src.Unmap().WithZone(""), hint, mac, n.id, in)
 	if err != nil || !ip.IsValid() { // the enrolment's name, the first report and the approval need the address the node declared
 		return err
@@ -250,6 +254,11 @@ func withKernelPackage(snaps map[string][]row, kernel, pkg string) map[string][]
 // new usable release or revision came: a refresh opens unless this request's list was taken with it (refresh), as for a new kernel.
 func (s *Service) nodeWindows(ctx context.Context, n nodeRow, in logIn) (winOS, bool, error) {
 	w, ok := parseWinOS(in.snaps["os_revision"])
+	// A release windowsRow takes no row of (6.x, or 10.0 with no revision): kept, so a list that comes without it still has its row.
+	// It never replaces a revision the node gave for the same build.
+	if plain, has := plainWinOS(in.snaps); !ok && has && plain.usable(s.young(n)) && !strings.HasPrefix(n.win.version, plain.version+".") {
+		w, ok = plain, true
+	}
 	if !ok && n.win.version != "" && !sameWinBuild(in.snaps, n.win) {
 		w, ok = winOS{}, true
 	}
@@ -292,6 +301,11 @@ func withKernel(snaps map[string][]row, kernel string) map[string][]row {
 		out[table] = rows
 	}
 	return out
+}
+
+// young says the node is within its first hour (INV-18).
+func (s *Service) young(n nodeRow) bool {
+	return !n.enrolledAt.IsZero() && s.now().Sub(n.enrolledAt) < firstReportWindow
 }
 
 // kernelComing says an osquery node that has not reported its running kernel yet will soon: it is within its first report
@@ -623,6 +637,7 @@ func (s *Service) deliver(ctx context.Context, src netip.Addr, hint observe.Asse
 		taken = append(taken, "services")
 	}
 	items, dropped := mapPackages(in.snaps, maxRows)
+	items = withPlainWindows(items, in.snaps, in.plainWin, in.young)
 	if dropped > 0 || len(in.truncated) > 0 || in.dropped > 0 {
 		s.cfg.Log.InfoContext(ctx, "agent-intake: rows dropped", "node", node, "rows_not_fitting", dropped, "events_or_rows_refused", in.dropped, "truncated", len(in.truncated))
 	}
@@ -637,7 +652,7 @@ func (s *Service) deliver(ctx context.Context, src netip.Addr, hint observe.Asse
 	}
 	// A Windows list without the operating system's row (its revision not reported yet) is not the first report's package answer:
 	// the first hour keeps asking for it, so the row comes within minutes, not with the next hourly list.
-	if len(in.snaps["programs"]) == 0 || in.snaps["windows_os"] != nil {
+	if len(in.snaps["programs"]) == 0 || slices.ContainsFunc(items, isWindowsRow) {
 		taken = append(taken, "packages")
 	}
 	if err := s.cfg.Software.ReplaceSoftware(ctx, hint, observe.Osquery, nil, items); err != nil {

@@ -50325,6 +50325,71 @@
                       "type": "boolean",
                       "description": "CVE record rows only: every product's list says what an unlisted version is"
                     },
+                    "read_by_ai": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "model": {
+                              "type": "string",
+                              "description": "The model's family"
+                            },
+                            "day": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                              "description": "The day it read the record"
+                            },
+                            "page": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "pattern": "^https:\\/\\/"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The maker's page the versions were read from, the one the record names in their place; null when they were read from the record's own text"
+                            },
+                            "ranges": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "vendor": {
+                                    "type": "string"
+                                  },
+                                  "product": {
+                                    "type": "string"
+                                  },
+                                  "versions": {
+                                    "type": "string",
+                                    "description": "The versions in words: \"before 8.0.2\", \"up to 3.1\", \"7.0\""
+                                  }
+                                },
+                                "required": [
+                                  "vendor",
+                                  "product",
+                                  "versions"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "model",
+                            "day",
+                            "page",
+                            "ranges"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Affected versions read by AI (from the CVE's own text, or the maker's page it names), where NVD and the CVE record give none; null otherwise. Never part of ranges or ranges_complete, and no word on any other version"
+                    },
                     "references": {
                       "type": "array",
                       "items": {
@@ -50583,6 +50648,7 @@
                     "fixes",
                     "ranges_from",
                     "ranges_complete",
+                    "read_by_ai",
                     "references",
                     "solution",
                     "workaround",
@@ -60415,6 +60481,10 @@
                             }
                           ],
                           "description": "When it was confirmed; null while not confirmed"
+                        },
+                        "read_by_ai": {
+                          "description": "The affected versions were read by AI, from the CVE's own text or the maker's page it names, where NVD and the CVE record give none (range origin reading): rows and the finding page show the chip \"Read by AI\". Absent otherwise",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -61525,9 +61595,10 @@
                               "enum": [
                                 "ai",
                                 "ai_shared",
+                                "ai_listed",
                                 "metadata"
                               ],
-                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
+                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); ai_listed: the project's daily feed run read the software's name with an AI model and placed it under the product, shared as a salted hash of the name in the signed names file (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product answer stands over it; no reason or model is shown; metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
                             },
                             "title": {
                               "type": "string",
@@ -62256,6 +62327,10 @@
                             }
                           ],
                           "description": "When it was confirmed; null while not confirmed"
+                        },
+                        "read_by_ai": {
+                          "description": "The affected versions were read by AI, from the CVE's own text or the maker's page it names, where NVD and the CVE record give none (range origin reading): rows and the finding page show the chip \"Read by AI\". Absent otherwise",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -63366,9 +63441,10 @@
                               "enum": [
                                 "ai",
                                 "ai_shared",
+                                "ai_listed",
                                 "metadata"
                               ],
-                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
+                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); ai_listed: the project's daily feed run read the software's name with an AI model and placed it under the product, shared as a salted hash of the name in the signed names file (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product answer stands over it; no reason or model is shown; metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
                             },
                             "title": {
                               "type": "string",
@@ -64118,6 +64194,10 @@
                             }
                           ],
                           "description": "When it was confirmed; null while not confirmed"
+                        },
+                        "read_by_ai": {
+                          "description": "The affected versions were read by AI, from the CVE's own text or the maker's page it names, where NVD and the CVE record give none (range origin reading): rows and the finding page show the chip \"Read by AI\". Absent otherwise",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -65228,9 +65308,10 @@
                               "enum": [
                                 "ai",
                                 "ai_shared",
+                                "ai_listed",
                                 "metadata"
                               ],
-                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
+                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); ai_listed: the project's daily feed run read the software's name with an AI model and placed it under the product, shared as a salted hash of the name in the signed names file (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product answer stands over it; no reason or model is shown; metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
                             },
                             "title": {
                               "type": "string",
@@ -65960,6 +66041,10 @@
                             }
                           ],
                           "description": "When it was confirmed; null while not confirmed"
+                        },
+                        "read_by_ai": {
+                          "description": "The affected versions were read by AI, from the CVE's own text or the maker's page it names, where NVD and the CVE record give none (range origin reading): rows and the finding page show the chip \"Read by AI\". Absent otherwise",
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -67070,9 +67155,10 @@
                               "enum": [
                                 "ai",
                                 "ai_shared",
+                                "ai_listed",
                                 "metadata"
                               ],
-                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
+                              "description": "ai: the customer's AI chose the product among candidates; ai_shared: another Vedette box's AI chose it, shared through the signed community feed (Privacy flow 17), and it is used here only because this box's AI has not answered for the software's name (its own answer always wins; no reason or model is shared); ai_listed: the project's daily feed run read the software's name with an AI model and placed it under the product, shared as a salted hash of the name in the signed names file (Privacy flow 17); the box looks a name up there before asking the customer's AI, whose own product answer stands over it; no reason or model is shown; metadata: the package's own metadata (its maintainer address, homepage or repository domain) points at one vendor in the CVE Program's list of numbering authorities, and the package name spells one of that vendor's products"
                             },
                             "title": {
                               "type": "string",
@@ -69452,6 +69538,10 @@
                                               }
                                             ],
                                             "description": "When it was confirmed; null while not confirmed"
+                                          },
+                                          "read_by_ai": {
+                                            "description": "The affected versions were read by AI, from the CVE's own text or the maker's page it names, where NVD and the CVE record give none (range origin reading): rows and the finding page show the chip \"Read by AI\". Absent otherwise",
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -69758,6 +69848,12 @@
                                   "minimum": 0,
                                   "maximum": 9007199254740991,
                                   "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
+                                },
+                                "read_by_ai": {
+                                  "description": "How many of its findings rest on affected versions read by AI (CveRow.verification.read_by_ai): the block says so without opening it. Absent when none",
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991
                                 },
                                 "older": {
                                   "type": "integer",
@@ -70237,6 +70333,93 @@
         }
       }
     },
+    "/findings/devices/{id}/not-compared": {
+      "get": {
+        "operationId": "findings_get_findings_devices_id_not_compared",
+        "summary": "Per software line of a device, the CVEs that name its program without a version Vedette can compare: in no list of findings and no count of them, since nobody can act on one there",
+        "tags": [
+          "findings"
+        ],
+        "x-stories": [
+          "S-MIT-1"
+        ],
+        "x-min-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 96
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "software": {
+                            "type": "string",
+                            "maxLength": 96,
+                            "description": "The software line (\"os:<device>\" for an operating system the device states)"
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The CVEs"
+                          },
+                          "cves": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "maxLength": 30
+                            },
+                            "description": "Them, the newest first, at most 500"
+                          }
+                        },
+                        "required": [
+                          "software",
+                          "count",
+                          "cves"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "description": "One entry per line, the most CVEs first; empty when every CVE that names a program of the device was compared"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/findings/fixes": {
       "get": {
         "operationId": "findings_get_findings_fixes",
@@ -70474,6 +70657,12 @@
                             "minimum": 0,
                             "maximum": 9007199254740991,
                             "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community), on every device"
+                          },
+                          "read_by_ai": {
+                            "description": "How many of its findings rest on affected versions read by AI, on every device. Absent when none",
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
                           },
                           "older": {
                             "type": "integer",
@@ -74003,6 +74192,10 @@
                                             }
                                           ],
                                           "description": "When it was confirmed; null while not confirmed"
+                                        },
+                                        "read_by_ai": {
+                                          "description": "The affected versions were read by AI, from the CVE's own text or the maker's page it names, where NVD and the CVE record give none (range origin reading): rows and the finding page show the chip \"Read by AI\". Absent otherwise",
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -74309,6 +74502,12 @@
                                 "minimum": 0,
                                 "maximum": 9007199254740991,
                                 "description": "How many of ai_found rest on research other Vedette boxes shared (CveRow.community): the block says \"N found by your AI\" for the rest and \"From the community\" for these"
+                              },
+                              "read_by_ai": {
+                                "description": "How many of its findings rest on affected versions read by AI (CveRow.verification.read_by_ai): the block says so without opening it. Absent when none",
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
                               },
                               "older": {
                                 "type": "integer",
@@ -109697,6 +109896,10 @@
                                             }
                                           ],
                                           "description": "When it was confirmed; null while not confirmed"
+                                        },
+                                        "read_by_ai": {
+                                          "description": "The affected versions were read by AI (the findings contract): the row shows the chip \"Read by AI\"",
+                                          "type": "boolean"
                                         }
                                       },
                                       "required": [
@@ -110132,6 +110335,10 @@
                                       }
                                     ],
                                     "description": "When it was confirmed; null while not confirmed"
+                                  },
+                                  "read_by_ai": {
+                                    "description": "The affected versions were read by AI (the findings contract): the row shows the chip \"Read by AI\"",
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -110567,6 +110774,10 @@
                                       }
                                     ],
                                     "description": "When it was confirmed; null while not confirmed"
+                                  },
+                                  "read_by_ai": {
+                                    "description": "The affected versions were read by AI (the findings contract): the row shows the chip \"Read by AI\"",
+                                    "type": "boolean"
                                   }
                                 },
                                 "required": [
@@ -113786,6 +113997,10 @@
                                                 }
                                               ],
                                               "description": "When it was confirmed; null while not confirmed"
+                                            },
+                                            "read_by_ai": {
+                                              "description": "The affected versions were read by AI (the findings contract): the row shows the chip \"Read by AI\"",
+                                              "type": "boolean"
                                             }
                                           },
                                           "required": [
@@ -114221,6 +114436,10 @@
                                           }
                                         ],
                                         "description": "When it was confirmed; null while not confirmed"
+                                      },
+                                      "read_by_ai": {
+                                        "description": "The affected versions were read by AI (the findings contract): the row shows the chip \"Read by AI\"",
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [
@@ -114656,6 +114875,10 @@
                                           }
                                         ],
                                         "description": "When it was confirmed; null while not confirmed"
+                                      },
+                                      "read_by_ai": {
+                                        "description": "The affected versions were read by AI (the findings contract): the row shows the chip \"Read by AI\"",
+                                        "type": "boolean"
                                       }
                                     },
                                     "required": [

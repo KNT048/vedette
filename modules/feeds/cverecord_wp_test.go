@@ -76,8 +76,8 @@ func TestWPSlug_AMarketplaceItemIsNoFolderAndKeepsTodaysReading(t *testing.T) {
 		if r.Vendor == "wordpressplugin" || r.Vendor == "wordpresstheme" {
 			t.Fatalf("a marketplace item keyed as a folder: %+v", r)
 		}
-		if r.Generic() {
-			t.Fatalf("its changes were read for an entry with no folder: %+v", r)
+		if r.EndIncl != "4.13.1" || r.Fixed != "" { // the change past the range's end says nothing the range does not
+			t.Fatalf("an entry with no folder: %+v", r)
 		}
 	}
 }

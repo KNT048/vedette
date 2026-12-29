@@ -42,6 +42,7 @@ import { isCommunity } from './research'
 import { overdue } from './accept'
 import { DeviceFacts, EvidenceFacts, HistoryList, ReasonsTimeline, References, WhyFacts } from './sections'
 import type { DeviceRef, FindingDetail, Handled, PossibleCheck, View } from './types'
+import { ReadByAiTag } from './parts'
 
 /** The distribution's own security data, by the name a finding gives the device's distribution. */
 const DISTRO_SOURCE: Record<string, SourceId> = {
@@ -325,7 +326,7 @@ function Summary({ f, view, brief, briefing, known, open }: { f: FindingDetail; 
         <WhyFacts view={view} detail={f} epss={brief?.epss?.score} />
       </SummaryRow>
       <SummaryRow title={t('detail.affected')} more={{ tab: 'evidence', label: t('detail.howKnown') }}>
-        {view ? <VerificationLine {...view.verification} /> : null}
+        {view ? <span className="flex flex-wrap items-center gap-2"><VerificationLine {...view.verification} />{view.verification.read_by_ai ? <ReadByAiTag /> : null}</span> : null}
         {f.evidence?.summary ? <p className="max-w-[72ch] text-sm [overflow-wrap:anywhere]">{f.evidence.summary}</p> : null}
       </SummaryRow>
     </Card></div>

@@ -80,3 +80,5 @@ matches; scan has no internal targets; feeds answers `you_have: null`.
 - A system added to the catalogue or a new name a list holds gives stored statements a software line at the next start only through `identifyRules` or the catalogue revision (`reidentify.go`); findings compares the new line, so measure the findings it opens on a copy.
 - The reading of a device's SNMP answer itself (maker, system) is sensor-active's: a change there reaches a stored device at its next read, not at start.
 
+## Modifying: how an agent's program row is keyed (`agentkeys.go` `AgentKeys`, `identify`, `matchKeys`)
+- `cmd/vedette-feed names` calls `AgentKeys` for every program of the public package index: a looser key makes the run ask less and publish fewer names, a tighter one makes it ask (and pay) for names the box already reaches.

@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, 
 import { follow, type WithOutcome } from '@/lib/outcomeFollow'
 import { api, isPreparing } from '@/lib/api'
 import { MAX_HANDLE, PAGE_MAX } from './contract'
-import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FirstMatchCheck, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleCounts, PossibleList, PublicReview, Resolution, ReviewConfirmed, ReviewList, View } from './types'
+import type { AnsweredList, ApplyItem, Coverage, DeviceCards, FindingDetail, FindingRow, FirstMatchCheck, FixCards, HandledList, Overview, PossibleCheckRun, PossibleCheckState, PossibleCounts, PossibleList, PublicReview, Resolution, ReviewConfirmed, ReviewList, View, NotCompared } from './types'
 
 /** GET /findings?asset=: one device's findings in every state, each with its history (what a version entry, "I updated it" or
  *  "Not installed" changed). */
@@ -258,6 +258,10 @@ export const useConfirmReview = () => useModelWrite((v: { ids: string[]; include
 
 /** GET /findings/coverage (admin): the decision coverage of the last match pass (Settings → Diagnostics). */
 export const useCoverage = (enabled = true) => useQuery({ queryKey: ['findings', 'coverage'], enabled, queryFn: () => api.get<Coverage>('/findings/coverage') })
+
+/** GET /findings/devices/{id}/not-compared: the CVEs that name a line's program without a version Vedette can compare. */
+export const useNotCompared = (id: string, enabled = true) =>
+  useQuery({ queryKey: ['findings', 'not-compared', id], enabled, queryFn: () => api.get<NotCompared>(`/findings/devices/${encodeURIComponent(id)}/not-compared`) })
 
 /** GET /findings/devices/{id}/first-match: the AI check of each line of the device whose first match found no CVE (empty when none). */
 export const useFirstMatch = (device: string, enabled = true) =>

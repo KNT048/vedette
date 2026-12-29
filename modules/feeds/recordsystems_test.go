@@ -25,8 +25,8 @@ func TestRecordSystems_EntryLimitedToSystems(t *testing.T) {
 		}
 		plats = append(plats, r.Platforms[0])
 	}
-	if !slices.Equal(plats, []string{"macos", "windows"}) || got.Skipped != 0 {
-		t.Fatalf("systems %v (skipped %d), want one row each for macos and windows", plats, got.Skipped)
+	if !slices.Equal(plats, []string{"macos", "windows"}) || got.LeftOut.Products() != 0 {
+		t.Fatalf("systems %v (skipped %d), want one row each for macos and windows", plats, got.LeftOut.Products())
 	}
 
 	// beside NVD's exact row the record's rows only say "affected" (matchRows), on their system
@@ -67,8 +67,15 @@ func TestRecordSystems_EntryLimitedToSystems(t *testing.T) {
 	}
 
 	// a platform that is neither a processor nor a system (a model) still leaves the entry unread, and a scheme's product keeps its rule
+	// a name with a number says nothing of what it is; "series" does
 	if s, _, ok := recordSystems([]string{"Windows", "GW-400"}, "Example", "Text Editor"); ok || s != nil {
-		t.Errorf("a model beside a system: %v %v", s, ok)
+		t.Errorf("a number beside a system: %v %v", s, ok)
+	}
+	if s, some, ok := recordSystems([]string{"Windows", "GW-400 Series"}, "Example", "Text Editor"); !ok || !some || !slices.Equal(s, []string{"windows"}) {
+		t.Errorf("a model beside a system: %v %v %v", s, some, ok)
+	}
+	if s, _, ok := recordSystems([]string{"Windows", "Linux, except Ubuntu"}, "Example", "Text Editor"); ok || s != nil {
+		t.Errorf("a negation beside a system: %v %v", s, ok)
 	}
 	if s, _, ok := recordSystems([]string{"x64", "ARM64-based Systems"}, "Example", "Text Editor"); !ok || s != nil {
 		t.Errorf("processors only: %v %v", s, ok)

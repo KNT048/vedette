@@ -95,6 +95,7 @@ type Verification struct {
 	Basis    string  `json:"basis"`
 	By       *string `json:"by"`
 	At       *string `json:"at"`
+	ReadByAI bool    `json:"read_by_ai,omitempty"` // the affected versions were read by AI
 }
 
 // Fix is what fixes a finding (findings contract).

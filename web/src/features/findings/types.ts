@@ -106,3 +106,4 @@ export type FirstItem = z.infer<typeof C.FirstItem>
 /** Home at a glance. */
 export type Overview = z.infer<typeof C.Overview>
 export type Coverage = z.infer<typeof C.Coverage>
+export type NotCompared = z.infer<typeof C.NotCompared>

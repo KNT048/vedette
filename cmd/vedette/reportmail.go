@@ -61,7 +61,7 @@ func reportVerification(v reports.Verification) string {
 	if v.By != nil {
 		by = *v.By
 	}
-	return findings.VerificationWords(findings.Verified(v.Verified), findings.DetectionBasis(v.Basis), by, false)
+	return findings.WithReadByAI(findings.VerificationWords(findings.Verified(v.Verified), findings.DetectionBasis(v.Basis), by, false), v.ReadByAI)
 }
 
 func reportSeverity(c *reports.CveSeverity) string {

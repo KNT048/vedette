@@ -250,6 +250,16 @@ export function AiIdentityBadge({ identity }: { identity: AiIdentity }) {
       </span>
     )
   }
+  if (identity.method === 'ai_listed') {
+    return (
+      <span className="inline-flex items-center gap-1" data-testid="listed-identity">
+        <Chip tone="accent" icon={Bot}>{t('identity.byListed', { title: identity.title })}</Chip>
+        <InfoTip topic={t('identity.topicListed')}>
+          <p>{t('identity.infoListed', { title: identity.title, product: `${identity.vendor}:${identity.product}` })}</p>
+        </InfoTip>
+      </span>
+    )
+  }
   return (
     <span className="inline-flex items-center gap-1" data-testid="ai-identity">
       <Chip tone="accent" icon={Bot}>{t('identity.by', { title: identity.title })}</Chip>

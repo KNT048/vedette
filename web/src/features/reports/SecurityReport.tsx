@@ -12,7 +12,7 @@ import { CveRow, FixRow, ListHead, ListTable } from '@/components/common/ListTab
 import { HandledLine, SeverityBadge, StatusBadge, severityRank, useStatusLabel } from '@/components/common/status'
 import { Logo } from '@/components/brand/Logo'
 import { NotAddedChip, NotAddedMark } from '@/features/findings/NotAdded'
-import { CauseNote, RestTag, useFixTitle } from '@/features/findings/parts'
+import { CauseNote, RestTag, useFixTitle, ReadByAiTag } from '@/features/findings/parts'
 import { useStepWords } from '@/features/findings/rest'
 import { fmtDate, fmtDateTime, fmtNumber, fmtPeriodEnd } from '@/lib/format'
 import { FINDING_RESOLUTIONS, OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
@@ -348,7 +348,7 @@ function FixList({ label, groups, rest, restFixes, since }: { label: string; gro
               open={open.has(g.key)} onToggle={() => toggle(g.key)}>
               {open.has(g.key) ? g.items.map((f) => (
                 <CveRow key={f.finding_id} cve={f.cve} status={f.status as OpenStatus} severity={f.severity} device={f.device.name}
-                  onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)}>{f.rest_fix ? <RestTag step={f.fix} fix={f.rest_fix} /> : null}{isNew(f) ? <Tag tone="accent">{t('sr.newTag')}</Tag> : null}</CveRow>
+                  onOpen={() => void navigate(`/findings/${encodeURIComponent(f.finding_id)}`)}>{f.rest_fix ? <RestTag step={f.fix} fix={f.rest_fix} /> : null}{isNew(f) ? <Tag tone="accent">{t('sr.newTag')}</Tag> : null}{f.verification.read_by_ai ? <ReadByAiTag /> : null}</CveRow>
               )) : null}
             </FixRow>
           )

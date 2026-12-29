@@ -24,6 +24,7 @@ import (
 	"github.com/knt048/vedette/core/audit"
 	"github.com/knt048/vedette/core/communityfeed"
 	"github.com/knt048/vedette/core/feedguard"
+	"github.com/knt048/vedette/core/namemap"
 	"github.com/knt048/vedette/core/netguard"
 	"github.com/knt048/vedette/core/outproxy"
 	"github.com/knt048/vedette/core/store"
@@ -95,6 +96,13 @@ type CommunitySource interface {
 	// closing names what would close (CVEs, or "publisher\x00name"), so the closes of the releases of a week add up (feedguard.Ledger).
 	CommunityClosing(ctx context.Context, claims []communityfeed.FeedClaim) (closing []string, standing int, err error)
 	IdentityClosing(ctx context.Context, items []communityfeed.FeedIdentity) (closing []string, standing int, err error)
+	// SetNameMap hands findings the program names the project's feed run placed (core/namemap; nil: none, the feed is off), and
+	// NamesClosing counts what a new file would close, as IdentityClosing does.
+	SetNameMap(ctx context.Context, version string, entries []namemap.Entry) int
+	NamesClosing(ctx context.Context, entries []namemap.Entry) (closing []string, standing int, err error)
+	// StuckNames are the program names the box cannot place, as they may leave it (communityfeed.StuckName); core sends each once
+	// (community_stuck.go). ready false: the box cannot say yet, and nothing is to be concluded from the list.
+	StuckNames(ctx context.Context) (names []communityfeed.StuckName, ready bool, err error)
 }
 
 // communityState is the JSON of keyCommunity.
@@ -114,6 +122,13 @@ type communityState struct {
 	IdentityLast    *submitRecord      `json:"identity_last,omitempty"`
 	IdentityFeed    *feedRecord        `json:"identity_feed,omitempty"`
 	IdentityVersion string             `json:"identity_version,omitempty"`
+	// The placed program names (names.json), received like the identifications, under their own hold.
+	NamesFeed    *feedRecord      `json:"names_feed,omitempty"`
+	NamesVersion string           `json:"names_version,omitempty"`
+	NamesGuard   feedguard.Ledger `json:"names_guard,omitzero"`
+	// The names the box cannot place (community_stuck.go): the last daily look, and the last submission.
+	StuckAttempt time.Time     `json:"stuck_attempt,omitzero"`
+	StuckLast    *submitRecord `json:"stuck_last,omitempty"`
 	// The hold on each feed (core/feedguard): the hash of the content applied, and what the releases applied in the last week closed.
 	ResearchGuard feedguard.Ledger `json:"research_guard,omitzero"`
 	IdentityGuard feedguard.Ledger `json:"identity_guard,omitzero"`
@@ -123,7 +138,10 @@ type communityState struct {
 
 // keyIdentityApplied is the core_setting key of the identity feed applied (its file as downloaded, or null): handed to findings again
 // after a start, so a release is always judged against what is applied, never against nothing.
-const keyIdentityApplied = "core_community_identity"
+const (
+	keyIdentityApplied = "core_community_identity"
+	keyNamesApplied    = "core_community_names" // the applied names.json, as keyIdentityApplied
+)
 
 type submitRecord struct {
 	At       time.Time `json:"at"`
@@ -170,6 +188,9 @@ type Community struct {
 	builtIn    string     // DefaultRelayURL, "" in an unreleased build; tests set another
 	mu         sync.Mutex // one run at a time touches keyCommunity
 	idRestored bool       // the applied identity feed was handed to findings since the start (restoreIdentity)
+	// namesRestored: the same of the placed program names (restoreNames)
+	namesRestored bool
+	namesKey      string // communityfeed.NamesPublicKey, "" in an unreleased build; tests set another
 }
 
 // NewCommunity checks the config.
@@ -195,7 +216,7 @@ func NewCommunity(c CommunityConfig) (*Community, error) {
 	if c.Rand == nil {
 		c.Rand = rand.Reader
 	}
-	m := &Community{c: c, builtIn: DefaultRelayURL}
+	m := &Community{c: c, builtIn: DefaultRelayURL, namesKey: communityfeed.NamesPublicKey}
 	if c.Version == unreleasedVersion {
 		m.builtIn = ""
 	}
@@ -347,6 +368,12 @@ func (m *Community) Share(ctx context.Context) error {
 	now := m.c.Clock()
 	researchDue := s.LastAttempt.IsZero() || now.Sub(s.LastAttempt) >= shareEvery
 	identityDue := s.IdentityAttempt.IsZero() || now.Sub(s.IdentityAttempt) >= shareEvery
+	stuckDue := m.namesKey != "" && (s.StuckAttempt.IsZero() || now.Sub(s.StuckAttempt) >= shareEvery)
+	if stuckDue { // apart from the other two: no contributor id goes with the names
+		if err := m.shareStuck(ctx, &s, relay, now); err != nil {
+			return err
+		}
+	}
 	if !researchDue && !identityDue {
 		return nil
 	}
@@ -519,6 +546,7 @@ func (m *Community) Feed(ctx context.Context) error {
 	}
 	if !p.communityFeed() {
 		m.c.Source.SetCommunityFeed(ctx, "", nil)
+		m.c.Source.SetNameMap(ctx, "", nil) // before the identity feed: findings ends what either gave once that one is loaded
 		m.c.Source.SetIdentityFeed(ctx, "", nil)
 		return m.receivingOff(ctx)
 	}
@@ -526,6 +554,7 @@ func (m *Community) Feed(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	m.nameMap(ctx, &s) // before the identity feed (findings)
 	m.identityFeed(ctx, &s)
 	rec := feedRecord{At: m.c.Clock()}
 	f, data, err := m.fetchFeed(ctx)
@@ -561,6 +590,74 @@ func (m *Community) Feed(ctx context.Context) error {
 		return fmt.Errorf("core: applying the shared feed: %w", err)
 	}
 	return nil
+}
+
+// nameMap downloads the signed file of placed program names and hands it to findings, as identityFeed does the identity feed; before
+// the first one of a box is published nothing is said.
+func (m *Community) nameMap(ctx context.Context, s *communityState) {
+	m.restoreNames(ctx, s)
+	rec := feedRecord{At: m.c.Clock()}
+	var f namemap.Map
+	var closing []string
+	data, version, err := m.fetchSigned(ctx, namemap.File, namemap.Statement)
+	if err == nil {
+		var left int
+		f, left, err = namemap.Parse(data)
+		switch {
+		case err != nil:
+			err = errors.New("the signed file is not well formed, so it was refused")
+		case f.KeyVersion != communityfeed.IdentityKeyVersion:
+			err = errors.New("the file was made by another cleaning of names than this version runs, so it was not applied")
+		case left > 0:
+			m.c.Log.InfoContext(ctx, "core: placed program names that are not well formed were skipped", "count", left)
+		}
+	}
+	switch {
+	case errors.Is(err, errNoFeed):
+		rec.Error = "No placed program names are published yet."
+	case err != nil:
+		rec.Error = err.Error()
+		m.c.Log.InfoContext(ctx, "core: the placed program names were not applied", "error", err)
+	case communityfeed.NewerVersion(s.NamesVersion, version):
+		rec.Error = fmt.Sprintf("The file offered (%s) is older than the one already applied (%s), so it was refused.", version, s.NamesVersion)
+	case m.held(ctx, "names", "The placed program names "+communityfeed.Clip(version, 40), "program names", &s.NamesGuard,
+		sha256Hex(data), version == s.NamesVersion, s.AcceptHeld, func() ([]string, int, error) { return m.c.Source.NamesClosing(ctx, f.Names) }, &rec, &closing):
+	default:
+		if err := m.saveApplied(ctx, keyNamesApplied, data); err != nil {
+			rec.Error = "The placed program names could not be stored, so they were not applied; Vedette tries again at the next run."
+			m.c.Log.WarnContext(ctx, "core: storing the applied program names failed", "error", err)
+			break
+		}
+		rec.Version, rec.Items = f.Version, len(f.Names)
+		rec.Matched = m.c.Source.SetNameMap(ctx, f.Version, f.Names)
+		s.NamesVersion = f.Version
+		s.NamesGuard.Applied(m.c.Clock(), sha256Hex(data), closing)
+	}
+	s.NamesFeed = &rec
+}
+
+// restoreNames hands findings the placed names applied before, once after a start.
+func (m *Community) restoreNames(ctx context.Context, s *communityState) {
+	if m.namesRestored {
+		return
+	}
+	m.namesRestored = true
+	if s.NamesVersion == "" {
+		return
+	}
+	raw, err := coredb.New(m.c.DB.Reader()).GetSetting(ctx, keyNamesApplied)
+	if err != nil || raw == "" || raw == "null" {
+		if !isNoRows(err) && err != nil {
+			m.c.Log.WarnContext(ctx, "core: reading the applied program names failed", "error", err)
+		}
+		return
+	}
+	f, _, err := namemap.Parse([]byte(raw))
+	if err != nil || f.KeyVersion != communityfeed.IdentityKeyVersion {
+		m.c.Log.WarnContext(ctx, "core: the applied program names do not read", "error", err)
+		return
+	}
+	m.c.Source.SetNameMap(ctx, f.Version, f.Names)
 }
 
 // identityFeed downloads the signed identity feed and hands it to findings; its outcome is kept apart from the research feed's (a
@@ -673,12 +770,17 @@ func (m *Community) restoreIdentity(ctx context.Context, s *communityState) {
 
 // saveIdentityApplied keeps the identity feed applied (data: its file; nil: none).
 func (m *Community) saveIdentityApplied(ctx context.Context, data []byte) error {
+	return m.saveApplied(ctx, keyIdentityApplied, data)
+}
+
+// saveApplied keeps under key the file applied (nil: none).
+func (m *Community) saveApplied(ctx context.Context, key string, data []byte) error {
 	v := "null"
 	if data != nil {
 		v = string(data)
 	}
 	return m.c.DB.Write(ctx, func(tx *sql.Tx) error {
-		return coredb.New(tx).UpsertSetting(ctx, coredb.UpsertSettingParams{Key: keyIdentityApplied, Value: v, UpdatedAt: store.FormatTS(m.c.Clock()), UpdatedBy: "system"})
+		return coredb.New(tx).UpsertSetting(ctx, coredb.UpsertSettingParams{Key: key, Value: v, UpdatedAt: store.FormatTS(m.c.Clock()), UpdatedBy: "system"})
 	})
 }
 
@@ -689,11 +791,12 @@ func (m *Community) receivingOff(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if s.ResearchGuard.SHA == "" && s.IdentityGuard.SHA == "" && len(s.ResearchGuard.Closed)+len(s.IdentityGuard.Closed) == 0 {
+	if s.ResearchGuard.SHA == "" && s.IdentityGuard.SHA == "" && s.NamesGuard.SHA == "" &&
+		len(s.ResearchGuard.Closed)+len(s.IdentityGuard.Closed)+len(s.NamesGuard.Closed) == 0 {
 		return nil
 	}
-	s.ResearchGuard, s.IdentityGuard = feedguard.Ledger{}, feedguard.Ledger{}
-	if err := m.saveIdentityApplied(ctx, nil); err != nil {
+	s.ResearchGuard, s.IdentityGuard, s.NamesGuard = feedguard.Ledger{}, feedguard.Ledger{}, feedguard.Ledger{}
+	if err := errors.Join(m.saveIdentityApplied(ctx, nil), m.saveApplied(ctx, keyNamesApplied, nil)); err != nil {
 		return err
 	}
 	return m.save(ctx, s, nil)
@@ -714,6 +817,7 @@ func forgetFeedGuards(ctx context.Context, q *coredb.Queries, at, by string) err
 		}
 	}
 	s.ResearchGuard, s.IdentityGuard, s.AcceptHeld = feedguard.Ledger{}, feedguard.Ledger{}, true
+	s.NamesGuard = feedguard.Ledger{}
 	b, err := json.Marshal(s)
 	if err != nil {
 		return err

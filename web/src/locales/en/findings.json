@@ -1,4 +1,10 @@
 {
+  "readByAi": {
+    "tag": "Read by AI",
+    "count_one": "{{count}} read by AI",
+    "count_other": "{{count}} read by AI",
+    "hint": "NVD and the CVE record give no version to compare. The affected versions were read by AI from the CVE's own text or the maker's page it names. Check before you act on them."
+  },
   "titleNone": "No open findings",
   "titleLoading": "Data still loading",
   "emptyDevices": "Open Devices",
@@ -365,6 +371,11 @@
     "column": "What it needs",
     "os": "Operating system",
     "off": "Findings are off",
+    "notCompared_one": "1 CVE names this program without a version Vedette can compare",
+    "notCompared_other": "{{count}} CVEs name this program without a version Vedette can compare",
+    "notComparedTitle": "CVEs without a version to compare",
+    "notComparedNote": "Vedette cannot tell whether your version is affected. The maker's advisory may say.",
+    "notComparedNewest": "The newest {{shown}} of {{count}} are listed.",
     "pending": "Checking findings",
     "error": "Could not read the findings",
     "findings_one": "1 open finding",
@@ -1054,6 +1065,9 @@
     "byShared": "Identified by AI on another Vedette box as {{title}}",
     "topicShared": "How another box identified this software",
     "infoShared": "No standard data names this software, and your AI has not answered for it yet. Another Vedette box's AI identified a program with the same publisher and name as {{title}} ({{product}}), and that box shared it through the signed community feed (Settings → Privacy). The installed version is inside an affected range of that product. Your AI's own answer replaces it once it has one. If it is another product, choose Not this product.",
+    "byListed": "Read by AI as {{title}} (Vedette's daily run)",
+    "topicListed": "How the daily run identified this software",
+    "infoListed": "No standard data names this software. The Vedette project's daily run had an AI model read a program with the same publisher and name, placed it under {{title}} ({{product}}), and published it, as a hash of the name, in a signed file (Settings → Privacy). Your AI was not asked. The installed version is inside an affected range of that product. If it is another product, choose Not this product.",
     "topic": "How your AI identified this software",
     "topicMetadata": "How Vedette identified this package",
     "infoMetadata": "No catalogue names this package. Its own metadata points at one vendor: {{reason}} Vedette took {{title}} ({{product}}) because the package name spells it with no word left over, and the installed version is inside an affected range of that product. A package writes its own metadata, so on its own this only ever opens findings, never closes one. If you know it is this product, choose Confirm product: the vendor's data then decides this software's CVEs on this device both ways. If it is another product, choose Not this product.",
@@ -1195,13 +1209,15 @@
       "advisory": "Vendor advisory read by the box",
       "ai_confirmed": "AI answer a person accepted",
       "ai_read": "Vendor statement read by AI",
+      "reading": "CVE text read by AI",
       "person": "A person's answer",
       "scan": "Safe check",
       "platform_list": "Platform list"
     },
     "byInfo": {
       "cna": "Written in the CVE record by its CNA, the authority that assigned the CVE (often the vendor).",
-      "adp": "Added to the CVE record by an ADP, an authorized data publisher such as CISA."
+      "adp": "Added to the CVE record by an ADP, an authorized data publisher such as CISA.",
+      "reading": "For a CVE whose record states its versions only in words: an AI model read them from the record's text, or from the maker's page the record names. Never used to say a device is not affected."
     },
     "cause": {
       "no_version": "No version",

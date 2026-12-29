@@ -427,3 +427,31 @@ func TestDescribedAside(t *testing.T) {
 		t.Error("a described row is a generic row")
 	}
 }
+
+// An entry that calls unlisted versions unaffected and lists only releases as unaffected names the fixed releases: it never says that
+// no version of the product is affected. One that names no release still does.
+func TestCVERecord_FixedReleasesAloneProveNothing(t *testing.T) {
+	read := func(versions string) []Range {
+		got, err := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","defaultStatus":"unaffected","versions":[`+versions+`]}`), "CVE-2026-1000")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Ranges
+	}
+	for _, versions := range []string{
+		`{"version":"3.2.0","status":"unaffected"},{"version":"2.256.0","status":"unaffected"}`,
+		`{"version":"12.1.1.0","status":"unaffected"}`,
+		`{"version":"7.0.x","status":"unaffected"}`,
+	} {
+		for _, r := range read(versions) {
+			if r.Unaffected() {
+				t.Errorf("%s: %+v", versions, r)
+			}
+		}
+	}
+	for _, versions := range []string{`{"version":"All","status":"unaffected"}`, `{"version":"*","status":"unaffected"}`, `{"version":"0","lessThan":"*","status":"unaffected"}`, ``} {
+		if rows := read(versions); len(rows) != 1 || !rows[0].Unaffected() || rows[0].StartIncl != "0" || rows[0].EndExcl != "" {
+			t.Errorf("%q: %+v", versions, rows)
+		}
+	}
+}

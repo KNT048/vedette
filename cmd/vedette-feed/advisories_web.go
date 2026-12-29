@@ -46,7 +46,7 @@ func (f *advFetch) allowed(ctx context.Context, raw string) bool {
 		case err != nil && status == 0 || status >= 500:
 			r = &robotsRules{all: true}
 		case status == 200:
-			r = parseRobots(body, "vedette")
+			r = parseRobots(body)
 		default:
 			r = &robotsRules{}
 		}
@@ -62,8 +62,11 @@ func (f *advFetch) allowed(ctx context.Context, raw string) bool {
 	return r.allows(path)
 }
 
-// parseRobots reads the group of robots.txt that names agent (a product token, lower case), else the "*" group.
-func parseRobots(body []byte, agent string) *robotsRules {
+// robotsAgent is the name this tool goes by in a robots.txt (a product token, lower case).
+const robotsAgent = "vedette"
+
+// parseRobots reads the group of robots.txt that names robotsAgent, else the "*" group.
+func parseRobots(body []byte) *robotsRules {
 	type group struct {
 		agents          []string
 		allow, disallow []string
@@ -105,7 +108,7 @@ func parseRobots(body []byte, agent string) *robotsRules {
 	var star *group
 	for _, g := range groups {
 		for _, a := range g.agents {
-			if a == agent {
+			if a == robotsAgent {
 				return &robotsRules{allow: g.allow, disallow: g.disallow}
 			}
 			if a == "*" && star == nil {

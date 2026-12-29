@@ -1,13 +1,16 @@
 // The device's Software tab says, on each software row, what it needs: its open findings (count, most urgent status, the fix that
 // closes them), its possible CVEs (the ones Vedette cannot decide, those checked again after an update apart) and whether its release
 // line is out of support, from the same answers as the device's Findings tab (GET /findings/devices?device=<id>, GET
-// /findings/possible?device=<id>); nothing on a clean row.
+// /findings/possible?device=<id>), and how many CVEs name its program without a version Vedette can compare (GET
+// /findings/devices/<id>/not-compared, the list one click away); nothing on a clean row.
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { StatusBadge } from '@/components/common/status'
+import { CveList, StatusBadge } from '@/components/common/status'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { fmtDate } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
-import { useAllPossible, useDeviceCards } from './api'
+import { useAllPossible, useDeviceCards, useNotCompared } from './api'
 import { useFixTitle } from './parts'
 import type { FixBlock, OpenStatus } from './types'
 
@@ -15,7 +18,15 @@ const ONE = { offset: 0, limit: 1 }
 
 /** What one software line needs: its fix blocks (open findings), its possible CVEs and, out of support, the day that ended (null:
  *  only the CVE record says it). */
-type Needs = { blocks: FixBlock[]; check: number; ended?: { day: string | null } }
+type Needs = { blocks: FixBlock[]; check: number; ended?: { day: string | null }; unread: Unread }
+/** The CVEs that could not be compared with the line: how many, and their ids (the newest ones only past what the API lists). */
+type Unread = { count: number; cves: string[] }
+const NONE: Unread = { count: 0, cves: [] }
+/** The rows of one software name the same CVEs or others: the union of the ids, and no fewer than either row counts. */
+const bothUnread = (a: Unread, b: Unread): Unread => {
+  const cves = [...new Set([...a.cves, ...b.cves])]
+  return { count: Math.max(cves.length, a.count, b.count), cves }
+}
 
 const layer = (s: OpenStatus) => OPEN_FINDING_STATUSES.indexOf(s)
 const worstOf = (blocks: FixBlock[]) => blocks.reduce<OpenStatus | null>((w, b) => (w === null || layer(b.status) < layer(w) ? b.status : w), null)
@@ -26,12 +37,13 @@ export function useSoftwareNeeds(assetId: string): Map<string, Needs> | 'off' | 
   const on = useModuleEnabled('findings')
   const cards = useDeviceCards({ device: assetId }, ONE, on === true)
   const possible = useAllPossible({ device: assetId }, on === true) // every page: a device can have more rows than one page holds
+  const unread = useNotCompared(assetId, on === true) // an extra line: the other needs show without it
   if (on === false) return 'off'
   if (cards.isError || possible.isError) return 'error'
   if (on === undefined || cards.isPending || possible.isPending) return 'pending'
   const m = new Map<string, Needs>()
   const entry = (id: string) => {
-    const e = m.get(id) ?? { blocks: [], check: 0 }
+    const e = m.get(id) ?? { blocks: [], check: 0, unread: NONE }
     m.set(id, e)
     return e
   }
@@ -41,6 +53,7 @@ export function useSoftwareNeeds(assetId: string): Map<string, Needs> | 'off' | 
   }
   for (const r of possible.data.items) if (r.software && r.group && r.group !== 'update') entry(r.software.id).check += 1
   for (const e of possible.data.counts.support_ended) for (const d of e.devices) if (d.device.id === assetId) entry(d.software.id).ended = { day: e.ended }
+  for (const u of unread.data?.items ?? []) entry(u.software).unread = { count: u.count, cves: u.cves }
   return m
 }
 
@@ -53,7 +66,7 @@ export function needsByLine(needs: ReturnType<typeof useSoftwareNeeds>, lineOf: 
   for (const [id, n] of needs) {
     const line = lineOf.get(id) ?? id
     const e = m.get(line)
-    m.set(line, e ? { blocks: [...e.blocks, ...n.blocks], check: e.check + n.check, ended: e.ended ?? n.ended } : n)
+    m.set(line, e ? { blocks: [...e.blocks, ...n.blocks], check: e.check + n.check, ended: e.ended ?? n.ended, unread: bothUnread(e.unread, n.unread) } : n)
   }
   return m
 }
@@ -93,7 +106,31 @@ export function SoftwareNeeds({ softwareId, needs }: { assetId: string; software
       ) : null}
       {n.check > 0 ? <span className="text-muted">{t('needs.toCheck', { count: n.check })}</span> : null}
       {n.ended ? <span>{n.ended.day ? t('needs.supportEnded', { day: fmtDate(n.ended.day) }) : t('needs.unsupported')}</span> : null}
+      {n.unread.count > 0 ? <NotComparedLine {...n.unread} /> : null}
     </div>
+  )
+}
+
+/** The CVEs that name the program without a version to compare: one line, their ids behind it. Nothing to do about them, so no
+ *  badge and no place in any count. */
+function NotComparedLine({ count, cves }: Unread) {
+  const { t } = useTranslation('findings')
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" className="justify-self-start text-left text-muted underline decoration-dotted underline-offset-2" onClick={(e) => { e.stopPropagation(); setOpen(true) }}>
+        {t('needs.notCompared', { count })}
+      </button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent title={t('needs.notComparedTitle')}
+          description={count > cves.length ? `${t('needs.notComparedNote')} ${t('needs.notComparedNewest', { shown: cves.length, count })}` : t('needs.notComparedNote')}>
+          {/* presses stay in the dialog: the row behind it opens nothing */}
+          <div className="max-h-[50vh] overflow-auto" onClick={(e) => e.stopPropagation()}>
+            <CveList items={cves.map((cve) => ({ cve }))} label={t('needs.notComparedTitle')} />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

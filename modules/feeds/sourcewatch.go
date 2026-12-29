@@ -32,11 +32,11 @@ const (
 )
 
 // watchedSource says the built-in source decides whether a device is affected, so its silence is told: the exploited and catalogue
-// CVE sources, Windows' releases, every distribution feed and every line source. TestSourceWatch_EveryVulnerabilitySourceIsDecided
+// CVE sources, the CVE texts read by AI, Windows' releases, every distribution feed and every line source. TestSourceWatch_EveryVulnerabilitySourceIsDecided
 // names why each other one is not.
 func watchedSource(id string) bool {
 	switch id {
-	case nvdFeedID, recentFeedID, cveOrgFeedID, winRelFeedID, vulnCheckFeedID:
+	case nvdFeedID, recentFeedID, cveOrgFeedID, winRelFeedID, vulnCheckFeedID, readingsFeedID:
 		return true
 	}
 	if distroFeeds[id] {

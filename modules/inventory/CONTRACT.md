@@ -837,6 +837,7 @@ detail is in its doc comment.
 - **INV-39** `AgentDevice` gives agent-intake a device's agent key and addresses for "ask the agent now". `AgentBindings` gives, in one read, every device bound to an agent node (the agents list names the device each node reads). `ReplaceAgent(old, new, ip)` (`observe.AgentReplacer`, agent-intake INV-34) moves the device bound to the agent `old` and at the address `ip` to `new` in one UPDATE, only when no device is bound to `new`; it reports whether a device moved.
 
 ## Preconditions and postconditions
+- `AgentKeys(item)` returns the keys an agent's program row is matched by (its product's exploited-list names) and reads or writes nothing; the feed run uses it to tell which public package names a box already reaches.
 
 - **PRE-1** `Record`: a non-manual source, a known field, confidence 0–1, a printable value. **POST-1**: the device is found or
   created unapproved; current values recomputed.

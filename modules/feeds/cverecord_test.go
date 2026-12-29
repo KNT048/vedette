@@ -150,8 +150,8 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 		{"a change to affected", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","status":"affected","changes":[{"at":"2.0","status":"affected"}]}]}`, nil, 1},
 		{"only some operating systems: rows per system", `{"vendor":"Acme","product":"Gateway","platforms":["Windows"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`,
 			[]span{{si: "1.0", ee: "2.0", def: k}}, 0},
-		{"only some models", `{"vendor":"Acme","product":"Gateway","platforms":["GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`, nil, 1},
-		{"a system and a model", `{"vendor":"Acme","product":"Gateway","platforms":["Windows","GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`, nil, 1},
+		{"only some models: the product's, only ever affected", `{"vendor":"Acme","product":"Gateway","platforms":["GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`, []span{{si: "1.0", ee: "2.0", def: k}}, 0},
+		{"a system and a model: the system's", `{"vendor":"Acme","product":"Gateway","platforms":["Windows","GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`, []span{{si: "1.0", ee: "2.0", def: k}}, 0},
 		{"both bounds", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"2.0","lessThanOrEqual":"2.0","status":"affected"}]}`, nil, 1},
 		{"an entry that does not read beside one that does", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"2.x with the March rollup","status":"affected"}]}`,
 			[]span{{si: "1.0", ee: "1.5", def: k}}, 0},
@@ -178,8 +178,8 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 			[]span{{si: "3.0", ee: "3.0.5", def: k}}, 0},
 	} {
 		got, err := ParseCVERecord(record(c.affected), "CVE-2026-1000")
-		if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), append([]span{}, c.want...)) || got.Skipped != c.skipped {
-			t.Errorf("%s: %+v skipped %d %v, want %+v skipped %d", c.name, spansOf(genericRows(got.Ranges)), got.Skipped, err, c.want, c.skipped)
+		if err != nil || !slices.Equal(spansOf(genericRows(got.Ranges)), append([]span{}, c.want...)) || got.LeftOut.Products() != c.skipped {
+			t.Errorf("%s: %+v skipped %d %v, want %+v skipped %d", c.name, spansOf(genericRows(got.Ranges)), got.LeftOut.Products(), err, c.want, c.skipped)
 		}
 		for _, r := range got.Ranges {
 			if r.CVE != "CVE-2026-1000" || r.Origin != OriginCNA || r.Vendor != "acme" || r.Product != "gateway" || r.Part != "" || r.CPE != "" {
@@ -190,8 +190,8 @@ func TestParseCVERecord_Ranges(t *testing.T) {
 	// another product is its own key; "n/a" as the vendor is the assigner's product (VMware's records); company words go
 	got, _ := ParseCVERecord(record(`{"vendor":"Acme Software Corporation","product":"Acme Portal","versions":[{"version":"1.0","lessThan":"1.5","status":"affected"}]},`+
 		`{"vendor":"n/a","product":"Acme Box","versions":[{"version":"2.0","status":"affected"}]},{"vendor":"Acme","product":"Gateway","versions":[{"version":"3.x with the March rollup","status":"affected"}]}`), "CVE-2026-1000")
-	if g := genericRows(got.Ranges); len(g) != 2 || g[0].Product != "portal" || g[1].Vendor != "acme" || g[1].Product != "box" || got.Skipped != 1 {
-		t.Fatalf("products: %+v skipped %d", got.Ranges, got.Skipped)
+	if g := genericRows(got.Ranges); len(g) != 2 || g[0].Product != "portal" || g[1].Vendor != "acme" || g[1].Product != "box" || got.LeftOut.Products() != 1 {
+		t.Fatalf("products: %+v skipped %d", got.Ranges, got.LeftOut.Products())
 	}
 	if k := RecordProductKey("Palo Alto Networks", "PAN-OS"); k != (ProductKey{"paloalto", "panos"}) {
 		t.Fatalf("key %+v", k)
@@ -228,8 +228,8 @@ func TestParseCVERecord_VendorRows(t *testing.T) {
 		{"affected except fixed releases alone: as before (exceptRows)", `{"vendor":"Linux","product":"Linux","defaultStatus":"affected","versions":[{"version":"6.0","status":"affected"},{"version":"6.1.149","status":"unaffected","versionType":"semver"},{"version":"6.6.30","status":"unaffected","versionType":"semver"}]},{"vendor":"Linux","product":"Linux","defaultStatus":"unaffected","versions":[{"version":"84c61fe1a75b","lessThan":"2902c3ebcca5","status":"affected","versionType":"git"}]}`,
 			[]vspan{{span{si: "6.0", ee: "6.1.149", fixed: "6.1.149", def: a}, "vendor:semver"}, {span{si: "6.0", ee: "6.6.30", fixed: "6.6.30", def: a}, "vendor:semver"}}},
 		{"git commits only", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1da177e4c3f4","lessThan":"6b2c1e3fa9d1","status":"affected","versionType":"git"}]}`, []vspan{}},
-		// the models' range is left out: the unread row names the product, of every system (a model is none the reader can tell)
-		{"only some models", `{"vendor":"Acme","product":"Gateway","platforms":["GW-400 Series"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`,
+		// the other system's range is left out: the unread row names the product (no device is compared by Unix)
+		{"another system only", `{"vendor":"Acme","product":"Gateway","platforms":["Unix"],"versions":[{"version":"1.0","lessThan":"2.0","status":"affected"}]}`,
 			[]vspan{{span{def: k}, UnreadNotation}}},
 		{"quotes and semicolons", `{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0') DROP TABLE x;--","status":"affected"},{"version":"3.x with the March rollup","status":"affected"}]}`,
 			// the first version is left out: the row kept is not the whole list, the unread row says so
@@ -260,8 +260,8 @@ func TestParseCVERecord_StatedRowsBounded(t *testing.T) {
 	start := time.Now()
 	got, err := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[{"version":"1.0","lessThan":"9.9","status":"affected","changes":[`+changes.String()+`]}]}`), "CVE-2026-1000")
 	// only the unread row that says the vendor's word on the product was left out
-	if err != nil || len(got.Ranges) != 1 || !got.Ranges[0].Unread() || got.Skipped != 1 || got.StatedDropped != 1 || time.Since(start) > 5*time.Second {
-		t.Fatalf("hotfix flood: %d rows, skipped %d, dropped %d, %v", len(got.Ranges), got.Skipped, got.StatedDropped, err)
+	if err != nil || len(got.Ranges) != 1 || !got.Ranges[0].Unread() || got.LeftOut.Products() != 1 || got.LeftOut[LeftUnkept] != 1 || time.Since(start) > 5*time.Second {
+		t.Fatalf("hotfix flood: %d rows, skipped %d, dropped %d, %v", len(got.Ranges), got.LeftOut.Products(), got.LeftOut[LeftUnkept], err)
 	}
 	var products []string
 	for p := range 5 { // 450 exact text versions each: four fit the record's 2000, the fifth does not
@@ -273,8 +273,8 @@ func TestParseCVERecord_StatedRowsBounded(t *testing.T) {
 	}
 	got, err = ParseCVERecord(record(strings.Join(products, ",")), "CVE-2026-1000")
 	// the fifth product keeps only the unread row that says its word was left out
-	if err != nil || len(got.Ranges) != 1801 || !got.Ranges[1800].Unread() || got.Ranges[1800].Product != "p4" || got.Skipped != 5 || got.StatedDropped != 1 {
-		t.Fatalf("record bound: %d rows, skipped %d, dropped %d, %v", len(got.Ranges), got.Skipped, got.StatedDropped, err)
+	if err != nil || len(got.Ranges) != 1801 || !got.Ranges[1800].Unread() || got.Ranges[1800].Product != "p4" || got.LeftOut.Products() != 5 || got.LeftOut[LeftUnkept] != 1 {
+		t.Fatalf("record bound: %d rows, skipped %d, dropped %d, %v", len(got.Ranges), got.LeftOut.Products(), got.LeftOut[LeftUnkept], err)
 	}
 }
 
@@ -364,11 +364,11 @@ func TestParseCVERecord_Hostile(t *testing.T) {
 	if err != nil || len(h.Ranges) != 2 || !slices.ContainsFunc(h.Ranges, func(r Range) bool { return r.Vendor == "evil" }) ||
 		!slices.ContainsFunc(h.Ranges, func(r Range) bool {
 			return r.Unread() && r.Product == "gateway" && r.EndExcl == "" && r.StartIncl == ""
-		}) || h.Skipped != 1 {
+		}) || h.LeftOut.Products() != 1 {
 		t.Fatalf("hostile: %+v %v", h, err)
 	}
 	many := strings.TrimSuffix(strings.Repeat(`{"version":"1.0","status":"affected"},`, recordMaxVersions+1), ",")
-	if got, _ := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[`+many+`]}`), "CVE-2026-1000"); len(got.Ranges) != 1 || !got.Ranges[0].Unread() || got.Skipped != 1 {
+	if got, _ := ParseCVERecord(record(`{"vendor":"Acme","product":"Gateway","versions":[`+many+`]}`), "CVE-2026-1000"); len(got.Ranges) != 1 || !got.Ranges[0].Unread() || got.LeftOut.Products() != 1 {
 		t.Errorf("too many versions: %+v", got) // only the unread row that says the product's word was left out
 	}
 	long := `{"dataType":"CVE_RECORD","dataVersion":"5.1","cveMetadata":{"cveId":"CVE-2026-1000","state":"PUBLISHED"},"containers":{"cna":{"title":"` + strings.Repeat("é", 400) +

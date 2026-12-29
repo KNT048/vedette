@@ -42,6 +42,9 @@ const (
 // before the file is parsed, the file read whole or refused (bulletinfacts.Parse), a version older than the one applied refused. Any
 // failure fails the pull: the stored statements stay and the Feeds page shows why.
 func (s *Service) buildBulletinLines(ctx context.Context, src sourceRow, p pullPlan) (pullPlan, error) {
+	if src.ID == officeFeedID { // Microsoft's facts are a file of their own (lines_channels.go)
+		return s.buildChannelLines(ctx, src, p)
+	}
 	cat, err := lineCat()
 	if err != nil {
 		return p, err

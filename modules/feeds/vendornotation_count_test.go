@@ -232,15 +232,19 @@ func auditNotations(t *testing.T) notationAudit {
 // Since status changes before a range's end are read (changeRows), PAN-OS in CVE-2026-0322 is read by the generic comparison, its fixes
 // per hotfix line as a row that only says "affected" (89 refused, 659 rows, 68 display-only before). Since versions in words, half ranges
 // and the fix of each release line are read (cverecord_words.go, cverecord_lines.go), and a version that does not read leaves out itself
-// and not its product, 41 more products are read by the generic comparison (88 refused, 654 rows, 67 display-only before).
+// and not its product, 41 more products are read by the generic comparison (88 refused, 654 rows, 67 display-only before). Since a
+// platform that surely names no system drops alone beside one that does, and a list of models alone holds for the product
+// (ranges-30), 2 more products are read by the generic comparison (47 refused, 4 of them keeping no row, before). Since a
+// Windows release before 10 is named by its NVD product (windowsRelease), its rows with an update revision are read by the generic
+// views: 3 rows of recordSkipVendors' vendors fewer (ranges-31; 130 before).
 const (
-	notationRefused      = 47
+	notationRefused      = 45
 	notationRefusedRows  = 156
 	notationSchemeRows   = 96
 	notationDisplayOnly  = 31
-	notationDropped      = 4
+	notationDropped      = 2
 	notationSkipVendors  = 0
-	notationSkipRows     = 130
+	notationSkipRows     = 127
 	notationSkipByScheme = 0
 )
 

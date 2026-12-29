@@ -143,7 +143,7 @@ func runBulletins(run bulletinsRun, now time.Time, stdout, stderr io.Writer) err
 	_, _ = fmt.Fprintf(stdout, "vedette-feed: bulletins: %d pages (%d read, %d waiting for a reading, %d name no CVE), %d statements; %d facts (%d new, %d changed, %d withdrawn, %d kept from pages not read again), %d statements not shipped; version %s (%s)\n",
 		rep.pages, rep.read, rep.waiting, rep.noCVE, rep.statements, len(facts), len(rep.added), len(rep.changed), len(rep.withdrawn), rep.carried,
 		len(rep.unread), rep.version, state)
-	return nil
+	return writeChannels(run, now, stdout, stderr)
 }
 
 // collect reads every source's saved pages and readings into facts (in Less order, each once); false when a file did not read.
@@ -155,6 +155,9 @@ func (rep *bReport) collect(run bulletinsRun) ([]bulletinfacts.Fact, bool) {
 	}
 	var facts []bulletinfacts.Fact
 	for _, s := range srcs {
+		if s.Index.Kind == kindChannels {
+			continue // its own file (writeChannels)
+		}
 		rep.vendors[s.ID] = s.Vendor
 		pages, errs := savedPages(run.dir, s.ID)
 		rep.errs = append(rep.errs, errs...)

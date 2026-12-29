@@ -219,6 +219,7 @@ const (
 	FindingsGetFindingsCoverageOperation                             OperationName = "FindingsGetFindingsCoverage"
 	FindingsGetFindingsDevicesOperation                              OperationName = "FindingsGetFindingsDevices"
 	FindingsGetFindingsDevicesIDFirstMatchOperation                  OperationName = "FindingsGetFindingsDevicesIDFirstMatch"
+	FindingsGetFindingsDevicesIDNotComparedOperation                 OperationName = "FindingsGetFindingsDevicesIDNotCompared"
 	FindingsGetFindingsFixesOperation                                OperationName = "FindingsGetFindingsFixes"
 	FindingsGetFindingsHandledOperation                              OperationName = "FindingsGetFindingsHandled"
 	FindingsGetFindingsIDOperation                                   OperationName = "FindingsGetFindingsID"

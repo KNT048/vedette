@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { useCan } from '@/lib/session'
 import type { HandleRow } from './HandleDialog'
 import { NotAdded } from './NotAdded'
-import { asAsset, FixLink, OlderCount, OlderTag, RestTag, useDeviceRow, useFixTitle } from './parts'
+import { asAsset, FixLink, OlderCount, OlderTag, RestTag, useDeviceRow, useFixTitle, ReadByAiTag } from './parts'
 import { useStepWords } from './rest'
 import { AiFoundCount, AiFoundMark } from './FoundByAi'
 import type { DeviceCard, DeviceRef, FixBlock } from './types'
@@ -45,7 +45,7 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
     <ListRow label={what} rank={rank} title={what}
       toggle={{ open, onToggle: () => setOpen((o) => !o), controls: panel, label: t('byDevice.toggleFix', { fix: what }) }}
       sub={block.fix.kind === 'none_yet' || block.fix.kind === 'end_of_life' || block.fix.kind === 'unknown' ? t('byDevice.affects', { count: block.findings.length }) : t('byDevice.fixes', { count: rows.length })}
-      badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /><AiFoundCount count={block.ai_found} community={block.community_found} /><OlderCount count={block.older} /></>}
+      badges={<><StatusBadge code={block.status} /><FixLink fix={block.fix} cve={block.cause} /><AiFoundCount count={block.ai_found} community={block.community_found} /><ReadByAiTag count={block.read_by_ai ?? 0} /><OlderCount count={block.older} /></>}
       meta={[block.findings.length > 1 || block.cause_rest ? t(block.cause_rest ? 'byFix.becauseRest' : 'byDevice.cause', { cve: block.cause }) : null,
         [block.line_change ? words.lineChange(block.fix, block.software?.version) : '', words.line(block.fix, block.rest, block.findings.length)].filter(Boolean).join(' ') || null]}
       actions={rows.length ? <Button size="sm" disabled={!can} title={need} aria-label={t('byDevice.handleBlockOf', { fix: what, device: device.name })}
@@ -56,6 +56,7 @@ function Block({ device, block, rank, narrowed, onHandle }: { device: DeviceRef;
           <>
             {i.id && restOf.has(i.id) ? <RestTag step={block.fix} fix={restOf.get(i.id)!} /> : null}
             {i.id && aiIds.has(i.id) ? <AiFoundMark id={i.id} cve={i.cve} community={communityIds.has(i.id)} /> : null}
+            {i.verification?.read_by_ai ? <ReadByAiTag /> : null}
             {i.id && olderIds.has(i.id) ? <OlderTag /> : null}
             <Button size="sm" variant="ghost" className="h-7" disabled={!can} title={need} aria-label={t('byDevice.handleOneOf', { cve: i.cve, device: device.name })}
               onClick={() => onHandle({ device, rows: all.filter((r) => r.id === i.id) })}>{t('byDevice.handleOne')}</Button>

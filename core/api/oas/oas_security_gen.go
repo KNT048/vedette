@@ -235,6 +235,7 @@ var operationRolesSession = map[string][]string{
 	FindingsGetFindingsCoverageOperation:                             []string{},
 	FindingsGetFindingsDevicesOperation:                              []string{},
 	FindingsGetFindingsDevicesIDFirstMatchOperation:                  []string{},
+	FindingsGetFindingsDevicesIDNotComparedOperation:                 []string{},
 	FindingsGetFindingsFixesOperation:                                []string{},
 	FindingsGetFindingsHandledOperation:                              []string{},
 	FindingsGetFindingsIDOperation:                                   []string{},

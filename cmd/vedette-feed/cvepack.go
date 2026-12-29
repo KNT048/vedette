@@ -2,13 +2,16 @@ package main
 
 // The CVE pack (modules/feeds cvepack.go): NVD's and the CVE Program's records of the last ten years, for a new box to start with.
 //
-//	vedette-feed pack-build --dir DIR [--work DIR] [--previous FILE] [--accept-loss]
+//	vedette-feed pack-build --dir DIR [--work DIR] [--previous FILE] [--accept-loss] [--unread FILE]
+//	vedette-feed pack-build --unread FILE --records ZIP --nvd XZ --kev FILE
 //
 // downloads the public sources into --work (NVD's copy on GitHub and its meta file, the newest day of the CVE Program's archive still
 // published, CISA's list), checks NVD's copy as a box does and against NVD's API (feeds.CheckNVDCopy), builds the pack and writes the
 // manifest, not signed, and its two parts to --dir. It needs no secret; an NVD API key in NVD_API_KEY is sent to NVD only. --previous
 // is the manifest of the pack published now: a pack that lost an abnormal share of it, or whose data is older, is refused (packLoss).
-// Nothing is left in --dir when it fails.
+// Nothing is left in --dir when it fails. --unread also writes the list of records the reader finds no usable version in, one
+// cvereadings.Record a line (feeds.BuildUnread); it is not part of the pack. With --records, --nvd and --kev, sources already on disk,
+// only that list is made: nothing is downloaded.
 //
 // The pack gets its version when it is released: `vedette-feed review --pack DIR` gives it the release's version, tag and file names
 // (the manifest is not signed yet), so a pack built before the release's version is known always names the release that holds it.
@@ -16,6 +19,7 @@ package main
 // still names the release that holds the parts.
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/sha256"
@@ -66,6 +70,7 @@ type packBuilder struct {
 	out       io.Writer
 	version   string // the version the pack is built with; review replaces it with the release's
 	askedLast time.Time
+	unread    string // where to write the list of records the reader cannot use ("" for none)
 }
 
 func newPackBuilder(out io.Writer) *packBuilder {
@@ -88,7 +93,13 @@ func runPackBuild(ctx context.Context, args []string, b *packBuilder, stderr io.
 	work := fs.String("work", "", "where to keep the downloaded sources, about 800 MB (default: a temporary directory, removed at the end)")
 	previous := fs.String("previous", "", "the manifest of the pack published now; without it any loss passes (the first pack)")
 	acceptLoss := fs.Bool("accept-loss", false, "publish although the pack lost more than --previous allows (after a person looked at why)")
-	if err := fs.Parse(args); err != nil || fs.NArg() > 0 || *dir == "" {
+	unread := fs.String("unread", "", "also write the list of records the reader finds no usable version in, one JSON line each")
+	records := fs.String("records", "", "with --unread: the CVE Program's archive on disk; only the list is made")
+	nvd := fs.String("nvd", "", "with --records: NVD's copy (CVE-all.json.xz) on disk")
+	kevFile := fs.String("kev", "", "with --records: CISA's list on disk")
+	if err := fs.Parse(args); err == nil && fs.NArg() == 0 && *unread != "" && *records != "" && *nvd != "" && *kevFile != "" && *dir == "" {
+		return b.unreadFromDisk(ctx, *unread, *records, *nvd, *kevFile)
+	} else if err != nil || fs.NArg() > 0 || *dir == "" || *records != "" || *nvd != "" || *kevFile != "" {
 		return errUsage
 	}
 	if *work == "" {
@@ -104,7 +115,7 @@ func runPackBuild(ctx context.Context, args []string, b *packBuilder, stderr io.
 			return err
 		}
 	}
-	b.version = b.now().UTC().Format("2006.01.02") + ".0"
+	b.version, b.unread = b.now().UTC().Format("2006.01.02")+".0", *unread
 	var prev *feeds.PackManifest
 	if *previous != "" {
 		data, err := os.ReadFile(*previous)
@@ -132,6 +143,9 @@ func runPackBuild(ctx context.Context, args []string, b *packBuilder, stderr io.
 			_ = os.Remove(filepath.Join(*dir, feeds.PackFileName(part, b.version)))
 		}
 		_ = os.Remove(filepath.Join(*dir, feeds.PackManifestFile))
+		if b.unread != "" {
+			_ = os.Remove(b.unread)
+		}
 		return fmt.Errorf("pack-build: %w", err)
 	}
 	for _, f := range m.Files {
@@ -161,7 +175,49 @@ func (b *packBuilder) build(ctx context.Context, work, dir string) (feeds.PackMa
 	if src.RecordsAsOf, err = b.archive(ctx, src.RecordsZip, now); err != nil {
 		return none, err
 	}
-	return feeds.BuildPack(ctx, src, dir, b.version, b.version, now)
+	if b.unread == "" {
+		return feeds.BuildPack(ctx, src, dir, b.version, b.version, now)
+	}
+	var m feeds.PackManifest
+	err = writeList(b.unread, func(w io.Writer) error {
+		src.Unread = w
+		m, err = feeds.BuildPack(ctx, src, dir, b.version, b.version, now)
+		return err
+	})
+	return m, err
+}
+
+// writeList writes path through fill.
+func writeList(path string, fill func(io.Writer) error) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600) //nolint:gosec // G304: the file the command was given
+	if err != nil {
+		return err
+	}
+	w := bufio.NewWriterSize(f, 1<<20)
+	err = fill(w)
+	return errors.Join(err, w.Flush(), f.Close())
+}
+
+// unreadFromDisk makes the list of --unread from sources downloaded before.
+func (b *packBuilder) unreadFromDisk(ctx context.Context, out, records, nvd, kevFile string) error {
+	data, err := os.ReadFile(kevFile) //nolint:gosec // G304: the file the command was given
+	if err != nil {
+		return fmt.Errorf("pack-build: --kev: %w", err)
+	}
+	cat, err := feeds.ParseKEV(data)
+	if err != nil {
+		return fmt.Errorf("pack-build: --kev: %w", err)
+	}
+	src := feeds.PackSources{NVDXZ: nvd, RecordsZip: records, KEV: map[string]bool{}}
+	for _, v := range cat.Vulns {
+		src.KEV[v.CVE] = true
+	}
+	err = writeList(out, func(w io.Writer) error { return feeds.BuildUnread(ctx, src, w, b.now().UTC()) })
+	if err != nil {
+		_ = os.Remove(out)
+		return fmt.Errorf("pack-build: %w", err)
+	}
+	return nil
 }
 
 // exploited is the CVEs of CISA's list, from the first of its two addresses that gives a whole one: CISA's repository on GitHub, then

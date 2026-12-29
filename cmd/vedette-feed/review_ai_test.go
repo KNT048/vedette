@@ -54,6 +54,7 @@ func (f *fakeModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type reviewFixture struct {
 	base, run, out, state string
 	pack                  string // a new CVE pack; "" none
+	readings              string // what the readings job wrote; "" none
 	baseFeed              communityfeed.Feed
 	model                 *fakeModel
 	srv                   *httptest.Server
@@ -137,6 +138,7 @@ func (f *reviewFixture) review(t *testing.T, capUSD string, key string) (reviewP
 		}
 		r.ai = &trustReviewer{client: f.srv.Client(), base: f.srv.URL, key: provider.NewSecret(key), capNano: capNano, budget: budget}
 	}
+	r.readingsDir = f.readings
 	plan, err := r.review(context.Background(), f.base, f.run, f.out, "", f.pack)
 	if err != nil {
 		t.Fatal(err)

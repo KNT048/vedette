@@ -269,8 +269,9 @@ func reportView(v findings.View) reports.FindingView {
 	j := v.JSON()
 	r := reports.FindingView{ID: j.ID, CVE: j.CVE, Device: reports.DeviceRef{ID: j.Device.ID, Name: j.Device.Name, Added: j.Device.Added},
 		Status: j.Status, Urgency: v.Finding.Urgency, FirstSeen: v.Finding.FirstSeen,
-		Verification: reports.Verification{Verified: j.Verification.Verified, Basis: j.Verification.Basis, By: j.Verification.By, At: j.Verification.At},
-		Fix:          reports.Fix{Key: j.Fix.Key, Kind: j.Fix.Kind, Product: j.Fix.Product, Version: j.Fix.Version, Ref: j.Fix.Ref, URL: j.Fix.URL, Channel: j.Fix.Channel}}
+		Verification: reports.Verification{Verified: j.Verification.Verified, Basis: j.Verification.Basis, By: j.Verification.By, At: j.Verification.At,
+			ReadByAI: j.Verification.ReadByAI},
+		Fix: reports.Fix{Key: j.Fix.Key, Kind: j.Fix.Kind, Product: j.Fix.Product, Version: j.Fix.Version, Ref: j.Fix.Ref, URL: j.Fix.URL, Channel: j.Fix.Channel}}
 	if j.Software != nil {
 		r.Product = j.Software.Name
 		if j.Software.Version != nil {

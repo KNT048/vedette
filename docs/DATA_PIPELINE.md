@@ -8,7 +8,8 @@ publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed
 signed data files of its own, attached to the releases of the feed repository (`github.com/KNT048/vedette-feed`): the shared research
 feed `research.json` and the shared identification feed `identity.json`, built from what boxes read and identified (§5); the facts of
 the OpenJDK Vulnerability Group's advisories `openjdk.json` (§6); and the facts of device makers' bulletins and advisories
-(`bulletins.json`, `advisories.json`, §2), read by code from the makers' public pages; and the CVE pack (`cve-pack.json` and its two
+(`bulletins.json`, `advisories.json`, `channel-builds.json`, §2), read by code from the makers' public pages; the CVE records and the
+program names an AI model read once for every box (`cve-readings.json`, `names.json`, §7); and the CVE pack (`cve-pack.json` and its two
 data files). Every one is checked against its signature
 before it is parsed (§5.1).
 The rules the code holds to are in [`modules/feeds/CONTRACT.md`](../modules/feeds/CONTRACT.md); every host a pull reaches, and what it
@@ -60,6 +61,8 @@ The list is `builtinSources` in [`modules/feeds/sources.go`](../modules/feeds/so
 | Node.js release lines | the Node.js security working group's vulnerability index on GitHub | daily | which Node.js release lines each CVE affects and which release fixes it |
 | .NET releases | Microsoft's .NET release metadata on `builds.dotnet.microsoft.com` | daily | the release of each .NET release line that lists the fix of a CVE |
 | .NET security announcements | Microsoft's announcements in the `dotnet/announcements` repository, through the GitHub API (`api.github.com`), only while a device runs .NET or ASP.NET Core | daily | for each .NET CVE the part it is in (the runtime, ASP.NET Core, the Windows Desktop runtime, the SDK or a NuGet package), the systems it is limited to and the affected releases of each release line; the CVE lists file all of them under the one name ".NET" |
+| Microsoft Office security update notes | the project's signed facts of Microsoft's update notes for Microsoft 365 Apps and Office (`channel-builds.json`), from the feed repository's GitHub releases, only while a device runs Office | 6 hours | per CVE the lowest build of each release line that holds its fix; read for Click-to-Run installs only (an Office installed by MSI is updated another way) |
+| CVE texts read by AI | the project's signed file `cve-readings.json` (§7), from the feed repository's GitHub releases | 6 hours | per CVE the products, affected versions and operating systems an AI model read from the record's own words, or from the maker's page the record names; used only while neither NVD nor the record gives versions the box can compare, and only to flag a device or to ask, never to clear one |
 | endoflife.date release support | `endoflife.date/api/v1/products/full` | daily | which release lines a vendor still assesses, and the day each release line was first released (one fact of a "not affected" proof) |
 | NVD fix dates | NVD CVE Change History API 2.0, one CVE at a time (at most 60 an hour) | 1 hour | the day NVD first stated each fix of a CVE |
 | CVE Program CNA list | the CVE Program's list of CNAs on GitHub | weekly | each CNA's short name, organization, whether it may be a vendor and the registrable domains of its addresses: tells whether a record was written by the product's vendor |
@@ -208,3 +211,21 @@ reads it:
    OpenJDK numbers (not Corretto), a train the advisory names and the CVE leaves empty is not affected, a train it does not name says
    nothing. A distribution's own OpenJDK package stays with the distribution's data, and a build named for OpenJDK alone (its
    numbering not known: ojdkbuild writes the build as a fourth number, the Red Hat family's packages as a fifth) is not decided by them.
+
+## 7. What an AI model reads once for every box
+
+Some CVE records state their affected versions only in words, or name their maker's page in place of them, and many programs report a
+name no public list uses. No code reads these, and asking every customer's own AI model the same question would be paid for by each. The
+feed repository's daily run asks once, with a small model, and signs the answers (§5.1). Every answer stays in a ledger released beside
+the file, so a record or a name is asked about again only when its text changes.
+
+1. **CVE records** (`cmd/vedette-feed readings`, `core/cvereadings`): the pack build lists the records the box's own reader finds no usable
+   version in (`feeds.Unread`). The model states the products, versions and systems; code then drops whatever the record does not write, what
+   is no release a device reports, and what the box's reader would not take. A maker's page is read only where the record names it, over
+   HTTPS, as its `robots.txt` allows, and never on a site whose terms forbid automated reading. At most 150 records and US$1 a day.
+2. **Program names** (`cmd/vedette-feed names`, `core/namemap`): the package names of the Windows Package Manager's public index, and the
+   names boxes send because they can place them on no product (PRIVACY.md flow 17: sealed, so that only this run can open them, at most once
+   a day and once each). The model picks from the products of the CVE data a box would offer its own AI, and a second question checks the
+   pick. `names.json` holds a salted hash of each placed name and its product, never the name. At most 150 names and US$0.10 a day.
+3. **On the box**: a reading only opens a finding, marked "Read by AI", or asks; a placed name is used before the customer's AI is asked, a
+   person's "Not this product" and the box's own reviewed names win over it, and what it opened ends when the entry is taken back.

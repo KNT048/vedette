@@ -39,12 +39,14 @@ var heldNotes = map[string]func(context.Context, *sql.Tx) (string, error){
 	oracleLineFeedID:    func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, oracleLineFeedID) },
 	openjdkFeedID:       func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, openjdkFeedID) },
 	bulletinsFeedID:     func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, bulletinsFeedID) },
+	officeFeedID:        func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, officeFeedID) },
 	advisoriesFeedID:    func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, advisoriesFeedID) },
 	osvGoFeedID:         func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, osvGoFeedID) },
 	dotnetFeedID:        func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, dotnetFeedID) },
 	announcementsFeedID: func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, announcementsFeedID) },
 	eolFeedID:           func(ctx context.Context, tx *sql.Tx) (string, error) { return supportHeld(ctx, tx, eolFeedID) },
 	fixHistoryFeedID:    heldFixHistory,
+	readingsFeedID:      heldReadings,
 }
 
 // heldFrom names, for each feed of heldNotes, the feeds whose data its sentence counts. That data is written only by a pull of one
@@ -66,12 +68,14 @@ var heldFrom = map[string][]string{
 	oracleLineFeedID:    {oracleLineFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	openjdkFeedID:       {openjdkFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	bulletinsFeedID:     {bulletinsFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	officeFeedID:        {officeFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	advisoriesFeedID:    {advisoriesFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	osvGoFeedID:         {osvGoFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	dotnetFeedID:        {dotnetFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	announcementsFeedID: {announcementsFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	eolFeedID:           {eolFeedID},
 	fixHistoryFeedID:    {fixHistoryFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops the rows of CVEs it no longer keeps
+	readingsFeedID:      {readingsFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 }
 
 // heldCache keeps each feed's sentence with the key it was counted under: a count reads every row of its feed (cve-org's whole
@@ -318,4 +322,22 @@ func heldWinRel(ctx context.Context, tx *sql.Tx) (string, error) {
 		t += fmt.Sprintf(", with %s %s, the newest of %s", grouped(ups), upd, orgtime.CalendarDay(d))
 	}
 	return t + ".", nil
+}
+
+// heldReadings says how many CVE readings the box holds and how many are used now: of a CVE the catalogue holds, for which neither
+// NVD nor the record's own fields give a version (readingInUse).
+func heldReadings(ctx context.Context, tx *sql.Tx) (string, error) {
+	var held, used int
+	err := tx.QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE `+readingInUse+`) FROM feeds_reading x`).Scan(&held, &used)
+	if err != nil {
+		return "", fmt.Errorf("feeds: count the CVE readings: %w", err)
+	}
+	if held == 0 {
+		return "", nil
+	}
+	what := "CVEs"
+	if held == 1 {
+		what = "CVE"
+	}
+	return fmt.Sprintf("%s %s read by AI; %s of them in use, for CVEs that give no version anywhere else.", grouped(held), what, grouped(used)), nil
 }

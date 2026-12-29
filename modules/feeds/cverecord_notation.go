@@ -263,6 +263,9 @@ func withoutName(s string, a cnaAffected) string {
 		return s // "Office 2016", "Android-11": an edition's name, not a release of the product
 	}
 	name := strings.TrimRight(s[:i], " -_")
+	if versionWord[strings.ToLower(name)] && trainEndRE.MatchString(s[i:]) {
+		return s[i:] // "version 4.2", "ver.3.1.19"
+	}
 	product := nameKey(a.Product)
 	if product == "" {
 		return s
@@ -276,7 +279,28 @@ func withoutName(s string, a cnaAffected) string {
 			return s[i:]
 		}
 	}
+	if trainEndRE.MatchString(s[i:]) && shortName(name, a.Product) {
+		return s[i:]
+	}
 	return s
+}
+
+// versionWord are the words written before a release that say it is one.
+var versionWord = map[string]bool{"version": true, "versions": true, "ver": true, "ver.": true, "v.": true}
+
+// shortName says name is what product is called for short: the first letters of its words, three or more ("WMS" of "Wyse Management
+// Suite"), or its last word ("Infinity" of "Pega Infinity").
+func shortName(name, product string) bool {
+	words := strings.Fields(product)
+	if len(words) < 2 {
+		return false
+	}
+	initials := ""
+	for _, w := range words {
+		initials += w[:1]
+	}
+	last := words[len(words)-1]
+	return len(initials) >= 3 && strings.EqualFold(name, initials) || len(last) >= 4 && strings.EqualFold(name, last)
 }
 
 // hyphenRE is two releases joined by one hyphen: dotted numbers, each may have a "v" in front, the second may end in a letter release

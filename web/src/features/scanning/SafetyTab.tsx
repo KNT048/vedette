@@ -16,7 +16,7 @@ import { useCan } from '@/lib/session'
 import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { rangeProblem } from '@/features/inventory/validate'
-import { useAddExclusion, useSaveSafety, useScopeCost } from './api'
+import { useAddExclusion, useAddRange, useSaveSafety, useScopeCost } from './api'
 import { ExclusionList, RangeList, useSettled } from './ScopeLists'
 import { PolicyDevices } from './PolicyDevices'
 import type { Safety, SafetyInput, ScopeCost } from './types'
@@ -30,25 +30,25 @@ const withValue = (list: number[], v: number) => (list.includes(v) ? list : [...
 type Kind = SafetyInput['fragile']['kinds'][number]
 
 /** The form's values, by the part of the block each belongs to (#877 r1 M4: what the person typed survives a 409). */
-type Vals = { ranges: string; confirmed: boolean; days: number[]; from: string; to: string; pps: number; rps: number; excl: string; kinds: Kind[]; regular: Kind[] }
+type Vals = { ranges: string; days: number[]; from: string; to: string; pps: number; rps: number; excl: string; kinds: Kind[]; regular: Kind[] }
 const PARTS = ['scope', 'window', 'speed', 'exclusions', 'fragile'] as const
 type Part = (typeof PARTS)[number]
 const valsOf = (s: Safety): Vals => ({
-  ranges: s.scope.lan_ranges.join('\n'), confirmed: !!s.scope.confirmed_at, days: s.window.days, from: s.window.from, to: s.window.to,
+  ranges: s.scope.lan_ranges.join('\n'), days: s.window.days, from: s.window.from, to: s.window.to,
   pps: s.speed.packets_per_s, rps: s.speed.requests_per_s, excl: s.exclusions.join('\n'), kinds: s.fragile.kinds, regular: s.fragile.regular_scan_kinds,
 })
 const sorted = <T,>(l: T[]) => [...l].sort()
 /** One part's values, compared as the server stores them (order of days and kinds, blank lines do not count). */
 function partKey(v: Vals, p: Part): string {
   switch (p) {
-    case 'scope': return JSON.stringify([lines(v.ranges), v.confirmed])
+    case 'scope': return JSON.stringify(lines(v.ranges))
     case 'window': return JSON.stringify([sorted(v.days), v.from, v.to])
     case 'speed': return JSON.stringify([v.pps, v.rps])
     case 'exclusions': return JSON.stringify(lines(v.excl))
     case 'fragile': return JSON.stringify([sorted(v.kinds), sorted(v.regular.filter((k) => v.kinds.includes(k)))])
   }
 }
-const pick = (v: Vals, p: Part): Partial<Vals> => (p === 'scope' ? { ranges: v.ranges, confirmed: v.confirmed } : p === 'window' ? { days: v.days, from: v.from, to: v.to }
+const pick = (v: Vals, p: Part): Partial<Vals> => (p === 'scope' ? { ranges: v.ranges } : p === 'window' ? { days: v.days, from: v.from, to: v.to }
   : p === 'speed' ? { pps: v.pps, rps: v.rps } : p === 'exclusions' ? { excl: v.excl } : { kinds: v.kinds, regular: v.regular })
 /** After a 409: the parts someone else changed, and the form's start values (the stored block, with the parts the person changed kept). */
 type Merge = { theirs: Part[]; mine: Part[]; start: Vals }
@@ -59,7 +59,6 @@ function merge(read: Safety, typed: Vals, stored: Safety): Merge {
   const theirs = PARTS.filter((p) => partKey(now, p) !== partKey(was, p))
   const start = { ...now }
   for (const p of mine) Object.assign(start, pick(typed, p))
-  // The tick vouches for the ranges the person saw; ranges someone else changed are confirmed again by hand
   if (theirs.includes('scope') && mine.includes('scope') && lines(typed.ranges).join() === lines(was.ranges).join()) Object.assign(start, { ranges: now.ranges, confirmed: false })
   return { theirs, mine, start }
 }
@@ -73,15 +72,15 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
   /** Back to the stored block: what was typed is dropped. */ onDiscard: () => void
   s: Safety; /** The values to start from: the block, or after a 409 the block with the person's own edits kept (#877 r1 M4). */ start: Vals
   merged: Merge | null; devices: number; onSaved: (r: Safety) => void
-  /** An exclusion the box stored at once: the form is built again on the stored block with what was typed kept. */ onAdded: (stored: Safety, typed: Vals) => void
+  /** A range or an exclusion the box stored at once: the form is built again on the stored block with what was typed kept. */ onAdded: (stored: Safety, typed: Vals) => void
   /** 409 safety_changed: the block stored now (null: read it again) and what was typed, to build the form again on both (#860). */ onChanged: (current: Safety | null, typed: Vals) => void
 }) {
   const { t } = useTranslation(['scanning', 'inventory', 'scan'])
   const admin = useCan('admin')
   const save = useSaveSafety()
   const addExcl = useAddExclusion()
+  const addRange = useAddRange()
   const [ranges, setRanges] = useState(start.ranges)
-  const [confirmed, setConfirmed] = useState(start.confirmed)
   const [days, setDays] = useState<number[]>(start.days)
   const [from, setFrom] = useState(start.from)
   const [to, setTo] = useState(start.to)
@@ -92,7 +91,6 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
   const [regular, setRegular] = useState<Kind[]>(start.regular)
   const [error, setError] = useState<string | null>(null)
   const dis = !admin
-  const rangesChanged = lines(ranges).join() !== s.scope.lan_ranges.join()
   const rangeList = lines(ranges)
   const badRanges = rangeList.filter((r) => rangeProblem(r, rangeList) !== null).length
   // What one pass of the scope as it is in the form costs (the box's numbers), shown under the ranges and in the Add range dialog
@@ -107,19 +105,19 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
     e.preventDefault()
     setError(null)
     save.mutate({
-      scope: { lan_ranges: lines(ranges), confirmed }, window: { days, from, to }, speed: { packets_per_s: pps, requests_per_s: rps },
+      scope: { lan_ranges: lines(ranges) }, window: { days, from, to }, speed: { packets_per_s: pps, requests_per_s: rps },
       exclusions: lines(excl), fragile: { kinds, regular_scan_kinds: regular.filter((k) => kinds.includes(k)) },
       version: s.version, // the block this form was built on: another one stored is refused, never overwritten (#860)
     }, { onSuccess: (r) => { onSaved(r); toast.success(r.adjusted.length ? t('safety.savedAdjusted', { list: r.adjusted.map((a) => `${a.from} → ${a.to}`).join(', ') }) : t('safety.saved')) }, onError: (err) => {
       if (err instanceof ApiError && err.code === 'safety_changed') {
-        onChanged((err.details.safety as Safety | undefined) ?? null, { ranges, confirmed, days, from, to, pps, rps, excl, kinds, regular })
+        onChanged((err.details.safety as Safety | undefined) ?? null, { ranges, days, from, to, pps, rps, excl, kinds, regular })
         return
       }
       setError(errorText(err))
     } })
   }
   // what the form holds differs from the block it was built on: the save bar sticks to the view until it is saved or discarded
-  const now: Vals = { ranges, confirmed, days, from, to, pps, rps, excl, kinds, regular }
+  const now: Vals = { ranges, days, from, to, pps, rps, excl, kinds, regular }
   const was = valsOf(s)
   const dirty = PARTS.some((p) => partKey(now, p) !== partKey(was, p))
   return (
@@ -127,8 +125,14 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
       {dis ? <Notice tone="off" className="mb-0" title={t('safety.adminOnly')} /> : null}
       {merged ? <MergeNotice m={merged} now={s} /> : null}
       <SettingsGroups>
-        <SettingsGroup id="scope" title={t('safety.networksTitle')} description={t('safety.networksDescription')} info={<><p>{t('safety.scopeInfo')}</p><p>{t('safety.appliesTo')}</p></>}>
-          <RangeList items={rangeList} disabled={dis} onChange={(v) => { setRanges(v.join('\n')); setConfirmed(false) }}
+        <SettingsGroup id="scope" title={t('safety.networksTitle')} description={t('safety.networksDescription')} info={<><p>{t('safety.scopeInfo')}</p><p>{t('safety.appliesTo')}</p><p>{t('inventory:scope.asIs')}</p></>}
+          aside={s.scope.confirmed_at ? <span className="text-faint">{t('safety.allowedBy', { date: fmtDate(s.scope.confirmed_at), by: s.scope.confirmed_by ?? '' })}</span> : null}>
+          {/* "Add" adds: the box stores the range at once. Over changes not saved yet it joins them, for the one Save. */}
+          <RangeList items={rangeList} disabled={dis} onChange={(v) => setRanges(v.join('\n'))}
+            onAdd={!dirty && badRanges === 0 ? (range, note) => addRange.mutateAsync(range).then((stored) => {
+              onAdded(stored, { ranges: stored.scope.lan_ranges.join('\n'), days, from, to, pps, rps, excl, kinds, regular })
+              toast.success(t('safety.range.added', { value: range }), { description: note })
+            }) : undefined}
             cost={(r, onRefused) => <DraftCost input={costOf(r)} pps={pps} onRefused={onRefused} />} />
           {s.scope.lan_ranges.some((r) => !rangeList.includes(r)) ? <p className="text-meta text-warn" role="status">{t('safety.removedStillScanned')}</p> : null}
           {cost ? <SweepCost c={cost} pps={pps} admin={admin} onPps={setPps} onWiden={widen} /> : null}
@@ -136,20 +140,6 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
 
         <SettingsGroup id="devices" title={t('safety.devicesTitle')} description={t('safety.devicesDescription')} info={t('safety.devicesInfo')}>
           <PolicyDevices disabled={dis} />
-        </SettingsGroup>
-
-        <SettingsGroup id="commitment" title={t('safety.commitmentTitle')} description={t('safety.commitmentDescription')}>
-          <div className="grid gap-1.5 rounded-md bg-subtle px-3 py-2.5">
-            <div className="flex items-start gap-3">
-              <Checkbox id="scope-confirm" className="mt-0.5" checked={confirmed} disabled={dis} onCheckedChange={(v) => setConfirmed(v === true)} aria-describedby="scope-status" />
-              <Label htmlFor="scope-confirm" className="font-normal">{t('inventory:scope.confirm')}</Label>
-              <InfoTip topic={t('inventory:scope.title')}>{t('inventory:scope.asIs')}</InfoTip>
-            </div>
-            <p id="scope-status" className={cn('pl-7 text-meta', s.scope.confirmed_at && !rangesChanged && confirmed ? 'text-muted' : 'text-warn')}>
-              {s.scope.confirmed_at && !rangesChanged && confirmed ? t('safety.confirmedBy', { date: fmtDate(s.scope.confirmed_at), by: s.scope.confirmed_by ?? '' })
-                : rangesChanged ? t('safety.confirmAgain') : s.scope.confirmed_at ? t('safety.untickWarning') : t('safety.notConfirmed')}
-            </p>
-          </div>
         </SettingsGroup>
 
         <SettingsGroup id="window" title={t('safety.windowTitle')} description={t('safety.windowDescription')} info={t('safety.windowInfo', { zone: s.window.time_zone })}
@@ -190,7 +180,7 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
           <ExclusionList items={lines(excl)} disabled={dis} onChange={(v) => setExcl(v.join('\n'))}
             onAdd={(entry) => addExcl.mutateAsync(entry).then((stored) => {
               const withEntry = lines(excl).includes(entry) ? excl : [...lines(excl), entry].join('\n')
-              onAdded(stored, { ranges, confirmed, days, from, to, pps, rps, excl: withEntry, kinds, regular })
+              onAdded(stored, { ranges, days, from, to, pps, rps, excl: withEntry, kinds, regular })
               toast.success(t('safety.excl.added', { value: entry }))
             })} />
         </SettingsGroup>
@@ -232,9 +222,8 @@ function Form({ s, start, merged, devices, onSaved, onChanged, onAdded, onDiscar
         </InfoTip>
       </div>
 
-      {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
       {dis ? null : (
-        <SaveBar dirty={dirty}
+        <SaveBar dirty={dirty} error={error}
           status={blocked ? <span id="safety-blocked" className="text-danger">{blocked}</span> : dirty ? t('safety.unsaved') : null}
           actions={<>
             {dirty ? <Button onClick={onDiscard}>{t('safety.discard')}</Button> : null}

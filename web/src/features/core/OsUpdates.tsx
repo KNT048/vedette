@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Unsaved } from '@/components/common/SettingsLayout'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -47,7 +48,7 @@ function WindowForm({ s, disabled, title }: { s: OsState; disabled: boolean; tit
       {s.reboot_scheduled_at && !same ? <p className="max-w-2xl text-meta text-warn">{t('updates.os.window.rebootWarn', { time: fmtDateTime(s.reboot_scheduled_at) })}</p> : null}
       <div className="flex items-center gap-1"><p className="text-meta text-muted">{w.mode === 'always' ? t('updates.os.window.hintAnytime') : t('updates.os.window.hintWindow')}</p>{w.mode === 'always' ? null : <InfoTip topic={t('updates.os.windowLabel')}>{t('updates.os.window.windowInfo')}</InfoTip>}</div>
       {problem ? <p role="alert" className="text-meta text-danger">{problem}</p> : null}
-      <div><Button disabled={disabled || same || !!problem} busy={m.settings.isPending} busyLabel={t('common:busy.saving')} onClick={() => void m.settings.mutateAsync({ window: w }).then((r) => (s.reboot_scheduled_at && !r.reboot_scheduled_at ? toast.warning(t('updates.os.window.savedCancelled')) : toast.success(t('updates.os.window.saved')))).catch((e) => toast.error(errorText(e)))}>{t('updates.os.window.save')}</Button></div>
+      <div><Button disabled={disabled || same || !!problem} busy={m.settings.isPending} busyLabel={t('common:busy.saving')} onClick={() => void m.settings.mutateAsync({ window: w }).then((r) => (s.reboot_scheduled_at && !r.reboot_scheduled_at ? toast.warning(t('updates.os.window.savedCancelled')) : toast.success(t('updates.os.window.saved')))).catch((e) => toast.error(errorText(e)))}>{t('updates.os.window.save')}</Button>{same ? null : <Unsaved className="ml-3">{t('form.unsaved')}</Unsaved>}</div>
     </fieldset>
   )
 }

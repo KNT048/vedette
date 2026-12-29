@@ -88,6 +88,15 @@ describe('logs: what each source keeps (S-LOG-1, S-LOG-4)', () => {
     expect(await within(dlg).findByRole('alert')).toHaveTextContent('The box is busy.')
   })
 
+  it('with saving off, a size that was never valid does not block Save', async () => {
+    renderApp('/logs?tab=sources')
+    const dlg = await open('FW-HQ')
+    await userEvent.type(within(dlg).getByLabelText('Storage limit'), 'abc')
+    await userEvent.click(within(dlg).getByRole('switch', { name: 'Save logs' }))
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
   it('a bad destination links to the log lines only when some source has any', async () => {
     const mirror = { id: 'span', name: 'Mirror port (SPAN)', iface: 'enp1s0', state: 'receiving', packets_per_s: 900, last_packet_at: null, lines_per_hour: 0, save_lines: false, keep_hours: 168, max_bytes: null, kept_bytes: 0, oldest_line_at: null }
     server.use(http.get('*/api/v1/logs/sources', () => HttpResponse.json({ box: { ip: '192.168.10.250', hostname: 'vedette-hq' }, sources: [], mirror })))

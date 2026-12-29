@@ -364,8 +364,15 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   its outcome, passes through `follow`, and is said where it is sent.
 
 - **Unsaved typing**: a form in a dialog or drawer never loses it. Pass `dirty` to `DialogContent` (`useChanged` compares with the values it
-  opened with; a form deeper inside calls `useDialogDirty`; a `Drawer` uses `useDiscardGuard`). A choice from a list is nothing to lose, except in an editor built of choices (a response rule). Cancel is
-  a `DialogClose`, or carries `cancelProps`. Back and links inside the form ask too; a save closes without asking.
+  opened with; a form deeper inside calls `useDialogDirty`; a `Drawer` takes `dirty` too). Left out, a field typed in and not put back counts by itself; `dirty={false}` when the text is kept. A choice from a list is nothing to lose, except in an editor built of choices (a response rule). Cancel is
+  a `DialogClose`, or carries `cancelProps`. Back and links inside the form ask too; a save closes without asking. On a page, `SaveBar`
+  (or `Unsaved` beside a small form's Save) does it: a link, Back, another tab or a reload asks first (`UnsavedGuard`).
+- **A press is always answered in sight**: why a save did not happen goes into the `error` of the `SaveBar`, beside the button, never to the
+  top or the end of the form. A message or a wrong field that a press brings out of view is scrolled to, and the field takes the focus
+  (`lib/pressFeedback`, for every form). A greyed button says why in words on the page; a tooltip alone does not count. "Add" in a dialog adds: the
+  box stores it at once.
+- **No question that has one answer**: adding an internal network, or turning scanning on, is the administrator's word that it may be scanned. The box
+  records who and when; it asks for no tick.
 - **Secrets**: a key or token of another system, typed or generated, uses `SecretInput` (a person's own password stays masked). A saved secret is never fetched or shown.
 - **Format errors** show when a filled field is left (`useBlurCheck`, with the check submit runs). Submit focuses the first wrong field.
 - **Messages** (`toast`): top right over the top bar (under an open drawer's header), 82% surface with a blur, each with a ✕ ("Hide message"). One pressed over an open dialog does not close it.

@@ -53,7 +53,7 @@ export default function DataSection() {
   const purge = usePurge()
   const [askPurge, setAskPurge] = useState(false)
   const [typed, setTyped] = useState('')
-  const [purgeErr, setPurgeErr] = useState<string | null>(null)
+  const [purgeErr, setPurgeErr] = useState<{ name?: string; password?: string; code?: string; form?: string }>({})
   const [askReset, setAskReset] = useState(false)
 
   // dialog-toast: the page's download buttons; the backup dialog's own mutation, also named dl, shows its failure in the dialog
@@ -73,12 +73,14 @@ export default function DataSection() {
   const logsErr = cats.length === 0 ? t('data.logs.none') : from && to && from > to ? t('data.logs.range') : ''
 
   async function doPurge() {
-    setPurgeErr(null)
+    const missing = { ...(typed !== org ? { name: t('data.purge.ask.errName') } : {}), ...(!password ? { password: t('data.purge.ask.errPassword') } : {}) }
+    setPurgeErr(missing)
+    if (Object.keys(missing).length) return
     try {
       const r = await purge.mutateAsync({ confirm: typed, password, ...(code.trim() ? { code: code.trim() } : {}) })
       setAskPurge(false)
       beginBoxRestart(r.kept) // says what was not deleted on the waiting page; the box restarts: a full-page wait, then the setup page (A13-4)
-    } catch (e) { setPurgeErr(errorText(e)) }
+    } catch (e) { setPurgeErr({ [fieldOf(e) ?? 'name']: errorText(e) }) }
   }
   // Exists only in the mock build; the real backend has no such button. Back to the original sample data and the sample admin sign-in.
   const reset = useMutation({ mutationFn: async () => { resetMockDb(); await api.post('/core/setup', { sample: true }) }, onSuccess: () => nav.reload() })
@@ -132,7 +134,7 @@ export default function DataSection() {
       <h2 className="mb-2 text-sm font-semibold text-danger">{t('data.dangerZone')}</h2>
       <SettingsGroups className="border-exploited-line">
         <SettingsGroup id="purge" title={t('data.purge.title')} description={t('data.purge.desc')} info={t('data.purge.info')}>
-          <div><Button variant="danger" disabled={gate.disabled} title={gate.title} onClick={() => { setPurgeErr(null); setTyped(''); setPassword(''); setCode(''); setAskPurge(true) }}>{t('data.purge.button')}</Button></div>
+          <div><Button variant="danger" disabled={gate.disabled} title={gate.title} onClick={() => { setPurgeErr({}); setTyped(''); setPassword(''); setCode(''); setAskPurge(true) }}>{t('data.purge.button')}</Button></div>
         </SettingsGroup>
         {isPreview() ? (
           <SettingsGroup id="sample" title={t('data.sample.title')} description={t('data.sample.desc')} info={t('data.sample.info')}>
@@ -144,20 +146,20 @@ export default function DataSection() {
       <Dialog open={askPurge} onOpenChange={setAskPurge}>
         <DialogContent title={t('data.purge.ask.title')} description={t('data.purge.ask.body')} info={<><p>{t('data.purge.ask.info')}</p><p>{t('data.purge.ask.keeps')}</p></>}>
           <p className="text-sm">{t('data.purge.ask.removes')}</p>
-          <Field label={t('data.purge.ask.type', { org })} htmlFor="purge-confirm" error={purgeErr ?? undefined}>
-            <Input id="purge-confirm" autoComplete="off" value={typed} aria-invalid={!!purgeErr} onChange={(e) => setTyped(e.target.value)} />
+          <Field label={t('data.purge.ask.type', { org })} htmlFor="purge-confirm" error={purgeErr.name}>
+            <Input id="purge-confirm" autoComplete="off" value={typed} aria-invalid={!!purgeErr.name} onChange={(e) => setTyped(e.target.value)} />
           </Field>
-          <Field label={t('data.purge.ask.password')} htmlFor="purge-password">
-            <Input id="purge-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label={t('data.purge.ask.password')} htmlFor="purge-password" error={purgeErr.password}>
+            <Input id="purge-password" aria-invalid={!!purgeErr.password} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           {me?.twofa ? (
-            <Field label={t('data.purge.ask.code')} htmlFor="purge-code" hint={me.twofa_method === 'email' ? t('data.purge.ask.codeEmail') : t('data.purge.ask.codeApp')}>
+            <Field label={t('data.purge.ask.code')} htmlFor="purge-code" error={purgeErr.code} hint={me.twofa_method === 'email' ? t('data.purge.ask.codeEmail') : t('data.purge.ask.codeApp')}>
               <Input id="purge-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
             </Field>
           ) : null}
           <DialogFooter>
             <Button onClick={() => setAskPurge(false)}>{t('common:cancel')}</Button>
-            <Button variant="danger" disabled={typed !== org || !password} busy={purge.isPending} busyLabel={t('common:busy.deleting')} onClick={() => void doPurge()}>{t('data.purge.ask.confirm')}</Button>
+            <Button variant="danger" busy={purge.isPending} busyLabel={t('common:busy.deleting')} onClick={() => void doPurge()}>{t('data.purge.ask.confirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -171,6 +173,12 @@ export default function DataSection() {
       ) : null}
     </>
   )
+}
+
+/** The field of a confirmation dialog a refusal belongs under; null: none of them. */
+const fieldOf = (e: unknown): 'password' | 'code' | null => {
+  const c = e instanceof ApiError ? e.code : ''
+  return c === 'wrong_password' ? 'password' : c === 'code_required' || c === 'invalid_code' || c === 'wrong_code' ? 'code' : null
 }
 
 /** Download backup (S-CORE-1): a dialog that offers a password, on by default. With one the box encrypts the file as it sends
@@ -257,13 +265,15 @@ function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) 
   const [sure, setSure] = useState(false)
   const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [err, setErr] = useState<string | null>(null)
+  const [err, setErr] = useState<{ password?: string; code?: string; sure?: string; form?: string }>({})
   const running = run?.status === 'running'
 
   async function doRestore() {
     if (!pick) return
-    setErr(null)
-    try { await restore.mutateAsync({ backup_id: pick.id, confirm_data_loss: true, password, ...(code.trim() ? { code: code.trim() } : {}) }); setPick(null) } catch (e) { setErr(errorText(e)) }
+    const missing = { ...(!password ? { password: t('data.purge.ask.errPassword') } : {}), ...(!sure ? { sure: t('data.restore.ask.errSure') } : {}) }
+    setErr(missing)
+    if (Object.keys(missing).length) return
+    try { await restore.mutateAsync({ backup_id: pick.id, confirm_data_loss: true, password, ...(code.trim() ? { code: code.trim() } : {}) }); setPick(null) } catch (e) { setErr({ [fieldOf(e) ?? 'form']: errorText(e) }) }
   }
 
   if (list.isError) return <p role="alert" className="text-sm text-danger">{errorText(list.error)}</p>
@@ -272,7 +282,7 @@ function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) 
   // The helper keeps the newest 3 Before restore copies in a pool of their own (#458); with 3 already, the new one pushes the oldest out.
   const pre = rows.filter((b) => b.kind === 'pre_restore')
   const pushedOut = pre.length >= 3 ? pre[pre.length - 1] : undefined
-  const restoreButton = (b: BoxBackup) => <Button size="sm" disabled={disabled || running} title={title} onClick={() => { setErr(null); setSure(false); setPassword(''); setCode(''); setPick(b) }}>{t('data.restore.button')}</Button>
+  const restoreButton = (b: BoxBackup) => <Button size="sm" disabled={disabled || running} title={title} onClick={() => { setErr({}); setSure(false); setPassword(''); setCode(''); setPick(b) }}>{t('data.restore.button')}</Button>
   const columns: ColumnDef<BoxBackup>[] = [
     { id: 'when', header: t('data.restore.col.when'), accessorFn: (b) => b.created_at, cell: ({ row }) => <span className="whitespace-nowrap">{fmtDateTime(row.original.created_at)}</span> },
     { id: 'kind', header: t('data.restore.col.kind'), accessorFn: (b) => b.kind, cell: ({ row }) => t(`data.restore.kind.${row.original.kind}`) },
@@ -307,11 +317,11 @@ function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) 
             <li>{t('data.restore.ask.restart')}</li>
           </ul>
           {pushedOut ? <p className="text-sm">{t('data.restore.ask.pushesOut', { when: fmtDateTime(pushedOut.created_at) })}</p> : null}
-          <Field label={t('data.restore.ask.password')} htmlFor="restore-password">
-            <Input id="restore-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Field label={t('data.restore.ask.password')} htmlFor="restore-password" error={err.password}>
+            <Input id="restore-password" aria-invalid={!!err.password} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
           {me?.twofa ? (
-            <Field label={t('data.restore.ask.code')} htmlFor="restore-code" hint={me.twofa_method === 'email' ? t('data.purge.ask.codeEmail') : t('data.purge.ask.codeApp')}>
+            <Field label={t('data.restore.ask.code')} htmlFor="restore-code" error={err.code} hint={me.twofa_method === 'email' ? t('data.purge.ask.codeEmail') : t('data.purge.ask.codeApp')}>
               <Input id="restore-code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
             </Field>
           ) : null}
@@ -319,10 +329,11 @@ function BoxBackups({ disabled, title }: { disabled: boolean; title?: string }) 
             <Checkbox id="restore-sure" checked={sure} onCheckedChange={(on) => setSure(on === true)} />
             <Label htmlFor="restore-sure">{t('data.restore.ask.understand')}</Label>
           </div>
-          {err ? <p role="alert" className="text-sm text-danger">{err}</p> : null}
+          {err.sure && !sure ? <p role="alert" className="text-meta text-danger">{err.sure}</p> : null}
+          {err.form ? <p role="alert" className="text-sm text-danger">{err.form}</p> : null}
           <DialogFooter>
             <Button onClick={() => setPick(null)}>{t('common:cancel')}</Button>
-            <Button variant="danger" disabled={!sure || !password} busy={restore.isPending} busyLabel={t('common:busy.restoring')} onClick={() => void doRestore()}>{t('data.restore.ask.confirm')}</Button>
+            <Button variant="danger" busy={restore.isPending} busyLabel={t('common:busy.restoring')} onClick={() => void doRestore()}>{t('data.restore.ask.confirm')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Plus, Trash2 } from 'lucide-react'
 import { KeyValue, PageHeader } from '@/components/common/PageHeader'
-import { SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
+import { SettingsGroup, SettingsGroups, Unsaved } from '@/components/common/SettingsLayout'
 import { RowMenu } from '@/components/common/ResourceList'
 import { StateDot } from '@/components/common/StateDot'
 import { Tag } from '@/components/common/Tag'
@@ -163,6 +163,9 @@ function OidcForm({ cfg, onDisable }: { cfg: OidcConfig; onDisable: () => void }
   }
   // The test reads the saved configuration, so an edited issuer must be saved first.
   const dirty = v.issuer !== cfg.issuer
+  // anything typed or chosen that Save would change
+  const savable = (c: OidcSave | OidcConfig) => JSON.stringify([c.issuer, c.client_id, c.scopes, c.groups_claim, c.default_role, c.role_map])
+  const unsaved = savable(v) !== savable(cfg) || !!v.client_secret || v.ca_pem !== undefined
   async function test() {
     setEndpoints(null)
     try { const r = await m.test.mutateAsync(); setEndpoints(r.endpoints); toast.success(t('oidc.testOk')) } catch (err) { toast.error(errorText(err)) }
@@ -206,7 +209,9 @@ function OidcForm({ cfg, onDisable }: { cfg: OidcConfig; onDisable: () => void }
         <Button type="submit" variant="primary" disabled={m.test.isPending} busy={m.save.isPending} busyLabel={t('common:busy.saving')}>{t('common:save')}</Button>
         <Button onClick={() => void test()} disabled={!cfg.issuer || dirty || m.save.isPending} busy={m.test.isPending} busyLabel={t('common:busy.testing')} title={cfg.issuer && !dirty ? undefined : t('oidc.saveFirst')}>{t('oidc.test')}</Button>
         <Button variant="ghost" onClick={onDisable}>{t('oidc.disable')}</Button>
+        {unsaved ? <Unsaved className="self-center">{t('form.unsaved')}</Unsaved> : null}
       </div>
+      {!cfg.issuer || dirty ? <p className="text-meta text-muted">{t('oidc.saveFirst')}</p> : null}
       <BusyNote busy={m.test.isPending}>{t('oidc.testWaiting')}</BusyNote>
       {endpoints ? (
         <section className="grid gap-1 border-t border-rule pt-3 text-meta" aria-labelledby="oidc-endpoints">

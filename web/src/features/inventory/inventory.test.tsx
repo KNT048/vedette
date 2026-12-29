@@ -1406,33 +1406,33 @@ describe('inventory: sensors (S-INV-1, admin)', () => {
     asAdmin()
     const got = (await call('GET', '/settings')).json!
     const { adjusted: _a, ...base } = got
-    const bare = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0'], scope_confirmed: true })
+    const bare = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0'] })
     expect(bare.status).toBe(400)
     expect(bare.json!.error.code).toBe('no_prefix')
     expect(bare.json!.error.message).toBe('"10.142.0.0" has no prefix length. Add it so Vedette scans the right size of network, for example 10.142.0.0/24 or 10.142.0.0/25.')
-    const put2 = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.5/24', '192.168.20.0/24'], scope_confirmed: true })
+    const put2 = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.5/24', '192.168.20.0/24'] })
     expect(put2.status).toBe(200)
     expect(put2.json!.lan_ranges).toEqual(['10.142.0.0/24', '192.168.20.0/24'])
     expect(put2.json!.adjusted).toEqual([{ from: '10.142.0.5/24', to: '10.142.0.0/24' }])
-    const put3 = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0/24'], scope_confirmed: true, version: put2.json!.version })
+    const put3 = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0/24'], version: put2.json!.version })
     expect(put3.json!.adjusted).toEqual([]) // already normal: nothing adjusted
     // #860: the version the page read is checked when it is sent; an older one is 409 safety_changed
-    const stale = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0/24'], scope_confirmed: true })
+    const stale = await call('PUT', '/settings', { ...base, lan_ranges: ['10.142.0.0/24'] })
     expect(stale.status).toBe(409)
     expect(stale.json!.error.code).toBe('safety_changed')
     const { version: _v, ...noVersion } = base
-    expect((await call('PUT', '/settings', { ...noVersion, lan_ranges: ['10.142.0.0/24'], scope_confirmed: true })).status).toBe(200) // left out: no check
+    expect((await call('PUT', '/settings', { ...noVersion, lan_ranges: ['10.142.0.0/24'] })).status).toBe(200) // left out: no check
   })
 
   it('the server rejects public ranges, bad hours, bad speed, bad exclusions and more', async () => {
     asAdmin()
     const { version: _v, ...base } = (await call('GET', '/settings')).json! // no version: these saves check the rules, not the race
-    const put = async (patch: Record<string, unknown>) => (await call('PUT', '/settings', { ...base, scope_confirmed: true, ...patch })).json?.error?.code
+    const put = async (patch: Record<string, unknown>) => (await call('PUT', '/settings', { ...base, ...patch })).json?.error?.code
     expect(await put({ lan_ranges: ['8.8.8.0/24'] })).toBe('public_range')
     expect(await put({ lan_ranges: ['10.0.0.0/7'] })).toBe('public_range')
     expect(await put({ lan_ranges: ['100.128.0.0/24'] })).toBe('public_range') // only 100.64/10 of 100/8 is internal
-    expect((await call('PUT', '/settings', { ...base, scope_confirmed: true, lan_ranges: ['100.63.0.0/16'] })).json?.error?.message).toBe('100.63.0.0/16 is not an internal range (10.x, 172.16-31.x, 192.168.x, 100.64-127.x). To scan public addresses, add them under External exposure after verifying ownership.')
-    expect((await call('PUT', '/settings', { ...base, scope_confirmed: true, lan_ranges: ['100.66.254.0/24'] })).json?.error).toBeUndefined()
+    expect((await call('PUT', '/settings', { ...base, lan_ranges: ['100.63.0.0/16'] })).json?.error?.message).toBe('100.63.0.0/16 is not an internal range (10.x, 172.16-31.x, 192.168.x, 100.64-127.x). To scan public addresses, add them under External exposure after verifying ownership.')
+    expect((await call('PUT', '/settings', { ...base, lan_ranges: ['100.66.254.0/24'] })).json?.error).toBeUndefined()
     expect(await put({ lan_ranges: ['8.8.8.8'] })).toBe('no_prefix') // a bare address is never guessed
     expect(await put({ lan_ranges: ['abc'] })).toBe('bad_cidr')
     expect(await put({ lan_ranges: ['10.0.0.0/24', '10.0.0.0/25'] })).toBe('overlap_range')
@@ -1444,16 +1444,15 @@ describe('inventory: sensors (S-INV-1, admin)', () => {
     expect(await put({ active: { ...base.active, days: [] } })).toBe('no_days')
     expect(await put({ active: { ...base.active, exclusions: ['not-an-ip'] } })).toBe('bad_exclusion')
     expect(await put({ lan_ranges: [] })).toBeUndefined() // no network is a valid scope: devices are included one by one
-    expect(await put({ scope_confirmed: false })).toBe('scope_not_confirmed')
     expect(await put({ fragile_kinds: ['airplane'] })).toBe('bad_kinds')
-    expect(await put({ active: { ...base.active, enabled: false }, lan_ranges: [], scope_confirmed: false })).toBeUndefined() // scanning off: no ranges, no confirmation needed
+    expect(await put({ active: { ...base.active, enabled: false }, lan_ranges: [] })).toBeUndefined() // scanning off: no ranges needed
   })
 
   it('changing fragile types applies to devices that were not changed individually', async () => {
     asAdmin()
     const base = (await call('GET', '/settings')).json!
     await call('PATCH', '/devices/a-prn02', { fragile: true }) // set individually: kept
-    const r = await call('PUT', '/settings', { ...base, scope_confirmed: true, fragile_kinds: ['camera'] })
+    const r = await call('PUT', '/settings', { ...base, fragile_kinds: ['camera'] })
     expect(r.status).toBe(200)
     expect(find('a-prn01').fragile).toBe(false)
     expect(find('a-prn02').fragile).toBe(true)
@@ -2510,12 +2509,13 @@ describe('inventory: form matrix', () => {
     expect(await within(dlg).findByText(/Pick the product this device runs/, undefined, T)).toBeInTheDocument()
   })
 
-  it('the server refuses active scanning without the scope confirmation', async () => {
+  it('turning active scanning on records who allowed it, with nothing to confirm', async () => {
     asAdmin()
+    inventorySettingsStore.update((s) => ({ ...s, active: { ...s.active, enabled: false }, scope_confirmed_at: null, scope_confirmed_by: null }))
     const cur = (await call('GET', '/settings')).json as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
-    const r = await call('PUT', '/settings', { ...cur, active: { ...cur.active, enabled: true }, scope_confirmed: false })
-    expect(r.status).toBe(400)
-    expect(r.json?.error?.code).toBe('scope_not_confirmed')
+    const r = await call('PUT', '/settings', { ...cur, active: { ...cur.active, enabled: true } })
+    expect(r.status).toBe(200)
+    expect(r.json?.scope_confirmed_by).toBe('admin@acme.example')
   })
 })
 

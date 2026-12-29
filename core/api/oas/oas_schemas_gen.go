@@ -224554,10 +224554,8 @@ type InventoryPutInventorySettingsReq struct {
 	LanRanges []string `json:"lan_ranges"`
 	// Subset of fragile_kinds for which the owner allowed regular scans.
 	RegularScanKinds []InventoryPutInventorySettingsReqRegularScanKindsItem `json:"regular_scan_kinds"`
-	// Attestation: the ranges belong to the company and scanning them is permitted.
-	ScopeConfirmed   bool        `json:"scope_confirmed"`
-	ScopeConfirmedAt NilDateTime `json:"scope_confirmed_at"`
-	ScopeConfirmedBy NilString   `json:"scope_confirmed_by"`
+	ScopeConfirmedAt NilDateTime                                            `json:"scope_confirmed_at"`
+	ScopeConfirmedBy NilString                                              `json:"scope_confirmed_by"`
 	// The version this page read. Given and not the stored one: 409 safety_changed, nothing stored (#860).
 	// Left out: no check, so a range or exclusion added since the page loaded is replaced; this page is
 	// being replaced by Settings › Scanning (#850).
@@ -224582,11 +224580,6 @@ func (s *InventoryPutInventorySettingsReq) GetLanRanges() []string {
 // GetRegularScanKinds returns the value of RegularScanKinds.
 func (s *InventoryPutInventorySettingsReq) GetRegularScanKinds() []InventoryPutInventorySettingsReqRegularScanKindsItem {
 	return s.RegularScanKinds
-}
-
-// GetScopeConfirmed returns the value of ScopeConfirmed.
-func (s *InventoryPutInventorySettingsReq) GetScopeConfirmed() bool {
-	return s.ScopeConfirmed
 }
 
 // GetScopeConfirmedAt returns the value of ScopeConfirmedAt.
@@ -224622,11 +224615,6 @@ func (s *InventoryPutInventorySettingsReq) SetLanRanges(val []string) {
 // SetRegularScanKinds sets the value of RegularScanKinds.
 func (s *InventoryPutInventorySettingsReq) SetRegularScanKinds(val []InventoryPutInventorySettingsReqRegularScanKindsItem) {
 	s.RegularScanKinds = val
-}
-
-// SetScopeConfirmed sets the value of ScopeConfirmed.
-func (s *InventoryPutInventorySettingsReq) SetScopeConfirmed(val bool) {
-	s.ScopeConfirmed = val
 }
 
 // SetScopeConfirmedAt sets the value of ScopeConfirmedAt.
@@ -361548,7 +361536,7 @@ func (s *ScanGetScansConfigOKConfigWindow) SetTo(val string) {
 }
 
 type ScanGetScansConfigOKScope struct {
-	// The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at).
+	// Who allowed scanning the scope, and when (inventory scope_confirmed_at).
 	Commitment NilScanGetScansConfigOKScopeCommitment `json:"commitment"`
 	Networks   []string                               `json:"networks"`
 }
@@ -366795,7 +366783,7 @@ func (s *ScanPutScansConfigOKConfigWindow) SetTo(val string) {
 }
 
 type ScanPutScansConfigOKScope struct {
-	// The scope commitment ticked under Scans › Scan policy (inventory scope_confirmed_at).
+	// Who allowed scanning the scope, and when (inventory scope_confirmed_at).
 	Commitment NilScanPutScansConfigOKScopeCommitment `json:"commitment"`
 	Networks   []string                               `json:"networks"`
 }
@@ -372353,6 +372341,8 @@ func (s *ScanningGetScanningOKSafetyFragileRegularScanKindsItem) UnmarshalText(d
 }
 
 type ScanningGetScanningOKSafetyScope struct {
+	// When an administrator last allowed scanning this scope: adding a network, or turning network
+	// discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box.
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
 	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
@@ -374520,6 +374510,8 @@ func (s *ScanningPatchScanningEnginesIDOKSafetyFragileRegularScanKindsItem) Unma
 }
 
 type ScanningPatchScanningEnginesIDOKSafetyScope struct {
+	// When an administrator last allowed scanning this scope: adding a network, or turning network
+	// discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box.
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
 	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
@@ -376760,6 +376752,8 @@ func (s *ScanningPostScanningSafetyExclusionsOKFragileRegularScanKindsItem) Unma
 }
 
 type ScanningPostScanningSafetyExclusionsOKScope struct {
+	// When an administrator last allowed scanning this scope: adding a network, or turning network
+	// discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box.
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
 	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
@@ -377285,6 +377279,8 @@ func (s *ScanningPostScanningSafetyRangesOKFragileRegularScanKindsItem) Unmarsha
 }
 
 type ScanningPostScanningSafetyRangesOKScope struct {
+	// When an administrator last allowed scanning this scope: adding a network, or turning network
+	// discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box.
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
 	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
@@ -377405,27 +377401,9 @@ func (s *ScanningPostScanningSafetyRangesOKWindow) SetTo(val string) {
 }
 
 type ScanningPostScanningSafetyRangesReq struct {
-	// The attestation of PUT /scanning/safety (scope.confirmed): the ranges shown, and this one, belong to
-	// the company and scanning them is permitted. Must be true (400 scope_not_confirmed); recorded as
-	// confirmed_at/confirmed_by.
-	Confirm bool `json:"confirm"`
 	// One internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10) to add to the scope, e.g. 192.168.20.0/24; host
 	// bits are dropped and reported in adjusted.
 	Range string `json:"range"`
-	// The confirmation the dialog showed (safety.scope.confirmed_at as read, compared to the second; null:
-	// shown as not confirmed). When the stored one is another (an admin unconfirmed the scope, or
-	// confirmed it again, since), 409 scope_changed with the current block, nothing stored (#860).
-	ShownConfirmedAt NilString `json:"shown_confirmed_at"`
-	// The ranges the dialog showed next to the tick (safety.scope.lan_ranges as read; order does not
-	// matter, compared as networks). The tick confirms exactly these and the new range: when the stored
-	// list is another one (an admin changed the ranges since), 409 scope_changed with the current block
-	// (error.safety) and nothing stored (#860).
-	ShownRanges []string `json:"shown_ranges"`
-}
-
-// GetConfirm returns the value of Confirm.
-func (s *ScanningPostScanningSafetyRangesReq) GetConfirm() bool {
-	return s.Confirm
 }
 
 // GetRange returns the value of Range.
@@ -377433,34 +377411,9 @@ func (s *ScanningPostScanningSafetyRangesReq) GetRange() string {
 	return s.Range
 }
 
-// GetShownConfirmedAt returns the value of ShownConfirmedAt.
-func (s *ScanningPostScanningSafetyRangesReq) GetShownConfirmedAt() NilString {
-	return s.ShownConfirmedAt
-}
-
-// GetShownRanges returns the value of ShownRanges.
-func (s *ScanningPostScanningSafetyRangesReq) GetShownRanges() []string {
-	return s.ShownRanges
-}
-
-// SetConfirm sets the value of Confirm.
-func (s *ScanningPostScanningSafetyRangesReq) SetConfirm(val bool) {
-	s.Confirm = val
-}
-
 // SetRange sets the value of Range.
 func (s *ScanningPostScanningSafetyRangesReq) SetRange(val string) {
 	s.Range = val
-}
-
-// SetShownConfirmedAt sets the value of ShownConfirmedAt.
-func (s *ScanningPostScanningSafetyRangesReq) SetShownConfirmedAt(val NilString) {
-	s.ShownConfirmedAt = val
-}
-
-// SetShownRanges sets the value of ShownRanges.
-func (s *ScanningPostScanningSafetyRangesReq) SetShownRanges(val []string) {
-	s.ShownRanges = val
 }
 
 type ScanningPutScanningSafetyOK struct {
@@ -377853,6 +377806,8 @@ func (s *ScanningPutScanningSafetyOKFragileRegularScanKindsItem) UnmarshalText(d
 }
 
 type ScanningPutScanningSafetyOKScope struct {
+	// When an administrator last allowed scanning this scope: adding a network, or turning network
+	// discovery on, records it (and who). null: nobody did yet, and no active packet leaves the box.
 	ConfirmedAt NilDateTime `json:"confirmed_at"`
 	ConfirmedBy NilString   `json:"confirmed_by"`
 	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
@@ -378308,11 +378263,6 @@ func (s *ScanningPutScanningSafetyReqFragileRegularScanKindsItem) UnmarshalText(
 }
 
 type ScanningPutScanningSafetyReqScope struct {
-	// Attestation: the ranges and the devices included one by one belong to the company and scanning them
-	// is permitted; it may be given with no range. Required true while nmap-discovery is on (400
-	// scope_not_confirmed); changing the ranges asks for it again. Without it no active packet leaves the
-	// box: automatic scans, a person's checks and SNMP reads alike.
-	Confirmed bool `json:"confirmed"`
 	// Internal IPv4 CIDR (RFC 1918 or 100.64.0.0/10); inventory lan_ranges. Optional (0 to 16): the
 	// automatic scope is these networks plus the devices included one by one (scan_scope included), minus
 	// the exclusions; with none, no sweep runs (Scan the LAN now answers 409 no_ranges) and the included
@@ -378320,19 +378270,9 @@ type ScanningPutScanningSafetyReqScope struct {
 	LanRanges []string `json:"lan_ranges"`
 }
 
-// GetConfirmed returns the value of Confirmed.
-func (s *ScanningPutScanningSafetyReqScope) GetConfirmed() bool {
-	return s.Confirmed
-}
-
 // GetLanRanges returns the value of LanRanges.
 func (s *ScanningPutScanningSafetyReqScope) GetLanRanges() []string {
 	return s.LanRanges
-}
-
-// SetConfirmed sets the value of Confirmed.
-func (s *ScanningPutScanningSafetyReqScope) SetConfirmed(val bool) {
-	s.Confirmed = val
 }
 
 // SetLanRanges sets the value of LanRanges.

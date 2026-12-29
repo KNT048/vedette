@@ -97,7 +97,7 @@ function Body({ s, locked = false }: { s: McpState; locked?: boolean }) {
             actions={locked ? undefined : <Button variant="primary" disabled={gate.disabled} title={gate.title} onClick={() => { setFormErr(null); setAdding(true) }}><Plus />{t('mcp.token.create')}</Button>}>
             <Dialog open={adding} onOpenChange={setAdding}>
               {adding ? (
-                <DialogContent title={t('mcp.token.create')}>
+                <DialogContent dirty={false} title={t('mcp.token.create')}>
                   <form onSubmit={(e) => void create(e)} className="grid gap-4" noValidate>
                     <Field label={t('mcp.token.name')} hint={t('mcp.token.nameHint')} htmlFor="mcp-name" error={formErr ?? undefined}><Input id="mcp-name" value={name} disabled={gate.disabled} aria-invalid={!!formErr} onChange={(e) => setName(e.target.value)} /></Field>
                     <fieldset className="grid gap-2">

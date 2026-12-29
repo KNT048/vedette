@@ -84,7 +84,7 @@ describe('DialogFooter error', () => {
   })
 
   it('with several actions, the latest failure shows', () => {
-    const now = Date.now() + 10
+    const now = Date.now() + 60_000 // after the dialog opened, however slow the machine is
     render(<Dialog open><DialogContent title="Updates"><DialogFooter error={[{ error: new ApiError(409, 'a', 'First.'), submittedAt: now }, { error: new ApiError(409, 'b', 'Second.'), submittedAt: now + 5 }]} /></DialogContent></Dialog>)
     expect(screen.getByRole('alert')).toHaveTextContent('Second.')
   })
@@ -202,5 +202,54 @@ describe('unsaved typing', () => {
     await act(() => router.navigate('/other'))
     expect(router.state.location.pathname).toBe('/other')
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('a form that says nothing about its typing', () => {
+  const Box = ({ dirty }: { dirty?: boolean }) => {
+    const [open, setOpen] = useState(true)
+    return <Dialog open={open} onOpenChange={setOpen}><DialogContent title="Rename" dirty={dirty}><input aria-label="Name" defaultValue="old" /><input type="search" aria-label="Find" /></DialogContent></Dialog>
+  }
+
+  it('asks before Esc throws the typing away, not after it was put back, nor for a search', async () => {
+    const user = userEvent.setup()
+    render(<Box />)
+    await user.type(screen.getByLabelText('Find'), 'abc')
+    await user.type(screen.getByLabelText('Name'), 'er')
+    await user.keyboard('{Escape}')
+    await user.click(await screen.findByRole('button', { name: 'Keep editing' }))
+    expect(screen.getByLabelText('Name')).toHaveValue('older')
+    await user.type(screen.getByLabelText('Name'), '{Backspace}{Backspace}')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('closes at once when the dialog says it keeps the text', async () => {
+    const user = userEvent.setup()
+    render(<Box dirty={false} />)
+    await user.type(screen.getByLabelText('Name'), 'er')
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
+
+  it('typing in a dialog opened from it is that dialog\'s: once it is saved, closing the first asks nothing', async () => {
+    const user = userEvent.setup()
+    const Nested = () => {
+      const [open, setOpen] = useState(true)
+      const [inner, setInner] = useState(true)
+      return (
+        <Dialog open={open} onOpenChange={setOpen}><DialogContent title="Outer"><p>Body</p>
+          <Dialog open={inner} onOpenChange={setInner}><DialogContent title="Inner"><input aria-label="Name" /><button type="button" onClick={() => setInner(false)}>Save</button></DialogContent></Dialog>
+        </DialogContent></Dialog>
+      )
+    }
+    render(<Nested />)
+    await user.type(screen.getByLabelText('Name'), 'x')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const reload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(reload)
+    expect(reload.defaultPrevented).toBe(false)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })

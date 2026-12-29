@@ -22476,7 +22476,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "GET":
 										r.name = InventoryGetInventorySettingsOperation
-										r.summary = "LAN ranges, active scan window, device types scanned only once (and which allow regular scans), scope attestation"
+										r.summary = "LAN ranges, active scan window, device types scanned only once (and which allow regular scans), who allowed scanning it"
 										r.operationID = "inventory_get_inventory_settings"
 										r.operationGroup = ""
 										r.pathPattern = "/inventory/settings"
@@ -22485,7 +22485,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										return r, true
 									case "PUT":
 										r.name = InventoryPutInventorySettingsOperation
-										r.summary = "Save the scan scope; enabling active scanning requires scope attestation. 409 safety_changed when the version sent is not the stored one"
+										r.summary = "Save the scan scope; adding a range or turning active scanning on records who allowed it (scope_confirmed_at, scope_confirmed_by; what is sent for them is ignored). 409 safety_changed when the version sent is not the stored one"
 										r.operationID = "inventory_put_inventory_settings"
 										r.operationGroup = ""
 										r.pathPattern = "/inventory/settings"
@@ -26221,7 +26221,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "PATCH":
 											r.name = ScanningPatchScanningEnginesIDOperation
-											r.summary = "Turn an engine on or off: its module switch (passive, osquery, wazuh, nuclei, honeypot), active discovery (nmap-discovery: on turns sensor-active on first when with_dependencies is set, off never turns the module off) or the OpenVAS flag (openvas). Audited by the switch it moves. 409 not_toggleable (nmap-versions, snmp, zap), missing_dependencies, not_appliance, module_off (openvas while External exposure is off), low_memory, low_disk; 400 no_days, scope_not_confirmed (nmap-discovery on, checked before anything moves; zero networks is allowed: devices included one by one are scanned and no sweep runs), core_module. Returns the whole page, since one switch can change several engines"
+											r.summary = "Turn an engine on or off: its module switch (passive, osquery, wazuh, nuclei, honeypot), active discovery (nmap-discovery: on turns sensor-active on first when with_dependencies is set, off never turns the module off) or the OpenVAS flag (openvas). Audited by the switch it moves. 409 not_toggleable (nmap-versions, snmp, zap), missing_dependencies, not_appliance, module_off (openvas while External exposure is off), low_memory, low_disk; 400 no_days (nmap-discovery on, checked before anything moves; zero networks is allowed: devices included one by one are scanned and no sweep runs), core_module. Returns the whole page, since one switch can change several engines"
 											r.operationID = "scanning_patch_scanning_engines_id"
 											r.operationGroup = ""
 											r.pathPattern = "/scanning/engines/{id}"
@@ -26270,7 +26270,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 										switch method {
 										case "PUT":
 											r.name = ScanningPutScanningSafetyOperation
-											r.summary = "Save the shared safety settings every LAN engine obeys (one writer; GET/PUT /inventory/settings and the window, rate and exclusions of /scans/config read and write the same values). 400 as PUT /inventory/settings: too_many_ranges, no_prefix, bad_cidr, public_range, overlap_range, bad_days, no_days, bad_time, bad_window, bad_rate (packets_per_s 1 to 1000, requests_per_s 1 to 20), bad_exclusion, too_many_exclusions, bad_kinds, scope_not_confirmed (while nmap-discovery is on), scope_too_large (one pass would not end within a week of windows: the message gives the numbers, see POST /scanning/safety/estimate); 409 safety_changed (with error.safety, the current block) when version is not the stored one: re-read, merge, save again. Publishes inventory.settings.changed: a run that the new values no longer allow stops"
+											r.summary = "Save the shared safety settings every LAN engine obeys (one writer; GET/PUT /inventory/settings and the window, rate and exclusions of /scans/config read and write the same values). 400 as PUT /inventory/settings: too_many_ranges, no_prefix, bad_cidr, public_range, overlap_range, bad_days, no_days, bad_time, bad_window, bad_rate (packets_per_s 1 to 1000, requests_per_s 1 to 20), bad_exclusion, too_many_exclusions, bad_kinds, scope_too_large (one pass would not end within a week of windows: the message gives the numbers, see POST /scanning/safety/estimate); 409 safety_changed (with error.safety, the current block) when version is not the stored one: re-read, merge, save again. Publishes inventory.settings.changed: a run that the new values no longer allow stops"
 											r.operationID = "scanning_put_scanning_safety"
 											r.operationGroup = ""
 											r.pathPattern = "/scanning/safety"
@@ -26371,7 +26371,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 												switch method {
 												case "POST":
 													r.name = ScanningPostScanningSafetyRangesOperation
-													r.summary = "Add one LAN range to the scope where the person is (\"+ New range\" in a dialog, #842), without sending the whole block: read, append and save in one transaction, so it never overwrites another edit. The dialog lists the current ranges and whether they are confirmed with the confirmation tick, and sends both back (shown_ranges, shown_confirmed_at): the tick confirms those ranges and the new one only. 400 as PUT /scanning/safety for a range: no_prefix, bad_cidr, public_range, overlap_range, too_many_ranges (16), scope_too_large, and scope_not_confirmed when confirm is not true; 409 scope_changed (with error.safety, the current block) when the stored ranges are not shown_ranges or the stored confirmation is not shown_confirmed_at. A range the confirmed scope already covers is 200 with the block unchanged (no audit row). Audited as the PUT (inventory.settings, naming the range, and saying when the add confirmed a scope that was not confirmed) and publishes inventory.settings.changed. Returns the whole safety block with its new version, and adjusted when the range was normalized"
+													r.summary = "Add one LAN range to the scope where the person is (\"+ New range\" in a dialog, #842), without sending the whole block: read, append and save in one transaction, so it never overwrites another edit. Only internal ranges are taken, and adding one is the administrator's word that the company runs it and may scan it: it is recorded as confirmed_at and confirmed_by, and nothing more is asked. 400 as PUT /scanning/safety for a range: no_prefix, bad_cidr, public_range, overlap_range, too_many_ranges (16), scope_too_large. A range the scope already covers is 200 with the block unchanged (no audit row). Audited as the PUT (inventory.settings, naming the range) and publishes inventory.settings.changed. Returns the whole safety block with its new version, and adjusted when the range was normalized"
 													r.operationID = "scanning_post_scanning_safety_ranges"
 													r.operationGroup = ""
 													r.pathPattern = "/scanning/safety/ranges"

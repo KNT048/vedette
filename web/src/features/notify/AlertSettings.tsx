@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Notice } from '@/components/common/PageHeader'
 import { SaveBar, SettingsGroup, SettingsGroups } from '@/components/common/SettingsLayout'
 import { ScheduleEditor } from '@/components/schedule/ScheduleEditor'
 import { useSchedule } from '@/components/schedule/api'
@@ -54,7 +53,6 @@ export function AlertSettings({ quiet: quietInit, triggers, vulnerability_trigge
     // No form element here: the daily summary's schedule dialog has a form of its own, and a submit inside it would reach this one through the portal.
     <section id="alert-rules" aria-labelledby="alert-rules-title" className="grid gap-3">
       <h2 id="alert-rules-title" className="text-base font-semibold">{t('alertSettings.title')}</h2>
-      {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
       <SettingsGroups label={t('alertSettings.title')}>
         {/* /settings/channels#triggers (NotSentFix of an alert its trigger held back) lands here */}
         <SettingsGroup id="triggers" title={t('triggers.title')} description={t('triggers.description')} info={t('triggers.descriptionInfo')}
@@ -80,7 +78,7 @@ export function AlertSettings({ quiet: quietInit, triggers, vulnerability_trigge
           {summary.data && !summary.data.enabled ? <p role="status" className="text-meta text-warn">{t('summary.offWarn')}</p> : null}
         </SettingsGroup>
       </SettingsGroups>
-      {dirty ? <SaveBar dirty status={status} actions={<>
+      {dirty ? <SaveBar dirty status={status} error={error} actions={<>
         <Button type="button" onClick={discard}>{t('alertSettings.discard')}</Button>
         <Button type="button" variant="primary" onClick={() => void submit()} disabled={!isAdmin || !dirty} busy={busy} busyLabel={t('common:busy.saving')} title={isAdmin ? undefined : t('channels.needRole')}>{t('alertSettings.save')}</Button>
       </>} /> : null}

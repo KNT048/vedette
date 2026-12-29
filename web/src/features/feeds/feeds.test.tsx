@@ -10,7 +10,6 @@ import { guideOf } from '@/lib/guides'
 import { briefOfVuln } from './briefSamples'
 import { assetsStore, modulesStore, sessionStore } from '@/mocks/stores'
 import { records as modelRecords } from '@/features/findings/modelMocks'
-import { inventorySettingsStore } from '@/features/inventory/mocks'
 
 /** External exposure off: Home has only the devices' fixes to order (the sample's public targets add a finding of their own to
  *  the open count and to Home's order). */
@@ -205,7 +204,7 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     await expectNoA11yViolations()
   })
 
-  it('first run: the network range is added right on Home with the scope commitment, then scanned now in place (#825, #860, docs/UI.md §0.1)', async () => {
+  it('first run: the network range is added right on Home, with nothing to tick, then scanned now in place (#825, #860, docs/UI.md §0.1)', async () => {
     modelRecords.set([])
     assetsStore.set([])
     const sent: unknown[] = []
@@ -226,15 +225,12 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: 'Add range' }))
     expect(await within(dlg).findByText('Write the range, for example 192.168.1.0/24.')).toBeInTheDocument()
     await userEvent.type(input, '192.168.77.9/24')
-    await userEvent.click(within(dlg).getByRole('button', { name: 'Add range' }))
-    expect(await within(dlg).findByText('Tick to confirm the ranges before adding one.')).toBeInTheDocument()
     expect(sent).toHaveLength(0)
-    await userEvent.click(within(dlg).getByRole('checkbox', { name: 'I confirm these networks, and the devices I include, belong to my company and I am allowed to scan them.' }))
     await expectNoA11yViolations()
     await userEvent.click(within(dlg).getByRole('button', { name: 'Add range' }))
     expect(await screen.findByText('192.168.77.0/24 added. Scan it now from Get started, or Vedette scans it in its next window.')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Set the network range' })).toBeNull())
-    expect(sent).toEqual([expect.objectContaining({ range: '192.168.77.9/24', confirm: true, shown_ranges: expect.any(Array) })])
+    expect(sent).toEqual([{ range: '192.168.77.9/24' }])
     // The toast's promise holds: the step names the new range and "Scan network now" starts the sweep (#850), whatever the window.
     expect(await within(card).findByText(/^Range set: .*192\.168\.77\.0\/24\. Next scan/)).toBeInTheDocument()
     expect(runs).toHaveLength(0)
@@ -246,17 +242,6 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     server.events.removeAllListeners()
   })
 
-  it('first run: ranges not confirmed yet lead straight to the one scope editor, Scans › Scan policy', async () => {
-    modelRecords.set([])
-    assetsStore.set([])
-    inventorySettingsStore.update((st) => ({ ...st, scope_confirmed_at: null }))
-    renderApp('/')
-    const card = await screen.findByRole('region', { name: 'Get started' })
-    const link = await within(card).findByRole('link', { name: 'Confirm the scope' }, { timeout: 5000 })
-    expect(link).toHaveAttribute('href', '/scans?tab=policy#scope-confirm')
-    expect(link.closest('p')).toHaveTextContent(/^On Scans: Confirm the scope$/)
-  })
-
   it('first run: a public range is refused at the field, nothing added (#825, #860)', async () => {
     modelRecords.set([])
     assetsStore.set([])
@@ -265,8 +250,8 @@ describe('feeds: home (S-FEED-1, S-FEED-2)', () => {
     await userEvent.click(await within(card).findByRole('button', { name: 'Add a range' }))
     const dlg = await screen.findByRole('dialog', { name: 'Set the network range' })
     await userEvent.type(await within(dlg).findByLabelText('Network range'), '8.8.8.0/24')
-    await userEvent.click(within(dlg).getByRole('checkbox'))
     await userEvent.click(within(dlg).getByRole('button', { name: 'Add range' }))
+    await within(dlg).findByText(/is not an internal range/)
     expect(await within(dlg).findByLabelText('Network range')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('dialog', { name: 'Set the network range' })).toBeInTheDocument()
   })
@@ -908,6 +893,19 @@ describe('feeds: Settings -> Feeds (S-FEED-4)', () => {
     await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'CISA KEV settings' })).toBeNull())
     expect((await screen.findAllByText('Every 2 days')).length).toBeGreaterThan(0) // the feed's drawer shows the shared schedule
+  })
+})
+
+describe('feeds: a schedule the box does not take is said in the dialog', () => {
+  it('a refusal that names no field shows, and the dialog stays open', async () => {
+    server.use(http.put('*/api/v1/schedules/:key', () => HttpResponse.json({ error: { code: 'server_busy', message: 'The box is busy.' } }, { status: 503 })))
+    renderApp('/settings/feeds')
+    await userEvent.click(within(await openFeed('CISA KEV')).getByRole('button', { name: 'Settings' }))
+    const dlg = await screen.findByRole('dialog', { name: 'CISA KEV settings' })
+    const fs = within(await within(dlg).findByRole('group', { name: 'Fetch schedule' }))
+    await userEvent.selectOptions(await fs.findByLabelText('Unit'), 'days')
+    await userEvent.click(within(dlg).getByRole('button', { name: 'Save' }))
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('The box is busy.')
   })
 })
 

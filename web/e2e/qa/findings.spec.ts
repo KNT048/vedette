@@ -23,7 +23,7 @@ async function sample(page: Page) {
   await expect(page).not.toHaveURL(/\/setup/)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
 }
-/** Clean install: create the organisation + admin, one network range, do NOT mark the scan commitment, skip the channel. */
+/** Clean install: create the organisation + admin, one network range, scanning switched off, skip the channel. */
 async function clean(page: Page) {
   await page.goto('/setup')
   await page.evaluate(() => localStorage.clear())
@@ -38,6 +38,7 @@ async function clean(page: Page) {
   await page.getByLabel('Repeat password', { exact: true }).fill('a-long-test-password-123')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByLabel(/^Range 1/).fill('10.142.0.0/24')
+  await page.getByRole('checkbox', { name: 'Scan these networks and the devices I add later' }).uncheck()
   await page.getByRole('button', { name: 'Continue' }).click()
   await finishSetup(page)
   await expect(page).not.toHaveURL(/\/setup/)

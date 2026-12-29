@@ -76,7 +76,6 @@ func TestProtectedIPsCoverEveryPolicyRefusal(t *testing.T) {
 			FragileKinds:     []string{"printer", "camera"},
 			RegularScanKinds: []string{"printer"},
 		},
-		ScopeConfirmed: true,
 	}); err != nil {
 		t.Fatal(err)
 	}

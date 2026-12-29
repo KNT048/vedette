@@ -59,7 +59,7 @@ export default function KnowledgeTab() {
               <div className="grid gap-2">
                 <Field label={t('harness.knowledge.indexLabel')} htmlFor="kb-index" hint={t('harness.knowledge.indexHint')}>
                   <Select id="kb-index" className="max-w-sm" value={k.index_profile ?? ''} disabled={index.isPending}
-                    onChange={(e) => index.mutate(e.target.value || null, { onSuccess: () => { add.reset(); toast.success(t('harness.knowledge.indexSaved')) } })}>
+                    onChange={(e) => index.mutate(e.target.value || null, { onSuccess: () => { add.reset(); setPickErr(''); toast.success(t('harness.knowledge.indexSaved')) } })}>
                     <option value="">{t('harness.knowledge.indexNone')}</option>
                     {list.map((p) => <option key={p.id} value={p.id} disabled={!p.usable}>{p.name} ({t(`profiles.location.${p.location}`)}){!p.usable ? ` - ${t('assign.optNoKey')}` : ''}</option>)}
                   </Select>
@@ -73,7 +73,7 @@ export default function KnowledgeTab() {
               </div>
               <div className="grid gap-2">
                 <SubHead count={k.items.length} actions={<>
-                  <Button size="sm" onClick={() => file.current?.click()} disabled={!k.index_profile} busy={add.isPending} busyLabel={t('harness.knowledge.uploading')} title={!k.index_profile ? t('harness.knowledge.needIndex') : undefined}>{t('harness.knowledge.upload')}</Button>
+                  <Button size="sm" onClick={() => { if (k.index_profile) file.current?.click(); else setPickErr(t('harness.knowledge.needIndex')) }} busy={add.isPending} busyLabel={t('harness.knowledge.uploading')}>{t('harness.knowledge.upload')}</Button>
                   <input ref={file} type="file" hidden tabIndex={-1} aria-hidden="true" accept=".pdf,.md,.txt,.docx" onChange={(e) => { void onFile(e) }} data-testid="kb-file" />
                 </>}>{t('harness.knowledge.title')}</SubHead>
                 {pickErr ? <Notice tone="danger" role="alert" className="mb-0" title={pickErr} /> : null}

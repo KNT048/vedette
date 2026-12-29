@@ -35,7 +35,6 @@ func TestScanningOffDuringDrainKeepsTheQueue(t *testing.T) {
 					LANRanges: []string{"192.168.10.0/24"},
 					Active:    inventory.ActiveWindow{Enabled: false, Days: []int{1, 2, 3, 4, 5, 6, 7}, From: "01:00", To: "05:00", Rate: 100, Exclusions: []string{"192.168.10.99"}},
 				},
-				ScopeConfirmed: true,
 			})
 			s.idleWithin(ctx) // the module has read the new settings before its next device
 			return err

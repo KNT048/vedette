@@ -19,12 +19,13 @@ export function CheckWithAiButton({ device, count, size = 'sm', label }: { devic
   const n = count ?? own ?? 0
   if (!n) return null
   const running = !!state?.run?.running
-  const title = !can ? t('common:needRole', { role: t('common:role.operator') })
+  // why a press would start nothing: said on the press, the button itself stays in reach
+  const why = !can ? t('common:needRole', { role: t('common:role.operator') })
     : state && !state.ready ? (state.reason ?? t('possible.check.notReady'))
-    : running ? t('nr.check.busy') : t('nr.check.how', { count: n })
+    : running ? t('nr.check.busy') : null
   return (
-    <Button ai size={size} disabled={!can || !state?.ready || running} title={title} busy={start.isPending} busyLabel={t('common:busy.starting')}
-      onClick={(e) => { e.stopPropagation(); start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (err) => toast.error(errorText(err)) }) }}>
+    <Button ai size={size} disabled={!state} title={why ?? t('nr.check.how', { count: n })} busy={start.isPending} busyLabel={t('common:busy.starting')}
+      onClick={(e) => { e.stopPropagation(); if (why) { toast.info(why); return } start.mutate({ device }, { onSuccess: () => toast.info(t('possible.check.started')), onError: (err) => toast.error(errorText(err)) }) }}>
       {label ?? t('nr.check.button')}
     </Button>
   )

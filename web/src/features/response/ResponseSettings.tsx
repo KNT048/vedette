@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Unsaved } from '@/components/common/SettingsLayout'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -69,6 +70,9 @@ function Form({ s }: { s: SettingsView }) {
   const [bh, setBh] = useState(String(s.ai.budget_hour))
   const [bd, setBd] = useState(String(s.ai.budget_day))
   const [error, setError] = useState<string | undefined>()
+  // the form is drawn anew when the stored settings change, so what it opened with is what is stored
+  const typed = JSON.stringify([perHour, expiry, [...chans].sort(), breaker, multi, windows, [...aiTrig].sort(), bh, bd])
+  const [opened] = useState(typed)
   const toggle = (list: string[], v: string, on: boolean) => (on ? [...new Set([...list, v])] : list.filter((x) => x !== v))
   const ready = s.channels.filter((c) => c.ready)
   const local = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60e3).toISOString().slice(0, 16) }
@@ -138,7 +142,10 @@ function Form({ s }: { s: SettingsView }) {
         </div>
       </fieldset>
       {error ? <Notice tone="danger" role="alert" className="mb-0" title={error} /> : null}
-      <div><Button type="submit" variant="primary" busy={save.isPending} busyLabel={t('common:busy.saving')}>{t('common:save')}</Button></div>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="primary" busy={save.isPending} busyLabel={t('common:busy.saving')}>{t('common:save')}</Button>
+        {typed !== opened ? <Unsaved>{t('core:form.unsaved')}</Unsaved> : null}
+      </div>
     </form>
   )
 }

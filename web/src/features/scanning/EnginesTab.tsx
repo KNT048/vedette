@@ -26,7 +26,7 @@ import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
 import { useCan } from '@/lib/session'
 import { useSetEngine } from './api'
-import { ScopeButton, ScopeDialog, TurnOnModule } from './Fixes'
+import { TurnOnModule } from './Fixes'
 import { AlertChannels } from './AlertChannels'
 import { runHref } from './places'
 import { InfoLine } from '@/components/common/InfoLine'
@@ -82,9 +82,8 @@ export function SetupFix({ e, d }: { e: Engine; d: Scanning }) {
   const admin = useCan('admin')
   const [open, setOpen] = useState<'osquery' | 'wazuh' | null>(null)
   if (e.state !== 'needs_setup' || !admin) return null
-  // an engine needs setup for the commitment only: zero networks is a valid scope (devices included one by one)
-  const scopeMissing = !d.safety.scope.confirmed_at
-  if (e.id === 'nmap-discovery' || (e.id === 'nuclei' && scopeMissing)) return <ScopeButton /> // the others of sensor-active follow it
+  // the checks on the LAN wait for network discovery: nobody turned scanning on yet
+  if (e.id === 'nuclei' && !d.safety.scope.confirmed_at) return <DependencyLink reason="" to="/scans?tab=engines#engine-nmap-discovery-switch" label={t('scanNow.turnOnDiscovery')} />
   if (e.id === 'nuclei') return <DependencyLink reason={t('fix.nucleiWindow')} to="/scans?tab=policy#win-from" label={t('fix.nucleiWindowLink')} />
   // SNMP is set up on a device's page; the card's reason says so
   if (e.id === 'snmp') return <DependencyLink reason="" to="/devices" label={t('fix.newSnmp')} />
@@ -161,8 +160,7 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
   const admin = useCan('admin')
   const set = useSetEngine()
   const [ask, setAsk] = useState<{ off: boolean; deps?: string } | null>(null)
-  // A switch refused for a missing scope opens the scope dialog and is tried again on save; no days links to the field
-  const [needScope, setNeedScope] = useState(false)
+  // a switch refused for a window without days links to the field
   const [noDays, setNoDays] = useState(false)
   const nameId = useId()
   const panelId = useId()
@@ -190,9 +188,8 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
           const list = ((err.details.missing ?? err.details.lacking ?? []) as string[]).map((m) => t(`common:modules.${m}.name`)).join(', ')
           setAsk({ off: false, deps: list ? t('ask.needs', { list }) : err.message }); return
         }
-        if (err instanceof ApiError && err.code === 'scope_not_confirmed') { setAsk(null); setNeedScope(true); return }
         if (err instanceof ApiError && err.code === 'no_days') { setAsk(null); setNoDays(true); return }
-        // dialog-toast: the switch without a dialog, or the retry once the scope dialog has saved and closed
+        // dialog-toast: the switch without a dialog
         if (!inDialog) toast.error(errorText(err))
       },
     })
@@ -230,7 +227,6 @@ function EngineRow({ e, d, open, onOpen }: { e: Engine; d: Scanning; open: boole
           ) : <span className="text-meta text-muted">{e.follows ? t('follows', { name: name(e.follows) }) : t('noSwitch')}</span>}
         </div>
       </div>
-      {needScope ? <ScopeDialog open onOpenChange={setNeedScope} onSaved={() => change(true)} /> : null}
       {noDays ? <DependencyLink reason={t('fix.noDays')} to="/scans?tab=policy#win-from" label={t('fix.noDaysLink')} /> : null}
       <div className="flex flex-wrap items-center gap-3"><SetupFix e={e} d={d} />{exposureOff ? <TurnOnModule module="exposure" name={t('common:modules.exposure.name')} /> : null}</div>
       <Runs e={e} d={d} />

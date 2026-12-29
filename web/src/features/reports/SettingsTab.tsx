@@ -17,8 +17,8 @@ import { useNewChannel } from '@/features/notify/NewChannel'
 import { ApiError } from '@/lib/api'
 import { useCan } from '@/lib/session'
 import { useDefinition, useSaveDefinition } from './api'
-import { ActionError } from './parts'
 import type { ReportDefinition, ReportDefinitionInput, ReportOptions } from './types'
+import { errorText } from '@/lib/errorText'
 
 // The box's rule for a recipient (modules/reports validate.go): a plain address of 120 characters at most, 20 addresses at most.
 const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/
@@ -53,7 +53,7 @@ function SettingsForm({ def }: { def: ReportDefinition }) {
   const [secErr, setSecErr] = useState('')
   const newChannel = useNewChannel('email')
   const reason = admin ? undefined : t('common:needRole', { role: t('common:role.admin') })
-  const dirty = JSON.stringify(f) !== JSON.stringify(input(def))
+  const dirty = email.trim() !== '' || JSON.stringify(f) !== JSON.stringify(input(def)) // an address typed and not added yet counts
   const opt = <K extends keyof ReportOptions>(k: K, v: ReportOptions[K]) => { setF((p) => ({ ...p, options: { ...p.options, [k]: v } })); save.reset() }
   // with the management page off nobody can get it alone: its recipients go back to the full report
   const sec = (k: keyof ReportOptions['sections'], v: boolean) => { setSecErr(''); opt('sections', { ...f.options.sections, [k]: v }); if (k === 'summary' && !v) setF((p) => ({ ...p, brief_recipients: [] })) }
@@ -157,8 +157,7 @@ function SettingsForm({ def }: { def: ReportDefinition }) {
           </SettingsGroup>
         </SettingsGroups>
 
-        {fieldShown ? null : <ActionError error={save.error} />}
-        <SaveBar dirty={dirty} status={dirty ? <span className="text-warn">{t('settings.unsaved')}</span> : null}
+        <SaveBar dirty={dirty} error={save.error && !fieldShown ? errorText(save.error) : null} status={dirty ? <span className="text-warn">{t('settings.unsaved')}</span> : null}
           actions={<>
             {dirty ? <Button onClick={() => { setF(input(def)); setEmail(''); setEmailErr(''); setNameErr(''); setSecErr(''); save.reset() }}>{t('settings.discard')}</Button> : null}
             <Button type="submit" variant="primary" disabled={!admin || !dirty} busy={save.isPending} busyLabel={t('common:busy.saving')} title={reason}>{t('common:save')}</Button>

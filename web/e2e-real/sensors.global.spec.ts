@@ -40,8 +40,8 @@ let base: Dev[] = [] // the devices of the box when the file starts (the box its
 let tz = 'UTC'
 
 const settings = async (c: Client) => (await api<Settings>(c, 'GET', '/inventory/settings')).body
-async function save(c: Client, over: Partial<Settings['active']>, extra: { lan_ranges?: string[]; confirm?: boolean } = {}) {
-  const body = { lan_ranges: extra.lan_ranges ?? [RANGE], active: { enabled: true, days: ALL_DAYS, from: orgClock(-1), to: orgClock(3), rate: 50, exclusions: [EXCLUDED], ...over }, fragile_kinds: ['printer', 'camera'], regular_scan_kinds: [], scope_confirmed: extra.confirm ?? true, scope_confirmed_at: null, scope_confirmed_by: null }
+async function save(c: Client, over: Partial<Settings['active']>, extra: { lan_ranges?: string[] } = {}) {
+  const body = { lan_ranges: extra.lan_ranges ?? [RANGE], active: { enabled: true, days: ALL_DAYS, from: orgClock(-1), to: orgClock(3), rate: 50, exclusions: [EXCLUDED], ...over }, fragile_kinds: ['printer', 'camera'], regular_scan_kinds: [], scope_confirmed_at: null, scope_confirmed_by: null }
   const r = await api<Settings>(c, 'PUT', '/inventory/settings', body)
   expect(r.status, `PUT /inventory/settings: ${JSON.stringify(r.body)}`).toBe(200)
   return r.body
@@ -68,7 +68,7 @@ test.beforeAll(async () => {
     expect(list[0]).toMatchObject({ last_seen: null, version: null })
     original = await settings(c)
     tz = (await api<{ timezone: string }>(c, 'GET', '/core/general')).body.timezone
-    expect(original.scope_confirmed_at, 'this file needs a box whose scope was confirmed in the first-run setup').not.toBeNull()
+    expect(original.scope_confirmed_at, 'this file needs a box whose first-run setup left scanning on').not.toBeNull()
     expect(await nmapRuns(), 'no nmap ran before this file').toEqual([])
   } finally { await c.dispose() }
 })
@@ -80,7 +80,7 @@ test.afterAll(async () => {
       expect((await api(c, 'PATCH', '/modules/sensor-passive', { enabled: true })).status, 'the module is back on').toBe(200)
     }
     await giveBack(c)
-    const r = await api<Settings>(c, 'PUT', '/inventory/settings', { ...original, scope_confirmed: true })
+    const r = await api<Settings>(c, 'PUT', '/inventory/settings', { ...original })
     expect(r.status, 'the first-run settings are back').toBe(200)
     expect(await settings(c)).toMatchObject({ lan_ranges: original.lan_ranges, active: original.active, fragile_kinds: original.fragile_kinds, regular_scan_kinds: original.regular_scan_kinds })
   } finally { await c.dispose() }
@@ -279,16 +279,6 @@ test('the sensor started again on the same recording makes no second device and 
     const obs = (await device(c, router.id)).observations
     expect(obs.filter((o) => o.current).map((o) => o.field).sort(), 'one value in use per field').toEqual(['kind', 'mac', 'model'])
     expect(obs, 'and no observation was added by the second read').toHaveLength(3)
-  } finally { await c.dispose() }
-})
-
-test('scope that is not attested cannot be saved with scanning on (INV-2): the refusal saves nothing', async () => {
-  const c = await as('admin')
-  try {
-    const before = await settings(c)
-    const r = await api<{ error: { code: string } }>(c, 'PUT', '/inventory/settings', { ...before, lan_ranges: [RANGE], active: { ...before.active, enabled: true }, scope_confirmed: false })
-    expect(r, 'refused, with the reason').toMatchObject({ status: 400, body: { error: { code: 'scope_not_confirmed' } } })
-    expect(await settings(c), 'nothing was saved').toEqual(before)
   } finally { await c.dispose() }
 })
 

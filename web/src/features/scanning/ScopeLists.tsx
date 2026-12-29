@@ -72,8 +72,10 @@ function EntryDialog({ title, label, hint, info, initial, placeholder, submitLab
  * not guessed); every range can be edited or removed; a range stored wrongly (an older version) shows its error on its row without
  * blocking the others. `cost` renders the cost of the ranges with the one typed in the dialog (null: none typed or not valid yet).
  */
-export function RangeList({ items, onChange, disabled, cost }: {
+export function RangeList({ items, onChange, onAdd, disabled, cost }: {
   items: string[]; onChange: (v: string[]) => void; disabled: boolean
+  /** The box stores a new range at once (the dialog stays open with its refusal); without it the range only joins the form. */
+  onAdd?: (range: string, note?: string) => Promise<unknown>
   /** The cost of `ranges`; it calls `onRefused` with whether a scope of them would be refused on save. */
   cost: (ranges: string[], onRefused: (refused: boolean) => void) => ReactNode
 }) {
@@ -139,7 +141,7 @@ export function RangeList({ items, onChange, disabled, cost }: {
             submitLabel={dlg.old === null ? t('safety.range.add') : t('safety.range.save')} onClose={() => setDlg(null)}
             check={(raw) => check(raw, dlg.old)} below={(draft) => <DraftCost ranges={withDraft(draft, dlg.old)} cost={cost} onRefused={setRefused} />}
             blocked={refused ? t('safety.range.refused') : null}
-            onSave={(v, n) => { onChange(dlg.old === null ? [...items, v] : items.map((x) => (x === dlg.old ? v : x))); setNote(n) }} />
+            onSave={(v, n) => { if (dlg.old === null && onAdd) return onAdd(v, n); onChange(dlg.old === null ? [...items, v] : items.map((x) => (x === dlg.old ? v : x))); setNote(n) }} />
         ) : null}
       </Dialog>
     </div>

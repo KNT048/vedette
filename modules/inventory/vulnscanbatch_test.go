@@ -44,10 +44,8 @@ func TestContract_VulnScanPolicy_CarefulAndIP(t *testing.T) {
 			if d.Careful != c.careful || d.IP != ip {
 				t.Errorf("Careful=%v IP=%v; want %v, %v", d.Careful, d.IP, c.careful, ip)
 			}
-			// denied: out of scope for the same device after the range changes
-			if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", okSettings("10.1.0.0/24")); err != nil {
-				t.Fatal(err)
-			}
+			// denied: nobody allowed scanning
+			e.exec(`UPDATE inv_setting SET value = '{}' WHERE key = 'scope'`)
 			d, err = e.svc.VulnScanPolicy(e.ctx(), id, true, false)
 			if err != nil || d.Allowed || d.IP.IsValid() || d.Careful {
 				t.Errorf("denied decision = %+v, %v; want no IP and not careful", d, err)

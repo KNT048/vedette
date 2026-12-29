@@ -17,7 +17,6 @@ import { ScanPickDialog, type PickChoice, type PickEntry } from './ScanPickDialo
 import type { RunningJob } from './types'
 import { ApiError } from '@/lib/api'
 import { isRefused, useRefusalText } from './ForecastLine'
-import { ScopeDialog } from './Fixes'
 import { isHere, runHref, runsHref } from './places'
 import { runningLabel } from './runningLabel'
 import { errorText } from '@/lib/errorText'
@@ -79,7 +78,6 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
   const say = useOutcomeWords()
   const [mine, setMine] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
-  const [scoping, setScoping] = useState(false)
   // a device the server asked consent for although the page did not know it needed it (a read without scan_scope, or one that moved)
   const [asked, setAsked] = useState<{ id: string; reason: ConsentReason }[]>([])
   const disc = q.data?.engines.find((e) => e.id === 'nmap-discovery')
@@ -101,10 +99,8 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
     sorted.go = sorted.go.filter((x) => x !== a.id)
     sorted.consent.push(a)
   }
-  const box = boxLevel(q.data)
-  const needsScope = box === 'scope'
-  // a device pick asks first when a device needs consent, cannot be scanned, or the commitment is not given (its tick is in the dialog)
-  const dialog = targets !== 'lan' && ids.length > 0 && (sorted.consent.length > 0 || sorted.blocked.length > 0 || needsScope)
+  // a device pick asks first when a device needs consent or cannot be scanned
+  const dialog = targets !== 'lan' && ids.length > 0 && (sorted.consent.length > 0 || sorted.blocked.length > 0)
   const noRanges = targets === 'lan' && !!q.data && q.data.safety.scope.lan_ranges.length === 0
   // the reason it cannot start, and the fix where it is (docs/UI.md §0)
   // an empty device pick is refused before anything else: the API reads an empty target list as a sweep of every network
@@ -112,15 +108,13 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
     : targets !== 'lan' && ids.length === 0 ? t('scanNow.none')
     : !disc ? null
     : targets === 'lan' && noRanges ? t('scanNow.noRanges')
-    : targets === 'lan' && needsScope ? t('scanNow.needsScope')
-    : !disc.enabled ? t('scanNow.discoveryOff')
+    : boxLevel(q.data) ? t('scanNow.discoveryOff')
     : disc.state === 'unavailable' || disc.state === 'error' ? disc.reason
     : !dialog && ids.length > MAX_RUN_TARGETS ? t('scanNow.tooMany', { max: MAX_RUN_TARGETS, count: ids.length }) : null
   // what the box says a press would do now: asked only for the one thing this button does, when nothing local already says no and no run of ours goes on
   const f = useForecast(targets === 'lan' ? 'lan_sweep' : 'device_check', targets === 'lan' ? null : ids[0], forecast && !!disc && !blocked && !ours && !sweeping && (targets === 'lan' || ids.length === 1))
   const said = forecast && !blocked && !ours && !sweeping && !run.isPending ? f.data : undefined
-  // the commitment a device pick asks for in the dialog is no refusal of the button
-  const refused = isRefused(said) && !(dialog && said?.reason === 'scope_not_confirmed')
+  const refused = isRefused(said)
   const forecastId = useId()
   const refusal = useRefusalText()
   // what a press would do when it would not simply start (it asks for consent first, it queues behind a run) is the button's
@@ -161,7 +155,7 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
       onError: (e) => {
         if (consentAsked(e)) { setAsking(true); return }
         toast.error(errorText(e))
-        // the scope changed since the page read it (no network left, the commitment withdrawn): read it again, so the button says why
+        // the scope changed since the page read it (no network left): read it again, so the button says why
         if (e instanceof ApiError && (e.code === 'no_ranges' || e.code === 'scope_not_confirmed')) void q.refetch()
       },
     })
@@ -190,7 +184,7 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
       consent={sorted.consent.map((x) => entry(x.id, t(`pick.consent.${x.reason}`)))}
       blocked={sorted.blocked.map((x) => entry(x.id, t(`pick.blocked.${x.reason}`), x.reason === 'never' ? `/devices/${encodeURIComponent(x.id)}?tab=overview#scan-settings` : undefined))}
       gentle={sorted.consent.some((x) => staysGentle(facts.get(x.id)))}
-      safety={needsScope ? q.data?.safety : null} failures={[run]} onRun={chosen} />
+      failures={[run]} onRun={chosen} />
   ) : null
   const content = <><Play />{iconOnPhone ? <span className="max-sm:hidden">{text}</span> : text}</>
   // icon only on a phone: no room kept for the busy words there either (the Button keeps the width of its busy label)
@@ -204,8 +198,6 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
       </RunningButton>
     )
   }
-  // opened from the popover of the inactive button; it stays open when the saved commitment makes the button active again
-  const scopeDialog = scoping ? <ScopeDialog open onOpenChange={setScoping} /> : null
   // why it cannot start, with the fix where there is one: from the button, never under it
   const why = blocked ?? (refused && said ? refusal(said) : null)
   // the reason is said once the box and the person's role are read (never an inactive button that turns active a moment later)
@@ -213,15 +205,8 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
   if (why && settled) {
     const fix = !admin ? null
       : targets === 'lan' && noRanges ? <Link to="/scans?tab=policy#scope">{t('scanNow.addNetwork')}</Link>
-      // the scope dialog belongs to the button, not to the popover (that closes as the dialog takes the focus)
-      : targets === 'lan' && needsScope ? <Button size="sm" onClick={() => setScoping(true)}>{t('scope.open')}</Button>
-      : disc && !disc.enabled ? <Link to="/scans?tab=engines#engine-nmap-discovery-switch">{t('scanNow.turnOnDiscovery')}</Link> : null
-    return (
-      <>
-        <InactiveButton {...look} name={text} reason={why} fix={fix}>{content}</InactiveButton>
-        {scopeDialog}
-      </>
-    )
+      : boxLevel(q.data) ? <Link to="/scans?tab=engines#engine-nmap-discovery-switch">{t('scanNow.turnOnDiscovery')}</Link> : null
+    return <InactiveButton {...look} name={text} reason={why} fix={fix}>{content}</InactiveButton>
   }
   return (
     <>
@@ -231,7 +216,6 @@ function LanButton({ targets, devices, label, variant = 'primary', size, classNa
       </Button>
       {queuedLine ? <span id={forecastId} hidden>{queuedLine}</span> : null}
       {pickDialog}
-      {scopeDialog}
     </>
   )
 }

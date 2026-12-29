@@ -128,10 +128,13 @@ function PickDevicesDialog({ included, onClose }: { included: Set<string>; onClo
     } catch { return } // the footer shows the refusal
     const checkable = [...picked.values()].filter((d) => d.ip && d.ip !== '—').map((d) => d.id).slice(0, MAX_CHECK)
     let checking = 0
+    let refused = ''
     if (now && checkable.length) {
-      try { await run.mutateAsync({ targets: checkable }); checking = checkable.length } catch { /* the window checks them */ }
+      try { await run.mutateAsync({ targets: checkable }); checking = checkable.length } catch (e) {
+        refused = t('addScan.checkFailed', { reason: errorText(e) }) // the window checks them
+      }
     }
-    const first = now ? (checking ? t('policyDevices.checking', { count: checking }) : t('addScan.window')) : ''
+    const first = now ? (checking ? t('policyDevices.checking', { count: checking }) : [refused, t('addScan.window')].filter(Boolean).join(' ')) : ''
     say.toast(saved.outcome, { said: [t('policyDevices.addedCount', { count: ids.length }), first].filter(Boolean).join(' ') })
     onClose()
   }

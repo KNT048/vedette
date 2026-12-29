@@ -79,7 +79,7 @@ var skipNote = map[string]string{ //nolint:gosec // G101: notes shown to the use
 	"excluded":                  "On the exclusion list; not scanned.",
 	"out_of_scope":              "Outside the confirmed scope now; not scanned.",
 	"no_ip":                     "The device has no IP address now; not scanned.",
-	"scope_not_confirmed":       "The scan scope commitment is not ticked any more; not scanned.",
+	"scope_not_confirmed":       "Scanning is not allowed on this box: not scanned.",
 	"box":                       "The Vedette box itself: scanned only when you pick it in Scan now.",
 	"regular_scan_never":        "Set to never be scanned, or its network scan is off, on its device page; not scanned.",
 	"declared_by_hand":          "Added by hand: its network scan is off until you turn it on on its page (Sources); not scanned.",

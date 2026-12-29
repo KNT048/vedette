@@ -242,7 +242,7 @@ function RenameForm({ d, onClose }: { d: DeviceDetail; onClose: () => void }) {
     })
   }
   return (
-    <DialogContent title={t('detail.renameDevice')}>
+    <DialogContent dirty={false} title={t('detail.renameDevice')}>
       <form onSubmit={submit} noValidate className="grid gap-4">
         <Field label={t('detail.renameLabel')} htmlFor="device-name" hint={t('detail.renameHint', { name: fallback })} error={bad ? t('detail.renameBad') : refused || undefined}>
           <Input id="device-name" autoFocus value={text} maxLength={64} placeholder={fallback} aria-invalid={bad || !!refused || undefined}

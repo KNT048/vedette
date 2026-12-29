@@ -23,7 +23,7 @@ func TestSweepPolicyAndSweptAwayAgreeOnRegularScanTypes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := SettingsInput{Settings: st, ScopeConfirmed: true}
+	in := SettingsInput{Settings: st}
 	in.LANRanges = []string{"192.168.10.0/24"}
 	in.Active = ActiveWindow{Enabled: true, Days: []int{1, 2, 3, 4, 5, 6, 7}, From: "23:00", To: "05:00", Rate: 50, Exclusions: []string{}}
 	in.RegularScanKinds = []string{"printer"}

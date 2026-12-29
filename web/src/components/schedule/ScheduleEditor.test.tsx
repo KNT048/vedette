@@ -53,6 +53,20 @@ describe('ScheduleEditor', () => {
     await expectNoA11yViolations()
   })
 
+  it('a refusal on a field folded under "More" opens it', async () => {
+    server.use(http.put('*/api/v1/schedules/:key', () => HttpResponse.json({ error: { code: 'invalid_schedule', message: 'That day has passed.', field: 'paused_until' } }, { status: 400 })))
+    const u = userEvent.setup()
+    render(<Harness ownerKey="exposure.target:xt-11" />)
+    await u.click(await screen.findByRole('button', { name: 'Change the schedule of Outside scan' }, T))
+    const dlg = within(await screen.findByRole('dialog'))
+    const more = dlg.getByRole('button', { name: 'Window and pause' })
+    await u.click(more)
+    expect(more).toHaveAttribute('aria-expanded', 'false')
+    await u.click(dlg.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(more).toHaveAttribute('aria-expanded', 'true'), T)
+    expect(dlg.getByText('That day has passed.')).toBeInTheDocument()
+  })
+
   it('refuses what the owner does not allow and says why at the field', async () => {
     const u = userEvent.setup()
     render(<Harness ownerKey="feeds.source:nvd" />)

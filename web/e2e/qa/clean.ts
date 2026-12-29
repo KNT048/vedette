@@ -28,6 +28,7 @@ export async function finishClean(page: Page) {
   await page.getByLabel('Repeat password', { exact: true }).fill('a-very-long-password-123')
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('textbox', { name: 'Range 1' }).fill('192.168.10.0/24')
+  await page.getByRole('checkbox', { name: 'Scan these networks and the devices I add later' }).uncheck()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('radio', { name: /Mid-size business/ }).click()
   await finishSetup(page)

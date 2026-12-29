@@ -198,8 +198,8 @@ export function HandleDialog({ device, rows, fix, software, complete = false, re
         ) : null}
         <DialogFooter>
           <DialogClose asChild><Button>{t('common:cancel')}</Button></DialogClose>
-          <Button variant="primary" disabled={chosen.length === 0} busy={handle.isPending} busyLabel={t('common:busy.saving')} onClick={() => submit()}>
-            {submitLabel ?? (decide ? t('decide.submit') : t('handle.submit', { count: chosen.length }))}
+          <Button variant="primary" busy={handle.isPending} busyLabel={t('common:busy.saving')} onClick={() => submit()}>
+            {submitLabel ?? (decide || !chosen.length ? t('decide.submit') : t('handle.submit', { count: chosen.length }))}
           </Button>
         </DialogFooter>
       </DialogContent>

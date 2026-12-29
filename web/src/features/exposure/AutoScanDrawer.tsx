@@ -118,10 +118,11 @@ function AutoScanBody({ node, onClose }: { node: TargetNode; onClose: () => void
       meta={first ? <span className="text-meta text-muted" aria-live="polite">{t('auto.step', { n: step })}</span> : null}
       footer={<>
         <FailureLine failure={failure} />
+        {waitAck ? <p id="auto-ack-why" className="basis-full text-meta text-muted">{t('setup.ack.hint')}</p> : null}
         {first && step === 2 ? <Button disabled={busy} onClick={() => setStep(1)}>{t('common:back')}</Button> : <Button disabled={busy} onClick={close}>{t('common:cancel')}</Button>}
         {first && step === 1
-          ? <Button variant="primary" disabled={waitAck || !admin} title={waitAck ? t('setup.ack.hint') : undefined} onClick={next}>{t('auto.nextButton')}</Button>
-          : <Button variant="primary" disabled={waitAck || !admin || !draft} title={waitAck ? t('setup.ack.hint') : undefined} busy={busy} busyLabel={t('common:busy.saving')} onClick={() => void submit()}>{first ? t('auto.turnOn') : t('common:save')}</Button>}
+          ? <Button variant="primary" disabled={waitAck || !admin} aria-describedby={waitAck ? 'auto-ack-why' : undefined} onClick={next}>{t('auto.nextButton')}</Button>
+          : <Button variant="primary" disabled={waitAck || !admin || !draft} aria-describedby={waitAck ? 'auto-ack-why' : undefined} busy={busy} busyLabel={t('common:busy.saving')} onClick={() => void submit()}>{first ? t('auto.turnOn') : t('common:save')}</Button>}
       </>}>
       <div className="grid gap-7 px-5 pt-4 pb-8">
         {blocked}

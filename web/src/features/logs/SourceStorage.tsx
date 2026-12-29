@@ -71,12 +71,14 @@ function SourceForm({ r, onDone }: { r: Row; onDone: () => void }) {
   const [size, setSize] = useState(gbInput(r.max_bytes))
   const [error, setError] = useState<string | undefined>()
   const span = r.id === 'span'
-  const limit = parseGB(size, 0.1, MAX_GB)
-  const cut = limit !== undefined && deletesNow(r, { keep_hours: hours, max_bytes: limit })
+  // with saving off the time and size fields are hidden: the stored ones are kept, and what was typed there cannot block Save
+  const limit = save ? parseGB(size, 0.1, MAX_GB) : r.max_bytes
+  const keepHours = save ? hours : r.keep_hours
+  const cut = save && limit !== undefined && deletesNow(r, { keep_hours: hours, max_bytes: limit })
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (limit === undefined) { setError(t('storage.sizeError')); return }
-    set.mutate({ id: r.id, save_lines: save, keep_hours: hours, max_bytes: limit }, { onSuccess: () => { toast.success(t('storage.saved', { name: r.name })); onDone() } })
+    set.mutate({ id: r.id, save_lines: save, keep_hours: keepHours, max_bytes: limit }, { onSuccess: () => { toast.success(t('storage.saved', { name: r.name })); onDone() } })
   }
   return (
     <DialogContent title={t('storage.title', { name: r.name })} description={t('storage.description')}>

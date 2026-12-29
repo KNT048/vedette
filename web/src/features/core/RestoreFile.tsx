@@ -75,7 +75,9 @@ export function RestoreFile({ disabled, title }: { disabled: boolean; title?: st
 
   async function doRestore() {
     if (!checked) return
-    setErrors({})
+    const missing = { ...(loss && !lossOk ? { loss: t('data.restore.ask.errSure') } : {}), ...(!password ? { password: t('data.purge.ask.errPassword') } : {}), ...(!sure ? { sure: t('data.restore.ask.errSure') } : {}) }
+    setErrors(missing)
+    if (Object.keys(missing).length) return
     let key: string | undefined
     if (askKey && keyFile) {
       const k = await keyBase64(keyFile)
@@ -132,6 +134,7 @@ export function RestoreFile({ disabled, title }: { disabled: boolean; title?: st
                           <Checkbox id="rf-loss" checked={lossOk} onCheckedChange={(on) => setLossOk(on === true)} className="mt-0.5" />
                           <Label htmlFor="rf-loss">{t('setup.restore.understand')}</Label>
                         </div>
+                        {errors.loss && !lossOk ? <p role="alert" className="text-meta text-danger">{errors.loss}</p> : null}
                       </>
                     )}
                   </>
@@ -155,6 +158,7 @@ export function RestoreFile({ disabled, title }: { disabled: boolean; title?: st
                 <Checkbox id="rf-sure" checked={sure} onCheckedChange={(on) => setSure(on === true)} />
                 <Label htmlFor="rf-sure">{t('data.restore.ask.understand')}</Label>
               </div>
+              {errors.sure && !sure ? <p role="alert" className="text-meta text-danger">{errors.sure}</p> : null}
             </>
           ) : null}
           {errors.form ? <p role="alert" className="text-sm text-danger">{errors.form}</p> : null}
@@ -163,7 +167,7 @@ export function RestoreFile({ disabled, title }: { disabled: boolean; title?: st
           <DialogFooter>
             <Button disabled={busy} onClick={() => setOpen(false)}>{t('common:cancel')}</Button>
             {checked
-              ? <Button variant="danger" disabled={!sure || !password || (loss && !lossOk)} busy={restore.isPending} busyLabel={t('setup.restore.importing')} onClick={() => void doRestore()}>{t('data.restore.ask.confirm')}</Button>
+              ? <Button variant="danger" busy={restore.isPending} busyLabel={t('setup.restore.importing')} onClick={() => void doRestore()}>{t('data.restore.ask.confirm')}</Button>
               : <Button variant="primary" busy={upload.isPending} busyLabel={t('setup.restore.checking')} onClick={() => void check()}>{t('data.restore.file.check')}</Button>}
           </DialogFooter>
         </DialogContent>

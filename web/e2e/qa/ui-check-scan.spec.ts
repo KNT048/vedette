@@ -3,25 +3,23 @@ import { collectErrors, expectAccessible, startWithSample } from '../helpers'
 import { begin, noHScroll, stepper, THEMES } from './ui-check-shared'
 import { finishClean } from './clean'
 
-// "As the IT operator I try to scan before confirming I may scan those networks; as the admin I set the weekly schedule."
+// "As the IT operator I try to scan while scanning is off; as the admin I set the weekly schedule."
 // #850: Scans › Advanced (Safe checks card: schedule) / Scan policy (window). weekdays 1-7, Monday first. Server refusal: 400 commitment_required.
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-test('without the commitment: scanning is refused in the screen and by the server (400 commitment_required) with a clear message', async ({ page }, info) => {
+test('scanning switched off in setup: a scan is refused in the screen and by the server (400 commitment_required) with a clear message', async ({ page }, info) => {
   const errors = collectErrors(page)
   const shot = stepper(page, info, 'scan-commitment', 'light')
-  await finishClean(page) // commitment NOT ticked
+  await finishClean(page) // scanning switched off
   await page.goto('/scans')
-  await expect(page.getByRole('region', { name: 'Needs you' })).toContainText('No active scan leaves the box until you confirm that the networks and the devices it scans belong to your company.') // the first thing the page asks for
+  await expect(page.getByRole('region', { name: 'Needs you' })).toContainText('Vedette only listens until you turn on network discovery.') // the first thing the page asks for
   await page.goto('/scans?tab=engines')
   const nuclei = page.getByRole('listitem', { name: /Safe checks \(Nuclei\)/ })
-  await expect(nuclei.getByText(/The scan scope commitment is not ticked yet/)).toBeVisible()
+  await expect(nuclei.getByText(/Scanning is not allowed on this box yet/)).toBeVisible()
   await expect(nuclei.getByRole('button', { name: 'Run safe checks now' })).toBeDisabled() // refused in the screen, not only by the server
   await shot('engines')
   await page.goto('/scans?tab=policy')
-  await expect(page.getByText('Not confirmed yet: no active scan leaves the box until you tick it.')).toBeVisible()
-  await expect(page.getByRole('checkbox', { name: /I confirm these network/ })).not.toBeChecked() // the way forward is right here
   // the user typed 192.168.10.0/24 during setup: the next screen must not claim no range was entered
   await expect(page.getByRole('list', { name: 'Network ranges' })).toContainText('192.168.10.0/24')
   await expect.soft(page.getByText(/No range yet/), 'setup asked for a range but the scan page says none was entered').toHaveCount(0)
@@ -33,11 +31,11 @@ test('without the commitment: scanning is refused in the screen and by the serve
   console.log('API RESULT', JSON.stringify(res))
   expect(res.status).toBe(400)
   expect(res.json.error.code).toBe('commitment_required')
-  expect(res.json.error.message).toMatch(/does not scan until the scope commitment is ticked/)
-  // Nuclei's schedule: enabling it without a commitment says nothing runs
+  expect(res.json.error.message).toMatch(/Scanning is not allowed on this box yet/)
+  // Nuclei's schedule: enabling it before scanning is turned on says nothing runs
   await page.goto('/scans?tab=engines#nuclei')
   await shot('safety-clean')
-  await expect(page.getByText(/nothing runs until the scan scope commitment is ticked/)).toBeVisible()
+  await expect(page.getByText(/nothing runs until network discovery is turned on/)).toBeVisible()
   await noHScroll(page, 'scan clean')
   expect(errors.filter((e) => !/status of (4|5)\d\d/.test(e))).toEqual([])
 })

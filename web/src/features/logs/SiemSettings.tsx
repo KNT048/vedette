@@ -86,7 +86,6 @@ function SiemForm({ cfg }: { cfg: SiemConfig }) {
   // Save and send test in the one save bar under the groups, which sticks to the bottom of the view while something changed.
   return (
     <form onSubmit={onSave} className="grid gap-3" noValidate aria-label={t('common:shell.siem')}>
-      {error ? <Notice tone="danger" role="alert" title={error} className="mb-0" /> : null}
       {stopped && !error ? <Notice tone="danger" role="status" title={t('siem.lostTitle')} className="mb-0">{t('siem.lostBody')}</Notice>
         : lost && !error ? <Notice tone="warn" role="status" title={t('siem.lostKeyTitle')} className="mb-0">{t('siem.lostKeyBody')}</Notice> : null}
       <SettingsGroups label={t('common:shell.siem')}>
@@ -133,7 +132,7 @@ function SiemForm({ cfg }: { cfg: SiemConfig }) {
           <CodeBlock label={t('siem.sample')} code={siemSample(format)} />
         </SettingsGroup>
       </SettingsGroups>
-      <SaveBar dirty={dirty} status={dirty ? t('siem.unsaved') : null} actions={<>
+      <SaveBar dirty={dirty} error={error} status={dirty ? t('siem.unsaved') : null} actions={<>
         <Button disabled={!isAdmin || (save.isPending && !withTest)} busy={testing} busyLabel={t('siem.testing')} title={adminOnly}
           aria-describedby="siem-test-wait" onClick={(e) => onSave(e, true)}><Send />{t('siem.saveTest')}</Button>
         <Button type="submit" variant="primary" disabled={!isAdmin || testing} busy={save.isPending && !withTest} busyLabel={t('common:busy.saving')} title={adminOnly}>{t('siem.save')}</Button>

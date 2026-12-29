@@ -107,6 +107,7 @@ export default function ConnectionsSection() {
                     ]} />
                   </>}>
                   <div className="grid gap-3">
+                    {!c.enabled && !unsupported ? <p className="text-meta text-muted">{t('connections.testOff')}</p> : null}
                     {c.pin ? <p className="text-meta text-muted"><Trans t={t} i18nKey={PIN_LINE[c.pin.kind]} values={{ value: c.pin.value, when: fmtRelative(c.pin.first_seen) }} components={{ code: <code className="break-all font-mono text-caption text-ink" /> }} /></p> : unsupported ? null : <div className="flex items-center gap-1"><p className="text-meta text-muted">{t('connections.firstTestNote')}</p><InfoTip topic={t('connections.f.pin')}>{t('connections.firstTestInfo')}</InfoTip></div>}
                     <BusyNote busy={test.isPending && test.variables === c.id}>{t('connections.testWaiting', { s: mcp ? 45 : 30 })}</BusyNote>
                     {unsupported ? <p className="text-meta">{t('connections.unsupportedBody')}</p> : null}

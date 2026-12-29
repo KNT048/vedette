@@ -56,11 +56,13 @@ describe('logs: learning to read a device', () => {
     expect(audited('logs.learned_use')).toBe(true)
   })
 
-  it('Use is locked with nothing ticked, and Not now drops what waits', async () => {
+  it('Use with nothing ticked says so, and Not now drops what waits', async () => {
     const u = userEvent.setup()
     const d = await drawer('ls-gate', 'GATE')
     for (const box of await d.findAllByRole('checkbox')) await u.click(box)
-    expect(d.getByRole('button', { name: 'Use' })).toBeDisabled()
+    await u.click(d.getByRole('button', { name: 'Use' }))
+    expect(d.getByRole('alert')).toHaveTextContent('Tick at least one to use.')
+    expect(audited('logs.learned_use')).toBe(false)
     await u.click(d.getByRole('button', { name: 'Not now' }))
     expect(await d.findByText(/Vedette looked on .*, and nothing is in use\./)).toBeInTheDocument()
     expect(audited('logs.learned_not_now')).toBe(true)

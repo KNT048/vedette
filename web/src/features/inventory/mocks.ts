@@ -74,12 +74,18 @@ export const settingsStore = collection<StoredSettings>('inv_settings', () => ({
   fragile_kinds: ['printer', 'camera', 'nvr', 'nas', 'ap', 'iot'], regular_scan_kinds: [],
   scope_confirmed_at: daysAgo(36), scope_confirmed_by: 'admin@acme.example',
 }), () => ({
-  // Fresh install: no network range yet, the scope is not confirmed so there is no active scan. The administrator declares it under Scans › Scan policy.
+  // Fresh install: no network range yet, and scanning is not turned on yet.
   lan_ranges: [],
   active: { enabled: false, days: [1, 2, 3, 4, 5, 6, 7], from: '22:00', to: '05:00', rate: 50, exclusions: [] },
   fragile_kinds: ['printer', 'camera', 'nvr', 'nas', 'ap', 'iot'], regular_scan_kinds: [],
   scope_confirmed_at: null, scope_confirmed_by: null,
 }))
+/** Who allowed scanning the scope, after a save (the box's attest): adding a range or turning scanning on records it. */
+export function attest(prev: StoredSettings, ranges: string[], enabled: boolean): Pick<StoredSettings, 'scope_confirmed_at' | 'scope_confirmed_by'> {
+  const added = ranges.some((r) => !prev.lan_ranges.includes(r))
+  if (prev.scope_confirmed_at ? !added : !enabled) return { scope_confirmed_at: prev.scope_confirmed_at, scope_confirmed_by: prev.scope_confirmed_by }
+  return { scope_confirmed_at: nowIso(), scope_confirmed_by: currentUser()?.email ?? null }
+}
 // Only the sensor of this box itself (multiple sites are not supported yet).
 type StoredSensor = Omit<Sensor, 'interface' | 'interfaces' | 'span' | 'chosen' | 'span_status' | 'capture_error' | 'kernel_dropped' | 'identity_texts' | 'headers' | 'upnp_locations' | 'upnp_reads'>
 /** What the sensor and the description reads counted (the heartbeat's drops, core's own counts): demo numbers while online, the
@@ -1012,7 +1018,7 @@ const SNMP_MSG: Partial<Record<SnmpReason, (s: StoredSnmp, a: Asset) => string>>
   not_approved: (_s, a) => `${deviceName(a) || 'This device'} is not approved yet. SNMP secrets are sent only to devices a person approved: approve it under Devices, To review, then check again.`,
   out_of_scope: (_s, a) => `${a.ip} is outside the LAN ranges: turn SNMP on for this device on its page (Sources), or save its SNMP settings again, to read it there. The LAN ranges are not widened for it.`,
   scanning_off: () => 'Active scanning is off under Scans › Advanced, so nothing is sent.',
-  scope_not_confirmed: () => 'The scan scope commitment is not ticked under Scans › Scan policy, so nothing is sent.',
+  scope_not_confirmed: () => 'Scanning is not allowed on this box yet (Scans, Advanced, Network discovery), so nothing is sent.',
   declared_by_hand: () => 'This device was added by hand and its SNMP is not turned on (Sources): save its SNMP settings, or turn SNMP on, to read it.',
   snmp_off: () => 'SNMP is turned off for this device on its page (Sources), so nothing is sent.',
   excluded: (s) => `${s.read_from} is on the exclusion list under Scans › Scan policy: Vedette never touches it, not even with SNMP.`,
@@ -2025,18 +2031,15 @@ export const handlers = [
     const excl = Array.isArray(act.exclusions) ? act.exclusions.map((x) => String(x).trim()) : []
     for (const x of excl) if ((!IPV4_RE.test(x) && !CIDR_RE.test(x)) || (CIDR_RE.test(x) && hasHostBits(x))) return fail(400, 'bad_exclusion', `Exclusion "${x.slice(0, 30)}" is not valid. Enter an IP (192.168.10.10) or a valid range (192.168.10.0/28).`)
     if (act.enabled && act.days.length === 0) return fail(400, 'no_days', 'Choose at least one day for the scan window, or turn active scanning off.')
-    if (act.enabled && b.scope_confirmed !== true) return fail(400, 'scope_not_confirmed', 'Tick the confirmation that these network ranges belong to your company and you are allowed to scan them. Vedette only scans within the confirmed scope.')
     const kinds = Array.isArray(b.fragile_kinds) ? b.fragile_kinds : null
     if (!kinds || kinds.some((k) => !KINDS.includes(k))) return fail(400, 'bad_kinds', 'The list of fragile device types is not valid.')
     const regular = Array.isArray(b.regular_scan_kinds) ? b.regular_scan_kinds : []
     if (regular.some((k) => !KINDS.includes(k))) return fail(400, 'bad_kinds', 'The list of device types for regular scans is not valid.')
     const prev = loadSettings()
-    const confirmedNow = b.scope_confirmed === true
     const next: StoredSettings = {
       lan_ranges: ranges, fragile_kinds: [...new Set(kinds)], regular_scan_kinds: [...new Set(regular)].filter((k) => kinds.includes(k)),
       active: { enabled: act.enabled, days: [...new Set(act.days)].sort(), from: act.from, to: act.to, rate: act.rate, exclusions: [...new Set(excl)] },
-      scope_confirmed_at: confirmedNow ? (prev.scope_confirmed_at && sameSet(prev.lan_ranges, ranges) ? prev.scope_confirmed_at : nowIso()) : null,
-      scope_confirmed_by: confirmedNow ? (prev.scope_confirmed_at && sameSet(prev.lan_ranges, ranges) ? prev.scope_confirmed_by : (currentUser()?.email ?? null)) : null,
+      ...attest(prev, ranges, act.enabled),
     }
     settingsStore.set(next)
     applyFragilePolicy()
@@ -2352,8 +2355,6 @@ export const handlers = [
     return HttpResponse.json({ ok: reason === 'ok', reason, message, answer, snmp: deviceSnmp(allAssets().find((x) => x.id === a.id) ?? a) } satisfies SnmpCheckResult)
   }),
 ]
-
-function sameSet(a: string[], b: string[]) { return a.length === b.length && a.every((x) => b.includes(x)) }
 
 // Shared inside the mock layer: the scan module reads the network ranges and scope confirmation from here.
 export { settingsStore as inventorySettingsStore }

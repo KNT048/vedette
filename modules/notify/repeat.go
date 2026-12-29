@@ -215,7 +215,7 @@ const (
 // takes them into it when its words hold for them too (as serious, and it saw the same: a lookup, a blocked attempt or a connection), the
 // others get one more notice with the words of the repeat. newFrom: the repeat comes from an address no known device has and the incident
 // did not name. connected: the repeat is a connection and the incident told of less until now (retell gave the notices that wait its
-// words): its devices are told again, and at once.
+// words): its devices are told again, and at once, with those of a notice that waits for its pause, which that one replaces.
 func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, firstSeen string, in IncidentInput, newFrom, connected bool, at time.Time) error {
 	untold, err := incidentDevices(ctx, tx, incidentID, true)
 	if err != nil || len(untold) == 0 && !newFrom && !connected {
@@ -228,17 +228,18 @@ func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, fi
 	if err != nil {
 		return err
 	}
+	if connected {
+		if waiting, untold, err = s.dropPaused(ctx, tx, waiting, untold); err != nil {
+			return err
+		}
+	}
 	has := map[channel.Type]bool{}
 	for _, w := range waiting {
 		if in.Severity.rank() > w.notice.Severity.rank() || in.strength() != strength(w.notice.Attempt, w.notice.LookedUp) {
 			continue
 		}
 		has[w.ch] = true
-		for _, d := range untold {
-			if len(w.notice.Devices) < maxNoticeItems && !slices.Contains(w.notice.DeviceIDs, d.ID) {
-				w.notice.Devices, w.notice.DeviceIDs = append(w.notice.Devices, d.Name), append(w.notice.DeviceIDs, d.ID)
-			}
-		}
+		w.notice.addDevices(untold)
 		if newFrom && !mentions(w.notice.Title, in.From) && !mentions(w.notice.What, in.From) {
 			w.notice.What = appendLine(w.notice.What, alsoFrom+in.From+".")
 		}
@@ -268,13 +269,45 @@ func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, fi
 	n := Notice{ID: incidentID + "-raised-connected", Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title),
 		What: in.What, Action: in.Action, Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + incidentID), At: at,
 		Only: only, Attempt: in.Attempt, LookedUp: in.LookedUp}
-	if !connected {
+	if connected { // the description of the incident also has the addresses that no known device has
+		if err := tx.QueryRowContext(ctx, `SELECT what FROM notify_incident WHERE id = ?`, incidentID).Scan(&n.What); err != nil {
+			return fmt.Errorf("notify: read the words of an incident: %w", err)
+		}
+	} else {
 		if n.After, err = s.devicesWait(ctx, tx, incidentID, firstSeen); err != nil {
 			return err
 		}
 		n.ID = moreNoticeID(incidentID, s.now(), fmt.Sprintf("-%s-%d", in.Severity, in.strength()))
 	}
 	return s.queueIncident(ctx, tx, incidentID, n)
+}
+
+// dropPaused takes the notices that wait for their pause out of the queue, and adds the devices they name to devs.
+func (s *Service) dropPaused(ctx context.Context, tx *sql.Tx, waiting []waitingNotice, devs []Device) (rest []waitingNotice, named []Device, err error) {
+	for _, w := range waiting {
+		if !w.notice.NotBefore.After(s.now()) {
+			rest = append(rest, w)
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM notify_pending WHERE id = ?`, w.row); err != nil {
+			return nil, nil, fmt.Errorf("notify: replace a waiting notice: %w", err)
+		}
+		paused := make([]Device, len(w.notice.DeviceIDs))
+		for i, id := range w.notice.DeviceIDs {
+			paused[i] = Device{ID: id, Name: w.notice.Devices[i]}
+		}
+		devs = devicesFirst(devs, paused)
+	}
+	return rest, devs, nil
+}
+
+// addDevices names devs in the notice as far as it has room for those it does not name.
+func (n *Notice) addDevices(devs []Device) {
+	for _, d := range devs {
+		if len(n.Devices) < maxNoticeItems && !slices.Contains(n.DeviceIDs, d.ID) {
+			n.Devices, n.DeviceIDs = append(n.Devices, d.Name), append(n.DeviceIDs, d.ID)
+		}
+	}
 }
 
 // devicesFirst is first, then the devices of rest that are not in it.
@@ -390,6 +423,7 @@ func retell(ctx context.Context, tx *sql.Tx, incidentID string, in IncidentInput
 	}
 	for _, w := range waiting {
 		w.notice.Title, w.notice.What, w.notice.Action, w.notice.Attempt, w.notice.LookedUp = title, what, in.Action, in.Attempt, in.LookedUp
+		w.notice.addDevices(in.Devices)
 		if err := saveWaiting(ctx, tx, &w); err != nil {
 			return err
 		}

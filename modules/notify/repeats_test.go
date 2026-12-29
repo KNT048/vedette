@@ -902,6 +902,46 @@ func TestAConnectionAfterALookupIsToldAndIsNewAgain(t *testing.T) {
 	}
 }
 
+// The lookup of a second device waits ten minutes for others to go with it. A connection does not wait for that: one message says it at
+// once, with the devices and the address that were waiting, and none follows.
+func TestAConnectionDoesNotWaitForThePauseOfALaterDevice(t *testing.T) {
+	t.Parallel()
+	for name, connects := range map[string]string{"the first device": "pc-1", "the waiting device": "pc-2", "a third": "pc-3"} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := logBench(t)
+			seen := 0
+			e.pubBadAddress(badSight("looked up", "high", "pc-1"))
+			wantMessages(t, e.told(&seen), 1, "pc-1 looked up bad.example")
+			e.pubBadAddress(badSight("looked up", "high", "pc-2"))
+			unknown := badSight("looked up", "high", "192.0.2.77")
+			unknown["devices"], unknown["src_ip"] = devicesOf(), "192.0.2.77"
+			e.pubBadAddress(unknown)
+			wantMessages(t, e.told(&seen), 0)
+			e.pubBadAddress(badSight("connected to", "high", connects))
+			wantMessages(t, e.told(&seen), 1, connects+" connected to bad.example", "pc-2", "Also from 192.0.2.77.")
+			e.clock.Add(2 * time.Hour)
+			wantMessages(t, e.told(&seen), 0)
+		})
+	}
+}
+
+// In quiet hours the connection waits with the words it has, like any other message; a pause that would have ended in them does not hold it
+// while they have not begun.
+func TestAConnectionIsHeldByQuietHoursOnly(t *testing.T) {
+	t.Parallel()
+	e := logBench(t) // now is 10:00
+	seen := 0
+	e.rules(notify.Quiet{Enabled: true, From: "10:05", To: "18:00"})
+	e.pubBadAddress(badSight("looked up", "high", "pc-1"))
+	wantMessages(t, e.told(&seen), 1)
+	e.pubBadAddress(badSight("looked up", "high", "pc-2")) // due in the quiet hours
+	e.pubBadAddress(badSight("connected to", "high", "pc-2"))
+	wantMessages(t, e.told(&seen), 1, "pc-2 connected to bad.example")
+	e.clock.Add(9 * time.Hour)
+	wantMessages(t, e.told(&seen), 0)
+}
+
 // A device that only looked a name up is not named by a message that says a device connected, nor the reverse.
 func TestADeviceThatOnlyLookedUpIsNotAddedToAMessageAboutAConnection(t *testing.T) {
 	t.Parallel()

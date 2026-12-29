@@ -1783,6 +1783,13 @@ describe('notify: how incidents about many things are said (S-ALERT-3)', () => {
     expect(await screen.findByRole('dialog', { name: 'Lookup of a known-bad name' })).toBeInTheDocument()
   })
 
+  it('a case of blocked attempts and lookups is no connection, in its title and in its kind', async () => {
+    serve(inc('a', { attempt: true }), inc('b', { looked_up: true }))
+    renderApp('/incidents')
+    await userEvent.click(await screen.findByRole('link', { name: 'PC-1 tried to reach or looked up 2 known-bad addresses, 2 times' }))
+    expect(within(await screen.findByRole('dialog')).getByText('Attempt to reach a known-bad address')).toBeInTheDocument()
+  })
+
   it('a case that mixes lookups and connections says both', async () => {
     serve(inc('a', { looked_up: true }), inc('b'))
     renderApp('/incidents')

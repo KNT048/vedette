@@ -923,6 +923,7 @@
       "trap": "{{device}} touched {{count}} traps, {{times}} times",
       "bad_address": "{{device}} reached {{count}} known-bad addresses, {{times}} times",
       "bad_address_attempt": "{{device}} tried to reach {{count}} known-bad addresses, {{times}} times",
+      "bad_address_attempt_some_lookups": "{{device}} tried to reach or looked up {{count}} known-bad addresses, {{times}} times",
       "bad_address_mixed": "{{device}}: {{count}} incidents with known-bad addresses, some attempts blocked",
       "bad_address_lookup": "{{device}} looked up {{count}} known-bad names, {{times}} times",
       "bad_address_some_lookups": "{{device}} reached or looked up {{count}} known-bad addresses, {{times}} times",

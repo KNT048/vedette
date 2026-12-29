@@ -391,7 +391,12 @@ Cannot (tier core). Removing `core` = no binary any more.
 ## Modifying: the nmap run route's consent and refusals (`DiscoveryRunner.Run`'s `override`, `RunConsent.Consented`, `runError`; INV-40 (4))
 - **sensor-active** `StartManual` (INV-21) through `cmd/vedette/scanning.go` `discoveryRunner` and `discoveryErr` (`ErrNoRanges` → `core.ErrNoRanges`).
 - **The forecast** (`DiscoveryRefusal`) answers the same codes; `docs/API_CONVENTIONS.md` 3.3 catalogues them (`TestEveryErrorCodeOfCoreIsCatalogued`).
-- **Setup** (`parseLan`): zero networks is valid; the inventory's `SetupScope` then turns active scanning on with the commitment.
+- **Setup** (`parseLan`): zero networks is valid; the inventory's `SetupScope` then turns active scanning on when setup's scan switch is on (`commitment`, on in the wizard unless switched off; an API caller that leaves it out gets a box that only listens).
+
+## Modifying: the safety block's writes (`SafetyStore`, `PUT /scanning/safety`, `POST /scanning/safety/ranges`, `/exclusions`; INV-40 (2))
+- **inventory** stores it and decides who is recorded as having allowed scanning (INV-7, INV-32; `cmd/vedette/scanning.go` `scanningSafety` adapts it): a request carries no confirmation, only `lan_ranges` or one `range`.
+- **The web** stores a range at once from the scan policy (`scanning/SafetyTab.tsx`, `ScopeLists.tsx`) and Home (`feeds/AddRangeDialog.tsx`), and joins it to the form while the policy has unsaved changes. A refusal shows in the `SaveBar` or under the dialog's field.
+- **The one conflict** is 409 `safety_changed` on the full save; an added range or exclusion only appends.
 
 ## Adding: Internet access (INV-65: `core/outproxy`, `modules/core/internet.go`, `cmd/vedette/internet.go`, `host/{api,ops}/proxy.go`, `web/src/features/core/Internet*.tsx`)
 - **`outproxy.Router`**: `New(guard)`, `Set(Config)`, `Try(Config)` (the test of an unsaved proxy), `Wrap(transport, func(host) Trust)`, `Probe`; a `*Transport` is an `http.RoundTripper` with `With`, `Direct`, `CloseIdleConnections`. Used by feeds, the update check, the shared research, ai (cloud profiles, news, reference pages), auth-oidc, notify and the certificate-transparency search. A new outbound client that should work behind a proxy takes the router and picks its `Trust`; choosing `Typed` for an address that came from data opens a way into the customer's network.

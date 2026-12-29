@@ -19,7 +19,7 @@ import (
 // Scope is what the inventory says about the scan scope (INV-11: scan only reads it, never writes the commitment).
 type Scope struct {
 	Networks    []string // lan_ranges
-	ConfirmedAt string   // ISO time of the commitment; "" when it is not ticked
+	ConfirmedAt string   // ISO time of the commitment; "" while nobody allowed scanning
 	ConfirmedBy string
 }
 
@@ -117,7 +117,7 @@ func (s *Service) loc(ctx context.Context) (*time.Location, bool) {
 	return nil, false
 }
 
-// Commitment is who ticked the scope commitment and when (contract.ts ScanScope.commitment).
+// Commitment is who allowed scanning the scope and when (contract.ts ScanScope.commitment).
 type Commitment struct {
 	ConfirmedAt string `json:"confirmed_at"`
 	By          string `json:"by"`

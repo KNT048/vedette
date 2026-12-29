@@ -40,7 +40,7 @@
 
    ![The Network step with the range list and the scan box](images/01-setup-network.webp)
 
-   ① the box's own network ② Add range ③ the confirmation and the line that says what it does now
+   ① the box's own network ② Add range ③ the scan switch and the line that says what it does now
 
 6. **Modules** (step 4). Pick **Small business** (your devices, the exploited vulnerabilities that match them, alerts and fixes), **Mid-size business** (adds network scanning and your Internet exposure) or **Custom** (tick each module yourself; a module that needs another ticks it too).
 

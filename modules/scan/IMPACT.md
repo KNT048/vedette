@@ -7,6 +7,7 @@
 
 ## Modifying: `DeviceChanged`, `Service.dev`, the per-device context of `scanTarget`
 - **cmd/vedette** `wiring.go` subscribes `inventory.asset.updated` (module on). A device's part stops alone (`noteTurnedOff`); the run's `status` stays `done`. Dropping the per-device context makes a scan turned off on the device page keep running until the run ends, which the Sources card says does not happen.
+- **inventory** `scope_confirmed_at` (inventory INV-7) is the one permission `can_scan`, `StartRun` and the schedule go by (INV-2, INV-11): it is recorded when a network is added to a box that scans, or when network discovery is turned on, and turning discovery off afterwards does not take it back, so the LAN checks go on.
 - **inventory** `VulnScanPolicy` (INV-37, INV-62): a device outside the automatic scope (network scan off, added by hand, outside the networks, address in doubt) is refused unless the person consented to it (`consented`); the target list says `needs_consent` for it, and `DeviceChanged` re-reads it with the run's consent (`devRun.consented`).
 
 ## Modifying: the shared window, rate and exclusions (`Inventory.Checks`, `settings`, `Engine`; INV-16)

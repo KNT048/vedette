@@ -120,6 +120,8 @@ func debUpstream(v string) string {
 // version and names another upstream release gives no full version, so NVD decides it; the signed kernel sources (linux-signed*)
 // are the exception, their binaries carry the kernel's own version.
 //
+// A .NET row also says which parts of .NET the list shows at its version (dotnetParts).
+//
 // A "windows_os" row (withWindows: the node's Windows release with its update revision) gives the operating system's own row
 // (windowsRow), first in the list so a list cut at limit keeps it.
 func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, dropped int) {
@@ -329,6 +331,7 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 			add(name, name, name, version, nil, false, "", "", conf, observe.PkgMeta{})
 		}
 	}
+	dotnetParts(items, snaps)
 	return items, dropped
 }
 

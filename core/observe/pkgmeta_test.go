@@ -22,3 +22,20 @@ func TestClean_SourceVersion(t *testing.T) {
 		}
 	}
 }
+
+// A part list is kept sorted and without repeats when it is plain lower-case words one space apart; any other text is dropped and the
+// other fields stay.
+func TestClean_Parts(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"runtime": "runtime", "sdk runtime desktop": "desktop runtime sdk", "runtime runtime": "runtime",
+		"a b c d e f g h": "a b c d e f g h", strings.Repeat("a", 20): strings.Repeat("a", 20),
+		"": "", "a b c d e f g h i": "", strings.Repeat("a", 21): "", "Runtime": "", "runtime  sdk": "", " runtime": "", "runtime ": "",
+		"runtime,sdk": "", "asp-net": "", "sdk2": "", "runtime\nsdk": "",
+	} {
+		got := PkgMeta{Vendor: "Acme", Parts: in}.Clean()
+		if got.Parts != want || got.Vendor != "Acme" {
+			t.Errorf("%q: %+v, want parts %q", in, got, want)
+		}
+	}
+}

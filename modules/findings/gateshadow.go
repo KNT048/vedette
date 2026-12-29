@@ -33,7 +33,8 @@ const (
 	prodLineFixed       = "line_fixed"                // a vendor's line statement: fixed, last affected or introduced
 	prodLineUnaffected  = "line_unaffected"           // a vendor's line statement: the line is not affected
 	prodLineConvention  = "line_convention"           // a line source's convention for lines it does not list
-	prodLineNotShipped  = "line_not_shipped"          // a line source places the CVE in parts the line's build does not ship
+	prodLineNotShipped  = "line_not_shipped"          // a line source places the CVE in parts the line's build, or the device, does not have
+	prodLineOtherSystem = "line_other_system"         // a line source limits the CVE to systems the device's agent does not report
 	prodSchemeFixed     = "scheme_fixed"              // the vendor's rows read in its scheme: past the fix of the train
 	prodSchemeBefore    = "scheme_before"             // older than the first release the rows list
 	prodSchemeStated    = "scheme_stated"             // the vendor's statements of unaffected releases
@@ -358,6 +359,13 @@ func shadowLine(v Vuln, in swInfo, lr lineRead, install string) *gateShadow {
 	case lr.convention: // the source's rule for lines it does not list: no document states it about this line
 		g.producer, g.stop = prodLineConvention, CauseLineNotStated
 		return g
+	case len(lr.elsewhere) > 0: // in parts of the product's family this device does not have: this one installation, at every version
+		g.producer = prodLineNotShipped
+		base.Kind, base.Scope.Versions, base.Scope.Install, base.Note = ProofNotShipped, VersionSet{Every: true}, install, elsewhereSaid(lr, v.CVE)+"."
+	case len(lr.systems) > 0: // the vendor names the systems the flaw is on: every other one
+		g.producer = prodLineOtherSystem
+		base.Kind, base.Scope.Versions, base.Note = ProofOtherPlatform, VersionSet{Every: true}, systemsSaid(in, lr, v.CVE)+"."
+		base.Scope.Platform = PlatformSet{OS: lr.systems, Except: true}
 	case len(lr.parts) > 0: // in parts the build does not ship: every version of it, from the line the build fact holds from
 		g.producer = prodLineNotShipped
 		vs := VersionSet{Every: true}

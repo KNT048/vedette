@@ -15,6 +15,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - Vedette now knows programs, vendors' packages and network devices by many more of the names the vulnerability lists use. It also reads the affected versions of far more CVE records. After the update a box reads its stored vulnerability data once more, and each device can show more findings than before: they were there, unseen. Many questions it asked are answered and leave "Needs review"; the newly known programs bring some new ones. A finding the new reading no longer supports closes where the data proves the version is not affected; where the data only says nothing of it, it stays open with the reason, for you to close.
 - A FortiMail, FortiWeb or FortiSandbox device, a SonicWall SMA 1000 or a Sophos Cyberoam that you added by hand has an entry of its own in the list now. If you picked the entry it shared before ("FortiMail / FortiWeb / FortiManager", "SMA remote access", "XG / XGS"), choose its product again on the device's page: the shared entry now means the FortiManager, the SMA 100 or the XG firewall alone.
 - If you followed the earlier advice to put a proxy into `/etc/containers/containers.conf`, set the proxy in Settings, Internet access and remove those lines: podman passes them, the password included, to every container. The proxy variables of the environment are no longer used for AI models.
+- .NET: which parts of .NET a computer has (the runtime, the Windows Desktop runtime, the SDK) comes with the next report of its agent, within the hour. Until then a flaw of a part Vedette cannot place yet stays as it was.
 
 ### Added
 - With an AI model that reads your logs: Ask AI, the AI watch and the AI check can now compute over log lines (how often something repeats, the first time an account appears, how long a device was silent), with the statement they ran shown in the details of an answer.
@@ -108,6 +109,8 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An update no longer claims to cover CVEs published after it: .NET 6 showed 81 CVEs as covered by 6.0.35.
 - What vendors state about a CVE is kept even when the box learns of the CVE later.
 - A finding your AI opened names the release that fixes it when the vendor's own release list does (.NET).
+- .NET: a flaw counts for a computer only when it is in a part of .NET the computer has, and on its operating system. The vulnerability lists file the runtime, ASP.NET Core, the Windows Desktop runtime and the SDK under the one name ".NET"; Vedette now reads Microsoft's security announcements, which tell them apart. Flaws of ASP.NET Core that the lists call ".NET" show on ASP.NET Core, and new .NET flaws show on the day Microsoft announces them. Each finding links the announcement. While a device runs .NET the box asks GitHub (api.github.com) for them once a day.
+- A finding of an older version installed beside a newer one is no longer recorded as "moved to the newer version" when it closes while the older version is still installed.
 
 ## [1.2.4] - 2026-12-23
 

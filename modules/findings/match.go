@@ -2585,7 +2585,7 @@ func judgeRanges(a Asset, s Software, in swInfo, v Vuln, key []identity, now tim
 	var listRd listRead     // the vendor's list of the last affected release of each line decided (releaseListRead)
 	lr := lineJudge(a, s, in, v)
 	if !isWin && ps.ask == askNone && !ps.below && lr.decides() {
-		tri, within, vendorNote = lineDecision(s, v, lr)
+		tri, within, vendorNote = lineDecision(s, in, v, lr)
 		proof, schemed, lined = proofRange, true, lr
 	} else if rd, ok := releaseListRead(in, v); ok && !isWin && ps.ask == askNone && !ps.below {
 		listRd, tri, within, proof = rd, rd.tri(), rd.within(), proofRange

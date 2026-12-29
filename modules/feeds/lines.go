@@ -53,7 +53,12 @@ const (
 	// ListedRanges says the rows are the affected ranges a maker's advisory states for a product (lines_advisories.go): each row is one
 	// range of versions (its line the range's first affected release, "0" from the first release), not a release line of the product,
 	// read as an OSV record's ranges are. Only for a raise-only source (absent unknown): a version outside every range is told nothing.
-	ListedRanges                = "ranges"
+	ListedRanges = "ranges"
+	// ListedParts says a statement places the CVE in parts of the product (Microsoft's .NET announcements, lines_announcements.go:
+	// the runtime, ASP.NET Core, the Windows Desktop runtime, the SDK, a package an app brings), which NVD and the CVE records file
+	// under the product's one name (LineCover.In). Its rows are the affected releases of one part on one release line (partLine), limited
+	// to the operating systems the vendor names (Platforms). A line it does not list is not stated.
+	ListedParts                 = "parts"
 	AbsentUnaffectedIfSupported = "unaffected_if_supported"
 	AbsentUnknown               = "unknown"
 )
@@ -181,7 +186,7 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 	for _, s := range f.Sources {
 		src, ok := BuiltinByID(s.Source)
 		if !ok || strings.TrimSpace(s.Name) == "" || len(s.Products) == 0 && !s.ByName ||
-			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges && s.Listed != ListedFixedRelease && s.Listed != ListedRanges ||
+			s.Listed != ListedSemverRange && s.Listed != ListedLastAffected && s.Listed != ListedOSVRanges && s.Listed != ListedFixedRelease && s.Listed != ListedRanges && s.Listed != ListedParts ||
 			s.Absent != AbsentUnaffectedIfSupported && s.Absent != AbsentUnaffectedIfAssessed && s.Absent != AbsentUnknown ||
 			s.Rank != "" && s.Rank != RankVendor && s.Rank != RankReviewedDatabase ||
 			s.Line != "" && s.Line != string(productid.TrainsMajor) && s.Line != string(productid.TrainsMajorMinor) {
@@ -207,6 +212,9 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 		// ever opens a finding
 		if s.Listed == ListedRanges && (!s.RaiseOnly || s.Absent != AbsentUnknown) || s.ByName && (s.Listed != ListedRanges || len(s.Products) > 0 || len(s.CSAF) > 0 || len(s.Builds) > 0 || len(s.OnlyBuilds) > 0) {
 			return lineCatalogue{}, fmt.Errorf("feeds: line-sources.json: source %q: listed ranges only raise-only with absent unknown; by_name only with listed ranges and no products", s.Source)
+		}
+		if err := checkListedParts(s, src.Decoder); err != nil {
+			return lineCatalogue{}, err
 		}
 		if err := c.addOSV(s); err != nil {
 			return lineCatalogue{}, err
@@ -265,6 +273,31 @@ func parseLineSources(b []byte) (lineCatalogue, error) {
 	return c, nil
 }
 
+// checkListedParts holds a source listing parts to what it can state: only the announcements' decoder, no convention, nothing limited
+// to builds, and products of the parts data only, its family among them.
+func checkListedParts(s LineSourceDef, dec Decoder) error {
+	if s.Listed != ListedParts && dec != DecoderAnnouncements {
+		return nil
+	}
+	d, err := dotnetParts()
+	if err != nil {
+		return err
+	}
+	family := false
+	for _, id := range s.Products {
+		p, ok := productid.ByID(id)
+		if !ok || p.Key != d.familyKey && !slices.ContainsFunc(slices.Collect(maps.Values(d.parts)), func(x dotnetPartDef) bool { return x.productKey == p.Key }) {
+			return fmt.Errorf("feeds: line-sources.json: source %q: product %q is not one the parts data names", s.Source, id)
+		}
+		family = family || p.Key == d.familyKey
+	}
+	if s.Listed != ListedParts || dec != DecoderAnnouncements || s.Absent != AbsentUnknown || s.RaiseOnly || s.ByName || !family ||
+		len(s.Builds)+len(s.OnlyBuilds)+len(s.CSAF)+len(s.OSV) > 0 {
+		return fmt.Errorf("feeds: line-sources.json: source %q: listed parts only for the .NET announcements, absent unknown, the parts' family among the products, and nothing else", s.Source)
+	}
+	return nil
+}
+
 // lineStatement is one CVE a line source speaks about for one product, with its rows.
 type lineStatement struct {
 	CVE, Product, Ref string
@@ -272,7 +305,8 @@ type lineStatement struct {
 	// OnlyBuilds are the builds the statement is limited to: the CVE is in a part of the product only they ship (line-sources.json
 	// csaf own_components). Empty: every build.
 	OnlyBuilds []string
-	// Components are those parts, as own_components spells them ("JavaFX"), sorted: with OnlyBuilds only (LineCover.AbsentFrom).
+	// Components are those parts, as own_components spells them ("JavaFX"), sorted: with OnlyBuilds only (LineCover.AbsentFrom). For
+	// a source listing parts they are the ids of the parts the CVE is in, "" for a name not placed (LineCover.In).
 	Components []string
 	Rows       []lineRow
 }
@@ -558,6 +592,8 @@ func (s *Service) buildLines(ctx context.Context, src sourceRow, p pullPlan, dec
 		return s.buildOSVLines(ctx, src, p)
 	case DecoderDotnet:
 		return s.buildDotnetLines(ctx, src, p)
+	case DecoderAnnouncements:
+		return s.buildAnnouncementLines(ctx, src, p)
 	case DecoderOpenJDK:
 		return s.buildOpenJDKLines(ctx, src, p)
 	case DecoderBulletins:
@@ -613,6 +649,11 @@ func applyLines(ctx context.Context, tx *sql.Tx, now time.Time, sourceID string,
 	if _, err := tx.ExecContext(ctx, `DELETE FROM feeds_line_cve WHERE source_id = ?`, sourceID); err != nil { // its rows go with it
 		return nil, fmt.Errorf("feeds: clear line rows: %w", err)
 	}
+	cat, err := lineCat()
+	if err != nil {
+		return nil, err
+	}
+	placed := cat.sources[sourceID].Listed == ListedParts // its parts are what it states; another source's only limit builds
 	for _, st := range stmts {
 		day := now.UTC().Format(time.DateOnly)
 		if d, ok := days[st.Product+"|"+st.CVE]; ok {
@@ -625,10 +666,11 @@ func applyLines(ctx context.Context, tx *sql.Tx, now time.Time, sourceID string,
 		if len(st.OnlyBuilds) > 0 {
 			b, _ := json.Marshal(st.OnlyBuilds)
 			only = string(b)
-			if len(st.Components) > 0 { // the parts are kept only beside the builds they limit the statement to
-				b, _ := json.Marshal(st.Components)
-				comps = string(b)
-			}
+		}
+		// the parts are kept beside the builds they limit the statement to, and as what a source listing parts states
+		if len(st.Components) > 0 && (only != nil || placed) {
+			b, _ := json.Marshal(st.Components)
+			comps = string(b)
 		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO feeds_line_cve (source_id, product, cve, stated_at, ref, only_builds, components)
 VALUES (?, ?, ?, ?, ?, ?, ?)`, sourceID, st.Product, st.CVE, day, st.Ref, only, comps); err != nil {
@@ -790,6 +832,33 @@ type LineCover struct {
 	RaiseOnly   bool   // line-sources.json raise_only
 	Line        string // line-sources.json line: the source's release-line rule for a product without trains
 	ByName      bool   // line-sources.json by_name: Product is "brand|product" as the maker names it, not a catalogue key
+	// In are the parts a statement of a source listing parts places the CVE in, for Product; empty for every other source.
+	In []LinePart
+}
+
+// LinePart is one part a statement places its CVE in (a source listing parts), as it stands to the statement's product.
+type LinePart struct {
+	ID   string // the part's id in the source's parts data ("desktop"); "" for a name the data does not place: nothing is ruled out then
+	Name string // how texts name the part ("the Windows Desktop runtime")
+	// Kind is PartOwn (the part is the product), PartBeside (installed beside the product at the same version, and a device's list says
+	// whether it is: observe.PkgMeta.Parts names its id) or PartApart (another product, or a package an app brings: never the product).
+	Kind string
+}
+
+// Kinds of LinePart.
+const (
+	PartOwn    = "own"
+	PartBeside = "beside"
+	PartApart  = "apart"
+)
+
+// partLine is the line a row of a source listing parts is stored under: the release line for the product's own part ("8.0"), with the
+// part's id for one installed beside it ("8.0/desktop"). Findings reads the same form (partRow).
+func partLine(line string, p LinePart) string {
+	if p.Kind == PartBeside {
+		return line + "/" + p.ID
+	}
+	return line
 }
 
 // LineAbsence is a build known to ship none of the parts a statement places its CVE in: the catalogue's name of the build
@@ -924,6 +993,12 @@ WHERE cve IN (SELECT value FROM json_each(?)) ORDER BY cve, source_id, product`,
 		// names no parts (every statement of the OpenJDK advisories), never reads as "in nothing any build ships"
 		if len(c.OnlyBuilds) > 0 && comps != "" {
 			c.Parts, c.AbsentFrom = absentFrom(cat.parts[c.Source][c.Product], comps)
+		}
+		if def.Listed == ListedParts {
+			var ok bool
+			if c.In, ok = linePartsOf(comps, c.Product); !ok {
+				continue // parts that cannot be read: the source says nothing about the CVE
+			}
 		}
 		c.StatedAt, _ = time.Parse(time.DateOnly, day)
 		c.Absent, c.Name, c.Builds, c.Stale = def.Absent, def.Name, def.Builds, stale[c.Source]

@@ -42,6 +42,7 @@ var heldNotes = map[string]func(context.Context, *sql.Tx) (string, error){
 	advisoriesFeedID:    func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, advisoriesFeedID) },
 	osvGoFeedID:         func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, osvGoFeedID) },
 	dotnetFeedID:        func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, dotnetFeedID) },
+	announcementsFeedID: func(ctx context.Context, tx *sql.Tx) (string, error) { return lineHeld(ctx, tx, announcementsFeedID) },
 	eolFeedID:           func(ctx context.Context, tx *sql.Tx) (string, error) { return supportHeld(ctx, tx, eolFeedID) },
 	fixHistoryFeedID:    heldFixHistory,
 }
@@ -68,6 +69,7 @@ var heldFrom = map[string][]string{
 	advisoriesFeedID:    {advisoriesFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	osvGoFeedID:         {osvGoFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	dotnetFeedID:        {dotnetFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
+	announcementsFeedID: {announcementsFeedID, nvdFeedID, recentFeedID, cveOrgFeedID},
 	eolFeedID:           {eolFeedID},
 	fixHistoryFeedID:    {fixHistoryFeedID, nvdFeedID, recentFeedID, cveOrgFeedID}, // the catalogue's pruning drops the rows of CVEs it no longer keeps
 }

@@ -41,7 +41,7 @@ const (
 
 // deviceLineFeeds are the line sources fetched only while a device runs (yes or maybe) a product they are read for (osvNeeds): when
 // none does nothing is fetched, the rows stay, and the Feeds page and the readiness panel say they are not needed (lineIdleNote).
-var deviceLineFeeds = map[string]bool{osvGoFeedID: true, openjdkFeedID: true, bulletinsFeedID: true}
+var deviceLineFeeds = map[string]bool{osvGoFeedID: true, openjdkFeedID: true, bulletinsFeedID: true, announcementsFeedID: true}
 
 // buildOpenJDKLines pulls the OpenJDK facts while a device runs a product the source speaks for: the file and its signature (each read
 // whole under its cap, GitHub's release download redirecting to its asset host), the signature checked with the release keys

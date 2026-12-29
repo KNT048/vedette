@@ -452,7 +452,7 @@ func (s *Service) SetupScope(ctx context.Context, tx *sql.Tx, actor string, rang
 	if err := putSetting(ctx, tx, "scope", sc, now, actorOrSystem(actor)); err != nil {
 		return err
 	}
-	// Setup's scan switch left on is the word to scan these ranges, so active scanning goes on with it, as the setup
+	// The commitment ticked at setup is the consent to scan these ranges, so active scanning goes on with it, as the setup
 	// page says. Unticked leaves the setting as it was (off on a new box).
 	if confirmed {
 		var act ActiveWindow

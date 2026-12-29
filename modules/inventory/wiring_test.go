@@ -670,7 +670,7 @@ func TestSetupScopeBecomesTheScanScope(t *testing.T) {
 	if !slices.Equal(st.FragileKinds, before.FragileKinds) || st.Active.Rate != before.Active.Rate || st.Active.From != before.Active.From {
 		t.Errorf("the other settings changed: %+v, before %+v", st, before)
 	}
-	if before.Active.Enabled || !st.Active.Enabled { // setup's scan switch turns active scanning on
+	if before.Active.Enabled || !st.Active.Enabled { // The commitment ticked at setup turns active scanning on
 		t.Errorf("active scanning %v before setup and %v after a confirmed one, want off then on", before.Active.Enabled, st.Active.Enabled)
 	}
 	if ok, err := e.svc.InScope(e.ctx(), netip.MustParseAddr("192.168.10.7")); err != nil || !ok {

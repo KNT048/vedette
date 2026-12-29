@@ -373,7 +373,7 @@ func (s *Service) heldReadingsRelease(ctx context.Context, src sourceRow, actor,
 	now := s.now()
 	v := l.Judge(now, sha, version == orEmpty(src.CatalogVersion), closing, standing)
 	mostLost := lost >= feedguard.MaxCount && lost*100 >= inUse*feedguard.SharePercent
-	if !(v.Hold || mostLost) || actor != "" {
+	if !v.Hold && !mostLost || actor != "" {
 		l.Applied(now, sha, closing)
 		return &l, nil
 	}

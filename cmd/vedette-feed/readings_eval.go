@@ -91,8 +91,9 @@ func readingAffects(v string, a cvereadings.Affected) bool {
 // nvdAffects says NVD's row calls release v affected.
 func nvdAffects(v string, r cvereadings.NVDRow) bool {
 	if r.StartIncl != "" || r.StartExcl != "" || r.EndIncl != "" || r.EndExcl != "" {
-		return !(r.StartIncl != "" && cmpVersion(v, r.StartIncl) < 0 || r.StartExcl != "" && cmpVersion(v, r.StartExcl) <= 0 ||
-			r.EndIncl != "" && cmpVersion(v, r.EndIncl) > 0 || r.EndExcl != "" && cmpVersion(v, r.EndExcl) >= 0)
+		outside := r.StartIncl != "" && cmpVersion(v, r.StartIncl) < 0 || r.StartExcl != "" && cmpVersion(v, r.StartExcl) <= 0 ||
+			r.EndIncl != "" && cmpVersion(v, r.EndIncl) > 0 || r.EndExcl != "" && cmpVersion(v, r.EndExcl) >= 0
+		return !outside
 	}
 	return r.Version == "" || r.Version == "*" || r.Version == "-" || cmpVersion(v, strings.ReplaceAll(r.Version, `\`, "")) == 0
 }

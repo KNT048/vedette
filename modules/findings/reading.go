@@ -323,6 +323,6 @@ func readingPast(a Asset, lines map[string]line, v Vuln, f Finding) bool {
 		return !own || !systemHolds(in, af.Systems, false)
 	})
 	return len(named) > 0 && !slices.ContainsFunc(named, func(af Affected) bool {
-		return !(endBound(af.Range) && pastEnd(af.Range, in.ver)) && !writtenPast(af.Range, in.ver)
+		return (!endBound(af.Range) || !pastEnd(af.Range, in.ver)) && !writtenPast(af.Range, in.ver)
 	})
 }

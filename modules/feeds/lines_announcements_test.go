@@ -253,8 +253,7 @@ func TestAnnouncementPull(t *testing.T) {
 	e.only(announcementsFeedID)
 	const path = "/repos/dotnet/announcements/issues"
 	e.setURL(announcementsFeedID, o.url(path))
-	real := announcementTestIssues(t)
-	first := slices.Clone(real)
+	first := slices.Clone(announcementTestIssues(t))
 	for n := 10000; len(first) < announcementPageSize; n++ { // fill the first page with issues that name no CVE
 		first = append(first, announcement(n, "A release", ""))
 	}

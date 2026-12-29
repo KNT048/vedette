@@ -22,8 +22,10 @@ import (
 // secret only its workflow has, and publishes each name it placed as a salted hash (core/namemap).
 
 const (
-	NamesSchema       = "vedette.names.submission.v1" // the list, inside the sealed bytes
-	SealedNamesSchema = "vedette.names.sealed.v1"     // the body of POST <relay>/v1/submit-names
+	// NamesSchema names the format of the list, inside the sealed bytes.
+	NamesSchema = "vedette.names.submission.v1"
+	// SealedNamesSchema names the format of the body of POST <relay>/v1/submit-names.
+	SealedNamesSchema = "vedette.names.sealed.v1"
 
 	// NamesPublicKey is the feed run's public key (base64 of 32 bytes), made with `vedette-feed names-key`; its private half is the
 	// workflow's secret. "": no key is built in, and a box sends no name.

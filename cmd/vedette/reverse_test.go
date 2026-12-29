@@ -11,7 +11,6 @@ package main
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -27,6 +26,7 @@ import (
 
 	"github.com/knt048/vedette/core/cvereadings"
 	"github.com/knt048/vedette/core/productid"
+	"github.com/knt048/vedette/core/store"
 	agentintake "github.com/knt048/vedette/modules/agent-intake"
 	"github.com/knt048/vedette/modules/feeds"
 	"github.com/knt048/vedette/modules/findings"
@@ -348,7 +348,7 @@ func TestReverse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := fs.Seed(context.WithoutCancel(ctx)); err != nil {
+	if err := fs.Seed(store.Detach(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	if err := fs.Store().LoadSample(ctx, records, readings, now); err != nil {

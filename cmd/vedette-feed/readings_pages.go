@@ -259,7 +259,7 @@ func (f *pageFetcher) wait(ctx context.Context, host string) error {
 }
 
 func (f *pageFetcher) get(ctx context.Context, c *http.Client, address string, limit int64) (body []byte, ctype string, status int, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil) //nolint:gosec // G704: only addresses a CVE record names, checked and dialled through the guard (newPageFetcher)
 	if err != nil {
 		return nil, "", 0, err
 	}
@@ -268,7 +268,7 @@ func (f *pageFetcher) get(ctx context.Context, c *http.Client, address string, l
 	}
 	req.Header.Set("User-Agent", bfUserAgent)
 	req.Header.Set("Accept", "text/html,text/plain")
-	resp, err := c.Do(req)
+	resp, err := c.Do(req) //nolint:gosec // G704: as above
 	if errors.Is(err, errRedirectRefused) {
 		return nil, "", 0, errRedirectRefused
 	}
@@ -296,7 +296,7 @@ func (f *pageFetcher) allowed(ctx context.Context, u *url.URL) bool {
 		case err != nil || status >= 500:
 			r = &robotsRules{all: true}
 		case status == http.StatusOK:
-			r = parseRobots(body, "vedette")
+			r = parseRobots(body)
 		default:
 			r = &robotsRules{}
 		}

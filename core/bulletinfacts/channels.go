@@ -30,11 +30,14 @@ const (
 	// ChannelsStatementHeader is the first line of the statement the release key signs over the file.
 	ChannelsStatementHeader = "vedette channel build facts v1"
 
-	// MaxChannelSources, MaxReleases, MaxLines and MaxReleaseCVEs bound the file's lists.
+	// MaxChannelSources bounds the file's sources.
 	MaxChannelSources = 16
-	MaxReleases       = 1000
-	MaxLines          = 64
-	MaxReleaseCVEs    = 2000
+	// MaxReleases bounds the dated entries of a source.
+	MaxReleases = 1000
+	// MaxLines bounds the release lines of an entry.
+	MaxLines = 64
+	// MaxReleaseCVEs bounds the CVEs of an entry.
+	MaxReleaseCVEs = 2000
 )
 
 // Channels is the whole file.

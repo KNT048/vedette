@@ -185,9 +185,9 @@ func TestPageFetcher(t *testing.T) {
 		t.Error("asked for a page robots.txt disallows")
 	}
 	// the guard of the real client refuses an address that is not public
-	real := newPageFetcher(nil)
-	real.check = f.check
-	if _, _, why := real.read(context.Background(), srv.URL+"/advisory"); why == "" {
+	guarded := newPageFetcher(nil)
+	guarded.check = f.check
+	if _, _, why := guarded.read(context.Background(), srv.URL+"/advisory"); why == "" {
 		t.Error("read a loopback address")
 	}
 }

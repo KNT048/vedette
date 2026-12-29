@@ -206,7 +206,7 @@ func TestNames_WhatABoxSentStandsNowhere(t *testing.T) {
 		}
 	}
 	n := namesCounts{shapes: map[string]int{}}
-	asks, _, err := submissionAsks(dir, private, testCatalogue(), &n)
+	asks, err := submissionAsks(dir, private, testCatalogue(), &n)
 	if err != nil || len(asks) != 1 || n.Unreadable != 1 || n.shapes[communityfeed.ShapeBrackets] != 2 {
 		t.Fatalf("asks %d, %+v, %v", len(asks), n, err)
 	}
@@ -223,7 +223,7 @@ func TestNames_WhatABoxSentStandsNowhere(t *testing.T) {
 	if dueName(asks[0], e) {
 		t.Error("asked again")
 	}
-	if none, _, err := submissionAsks(dir, "", testCatalogue(), &n); none != nil || err != nil {
+	if none, err := submissionAsks(dir, "", testCatalogue(), &n); none != nil || err != nil {
 		t.Error("read without a key")
 	}
 }

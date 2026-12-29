@@ -129,7 +129,7 @@ func (w *readingWorld) publish() {
 		if err != nil {
 			w.t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(w.base, n), data, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(w.base, n), data, 0o600); err != nil { //nolint:gosec // G703: a file of this test's own directory
 			w.t.Fatal(err)
 		}
 	}
@@ -301,7 +301,7 @@ func TestReadingsRelease(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = os.WriteFile(filepath.Join(h.base, n), data, 0o600)
+		_ = os.WriteFile(filepath.Join(h.base, n), data, 0o600) //nolint:gosec // G703: a file of this test's own directory
 	}
 	_, h.pack, _, _ = newPackWorld(t).build()
 	if plan, _ = h.carryRun(t); !slices.Contains(plan.Files, cvereadings.File) || len(plan.Assets) != 0 {

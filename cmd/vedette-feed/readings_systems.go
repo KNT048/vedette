@@ -30,14 +30,14 @@ var (
 		{regexp.MustCompile(`(?i)\bandroid\b`), []string{cvereadings.SystemAndroid}},
 		{regexp.MustCompile(`\b(iOS|iPadOS)\b`), []string{cvereadings.SystemIOS}}, // "IOS" is a router's system
 		{regexp.MustCompile(`(?i)\b(` + otherSystems + `)\b`), []string{cvereadings.SystemOther}},
-		{regexp.MustCompile(`(?i)\bunix\b`), []string{cvereadings.SystemLinux, cvereadings.SystemMacOS, cvereadings.SystemOther}},
+		{regexp.MustCompile(`(?i)\b(unix|posix)\b`), []string{cvereadings.SystemLinux, cvereadings.SystemMacOS, cvereadings.SystemOther}},
 	}
 	// hypervisorRE is a list of the hosts a guest runs on: they name no system the product is limited to.
 	hypervisorRE = regexp.MustCompile(`(?i)\b(xenserver|vsphere|kvm|hyper-v|esxi|azure local|ahv)\b`)
 	// operatingSystemRE is a product that is a system itself.
 	operatingSystemRE = regexp.MustCompile(`(?i)^(apple |google |microsoft )?(ios|ipados|macos|mac os( x)?|os x|android|windows( server)?|linux|` + otherSystems + `)( [0-9.]+)?$`)
 
-	oneSystem = `(?:(?:microsoft|apple|google)\s+)?(?:windows|linux|mac\s?os(?:\s?x)?|os\s?x|macos|mac|android|ios|ipados|unix|` + otherSystems + `)\b(?:\s+(?:[0-9]+(?:\.[0-9x]+)*|server|systems?|platforms?|devices?))?`
+	oneSystem = `(?:(?:microsoft|apple|google)\s+)?(?:windows|linux|mac\s?os(?:\s?x)?|os\s?x|macos|mac|android|ios|ipados|unix|posix|` + otherSystems + `)\b(?:\s+(?:[0-9]+(?:\.[0-9x]+)*|server|systems?|platforms?|devices?))?`
 	// systemPhraseRE ties something to one or more systems.
 	systemPhraseRE = regexp.MustCompile(`(?i)\b(?:for|on|under|running on)\s+(?:the\s+)?` + oneSystem + `(?:\s*(?:,|/|&|\band\b|\bor\b|, and)\s*` + oneSystem + `)*|\bin\s+android\s+[0-9]+`)
 	// systemList is one or more systems, the way a record lists them.
@@ -220,10 +220,41 @@ func textLimit(rec cvereadings.Record, a cvereadings.Affected) []string {
 	return slices.Compact(out)
 }
 
+// onAnotherPlatform says the record's own words tie the flaw of a device's system to one kind of the maker's devices: "PAN-OS software
+// on Panorama", "on SonicOS virtual appliances". The same release number runs on the others, and a box cannot tell them apart. A
+// platform the words do not name (a list of model series) limits nothing.
+func onAnotherPlatform(rec cvereadings.Record, product string, entries []cvereadings.Stated) bool {
+	words := nameWords(product)
+	if len(words) == 0 {
+		return false
+	}
+	text := strings.ToLower(rec.Title + "\n" + rec.Text)
+	name := `\b` + regexp.QuoteMeta(words[len(words)-1]) + `[®™]*`
+	if regexp.MustCompile(name + `\s+virtual\s+appliances?\b`).MatchString(text) {
+		return true
+	}
+	for _, s := range entries {
+		for _, p := range s.Platforms {
+			if p = strings.ToLower(strings.TrimSpace(p)); len(p) < 4 || len(systemsIn(p)) > 0 {
+				continue // a phone's own system
+			}
+			if regexp.MustCompile(name + `(?:\s+(?:software|firmware))?\s+on\s+(?:the\s+)?` + regexp.QuoteMeta(p) + `(?:$|\W)`).MatchString(text) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // limitSystems gives each entry the systems it is limited to, and keeps releases of different systems apart.
 func (c *rdChecker) limitSystems(rec cvereadings.Record, entry cvereadings.Affected, device bool, own map[string][]string) []cvereadings.Affected {
-	// a system itself has none; nor has a device or its firmware, whose platform is what it is built on, not where it is found
+	// a system itself has none; nor has a device or its firmware, whose platform is what it is built on, not where it is found, unless
+	// the record's words say on which of the maker's devices
 	if device || operatingSystemRE.MatchString(entry.Product) {
+		if device && onAnotherPlatform(rec, entry.Product, entriesOf(rec, entry)) {
+			entry.Systems = []string{cvereadings.SystemOther}
+			c.count["limited to "+cvereadings.SystemOther]++
+		}
 		return []cvereadings.Affected{entry}
 	}
 	entries := entriesOf(rec, entry)

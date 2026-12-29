@@ -248,7 +248,7 @@ func TestReading_ExploitedCVE(t *testing.T) {
 	if len(got.New) != 1 || !got.New[0].byReading || len(got.Unchecked) != 0 {
 		t.Fatalf("%+v", got)
 	}
-	if u := MatchAsset(flowDevice("4.2"), []Vuln{v}, nil, t0); len(u.New) != 0 || slices.ContainsFunc(u.NotAffected, func(m Match) bool { return true }) {
+	if u := MatchAsset(flowDevice("4.2"), []Vuln{v}, nil, t0); len(u.New) != 0 || slices.ContainsFunc(u.NotAffected, func(Match) bool { return true }) {
 		t.Errorf("a fixed release: %+v", u)
 	}
 }
@@ -358,6 +358,8 @@ func TestReading_ReleasesAsWritten(t *testing.T) {
 		"between":              {VersionRange{StartIncl: "tdx1.2", EndExcl: "tdx1.5"}, []string{"tdx1.4", "tdx1.2"}, []string{"tdx1.1", "tdx1.5", "1.4"}},
 		"before a date word":   {before("June-R1-2026"), []string{"June-R1-2025"}, []string{"July-R1-2025", "June-R1-2026"}},
 		"a year leads":         {before("R2-2025"), []string{"R1-2025"}, []string{"R1-2026", "R3-2024"}},
+		"two numberings":       {before("2026.2.3"), []string{"2026.2.2"}, []string{"263.9005.87", "2026.2.3"}},
+		"a build beside years": {before("2026.2.3-b1"), nil, []string{"263.9005.87-b1"}},
 	} {
 		v := readVuln(Affected{CPE: "cpe:2.3:*:quill:agentflow:*:*:*:*:*:*:*:*", AffectedOnly: true, Range: c.r})
 		for _, version := range c.yes {

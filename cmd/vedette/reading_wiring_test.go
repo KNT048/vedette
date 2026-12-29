@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"database/sql"
 	"testing"
 	"time"
@@ -42,7 +41,7 @@ VALUES (?, 'cisa', 'cisa-kev', 'Quill', 'Agent Flow', 'n', 'd', 'a', '[]', ?, 0,
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := fs.Seed(context.WithoutCancel(ctx)); err != nil {
+	if err := fs.Seed(store.Detach(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	host := findings.Asset{ID: "dev", Name: "dev01", Software: []findings.Software{{ID: "flow", Display: "Agent Flow", Vendor: "Quill", Product: "Agent Flow",

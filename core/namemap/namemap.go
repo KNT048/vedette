@@ -37,11 +37,14 @@ const (
 	// hashSalt starts every hashed name, so a hash made here is no hash of the same words anywhere else.
 	hashSalt = "vedette program name v1\x00"
 
-	// MaxBytes bounds the bytes of a file a box reads, MaxEntries its entries.
-	MaxBytes   = 16 << 20
+	// MaxBytes bounds the bytes of a file a box reads.
+	MaxBytes = 16 << 20
+	// MaxEntries bounds the entries of a file.
 	MaxEntries = 100_000
 
-	FitExact  = "exact"
+	// FitExact is the fit of a name that is the product itself.
+	FitExact = "exact"
+	// FitFamily is the fit of a name that is one of the product's family.
 	FitFamily = "family"
 )
 

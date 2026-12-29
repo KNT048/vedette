@@ -35,16 +35,20 @@ const (
 	// StatementHeader is the first line of the statement a release key signs over the file; no other signed document begins with it.
 	StatementHeader = "vedette cve readings v1"
 
-	// MaxBytes bounds the bytes of a file a box reads, MaxReadings its readings.
-	MaxBytes    = 16 << 20
+	// MaxBytes bounds the bytes of a file a box reads.
+	MaxBytes = 16 << 20
+	// MaxReadings bounds the readings of a file.
 	MaxReadings = 60_000
-	// MaxAffected bounds the affected entries of a reading, MaxVersions the versions of an entry, MaxName a vendor or product.
+	// MaxAffected bounds the affected entries of a reading.
 	MaxAffected = 24
+	// MaxVersions bounds the versions of an entry.
 	MaxVersions = 32
-	MaxName     = 120
-	// MaxBound bounds the length of a version, MaxPage that of a page's address.
+	// MaxName bounds the length of a vendor or product.
+	MaxName = 120
+	// MaxBound bounds the length of a version.
 	MaxBound = 40
-	MaxPage  = 400
+	// MaxPage bounds the length of a page's address.
+	MaxPage = 400
 )
 
 // ErrInvalid is the error of a file that does not read: every error of Parse and Statement wraps it.

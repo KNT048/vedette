@@ -28,6 +28,7 @@ func TestReadingsSystems(t *testing.T) {
 		name, product, text string
 		entries             []cvereadings.Stated
 		want                string
+		device              bool
 	}{
 		{name: "platforms", product: "Client Connector", text: "A flaw.", want: "android,other",
 			entries: []cvereadings.Stated{entry("Client Connector", []string{"Android", "ChromeOS"})}},
@@ -57,6 +58,18 @@ func TestReadingsSystems(t *testing.T) {
 		{name: "a system no box tells", product: "OpenSSH", text: "scp in OpenSSH before 10.7 on the Cygwin platform mishandles a backslash character.", want: "other"},
 		{name: "an app of another system", product: "Canva", text: "The Canva Mobile App for HarmonyOS before v1.15.1 did not restrict it.", want: "other"},
 		{name: "a system of the list that is the product", product: "VxWorks 7", text: "A flaw in VxWorks 7 on VxWorks systems.", want: ""},
+		{name: "posix", product: "OpenVPN", text: "A flaw.", want: "linux,macos,other", entries: []cvereadings.Stated{entry("OpenVPN", []string{"MacOS", "Linux", "POSIX"})}},
+		{name: "a platform the text ties it to", device: true, product: "PAN-OS", want: "other",
+			text:    "A vulnerability in Palo Alto Networks PAN-OS® software on Panorama enables an administrator to execute code.",
+			entries: []cvereadings.Stated{entry("PAN-OS", []string{"Panorama"})}},
+		{name: "a platform the text does not name", device: true, product: "EOS", text: "On affected platforms running Arista EOS, a crafted packet stops it.", want: "",
+			entries: []cvereadings.Stated{entry("EOS", []string{"710 Series", "750X Series"})}},
+		{name: "virtual appliances", device: true, product: "SonicOS", text: "A weak password hashing vulnerability has been identified on SonicOS virtual appliances.", want: "other",
+			entries: []cvereadings.Stated{entry("SonicOS", []string{"Gen7", "Gen8"})}},
+		{name: "a phone's own system", device: true, product: "Pova7", text: "A flaw in TECNO Pova7 on Android allows it.", want: "",
+			entries: []cvereadings.Stated{entry("Pova7", []string{"Android"})}},
+		{name: "a runtime is no device", product: "Logback-classic", text: "A flaw in Logback-classic on Java allows it.", want: "",
+			entries: []cvereadings.Stated{entry("Logback-classic", []string{"Java"})}},
 		{name: "a system that is the product", product: "QNX Neutrino", text: "A flaw in the QNX Neutrino kernel affects QNX Software Development Platform 8.0.", want: ""},
 		{name: "an emulator of a system", product: "MEmu", text: "An issue in Microvirt MEmu Android Emulator 9.2.7.0.", want: ""},
 		{name: "platforms win over the text", product: "Widget", text: "Widget for Android.", want: "",
@@ -67,7 +80,7 @@ func TestReadingsSystems(t *testing.T) {
 		{name: "not a system name", product: "Android Studio", text: "A flaw in Android Studio.", want: ""},
 	} {
 		rec := cvereadings.Record{CVE: "CVE-2026-1000", Text: c.text, Affected: c.entries}
-		got := newRDChecker(nil).limitSystems(rec, cvereadings.Affected{Vendor: "Acme", Product: c.product, Versions: until("2.0")}, false, nil)
+		got := newRDChecker(nil).limitSystems(rec, cvereadings.Affected{Vendor: "Acme", Product: c.product, Versions: until("2.0")}, c.device, nil)
 		if len(got) != 1 || strings.Join(got[0].Systems, ",") != c.want {
 			t.Errorf("%s: %v, want %q", c.name, got, c.want)
 		}

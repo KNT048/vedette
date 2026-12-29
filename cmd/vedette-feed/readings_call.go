@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/knt048/vedette/core/store"
 	"github.com/knt048/vedette/modules/ai/provider"
 )
 
@@ -184,7 +185,7 @@ func (c *rdCaller) ask(ctx context.Context, _ string, body []byte, maxTokens int
 		c.calls++
 		c.mu.Unlock()
 		// a call that was sent is finished even when the run is told to stop: its answer is paid for
-		status, retryAfter, data, err := postMessages(context.WithoutCancel(ctx), c.client, c.base, c.key, body, rdTimeout, rdMaxAnswerBytes)
+		status, retryAfter, data, err := postMessages(store.Detach(ctx), c.client, c.base, c.key, body, rdTimeout, rdMaxAnswerBytes)
 		switch {
 		case err != nil:
 			c.settle(worst, worst, rdAnswer{})

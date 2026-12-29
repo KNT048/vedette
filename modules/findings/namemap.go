@@ -40,7 +40,7 @@ func (s *Service) SetNameMap(ctx context.Context, version string, entries []name
 	s.idCache.dropNames(dropped) // also when nothing changed: the file is loaded from here on
 	if len(names) > 0 {
 		s.cfg.Log.InfoContext(ctx, "findings: the placed program names changed", "version", communityfeed.Clip(version, 40), "names", len(next),
-			"on this box", len(names))
+			"on_this_box", len(names))
 		s.rematch(ctx, s.covers.withNames(names), "the placed program names changed")
 	}
 	return len(next)

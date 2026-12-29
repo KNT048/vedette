@@ -114,9 +114,13 @@ var (
 
 // writtenOrder orders two releases written the same way but for their numbers ("R13" and "R14", "app.00007.00004" and
 // "app.00007.00005"): number by number. ok is false for releases written in different ways, without a number, or that differ in a
-// year and in a number before it ("R1-2026" and "R2-2025": the year, not the first number, may lead).
+// year and in a number before it ("R1-2026" and "R2-2025": the year, not the first number, may lead). Nor for two plain numbers: those
+// are the ordinary comparison's, and what it leaves apart is of two numberings (JetBrains' build "263.9005.87" of 2026.3 and "2026.2.3").
 func writtenOrder(a, b string) (order int, ok bool) {
 	a, b = strings.ToLower(strings.TrimSpace(a)), strings.ToLower(strings.TrimSpace(b))
+	if plainNumeric(a) && plainNumeric(b) {
+		return 0, false
+	}
 	x, y := digitRunRE.FindAllString(a, -1), digitRunRE.FindAllString(b, -1)
 	if len(x) == 0 || digitRunRE.ReplaceAllString(a, "#") != digitRunRE.ReplaceAllString(b, "#") {
 		return 0, false
@@ -219,7 +223,7 @@ func readingRange(in swInfo, v Vuln, ver, written string, unknown bool) (best Ve
 		if lit, exact := c.Version.Literal(); exact && af.Range.IsZero() && (SameVersion(lit, strings.TrimSpace(ver)) || SameVersion(lit, strings.TrimSpace(written))) {
 			t, r = Yes, VersionRange{StartIncl: lit, EndIncl: lit}
 		}
-		if t != Yes && (writtenIncluded(af.Range, ver) || writtenIncluded(af.Range, written)) || t == Unknown && writtenInside(af.Range, ver) {
+		if t != Yes && (writtenIncluded(af.Range, ver) || writtenIncluded(af.Range, written)) || t == Unknown && !schemeClash(af.Range, ver) && writtenInside(af.Range, ver) {
 			t, r = Yes, af.Range
 		}
 		if t == Yes && (!ok || explainsBetter(r, best)) {

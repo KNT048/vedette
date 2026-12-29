@@ -208,8 +208,8 @@ func (e recText) writes(v string) bool {
 		}
 		i += from
 		j := i + len(v)
-		before := !digit(i-1) && !(i > 0 && e.text[i-1] == '.' && digit(i-2))
-		after := !digit(j) && !(j < len(e.text) && e.text[j] == '.' && digit(j+1))
+		before := !digit(i-1) && (i <= 0 || e.text[i-1] != '.' || !digit(i-2))
+		after := !digit(j) && (j >= len(e.text) || e.text[j] != '.' || !digit(j+1))
 		if before && after {
 			return true
 		}
@@ -484,7 +484,7 @@ func (c *rdChecker) build(rec cvereadings.Record, products []rdProduct) []cverea
 		entry := cvereadings.Affected{Vendor: k.vendor, Product: k.product}
 		for _, r := range rs {
 			v := versionOfRange(r)
-			if v.Check() != nil && !(c.off[chkOpenEnd] || c.off[chkAll]) {
+			if v.Check() != nil && !c.off[chkOpenEnd] && !c.off[chkAll] {
 				drop(chkForm)
 				continue
 			}

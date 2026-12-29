@@ -114,16 +114,16 @@ type nameEntry struct {
 
 // nameAsk is one name of this run's sources.
 type nameAsk struct {
-	key, src, ref            string
-	publisher, name          string // as the model is told them
-	cleanPublisher, cleaned  string // findings.IdentityKey
-	hashes                   []string
-	cands                    []findings.NameCandidate
-	line                     findings.Software // the program as a box reads it
-	publishers               []string          // the package index's spellings of the maker
-	secret                   []byte            // of a name a box sent: the ledger's hashes are keyed with it
-	file                     int               // of a name a box sent: which submission first held it, the oldest 0
-	exploited, mostCVEs, due int
+	key, src, ref           string
+	publisher, name         string // as the model is told them
+	cleanPublisher, cleaned string // findings.IdentityKey
+	hashes                  []string
+	cands                   []findings.NameCandidate
+	line                    findings.Software // the program as a box reads it
+	publishers              []string          // the package index's spellings of the maker
+	secret                  []byte            // of a name a box sent: the ledger's hashes are keyed with it
+	file                    int               // of a name a box sent: which submission first held it, the oldest 0
+	exploited, mostCVEs     int
 }
 
 // namesCounts is what a run did.
@@ -630,15 +630,15 @@ func publication(e *nameEntry, current, spelled map[string]*nameAsk) (fit string
 	return fitOf(e, a), slices.Compact(slices.Sorted(slices.Values(slices.Concat(a.hashes, e.Hashes))))
 }
 
-// submissionAsks are the names of the sealed lists under dir ("" none) a catalogue product is like, each once, and the secret the
-// ledger keys them with. A file that does not open is skipped: anyone can post one. Without a key, none.
-func submissionAsks(dir, private string, cat *findings.NameCatalogue, n *namesCounts) ([]*nameAsk, []byte, error) {
+// submissionAsks are the names of the sealed lists under dir ("" none) a catalogue product is like, each once, with the secret
+// the ledger keys them with. A file that does not open is skipped: anyone can post one. Without a key, none.
+func submissionAsks(dir, private string, cat *findings.NameCatalogue, n *namesCounts) ([]*nameAsk, error) {
 	if dir == "" || private == "" {
-		return nil, nil, nil
+		return nil, nil
 	}
 	paths, _, err := jsonFiles(dir)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	sum := sha256.Sum256([]byte("vedette names ledger\x00" + private))
 	secret := sum[:]
@@ -677,7 +677,7 @@ func submissionAsks(dir, private string, cat *findings.NameCatalogue, n *namesCo
 			n.Sent++
 		}
 	}
-	return out, secret, nil
+	return out, nil
 }
 
 // publishedNames are the file's entries: every answer of the ledger that names a product the catalogue still has and may be
@@ -1002,7 +1002,7 @@ func (r *namesRunner) run(ctx context.Context, args []string, stderr io.Writer) 
 	if err != nil {
 		return err
 	}
-	boxAsks, _, err := submissionAsks(*submissions, r.namesKey, names, &n)
+	boxAsks, err := submissionAsks(*submissions, r.namesKey, names, &n)
 	if err != nil {
 		return err
 	}

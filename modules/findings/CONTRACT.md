@@ -2773,8 +2773,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   names, or, for releases the comparison does not order, an included bound or one written the same way but for its numbers inside the
   bounds (`writtenOrder`: "R13" before "R14"): never for a distribution's package build, a sensor's guess, a version read from the network of a CVE on
   no list, or a CVE with a listed platform limit. A row the reading limits to operating systems holds only on a line known to run one of
-  them (its own CPE's, else the system the matcher reads it on): an unknown system opens nothing and, on a finding already open,
-  withdraws nothing. The finding is range origin `reading`, never verified, its fix the excluded end of the
+  them (its own CPE's, else the system the matcher reads it on): an unknown system opens nothing and, on a finding such a row
+  opened (`Evidence.OnSystem`), withdraws nothing; a finding opened by a reading of every system ends when the reading is limited
+  (`TestReading_LimitedLater`). The finding is range origin `reading`, never verified, its fix the excluded end of the
   range, its evidence "Read by AI from the CVE's own text" or "Read by AI from the maker's page" with the address, the model's family
   and the day. It takes no other line's question away. A finding another source opened keeps its origin while only the reading calls it
   affected, and is shown as read by AI while it does (`Evidence.ByReading`, `Finding.ReadByAI`). A finding a reading opened ends as `shared_research_withdrawn` when the reading no longer calls the matched version affected

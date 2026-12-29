@@ -309,8 +309,29 @@ func TestReading_OnItsSystemsOnly(t *testing.T) {
 	e.inv.match["a-1"] = on("macOS 14.7")
 	e.feeds.kev, e.feeds.vulns = nil, []Vuln{limited("macos")}
 	e.match()
+	e.inv.match["a-1"] = on("") // the box lost sight of the system: nothing is withdrawn
+	e.match()
+	if state, _, _, via, _, _ := e.readFinding(); state != string(StateOpen) {
+		t.Errorf("the system is not known any more: finding %s via %s", state, via)
+	}
+	e.inv.match["a-1"] = on("macOS 14.7")
 	e.feeds.vulns = []Vuln{limited("windows")} // the next file names another system
 	e.match()
+	if state, _, _, via, _, note := e.readFinding(); state != string(StateHandled) || via != string(ViaSharedWithdrawn) || note != readingWithdrawnNote {
+		t.Errorf("finding %s via %s (%q)", state, via, note)
+	}
+}
+
+// A reading corrected to one system ends what it opened as a reading of every system, also on a device whose system the box does not
+// know (a firewall): it would not open there now.
+func TestReading_LimitedLater(t *testing.T) {
+	t.Parallel()
+	e := readEnv(t, "3.1", readVuln())
+	if state, _, _, _, _, _ := e.readFinding(); state != string(StateOpen) {
+		t.Fatalf("finding %s", state)
+	}
+	e.flow("3.1", readVuln(Affected{CPE: "cpe:2.3:*:quill:agentflow:*:*:*:*:*:*:*:*", AffectedOnly: true, Systems: []string{"other"},
+		Range: VersionRange{StartIncl: "2.0", EndExcl: "4.0"}}))
 	if state, _, _, via, _, note := e.readFinding(); state != string(StateHandled) || via != string(ViaSharedWithdrawn) || note != readingWithdrawnNote {
 		t.Errorf("finding %s via %s (%q)", state, via, note)
 	}

@@ -243,7 +243,7 @@ func readingMatch(a Asset, s Software, in swInfo, v Vuln, keyed bool, now time.T
 		return Match{}, false
 	}
 	m := Match{CVE: v.CVE, SoftwareID: s.ID, SoftwareDisplay: clean(s.Display), Basis: BasisVersion, Confidence: ConfVersion, Severity: SeverityHigh,
-		bounded: endBound(within) || within.fromZero(), upstream: true, byReading: true}
+		bounded: endBound(within) || within.fromZero(), upstream: true, byReading: true, onSystem: len(systems) > 0}
 	if !m.bounded {
 		m.silent = SilentExactVersion
 	}
@@ -300,8 +300,9 @@ func readingGone(a Asset, lines map[string]line, v Vuln, f Finding) bool {
 	if readingOf(sw, in).Version == f.MatchedVersion { // the line still reads what was matched: as the device writes it too
 		written = sw.Version
 	}
-	// a system the box stopped knowing withdraws nothing: the finding is then held, as for any data that went quiet
-	_, _, held := readingRange(in, v, f.MatchedVersion, written, true)
+	// a system the box stopped knowing withdraws nothing: the finding is then held, as for any data that went quiet. One opened by a
+	// reading of every system ends when the reading is limited, as it would never open on a line of no known system.
+	_, _, held := readingRange(in, v, f.MatchedVersion, written, f.Evidence != nil && f.Evidence.OnSystem)
 	return !held
 }
 

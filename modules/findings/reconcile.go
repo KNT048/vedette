@@ -485,7 +485,7 @@ func detectionOf(x Match, lines map[string]line) Detection {
 		d.Basis = DetectBannerVersion
 	}
 	if x.byReading {
-		d.RangeOrigin, ev.ByReading = RangeReading, true
+		d.RangeOrigin, ev.ByReading, ev.OnSystem = RangeReading, true, x.onSystem
 	}
 	if d.Verified == "" {
 		d.Verified = VerifiedNo

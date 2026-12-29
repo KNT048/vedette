@@ -665,6 +665,9 @@ type Evidence struct {
 	// ByReading: the versions the device was compared with are a model's reading of the CVE's record (reading.go), whatever opened the
 	// finding: what words the finding says so (Finding.ReadByAI). Written again with the evidence on every match.
 	ByReading bool `json:",omitempty"`
+	// OnSystem: the reading that opened the finding is limited to operating systems and the line was known to run one of them, so a box
+	// that later loses sight of the system withdraws nothing (readingGone).
+	OnSystem bool `json:",omitempty"`
 	// Hardware is, on an open finding of a Junos OS line whose CVE the vendor's own record lists only on other hardware than the model
 	// the device states (hardwareNoteOf), that record's hardware, the model and why Vedette keeps it open: the finding page and the
 	// lists offer a person's "Not relevant" with it. Written again with the evidence on every match and with a hold of cause
@@ -750,6 +753,8 @@ type Match struct {
 	upstream bool
 	// byReading: the finding rests on a model's reading of the record's text alone (readingMatch): range origin RangeReading
 	byReading bool
+	// onSystem: that reading is limited to operating systems, and the line is known to run one of them (Evidence.OnSystem)
+	onSystem bool
 	// every: a product match on a line without a version Vedette can read whose entry's rows list every version of the product as
 	// affected. Only whether the product runs here is missing, so it is no version evidence (INV-4f): the CVE is asked about on the line
 	// (Unchecked.every), never a finding, until a person confirms it or a version typed on the line decides it.

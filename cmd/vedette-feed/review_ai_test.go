@@ -151,7 +151,7 @@ func (f *reviewFixture) review(t *testing.T, capUSD string, key string) (reviewP
 
 func (f *reviewFixture) released(t *testing.T) []communityfeed.FeedClaim {
 	t.Helper()
-	feed, err := readFeed(filepath.Join(f.out, "research.json"))
+	feed, _, err := readFeed(filepath.Join(f.out, "research.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,5 +323,22 @@ func TestReview_TheBudgetIsWrittenAroundEveryCall(t *testing.T) {
 	}
 	if got := read(); got.SpentNano != 1000*trInNano+50*trOutNano {
 		t.Errorf("after the call the file says %+v", got)
+	}
+}
+
+// A base release that holds a claim today's rules refuse is released again without it, also when the run brings nothing else.
+func TestReview_AClaimTodaysRulesRefuseIsNotReleasedAgain(t *testing.T) {
+	t.Parallel()
+	f := newReviewFixture(t)
+	f.setRun(t)
+	base := f.baseFeed
+	base.Claims = append([]communityfeed.FeedClaim{misread()}, base.Claims...)
+	writeJSON(t, filepath.Join(f.base, "research.json"), base)
+	plan, summary := f.review(t, "2", "test-key")
+	if got := f.released(t); !plan.Release || len(got) != 1 || got[0] != f.baseFeed.Claims[0] {
+		t.Fatalf("release %v, claims %+v", plan.Release, got)
+	}
+	if !strings.Contains(summary, "1 claims of the release before are left out") {
+		t.Errorf("the summary does not say it:\n%s", summary)
 	}
 }

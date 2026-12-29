@@ -67,13 +67,13 @@ func summaryMarkdown(r *report) string {
 		w("\n")
 	}
 	w("# Research feed: proposed update\n\n")
-	if len(r.added) == 0 && len(r.updated) == 0 && len(r.withdrawn) == 0 {
+	if len(r.added) == 0 && len(r.updated) == 0 && len(r.withdrawn) == 0 && len(r.leftOut) == 0 {
 		w("The feed is unchanged (version %s).\n\n", md(orNone(r.oldVersion), 64))
 	} else {
 		w("Version %s, after %s: %d new, %d changed and %d removed claims, %d in all.\n\n", md(r.newVersion, 64), md(orNone(r.oldVersion), 64),
-			len(r.added), len(r.updated), len(r.withdrawn), r.feedClaims+len(r.added)-len(r.withdrawn))
+			len(r.added), len(r.updated), len(r.withdrawn)+len(r.leftOut), r.feedClaims+len(r.added)-len(r.withdrawn))
 	}
-	w("A submission never removes or replaces a reviewed claim: a claim no submission repeats stays as it is, a repeated one can only gain contributors or the evidence of a newer CVE record. A claim leaves the feed only through a withdrawal in the maintainer's own files (maintainer/), which also keeps boxes from adding it back. Claims are listed by CVE, then product; a product with both affected and unaffected claims of the CVE is flagged (look at them together: no overlap is computed here, a receiving box judges a product's ranges together).\n\n")
+	w("A submission never removes or replaces a reviewed claim: a claim no submission repeats stays as it is, a repeated one can only gain contributors or the evidence of a newer CVE record. A claim leaves the feed only through a withdrawal in the maintainer's own files (maintainer/), which also keeps boxes from adding it back, or when the rules every claim must pass became stricter and its quote no longer carries its versions. Claims are listed by CVE, then product; a product with both affected and unaffected claims of the CVE is flagged (look at them together: no overlap is computed here, a receiving box judges a product's ranges together).\n\n")
 
 	w("## Counts\n\n| What | Count |\n|---|---|\n")
 	rows := [][2]string{
@@ -91,6 +91,7 @@ func summaryMarkdown(r *report) string {
 		{"Held back: needs a second box or the vendor's page", strconv.Itoa(len(r.held))},
 		{"Held back: conflicts", strconv.Itoa(len(r.conflicts))},
 		{"Removed claims (withdrawn by the feed's maintainer)", strconv.Itoa(len(r.withdrawn))},
+		{"Removed claims (the quote does not carry the versions, by today's rules)", strconv.Itoa(len(r.leftOut))},
 		{"Withdrawals read", strconv.Itoa(len(r.withdrawals))},
 		{"Withdrawals rejected", strconv.Itoa(rejectedWithdrawals(r.subs.rejected))},
 		{"Boxes held back by a withdrawal", strconv.Itoa(heldByWithdrawals(r.withdrawals))},
@@ -180,6 +181,14 @@ func summaryMarkdown(r *report) string {
 				x := r.withdrawn[i]
 				return withdrawnRow(x.claim.Fact, x.w, fmt.Sprint(x.claim.Contributors))
 			})
+	}
+
+	if len(r.leftOut) > 0 {
+		w("## Removed claims: the quote does not carry the versions\n\n")
+		table("| CVE | Product | Claim | Quote |\n|---|---|---|---|\n", len(r.leftOut), func(i int) string {
+			c := r.leftOut[i]
+			return fmt.Sprintf("| %s | %s | %s | %s |\n", md(c.CVE, 20), md(productName(c.Product), 120), md(claimText(c.Fact), 200), md(c.Quote, 300))
+		})
 	}
 
 	w("## Withdrawals\n\n")

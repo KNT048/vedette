@@ -19,6 +19,7 @@ import (
 
 	"github.com/knt048/vedette/cmd/vedette-feed/evidence"
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/feedguard"
 	"github.com/knt048/vedette/modules/feeds"
 )
 
@@ -142,13 +143,14 @@ type report struct {
 	groups         int
 	withdrawals    []*withdrawal               // every valid withdrawal of the maintainer's files, with what it did this run
 	withdrawn      []removal                   // the reviewed claims the withdrawals removed
+	leftOut        []communityfeed.FeedClaim   // the reviewed claims today's rules no longer accept (readFeed)
 	records        map[string]*evidence.Record // the CVE records read this run, by CVE: the report quotes their text
 }
 
 // aggregate reads the current feed at outPath (none yet, or "": an empty feed), the submissions under subsDir ("": none), the
 // maintainer's withdrawals, and returns the run's report and the new feed file, nil when the feed does not change.
 func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*report, []byte, error) {
-	old, err := readFeed(outPath)
+	old, leftOut, err := readFeed(outPath)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -176,7 +178,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	}
 	active, read, badWithdrawals := inForce(subs.withdrawals, a.now())
 	subs.rejected = append(subs.rejected, badWithdrawals...)
-	rep := &report{subs: subs, oldVersion: old.Version, feedClaims: len(old.Claims), withdrawals: read}
+	rep := &report{subs: subs, oldVersion: old.Version, feedClaims: len(old.Claims), leftOut: leftOut, withdrawals: read}
 	ctx, cancel := context.WithTimeout(ctx, a.maxTime)
 	defer cancel()
 
@@ -266,7 +268,7 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	claims := merge(reviewed, groups, rep)
 	markBoth(rep, groups, reviewed)
 
-	if len(rep.added) == 0 && len(rep.updated) == 0 && len(rep.withdrawn) == 0 {
+	if len(rep.added) == 0 && len(rep.updated) == 0 && len(rep.withdrawn) == 0 && len(rep.leftOut) == 0 {
 		rep.newVersion = old.Version
 		return rep, nil, nil
 	}
@@ -283,27 +285,46 @@ func (a *aggregator) aggregate(ctx context.Context, subsDir, outPath string) (*r
 	return rep, out, nil
 }
 
-// readFeed reads the reviewed feed; a missing file is an empty feed. A feed this aggregator cannot read whole is an error: it never
-// writes over reviewed claims it would drop.
-func readFeed(path string) (communityfeed.Feed, error) {
+// readFeed reads the reviewed feed; a missing file is an empty feed. A claim an earlier version of the rules let in and today's do not
+// (well-formed, but its quote does not carry its bounds: communityfeed.NamesBound) is left out and returned, so a rule made stricter
+// cleans the feed on the next run with nobody's help; every box with that rule drops it too. Anything else this aggregator cannot read
+// is an error, and so is a rule that would leave out an abnormal share of the CVEs (core/feedguard): it never writes over those.
+func readFeed(path string) (f communityfeed.Feed, leftOut []communityfeed.FeedClaim, err error) {
 	if path == "" {
-		return communityfeed.Feed{Schema: communityfeed.FeedSchema}, nil
+		return communityfeed.Feed{Schema: communityfeed.FeedSchema}, nil, nil
 	}
 	data, err := os.ReadFile(path) //nolint:gosec // G304: the feed file the command was given
 	if errors.Is(err, fs.ErrNotExist) {
-		return communityfeed.Feed{Schema: communityfeed.FeedSchema}, nil
+		return communityfeed.Feed{Schema: communityfeed.FeedSchema}, nil, nil
 	}
 	if err != nil {
-		return communityfeed.Feed{}, fmt.Errorf("reading the current feed: %w", err)
+		return communityfeed.Feed{}, nil, fmt.Errorf("reading the current feed: %w", err)
 	}
 	f, dropped, err := communityfeed.ParseFeed(data)
 	if err != nil {
-		return communityfeed.Feed{}, fmt.Errorf("the current feed: %w", err)
+		return communityfeed.Feed{}, nil, fmt.Errorf("the current feed: %w", err)
 	}
-	if dropped > 0 {
-		return communityfeed.Feed{}, fmt.Errorf("the current feed has %d claims that do not validate: fix them by hand first", dropped)
+	if dropped == 0 {
+		return f, nil, nil
 	}
-	return f, nil
+	var all communityfeed.Feed
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&all); err != nil {
+		return communityfeed.Feed{}, nil, fmt.Errorf("the current feed: %w", err)
+	}
+	for _, c := range all.Claims {
+		if c.Contributors >= 1 && c.Validate() == nil && !communityfeed.NamesBound(c.Claim) {
+			leftOut = append(leftOut, c)
+		}
+	}
+	if len(leftOut) != dropped {
+		return communityfeed.Feed{}, nil, fmt.Errorf("the current feed has %d claims that do not validate: fix them by hand first", dropped-len(leftOut))
+	}
+	if closing, standing := droppedCVEs(claimCVEs(all.Claims), claimCVEs(f.Claims)); feedguard.Abnormal(closing, standing) {
+		return communityfeed.Feed{}, nil, fmt.Errorf("the rules of this version would leave out the claims of %d of the current feed's %d CVEs at once: nothing is written", closing, standing)
+	}
+	return f, leftOut, nil
 }
 
 // fetchAll reads each address of urls once, in their order of need: the addresses of one slot (slot(u): a registrable domain) one

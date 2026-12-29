@@ -129,7 +129,7 @@ func claimURL(cve, u string, refs []RefLink) (string, bool) {
 }
 
 // rangeStart sets the start of range c, whose end (canonical, "" for an open range), scheme and quote are set: intro (canonical, ""
-// when the page states none) when the quote names it; else the line start of the end when the quote names that line ("the 115 line is
+// when the page states none) when the quote names it; else the branch the quote names that holds the end ("2.x before 2.17.1"); else the line start of the end when the quote names that line ("the 115 line is
 // fixed in 115.12"); else "0" (every release before the end) when the quote names no release of another train
 // (communityfeed.NamesBound), else the line start of the end (communityfeed.LineStart): a quote that lists the fixes of several trains
 // says nothing of the trains before the end's own. An open range starts only where the quote names its start. ok false when no start
@@ -143,6 +143,10 @@ func rangeStart(c *communityfeed.Claim, intro string) bool {
 	end := cmpNonEmpty(c.Fixed, c.LastAffected)
 	if end == "" {
 		return false
+	}
+	if b := communityfeed.EndBranch(c.Scheme, c.Quote, end); b != "" {
+		c.Introduced = b
+		return true
 	}
 	ls, lsOK := communityfeed.LineStart(c.Scheme, end)
 	if lsOK && slices.Contains(named, ls) {

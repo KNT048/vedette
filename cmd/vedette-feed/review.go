@@ -289,14 +289,17 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 	if err := os.MkdirAll(outDir, 0o750); err != nil {
 		return plan, err
 	}
-	base, err := readFeed(filepath.Join(baseDir, communityfeed.FeedFile))
+	base, leftOut, err := readFeed(filepath.Join(baseDir, communityfeed.FeedFile))
 	if err != nil {
 		return plan, fmt.Errorf("review: the base release: %w", err)
 	}
 	if base.Version == "" {
 		return plan, errors.New("review: the base release has no research feed")
 	}
-	rel := runRelease{feed: base}
+	if len(leftOut) > 0 {
+		r.notes = append(r.notes, fmt.Sprintf("Research feed: %d claims of the release before are left out: their quotes do not carry their versions by today's rules.", len(leftOut)))
+	}
+	rel := runRelease{feed: base, researchChanged: len(leftOut) > 0}
 	if runDir == "" {
 		return r.release(plan, base, rel, baseDir, outDir, packDir)
 	}
@@ -307,7 +310,7 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 	if rep.Schema != ReportSchema || rep.OldVersion != base.Version {
 		return plan, fmt.Errorf("review: the run's report is not of the base release (%q from %q, base %q)", rep.Schema, rep.OldVersion, base.Version)
 	}
-	run, err := readFeed(filepath.Join(runDir, communityfeed.FeedFile))
+	run, _, err := readFeed(filepath.Join(runDir, communityfeed.FeedFile))
 	if err != nil {
 		return plan, fmt.Errorf("review: the run's feed: %w", err)
 	}
@@ -383,11 +386,11 @@ func (r *reviewRun) review(ctx context.Context, baseDir, runDir, outDir, idMaint
 	if problems := baseKept(base.Claims, finalClaims, rep); len(problems) > 0 {
 		return plan, fmt.Errorf("review: the run's feed does not keep the base release:\n  %s", strings.Join(problems, "\n  "))
 	}
-	researchChanged := !sameClaims(base.Claims, finalClaims)
+	researchChanged := len(leftOut) > 0 || !sameClaims(base.Claims, finalClaims)
 	if researchChanged {
 		if closing, standing := droppedCVEs(claimCVEs(base.Claims), claimCVEs(finalClaims)); feedguard.Abnormal(closing, standing) {
 			r.notes = append(r.notes, fmt.Sprintf("Research feed: the run would take away the claims of %d of %d CVEs at once; not released (the signed claims are kept).", closing, standing))
-			finalClaims, researchChanged = base.Claims, false
+			finalClaims, researchChanged = base.Claims, len(leftOut) > 0
 		}
 	}
 

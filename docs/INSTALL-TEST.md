@@ -102,7 +102,7 @@ cleaning up by hand.
    `ip -4 addr` unchanged; `/etc/containers/registries.conf.d/vedette-test-mirror.conf` no longer exists;
    `/proc/sys/net/ipv4/ip_forward` is probably 1 now (the uninstall restores it).
 4. **Web interface**: open `https://192.0.2.10:8443`, accept the certificate, enter the setup code and finish the wizard
-   (administrator with two-step sign-in, LAN range, scan commitment, modules, notifications).
+   (administrator with two-step sign-in, LAN range, scan switch, modules, notifications).
 5. **Modules**: turn on `sensor-passive` (the sensor container starts and its heartbeat shows) and `honeypot` (its container starts).
    For a decoy address, pick one outside the network's DHCP range, check that it is free with `arping -D -I <nic> <ip>` (no reply means
    free) and add it on the honeypot page; on a wired LAN the decoy answers ARP, and one `nc -vz <decoy ip> 22` from another machine

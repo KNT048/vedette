@@ -199,7 +199,7 @@
 - **The consent lives in memory**: a restart forgets it (the check is refused, never run without it); `runEnded` drops it only once the run ended, `Tick` drops a stopped queued run's.
 
 ## Modifying: the networks as a gate (`allowed`, `sweepAllowed`, `sweepSpec`, `probe`, `settingsChangedFor`; INV-1, INV-2)
-- **Every device scan with no network**: `allowed` must stay switch and commitment only; a device run is held to its device's scope (`Decision.IP`), a sweep batch to the networks.
+- **Every device scan with no network**: `allowed` must stay the switch and the recorded permission only (inventory INV-7; turning the switch on records it, so `scope_not_confirmed` with the switch on is an old or damaged box); a device run is held to its device's scope (`Decision.IP`), a sweep batch to the networks.
 - **The schedule's skip words, Scan the LAN now's 409 `no_ranges` (core), the first pass of a new box** read `sweepAllowed`/`ErrNoRanges`.
 | The texts handed to the inventory (`says.go` `saysOf`, `descrSays`, `storedAnswer`; `sa_snmp_device.answer` carries `cut` and `says_descr`; `observe.SaysLines` is shared with sensor-passive's LLDP and CDP texts) | the inventory's `RecordSays` and the suggestions (inventory INV-65); a new field of the answer is also a new text to hand over, or not. |
 

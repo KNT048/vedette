@@ -42,7 +42,7 @@ export const SetupPayload = z.object({
   org: z.string().optional(),
   admin: z.object({ name: z.string(), email: z.string(), password: z.string() }).optional(),
   lan: z.array(z.string()).optional().describe('The networks of the automatic scope: 0 to 16 internal IPv4 CIDR; blank lines are left out. None is valid: devices can be included one by one later'),
-  commitment: z.boolean().optional().describe('true = the user confirms the ranges, and the devices they include later, belong to their company and they may scan them actively; may be given with no range, and turns active scanning on'),
+  commitment: z.boolean().optional().describe('true = Vedette scans the ranges and the devices added later: active scanning is turned on, and the new administrator is recorded as having allowed it; may be given with no range. Left out or false: the box only listens'),
   bundle: BundleId.optional(),
   timezone: z.string().optional().describe('The box\'s time zone (an IANA name such as Europe/Berlin): every page, mail, log and schedule reads it, and the operating system is set to it. An old alias is stored under its current name (Asia/Saigon as Asia/Ho_Chi_Minh). Absent: Asia/Ho_Chi_Minh. Not a known zone: 400 invalid_timezone'),
   modules: z.array(ModuleId).optional(),

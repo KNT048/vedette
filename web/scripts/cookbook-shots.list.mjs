@@ -90,10 +90,9 @@ export const SHOTS = [
     async run({ page, mark, shoot }) {
       await setupAccount(page)
       await page.getByRole('button', { name: 'Continue' }).click()
-      await page.getByRole('checkbox', { name: /I confirm the networks above/ }).click()
       await mark(page.getByLabel('Range 1'), 1)
       await mark(page.getByRole('button', { name: 'Add range' }), 2)
-      await mark(page.getByRole('checkbox', { name: /I confirm the networks above/ }).locator('xpath=ancestor::*[contains(., "Ticked:")][1]'), 3)
+      await mark(page.getByRole('checkbox', { name: 'Scan these networks and the devices I add later' }).locator('xpath=ancestor::*[contains(., "A first pass over")][1]'), 3)
       await shoot({ area: 'full' })
     },
   },

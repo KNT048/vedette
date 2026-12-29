@@ -165,7 +165,7 @@ const setupHandlers = [
     usersStore.set([user])
     orgStore.update((o) => ({ ...o, name: org, setup_complete: true, timezone: b.timezone ? canonicalZone(b.timezone) : o.timezone }))
     modulesStore.set(all.map((m) => ({ ...m, enabled: m.tier === 'core' || enable.includes(m.id), enabled_at: m.tier === 'core' || enable.includes(m.id) ? nowIso() : null })))
-    // The LAN ranges asked for here are the ranges of Scans › Scan policy (and what Scan reads); the commitment ticked here is that page's commitment.
+    // The LAN ranges asked for here are the ranges of Scans › Scan policy (and what Scan reads); the scan switch here turns scanning on.
     inventorySettingsStore.update((st) => ({ ...st, lan_ranges: [...new Set(lan)], scope_confirmed_at: b.commitment ? nowIso() : null, scope_confirmed_by: b.commitment ? email : null }))
     sessionStore.set({ userId: user.id })
     // Same rows, same order as the backend: the administrator, the sign-in, then the setup itself.

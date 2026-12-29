@@ -53448,8 +53448,9 @@ type CorePostCoreSetupReq struct {
 	AcceptTerms OptBool                       `json:"accept_terms"`
 	Admin       OptCorePostCoreSetupReqAdmin  `json:"admin"`
 	Bundle      OptCorePostCoreSetupReqBundle `json:"bundle"`
-	// True = the user confirms the ranges, and the devices they include later, belong to their company and
-	// they may scan them actively; may be given with no range, and turns active scanning on.
+	// True = Vedette scans the ranges and the devices added later: active scanning is turned on, and the
+	// new administrator is recorded as having allowed it; may be given with no range. Left out or false:
+	// the box only listens.
 	Commitment OptBool `json:"commitment"`
 	// Share researched product facts with other Vedette boxes (Privacy flow 17). Absent: on, as the ticked
 	// box of the setup form. It sends to the built-in relay address (GET /core/setup/modules
@@ -361356,7 +361357,8 @@ type ScanDeleteScansCredentialedIDNoContent struct{}
 
 type ScanGetScansConfigOK struct {
 	BlockReason NilString `json:"block_reason"`
-	// False without the scope commitment, or while the scanner in the scan container is not available.
+	// False while nobody allowed scanning on the box, or while the scanner in the scan container is not
+	// available.
 	CanScan         bool                       `json:"can_scan"`
 	Config          ScanGetScansConfigOKConfig `json:"config"`
 	DangerousChecks bool                       `json:"dangerous_checks"`
@@ -366603,7 +366605,8 @@ func (s *ScanPostScansRunsReq) SetTargets(val []string) {
 
 type ScanPutScansConfigOK struct {
 	BlockReason NilString `json:"block_reason"`
-	// False without the scope commitment, or while the scanner in the scan container is not available.
+	// False while nobody allowed scanning on the box, or while the scanner in the scan container is not
+	// available.
 	CanScan         bool                       `json:"can_scan"`
 	Config          ScanPutScansConfigOKConfig `json:"config"`
 	DangerousChecks bool                       `json:"dangerous_checks"`

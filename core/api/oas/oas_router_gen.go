@@ -14724,7 +14724,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 									switch method {
 									case "POST":
 										r.name = AiPostAiLogsTestProfileOperation
-										r.summary = "Test again whether this model is good enough to watch the logs (about 60,000 tokens)"
+										r.summary = "Test again whether this model is good enough to watch the logs (about 60,000 to 100,000 tokens)"
 										r.operationID = "ai_post_ai_logs_test_profile"
 										r.operationGroup = ""
 										r.pathPattern = "/ai/logs/test/{profile}"
@@ -16505,7 +16505,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "GET":
 							r.name = CoreGetCoreLogsExportOperation
-							r.summary = "Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad connections, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep their hashes for offline verification; a category whose module has no log source yet is listed as missing; chained categories (audit, response, AI activity) are exported unscrubbed with their chain anchor and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over 128 MB is refused (413 logs_too_large); the download, and a refusal, are audited"
+							r.summary = "Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad addresses, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep their hashes for offline verification; a category whose module has no log source yet is listed as missing; chained categories (audit, response, AI activity) are exported unscrubbed with their chain anchor and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over 128 MB is refused (413 logs_too_large); the download, and a refusal, are audited"
 							r.operationID = "core_get_core_logs_export"
 							r.operationGroup = ""
 							r.pathPattern = "/core/logs/export"
@@ -18003,7 +18003,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "GET":
 							r.name = DetectionGetDetectionOverviewOperation
-							r.summary = "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while any detection module is off"
+							r.summary = "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; known-bad addresses met; what each raised by day; the count of intrusion alerts. Answers while any detection module is off"
 							r.operationID = "detection_get_detection_overview"
 							r.operationGroup = ""
 							r.pathPattern = "/detection/overview"
@@ -22772,7 +22772,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "GET":
 							r.name = LogsGetLogsDigestOperation
-							r.summary = "Digest: connections to known-bad addresses (from SPAN metadata and syslog), new log types, spikes"
+							r.summary = "Digest: known-bad addresses reached or looked up (from SPAN metadata and syslog), new log types, spikes"
 							r.operationID = "logs_get_logs_digest"
 							r.operationGroup = ""
 							r.pathPattern = "/logs/digest"
@@ -23716,7 +23716,7 @@ func (s *Server) FindPath(method string, u *url.URL) (r Route, _ bool) {
 						switch method {
 						case "GET":
 							r.name = NotifyGetNotifyIncidentsOperation
-							r.summary = "List incidents: trap touched, connection to a known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities"
+							r.summary = "List incidents: trap touched, known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities"
 							r.operationID = "notify_get_notify_incidents"
 							r.operationGroup = ""
 							r.pathPattern = "/notify/incidents"

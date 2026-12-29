@@ -67,7 +67,7 @@ The watch looks when something new shows up, at least once on a day when people 
 
 4. **Answer an incident the AI opened.** Its title says **(noticed by the AI)**: no fixed rule confirms it. **Yes, it is expected** closes it, and the AI does not bring it up again for 90 days; you can take that back under **Logs → Activity → Remembered answers**. **No, it is not** makes it critical and shows what to do now. **Not sure** gives you a text for your IT provider and leaves the question open.
 
-A call of **now** is read a second time before it is raised. It is sent to your alert channels when that second look agrees, when it cannot be made, or when a line tried to tell the AI what to say. **Look today** puts an incident in the list without sending it. The watch opens at most 3 incidents a day.
+A call of **now** is read a second time before it is raised. It is sent to your alert channels when that second look agrees, when it cannot be made, or when a line tried to tell the AI what to say. **Look today** puts an incident in the list without sending it. In a day the watch opens at most 5 high incidents and 3 medium ones.
 
 ## Part D: ask about your logs
 
@@ -79,7 +79,7 @@ Vedette reads sign-ins and changes of the device types in its list. Any other de
 
 1. **Add the device** in **Logs → Sources** as **Other device (standard syslog)**, with its lines saved.
 
-2. **Give it a day.** Vedette then looks at the lines by itself. To help it, sign in on the device with a wrong password, open what Vedette reads from it (the words under its name in the list) and choose **Learn now**.
+2. **Give it a day.** Once the device has sent at least 50 lines and has been sending for a day, Vedette looks at them by itself. To help it, sign in on the device with a wrong password, open what Vedette reads from it (the words under its name in the list) and choose **Learn now**.
 
 3. **Check what it learned.** Logs and Home say **Vedette learned how to read** your device; choose **Check it**. Each card is one kind of line, with a real one of yours: is that the person, is that where they came from, was it accepted or refused? Untick what is wrong and choose **Use**. Nothing is used before you do.
 
@@ -91,9 +91,9 @@ When the lines look like those of a device type Vedette knows, it says that firs
 
 Vedette charges nothing; your provider charges for the tokens. A model on your own machine costs no tokens at a provider.
 
-- The watch, with learning a device, uses at most 45 % of the monthly budget and the check at most 15 %. The budget is in **Settings → AI**, tab **Budgets and limits**: 12,000,000 tokens on a new box, 6,000,000 on a box that already had a model.
+- The watch, with learning a device, uses at most 45 % of the monthly budget and the check at most 15 %. These shares hold what the box does by itself, the test of the model included. What you start yourself (**Look now**, **Check now**, **Learn now**, at most 6 of these an hour, and **Test again**) counts against the month, not against the shares. The budget is in **Settings → AI**, tab **Budgets and limits**: 12,000,000 tokens on a new box, 6,000,000 on a box that already had a model.
 - **AI on your logs** shows about how many looks a day your budget allows and how many tokens a month that is.
-- The test takes about 60,000 tokens.
+- The test takes about 60,000 to 100,000 tokens for each model, more when a case it gets wrong is run again.
 - Set a spending limit at your provider as well: Vedette counts tokens, not money.
 
 ## What is sent, and how to keep it inside

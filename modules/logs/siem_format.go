@@ -189,7 +189,7 @@ func siemTitle(name string) string {
 	case "honeypot.hit":
 		return "Trap touched"
 	case "ioc.hit":
-		return "Connection to a known-bad address"
+		return "Known-bad address"
 	}
 	return "Vedette test record"
 }

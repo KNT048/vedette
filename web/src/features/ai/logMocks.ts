@@ -308,7 +308,7 @@ export const logAiHandlers = [
     const denied = guard('admin') ?? offModule(); if (denied) return denied
     const p = aiProfilesStore.get().find((x) => x.id === params.profile)
     if (!p) return fail(404, 'not_found', 'This AI model no longer exists.')
-    logTestStore.update((m) => ({ ...m, [p.id]: { ...NOT_RUN, state: 'running', text: 'The test takes a few minutes and about 60,000 tokens.', until: Date.now() + SAMPLE_RUN_MS } }))
+    logTestStore.update((m) => ({ ...m, [p.id]: { ...NOT_RUN, state: 'running', text: 'The test takes a few minutes and about 60,000 to 100,000 tokens.', until: Date.now() + SAMPLE_RUN_MS } }))
     audit('ai.log_test', p.name, 'started')
     return HttpResponse.json(testOf(p.id))
   }),

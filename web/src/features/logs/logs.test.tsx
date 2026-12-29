@@ -178,9 +178,9 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
   it('the heading answers the question, the Digest tab shows its tables, the Sources tab the sources, no a11y violations', async () => {
     renderApp('/logs')
     // the bad part counts the Bad destinations list over its range; new log types and spikes are today's
-    expect(await screen.findByText(/^\d+ connections? .*to bad destinations in 7 days\. Today: 3 new log types, 2 spikes\.$/)).toBeInTheDocument()
+    expect(await screen.findByText(/^Bad destinations in 7 days: \d+ connections?, \d+ blocked attempts?, 1 lookup\. Today: 3 new log types, 2 spikes\.$/)).toBeInTheDocument()
     // one explorer: the saved filters choose the one list shown
-    expect(await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })).toBeInTheDocument()
+    expect(await screen.findByRole('table', { name: 'Bad IPs and domains' })).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: 'New log types' })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('radio', { name: /^New log types/ }))
     expect(await screen.findByRole('table', { name: 'New log types' })).toBeInTheDocument()
@@ -223,7 +223,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
 
   it('bad connections point to the source device in the inventory, and the destination to its log lines', async () => {
     renderApp('/logs?bad.window=24h')
-    const table = await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })
+    const table = await screen.findByRole('table', { name: 'Bad IPs and domains' })
     const nas = assetsStore.get().find((a) => a.ip === '192.168.10.20')!
     expect(within(table).getByRole('link', { name: nas.hostname! })).toHaveAttribute('href', `/devices/${nas.id}`)
     expect(within(table).getByRole('link', { name: 'Show the log lines of 185.220.101.47' })).toHaveAttribute('href', '/logs?view=events&events.q=185.220.101.47&events.window=1h')
@@ -232,9 +232,10 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
 
   it('a subdomain of a name listed with all of its subdomains says the listed name; its log lines are those of the name asked for', async () => {
     renderApp('/logs?bad.window=24h')
-    const table = await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })
+    const table = await screen.findByRole('table', { name: 'Bad IPs and domains' })
     expect(within(table).getByRole('link', { name: 'Show the log lines of a7k2q.update-dsm-synology.com' })).toHaveAttribute('href', '/logs?view=events&events.q=a7k2q.update-dsm-synology.com&events.window=24h')
     expect(within(table).getByText('listed as update-dsm-synology.com')).toBeInTheDocument()
+    expect(within(table).getAllByText('Looked up only')).toHaveLength(1)
   })
 
   it('a source found by the address its SNMP is read from is the device, not "Not in the inventory"', async () => {
@@ -264,7 +265,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
   it('a machine that is not in the inventory is said so', async () => {
     assetsStore.update((l) => l.filter((a) => a.ip !== '192.168.10.157'))
     renderApp('/logs?bad.window=24h')
-    const table = await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })
+    const table = await screen.findByRole('table', { name: 'Bad IPs and domains' })
     // one line per device: said on hover and to a screen reader, not as a second line
     expect(within(table).getAllByTitle('Not in the inventory').length).toBeGreaterThan(0)
     expect(within(table).getAllByText(', Not in the inventory').length).toBeGreaterThan(0)
@@ -567,20 +568,20 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     expect(await screen.findByRole('link', { name: 'Open Settings, Modules' })).toHaveAttribute('href', '/settings/modules#module-feeds')
   })
 
-  it('the headline says one connection, and counts a blocked attempt apart', async () => {
-    const hit = (id: string, blocked: boolean) => ({ id, ts: '2026-11-12T00:00:00Z', asset_id: null, asset_name: null, src_ip: '192.168.1.50', dest: '185.220.101.47', dest_kind: 'ip', seen_via: 'syslog:FW-HQ', feeds: ['IPsum'], confidence: 0.6, blocked, listed_as: null })
+  it('the headline counts connections, blocked attempts and lookups apart', async () => {
+    const hit = (id: string, blocked: boolean) => ({ id, ts: '2026-11-12T00:00:00Z', asset_id: null, asset_name: null, src_ip: '192.168.1.50', dest: '185.220.101.47', dest_kind: 'ip', seen_via: 'syslog:FW-HQ', feeds: ['IPsum'], confidence: 0.6, blocked, looked_up: id === 'h-3', listed_as: null })
     let hits = [hit('h-1', true)]
     // one row per device and destination, as the list shows them: a row the device blocked every time is an attempt
-    const pair = (dest: string, blocked: number) => ({ src_ip: '192.168.1.50', asset_id: null, asset_name: null, dest, dest_kind: 'ip', listed_as: null, hits: 1, first_seen: '2026-11-12T00:00:00Z', last_seen: '2026-11-12T00:00:00Z', feeds: ['IPsum'], confidence: 0.6, seen_via: ['syslog:FW-HQ'], blocked, other_devices: 0 })
+    const pair = (dest: string, blocked: number, looked_up: number) => ({ src_ip: '192.168.1.50', asset_id: null, asset_name: null, dest, dest_kind: 'ip', listed_as: null, hits: 1, first_seen: '2026-11-12T00:00:00Z', last_seen: '2026-11-12T00:00:00Z', feeds: ['IPsum'], confidence: 0.6, seen_via: ['syslog:FW-HQ'], blocked, looked_up, other_devices: 0 })
     server.use(http.get('*/api/v1/logs/digest', () => HttpResponse.json({ generated_at: '2026-11-12T01:00:00Z', lines_24h: 5, baseline_days: 7, history_days: 7, new: [], spikes: [], bad_connections: hits, ioc_matching: true })),
-      http.get('*/api/v1/logs/bad-connections', () => { const items = hits.map((h) => pair(h.id === 'h-1' ? '185.220.101.47' : '185.220.101.48', h.blocked ? 1 : 0)); return HttpResponse.json({ items, total: items.length, hits: items.length, ioc_matching: true }) }))
+      http.get('*/api/v1/logs/bad-connections', () => { const items = hits.map((h) => pair(`185.220.101.${h.id}`, h.blocked ? 1 : 0, h.looked_up ? 1 : 0)); const n = (k: 'blocked' | 'looked_up') => items.filter((i) => i[k]).length; return HttpResponse.json({ items, total: items.length, hits: items.length, connections: items.length - n('blocked') - n('looked_up'), attempts: n('blocked'), lookups: n('looked_up'), ioc_matching: true }) }))
     renderApp('/logs')
-    expect(await screen.findByText('1 blocked attempt to bad destinations in 7 days. Today: 0 new log types, 0 spikes.')).toBeInTheDocument()
-    hits = [hit('h-1', true), hit('h-2', false)]
+    expect(await screen.findByText('Bad destinations in 7 days: 1 blocked attempt. Today: 0 new log types, 0 spikes.')).toBeInTheDocument()
+    hits = [hit('h-1', true), hit('h-2', false), hit('h-3', false)]
     await userEvent.click(within(screen.getByRole('main')).getByRole('link', { name: /^Settings/ }))
     await userEvent.click(await screen.findByRole('button', { name: 'Refresh' }))
     await userEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByRole('link', { name: 'Logs' }))
-    expect(await screen.findByText('1 connection and 1 blocked attempt to bad destinations in 7 days. Today: 0 new log types, 0 spikes.')).toBeInTheDocument()
+    expect(await screen.findByText('Bad destinations in 7 days: 1 connection, 1 blocked attempt, 1 lookup. Today: 0 new log types, 0 spikes.')).toBeInTheDocument()
   })
 
   it('syslog from an address that is not a source is named, with a way to add it; a viewer does not see addresses (S-LOG-1)', async () => {
@@ -623,7 +624,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     server.use(http.get('*/api/v1/logs/digest', () => HttpResponse.json(digest)),
       http.get('*/api/v1/logs/bad-connections', () => HttpResponse.json({ items: [], total: 0, hits: 0, ioc_matching: true })))
     const first = renderApp('/logs?bad.window=24h')
-    expect(await screen.findByText('None of your devices connected to a listed bad address in the last 24 hours.')).toBeInTheDocument()
+    expect(await screen.findByText('None of your devices reached or looked up a listed bad address in the last 24 hours.')).toBeInTheDocument()
     expect(screen.queryByText(/not switched on yet/)).not.toBeInTheDocument()
     expect(screen.queryByText(/The Threat data module is off/)).not.toBeInTheDocument()
     first.unmount()
@@ -647,7 +648,7 @@ describe('logs: the Logs page (S-LOG-1, S-LOG-2)', () => {
     const row = (id: string, hours: number, ip: string, dest: string, blocked = false) => ({ id, ts: new Date(Date.now() - hours * 3600e3).toISOString(), src_ip: ip, dest, dest_kind: 'ip' as const, seen_via: 'syslog:FW-HQ', feeds: ['x'], confidence: 0.5, blocked })
     collection<ReturnType<typeof row>[]>('logs_ioc_hits', () => []).set([row('b-old', 30, '192.168.10.20', '203.0.113.99'), row('b-a', 5, '192.168.10.20', '203.0.113.51', true), row('b-b', 1, '192.168.10.20', '203.0.113.50')])
     renderApp('/logs?bad.window=24h')
-    const table = await screen.findByRole('table', { name: 'Connections to bad IPs or domains' })
+    const table = await screen.findByRole('table', { name: 'Bad IPs and domains' })
     expect(within(table).queryByText('203.0.113.99')).not.toBeInTheDocument()
     expect(within(table).getAllByRole('link', { name: /^Show the log lines of / }).map((a) => a.textContent)).toEqual(['203.0.113.50', '203.0.113.51'])
     const nas = assetsStore.get().find((a) => a.ip === '192.168.10.20')!

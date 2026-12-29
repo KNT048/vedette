@@ -939,16 +939,24 @@ func TestEveryRowHasItsSentence(t *testing.T) {
 	text := func(r Row) string { return StepText(r, w) }
 	out := account(row(0, "fw", signature.EventSignout), "a;rm -rf")
 	out.From = ip(inside)
+	listed := func(l Listed) Row {
+		r := row(0, "mirror", RowListed)
+		r.From, r.Listed = ip(inside), &l
+		return r
+	}
 	rows := map[string]Row{
-		"anna signed in from 192.168.1.20 on fw (VPN)":                     accepted(0, "fw", "vpn", "anna", inside, 0),
-		"3 wrong passwords from 192.168.1.20 on fw for anna":               refused(0, "fw", "vpn", "anna", inside, 3),
-		`"John Smith" signed in from 192.168.1.20 on fw`:                   accepted(0, "fw", "", "John Smith", inside, 0),
-		"an unusual name signed out from 192.168.1.20 on fw":               out,
-		"Nguyễn signed in from 192.168.1.20 on fw":                         accepted(0, "fw", "", "Nguyễn", inside, 0),
-		"admin from 192.168.1.20 added the account bob on fw":              change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob"),
-		"admin changed settings on fw (address not in the line)":           change(0, "fw", signature.EventSettings, "admin", "", "x"),
-		"Someone from 192.168.1.20 removed a snapshot on esx":              change(0, "esx", signature.EventSnapshotRemoved, "", inside, "vm1"),
-		"192.168.1.20 tried 15 devices inside the network, seen on mirror": scanRow(0, inside),
+		"192.168.1.20 connected to bad.example, listed by a list":             listed(Listed{Dest: "bad.example", Lists: "a list"}),
+		"192.168.1.20 tried to reach (blocked) bad.example, listed by a list": listed(Listed{Dest: "bad.example", Lists: "a list", Blocked: true}),
+		"192.168.1.20 looked up bad.example, listed by a list":                listed(Listed{Dest: "bad.example", Lists: "a list", LookedUp: true}),
+		"anna signed in from 192.168.1.20 on fw (VPN)":                        accepted(0, "fw", "vpn", "anna", inside, 0),
+		"3 wrong passwords from 192.168.1.20 on fw for anna":                  refused(0, "fw", "vpn", "anna", inside, 3),
+		`"John Smith" signed in from 192.168.1.20 on fw`:                      accepted(0, "fw", "", "John Smith", inside, 0),
+		"an unusual name signed out from 192.168.1.20 on fw":                  out,
+		"Nguyễn signed in from 192.168.1.20 on fw":                            accepted(0, "fw", "", "Nguyễn", inside, 0),
+		"admin from 192.168.1.20 added the account bob on fw":                 change(0, "fw", signature.EventAccountAdded, "admin", inside, "bob"),
+		"admin changed settings on fw (address not in the line)":              change(0, "fw", signature.EventSettings, "admin", "", "x"),
+		"Someone from 192.168.1.20 removed a snapshot on esx":                 change(0, "esx", signature.EventSnapshotRemoved, "", inside, "vm1"),
+		"192.168.1.20 tried 15 devices inside the network, seen on mirror":    scanRow(0, inside),
 	}
 	for want, r := range rows {
 		if got := text(r); got != want {

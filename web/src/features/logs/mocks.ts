@@ -33,9 +33,9 @@ export const sources = collection<Stored[]>('logs_sources', () => [
 type StoredIoc = Omit<IocHit, 'asset_id' | 'asset_name'>
 const iocHits = collection<StoredIoc[]>('logs_ioc_hits', () => {
   return [
-    { id: 'b-1', ts: daysAgo(0, 0.2), src_ip: '192.168.10.105', dest: '185.220.101.47', dest_kind: 'ip', seen_via: 'span_flow', feeds: ['Tor exit list', 'IPsum'], confidence: 0.9, blocked: false, listed_as: null },
-    { id: 'b-2', ts: daysAgo(0, 1.6), src_ip: '192.168.10.20', dest: 'a7k2q.update-dsm-synology.com', dest_kind: 'domain', seen_via: 'span_dns', feeds: ['hagezi TIF'], confidence: 0.95, blocked: false, listed_as: 'update-dsm-synology.com' },
-    { id: 'b-3', ts: daysAgo(0, 3), src_ip: '192.168.10.157', dest: '45.148.10.95', dest_kind: 'ip', seen_via: 'syslog:FW-HQ', feeds: ['ET Open compromised', 'IPsum'], confidence: 0.6, blocked: true, listed_as: null },
+    { id: 'b-1', ts: daysAgo(0, 0.2), src_ip: '192.168.10.105', dest: '185.220.101.47', dest_kind: 'ip', seen_via: 'span_flow', feeds: ['Tor exit list', 'IPsum'], confidence: 0.9, blocked: false, looked_up: false, listed_as: null },
+    { id: 'b-2', ts: daysAgo(0, 1.6), src_ip: '192.168.10.20', dest: 'a7k2q.update-dsm-synology.com', dest_kind: 'domain', seen_via: 'span_dns', feeds: ['hagezi TIF'], confidence: 0.95, blocked: false, looked_up: true, listed_as: 'update-dsm-synology.com' },
+    { id: 'b-3', ts: daysAgo(0, 3), src_ip: '192.168.10.157', dest: '45.148.10.95', dest_kind: 'ip', seen_via: 'syslog:FW-HQ', feeds: ['ET Open compromised', 'IPsum'], confidence: 0.6, blocked: true, looked_up: false, listed_as: null },
     ...sampleHits(),
   ]
 }, () => [])
@@ -50,7 +50,7 @@ function sampleHits(): StoredIoc[] {
       const src = srcs[(d + k) % srcs.length]!
       for (let day = 1; day <= 1 + ((d + k) % 6); day++) {
         out.push({ id: `bs-${d}-${k}-${day}`, ts: daysAgo(day, (d % 11) + k + 1), src_ip: src, dest, dest_kind: 'ip', seen_via: k % 2 ? 'syslog:FW-HQ' : 'span_flow',
-          feeds: d % 4 ? ['IPsum'] : ['IPsum', 'Feodo Tracker'], confidence: 0.5 + (d % 5) / 10, blocked: k % 2 === 1, listed_as: null })
+          feeds: d % 4 ? ['IPsum'] : ['IPsum', 'Feodo Tracker'], confidence: 0.5 + (d % 5) / 10, blocked: k % 2 === 1, looked_up: false, listed_as: null })
       }
     }
   }
@@ -64,7 +64,7 @@ export function badConnections(p: URLSearchParams) {
   if (w !== '24h' && w !== '7d') return null
   const feedsOff = modulesStore.get().find((m) => m.id === 'feeds')?.enabled === false
   const matching = !feedsOff && iocListed()
-  if (feedsOff) return { items: [], total: 0, hits: 0, ioc_matching: matching }
+  if (feedsOff) return { items: [], total: 0, hits: 0, connections: 0, attempts: 0, lookups: 0, ioc_matching: matching }
   const since = Date.now() - (w === '24h' ? 1 : 7) * 86400e3
   const assets = assetsStore.get()
   const groups = new Map<string, StoredIoc[]>()
@@ -82,7 +82,7 @@ export function badConnections(p: URLSearchParams) {
       src_ip: h.src_ip, asset_id: a?.id ?? null, asset_name: a ? (a.hostname ?? a.ip) : null, dest: h.dest, dest_kind: h.dest_kind,
       listed_as: l.find((x) => x.listed_as)?.listed_as ?? null, hits: l.length, first_seen: ts[0]!, last_seen: ts.at(-1)!,
       feeds: [...new Set(l.flatMap((x) => x.feeds))].sort(), confidence: Math.max(...l.map((x) => x.confidence)),
-      seen_via: [...new Set(l.map((x) => x.seen_via))].sort(), blocked: l.filter((x) => x.blocked).length,
+      seen_via: [...new Set(l.map((x) => x.seen_via))].sort(), blocked: l.filter((x) => x.blocked).length, looked_up: l.filter((x) => x.looked_up).length,
       other_devices: (perDest.get(`${h.dest_kind}|${h.dest}`) ?? 1) - 1,
     }
   })
@@ -92,7 +92,9 @@ export function badConnections(p: URLSearchParams) {
   shown.sort((a, b) => (byHits ? b.hits - a.hits || b.last_seen.localeCompare(a.last_seen) : b.last_seen.localeCompare(a.last_seen) || b.hits - a.hits) || a.dest.localeCompare(b.dest) || a.src_ip.localeCompare(b.src_ip))
   const offset = Number(p.get('offset') ?? 0) || 0
   const limit = Math.min(200, Number(p.get('limit') ?? 200) || 200)
-  return { items: shown.slice(offset, offset + limit), total: shown.length, hits: all.reduce((n, r) => n + r.hits, 0), ioc_matching: matching }
+  const seen = all.map((r) => (r.hits > r.blocked + r.looked_up ? 'c' : r.blocked ? 'a' : 'l'))
+  const n = (k: string) => seen.filter((x) => x === k).length
+  return { items: shown.slice(offset, offset + limit), total: shown.length, hits: all.reduce((sum, r) => sum + r.hits, 0), connections: n('c'), attempts: n('a'), lookups: n('l'), ioc_matching: matching }
 }
 // Senders whose syslog the box dropped because no source declares them (S-LOG-1, FORBID-5): kept in memory on the box, so a clean install has none.
 const unknownSenders = collection<UnknownSender[]>('logs_unknown_senders', () => [

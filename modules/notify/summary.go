@@ -448,7 +448,7 @@ func heldKinds(byKind map[IncidentKind]int) string {
 	words := map[IncidentKind][2]string{
 		IncidentTrap:          {"decoy touched", "decoys touched"},
 		IncidentIntrusion:     {"intrusion alert", "intrusion alerts"},
-		IncidentBadAddress:    {"connection to a known-bad address", "connections to known-bad addresses"},
+		IncidentBadAddress:    {"known-bad address", "known-bad addresses"},
 		IncidentLogAnomaly:    {"log anomaly", "log anomalies"},
 		IncidentUnknownDevice: {"new device seen", "new devices seen"},
 		IncidentAccess:        {"sign-in or change to look at", "sign-ins and changes to look at"},

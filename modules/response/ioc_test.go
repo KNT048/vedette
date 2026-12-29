@@ -224,3 +224,21 @@ func TestIocHitAnnouncedAgainSurerRunsTheRules(t *testing.T) {
 		t.Fatalf("%d events stored, want one for each rise of the confidence", n)
 	}
 }
+
+// What a person reads of the event says what was seen: a connection, an attempt that was stopped, or only a lookup of the name.
+func TestIocEventSaysWhatWasSeen(t *testing.T) {
+	e := newEnv(t)
+	e.svc.Subscribe(e.bus)
+	for id, x := range map[string]struct {
+		field, want string
+	}{"s1": {"", " connected to badhost.example, listed by"}, "s2": {"blocked", " tried to reach badhost.example, listed by"}, "s3": {"looked_up", " looked up badhost.example, listed by"}} {
+		h := iocHit(id, "192.168.10.105", "badhost.example", "domain")
+		if x.field != "" {
+			h[x.field] = true
+		}
+		pubIoc(e, h)
+		if n := e.count(`SELECT COUNT(*) FROM resp_events WHERE id = ? AND instr(summary, ?) > 0`, "ioc:"+id, x.want); n != 1 {
+			t.Errorf("%s: the summary does not say %q", id, x.want)
+		}
+	}
+}

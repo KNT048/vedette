@@ -34,10 +34,9 @@ func (s *Service) sessionWordsOf(ctx context.Context, in IncidentInput) (title, 
 	if s.cfg.Sessions == nil {
 		return "", ""
 	}
-	first, key := mergeKeys(in)
 	var firstSeen string
-	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT first_seen FROM notify_incident WHERE dedupe_key IN (?, ?) AND status <> 'resolved' ORDER BY dedupe_key = ? DESC LIMIT 1`,
-		first, key, first).Scan(&firstSeen); err != nil {
+	if err := s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT first_seen FROM notify_incident WHERE dedupe_key = ? AND status <> 'resolved'`,
+		dedupeKey(in)).Scan(&firstSeen); err != nil {
 		return "", ""
 	}
 	from, _ := time.Parse(time.RFC3339Nano, firstSeen)

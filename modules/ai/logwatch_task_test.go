@@ -17,9 +17,11 @@ func TestTheAnswerOfALookIsReadStrictly(t *testing.T) {
 	if _, err := parseWatchAnswer(`{"call":"no","what":"nothing","sentence":"","lines":[],"innocent":"","not_checked":[]}`); err != nil {
 		t.Errorf("a look that calls nobody needs no line: %v", err)
 	}
-	long := strings.Replace(good, "Somebody got in.", strings.Repeat("x", 400), 1)
-	if a, err := parseWatchAnswer(long); err != nil || len(a.Sentence) != watchSentenceRunes {
-		t.Errorf("a long sentence is cut, not refused: %d %v", len(a.Sentence), err)
+	// Seen from a real model: two sentences of more than the box keeps. What a person reads ends with the first, never inside a word.
+	const first = "Nothing new beyond the open incidents: 192.0.2.181 looked up the four listed names in the same second as many other names, and the lines read show no connection to them."
+	long := strings.Replace(good, "Somebody got in.", first+" Still open for whoever handles them: the trap touched by 192.0.2.50 yesterday and the listed address 192.0.2.114 reached again at noon.", 1)
+	if a, err := parseWatchAnswer(long); err != nil || judgeWatch(a, sentLines(false)).Says != first {
+		t.Errorf("a long answer is cut at the end of a sentence, not refused: %q %v", judgeWatch(a, sentLines(false)).Says, err)
 	}
 	many := strings.Replace(good, `" L3"`, `"L1","L2","L3","L4","L5","L6","L7","L8","L9","L10","L11"`, 1)
 	if a, err := parseWatchAnswer(many); err != nil || len(a.Lines) != watchLines || a.Lines[9] != "L10" {

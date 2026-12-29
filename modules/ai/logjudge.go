@@ -62,8 +62,7 @@ const (
 
 // aiText is free text of a model as the box keeps it: one line, no link, at most n characters.
 func aiText(s string, n int) string {
-	s, _ = clipSentence(plainText(cleanText(s)), n)
-	return s
+	return sentences(plainText(cleanText(s)), n)
 }
 
 func aiList(in []string) []string {

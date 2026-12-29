@@ -328,7 +328,7 @@ describe('notify: incidents (S-ALERT-3)', () => {
     installStore.set({ kind: 'container' })
     try {
       renderApp('/incidents')
-      expect(await screen.findByText(/^When someone gets in or changes an account or a setting, a machine connects/)).toBeInTheDocument()
+      expect(await screen.findByText(/^When someone gets in or changes an account or a setting, a machine reaches or looks up/)).toBeInTheDocument()
       expect(screen.queryByText(/a trap is touched/)).toBeNull()
     } finally { installStore.set({ kind: 'appliance' }) }
   })
@@ -1669,8 +1669,9 @@ describe('incident kinds', () => {
     const { kindKey } = await import('./shared')
     expect(IncidentKind.parse('ioc_hit')).toBe('ioc_hit')
     expect(IncidentKind.safeParse('Not A Kind').success).toBe(false)
-    expect(kindKey({ kind: 'ioc_hit', attempt: false })).toBe('incidents.kind.other')
-    expect(kindKey({ kind: 'intrusion', attempt: false })).toBe('incidents.kind.intrusion')
+    expect(kindKey({ kind: 'ioc_hit', attempt: false, looked_up: false })).toBe('incidents.kind.other')
+    expect(kindKey({ kind: 'intrusion', attempt: false, looked_up: false })).toBe('incidents.kind.intrusion')
+    expect(kindKey({ kind: 'bad_address', attempt: false, looked_up: true })).toBe('incidents.kind.bad_address_lookup')
   })
 })
 
@@ -1744,7 +1745,7 @@ describe('notify: daily summary (only exploited findings alert)', () => {
 describe('notify: how incidents about many things are said (S-ALERT-3)', () => {
   const at = '2026-11-12T08:00:00.000Z'
   const dev = (n: number) => ({ id: `d-${n}`, name: `PC-${n}` })
-  const inc = (id: string, over: Record<string, unknown> = {}) => ({ id, kind: 'bad_address', attempt: false, link: '/logs', title: `Incident ${id}`, devices: [dev(1)], severity: 'high', what: 'w', action: 'a',
+  const inc = (id: string, over: Record<string, unknown> = {}) => ({ id, kind: 'bad_address', attempt: false, looked_up: false, link: '/logs', title: `Incident ${id}`, devices: [dev(1)], severity: 'high', what: 'w', action: 'a',
     first_seen: at, last_seen: at, count: 1, status: 'new', handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, sends: [], not_sent: null, ...over })
   const serve = (...list: ReturnType<typeof inc>[]) => server.use(http.get('*/api/v1/notify/incidents', () => HttpResponse.json({ incidents: list })),
     http.get('*/api/v1/notify/incidents/:id', ({ params }) => HttpResponse.json({ incident: list.find((i) => i.id === params.id), previews: [] })))
@@ -1770,6 +1771,22 @@ describe('notify: how incidents about many things are said (S-ALERT-3)', () => {
     serve(inc('a', { attempt: true }), inc('b'))
     renderApp('/incidents')
     expect(await screen.findByRole('link', { name: 'PC-1: 2 incidents with known-bad addresses, some attempts blocked' })).toBeInTheDocument()
+  })
+
+  it('a case of lookups does not say the device reached the addresses, and its incident says it is a lookup', async () => {
+    serve(...['a', 'b', 'c', 'd'].map((id) => inc(id, { looked_up: true })))
+    renderApp('/incidents')
+    const link = await screen.findByRole('link', { name: 'PC-1 looked up 4 known-bad names, 4 times' })
+    expect(screen.queryByText(/reached/)).toBeNull()
+    expect(link).toBeInTheDocument()
+    renderApp('/incidents?incident=a')
+    expect(await screen.findByRole('dialog', { name: 'Lookup of a known-bad name' })).toBeInTheDocument()
+  })
+
+  it('a case that mixes lookups and connections says both', async () => {
+    serve(inc('a', { looked_up: true }), inc('b'))
+    renderApp('/incidents')
+    expect(await screen.findByRole('link', { name: 'PC-1 reached or looked up 2 known-bad addresses, 2 times' })).toBeInTheDocument()
   })
 
   it('a case of intrusion alerts does not say the device was the target', async () => {

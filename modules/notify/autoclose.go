@@ -225,7 +225,7 @@ func (s *Service) firstRunSummary(ctx context.Context) error {
 		}
 		var parts []string
 		if n := byKind[IncidentBadAddress]; n > 0 {
-			parts = append(parts, plural(n, "connection to a known-bad address", "connections to known-bad addresses"))
+			parts = append(parts, plural(n, "known-bad address", "known-bad addresses"))
 		}
 		if n := byKind[IncidentLogAnomaly]; n > 0 {
 			parts = append(parts, plural(n, "log anomaly", "log anomalies"))

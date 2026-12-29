@@ -11,7 +11,7 @@ import (
 
 // The connection a line is about: the LAN device that made it and what it connected to (a public address, and for a DNS
 // or web-filter line the name it asked for), read only from the fields a device's format names (local_field, dest_ip_field,
-// dest_host_fields of a key=value profile, conn_pattern of a template profile). The same anti-framing rule as the remote address
+// dest_host_fields and lookup_fields of a key=value profile, conn_pattern of a template profile). The same anti-framing rule as the remote address
 // and stricter: a field counts only when it is written exactly ONCE as a key=value site outside quoted text, whatever the
 // values; two sites (the same value or not), a double quote that is not a value's own, or more pairs than the scan looks at make the
 // whole line a line without a connection. There is no free-text reader: a line of a device without a profile, and a line the profile
@@ -33,11 +33,12 @@ type Dest struct{ Kind, Value string }
 
 // Conn is a connection a line is about: a LAN device (private IPv4) and where it went. The zero Conn (Local not valid) is no connection.
 // Blocked says that the device that logged it stopped it (the profile's conn_blocked): the line records an attempt. False when the
-// format does not say so, which is read as a connection that went through.
+// format does not say so, which is read as a connection that went through. LookedUp says that the name among Dests was only asked for (the
+// profile's lookup_fields: a DNS query) and answered; an address among them was still connected to. Never both.
 type Conn struct {
-	Local   netip.Addr
-	Dests   []Dest
-	Blocked bool
+	Local             netip.Addr
+	Dests             []Dest
+	Blocked, LookedUp bool
 }
 
 // LocalOK says whether an address can be the LAN device of a connection: an IPv4 address of a local network (RFC 1918, or the RFC 6598
@@ -204,19 +205,25 @@ func (p *profile) connByFields(msg string) (Conn, InsideConn) {
 			inside = insideOf(local, a, "")
 		}
 	}
+	names, asked := 0, 0
 	for _, k := range p.Rule.DestHostFields {
 		if v, has := vals[k]; has {
 			if d, ok := CleanDomain(v); ok && len(c.Dests) < MaxDests {
 				c.Dests = append(c.Dests, Dest{KindDomain, d})
+				names++
+				if slices.Contains(p.Rule.LookupFields, k) {
+					asked++
+				}
 			}
 		}
 	}
+	c.LookedUp = names > 0 && asked == names
 	if len(c.Dests) == 0 {
 		return Conn{}, inside
 	}
 	for k, blocked := range p.Rule.ConnBlocked { // any listed key holding a listed value says blocked (one key, as FortiGate has, is the same as all)
 		if v, has := vals[k]; has && slices.Contains(blocked, v) {
-			c.Blocked = true
+			c.Blocked, c.LookedUp = true, false
 		}
 	}
 	return c, inside

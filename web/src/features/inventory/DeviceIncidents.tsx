@@ -1,5 +1,5 @@
 // The device page's open incidents: what Vedette raised about this device (a trap it touched, an intrusion attempt against it, a
-// connection to a known-bad address, an unknown device), whether or not a finding matched. Read from the incidents list of the
+// known-bad address, an unknown device), whether or not a finding matched. Read from the incidents list of the
 // notify module (GET /notify/incidents, every open incident with the devices it names); nothing shows while the module is off or
 // the device has none open.
 import { Link } from 'react-router'

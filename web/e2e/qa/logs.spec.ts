@@ -249,7 +249,7 @@ test.describe('logs: digest, event search, storage', () => {
     await page.goto('/logs')
     // the digest is one list at a time, chosen by the Show filter; each choice counts its rows
     const show = page.getByRole('radiogroup', { name: 'Show' })
-    await expect(digest(page, 'Connections to bad IPs or domains')).toBeVisible()
+    await expect(digest(page, 'Bad IPs and domains')).toBeVisible()
     await show.getByRole('radio', { name: /^New log types 3$/ }).click()
     await expect(digest(page, 'New log types')).toBeVisible()
     await show.getByRole('radio', { name: /^Spikes 2$/ }).click()
@@ -286,7 +286,7 @@ test.describe('logs: digest, event search, storage', () => {
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await page.goBack()
     await expect(page).toHaveURL(/\/logs/)
-    await expect(digest(page, 'Connections to bad IPs or domains')).toBeVisible()
+    await expect(digest(page, 'Bad IPs and domains')).toBeVisible()
     await page.getByRole('combobox', { name: 'Search this box' }).fill('185.220.101.47')
     await page.keyboard.press('Enter')
     await expect(page).toHaveURL(/\/lookup\?q=185\.220\.101\.47/)

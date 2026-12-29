@@ -144,7 +144,7 @@ export const UnknownSendersResponse = z.object({ items: z.array(UnknownSender).m
 export const NewItem = z.object({ id: z.string(), signature: z.string(), source_id: z.string(), source_name: z.string(), count: z.number().int(), first_seen: iso, sample: z.string() })
 export const SpikeItem = z.object({ id: z.string(), signature: z.string(), source_id: z.string(), source_name: z.string(), count: z.number().int(), baseline_per_day: z.number(), sample: z.string() })
 // A connection from a LAN device to an address on a threat feed (S-LOG-2, S-LOG-4). Stored in collection logs_ioc_hits as
-// { id, ts, asset_id, src_ip, dest, dest_kind, seen_via, feeds, confidence, blocked, listed_as }; the response module reads the stored rows with peek.
+// { id, ts, asset_id, src_ip, dest, dest_kind, seen_via, feeds, confidence, blocked, looked_up, listed_as }; the response module reads the stored rows with peek.
 // The API row adds asset_name, resolved from the inventory when read.
 export const IocHit = z.object({
   id: z.string(), ts: iso,
@@ -157,6 +157,7 @@ export const IocHit = z.object({
   feeds: z.array(z.string()).describe('Threat feeds that list the destination'),
   confidence: z.number().min(0).max(1).describe('0 to 1; response rules only act automatically on high confidence'),
   blocked: z.boolean().describe('The device that sent the log blocked the connection (the line records an attempt, for example a FortiGate deny or a blocked web-filter request); false when the line went through or does not say'),
+  looked_up: z.boolean().describe('The device only asked for the name (a DNS query on the mirror port, a DNS line of a firewall): no connection to it was seen. Never true with blocked'),
   listed_as: z.string().nullable().describe('The name a feed lists for itself and all of its subdomains when dest is one of them (hagezi TIF): look this name up in Feeds. null when a feed lists dest itself'),
 })
 // The hits as a person reads them (GET /logs/bad-connections): one row per source address and destination over a time range.
@@ -173,11 +174,15 @@ export const IocPair = z.object({
   confidence: z.number().min(0).max(1).describe('The highest confidence of the hits'),
   seen_via: z.array(z.string()).describe('IocHit.seen_via of the hits, distinct, sorted'),
   blocked: z.number().int().min(0).describe('How many of the hits the device that logged them blocked'),
+  looked_up: z.number().int().min(0).describe('How many of the hits only asked for the name (IocHit.looked_up)'),
   other_devices: z.number().int().min(0).describe('Other source addresses with hits on the same destination in the range'),
 })
 export const IocPairs = z.object({
   items: z.array(IocPair), total: z.number().int().min(0).describe('Rows that match the search, every page'),
   hits: z.number().int().min(0).describe('Hits in the range, whatever the search'),
+  connections: z.number().int().min(0).describe('Rows of the range, whatever the search, with a hit that went through'),
+  attempts: z.number().int().min(0).describe('Rows with no such hit and one that was blocked'),
+  lookups: z.number().int().min(0).describe('Rows where the name was only asked for'),
   ioc_matching: z.boolean().describe('As Digest.ioc_matching'),
 })
 export const Digest = z.object({ generated_at: iso, lines_24h: z.number().int(), baseline_days: z.number().int(), history_days: z.number().int().min(0).describe('Whole days of logs so far, at most baseline_days: from the first line of the source heard from the longest. Below baseline_days the digest is still learning what is normal'), new: z.array(NewItem), spikes: z.array(SpikeItem), bad_connections: z.array(IocHit), ioc_matching: z.boolean().describe('false when no connection can be matched: Feeds off, or no switched-on feed lists an indicator (every IOC feed off, or none loaded yet)') })
@@ -267,7 +272,7 @@ export const endpoints = defineEndpoints([
     body: z.object({ do: z.enum(['use', 'not_now', 'stop', 'not_like']), rules: z.array(z.string().max(64)).max(60).optional().describe('With use: the ids of the rules') }), response: LearnedView },
   { method: 'get', path: '/logs/unknown-senders', summary: 'Senders whose syslog was dropped because no source declares them (the 10 seen most recently since the listener started)', stories: ['S-LOG-1'], role: 'operator', response: UnknownSendersResponse },
   { method: 'post', path: '/logs/unknown-senders/ignore', summary: 'Ignore one address among the dropped senders (ignore: true), or report it again. Its messages are dropped either way', stories: ['S-LOG-1'], role: 'admin', body: z.object({ ip: z.string().max(45), ignore: z.boolean() }), response: UnknownSendersResponse },
-  { method: 'get', path: '/logs/digest', summary: 'Digest: connections to known-bad addresses (from SPAN metadata and syslog), new log types, spikes', stories: ['S-LOG-1', 'S-LOG-2', 'S-LOG-4'], role: 'viewer', response: Digest },
+  { method: 'get', path: '/logs/digest', summary: 'Digest: known-bad addresses reached or looked up (from SPAN metadata and syslog), new log types, spikes', stories: ['S-LOG-1', 'S-LOG-2', 'S-LOG-4'], role: 'viewer', response: Digest },
   { method: 'get', path: '/logs/bad-connections', summary: 'Connections to known-bad addresses, one row per source address and destination over the range (grouped by the box): hits, first and last seen, feeds, highest confidence. Searched by the box over the device address and name, the destination, the listed name and the feed names; ordered by the newest last hit (sort=last) or the most hits (sort=hits); paged by offset and limit (at most 200). Empty while the Feeds module is off (PRE-3). 400 bad_window', stories: ['S-LOG-2', 'S-LOG-4'], role: 'viewer',
     query: z.object({ window: z.enum(['24h', '7d']), q: z.string().max(200).optional(), sort: z.enum(['last', 'hits']).optional().describe('Default last'),
       offset: z.string().regex(/^[0-9]{1,6}$/).optional().describe('Rows to skip, default 0'), limit: z.string().regex(/^[0-9]{1,3}$/).optional().describe('Rows of the page, 1 to 200 (default and above: 200)') }),

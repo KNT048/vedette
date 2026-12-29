@@ -1033,10 +1033,11 @@ func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 		Action   string   `json:"action"`
 		Severity Severity `json:"severity"`
 		Devices  []Device `json:"devices"`
-		Blocked  bool     `json:"blocked"` // logs.bad_address.detected only: the device that logged it blocked the connection
+		Blocked  bool     `json:"blocked"`   // logs.bad_address.detected only: the device that logged it blocked the connection
+		LookedUp bool     `json:"looked_up"` // logs.bad_address.detected only: only the name was asked for
 		SrcIP    string   `json:"src_ip"`
 		Link     string   `json:"link"`       // the Logs page filtered to the lines of the event
-		Retell   bool     `json:"supersedes"` // logs.bad_address.detected only: the incident's words so far are weaker than these
+		Retell   bool     `json:"supersedes"` // logs.bad_address.detected only: IncidentInput.Retell
 	}
 	if err := decode(data, &e); err != nil {
 		return IncidentInput{}, false, err
@@ -1046,7 +1047,7 @@ func logIncident(data any, kind IncidentKind) (IncidentInput, bool, error) {
 	}
 	return IncidentInput{Kind: kind, Source: e.Source, Target: e.Target, Title: e.Title, Severity: e.Severity, What: e.What, Action: e.Action,
 		Link: logsLink(e.Link), Devices: e.Devices, Attempt: e.Blocked && kind == IncidentBadAddress, From: plainAddr(e.SrcIP),
-		Retell: e.Retell && kind == IncidentBadAddress}, true, nil
+		LookedUp: e.LookedUp && !e.Blocked && kind == IncidentBadAddress, Retell: e.Retell && kind == IncidentBadAddress}, true, nil
 }
 
 // logsLink is link when it opens the Logs page and is fit to keep, else the bare page: a log event is never refused because of its

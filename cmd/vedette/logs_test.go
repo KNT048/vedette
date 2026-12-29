@@ -279,6 +279,21 @@ func TestWiringLogsIocHitsFromTheFeedsModule(t *testing.T) {
 	if _, ok, err := ev(ctx, "ih-unknown"); ok || err != nil {
 		t.Fatalf("%v %v", ok, err)
 	}
+	// a name the device only asked for is no connection: not in the evidence, not in what Ask AI reads
+	asked := `date=2026-11-09 time=10:22:00 logid="1501054802" type="utm" subtype="dns" srcip=192.168.30.1 dstip=192.168.30.9 qname="bad-site.net" qtype="A" action="pass"`
+	if _, err := svc.Ingest(ctx, []logs.Line{{SourceID: src.ID, At: time.Now(), Text: asked}}); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = svc.Digest(ctx); err != nil || len(d.BadConnections) != 2 || !d.BadConnections[0].LookedUp || d.BadConnections[1].LookedUp {
+		t.Fatalf("%+v %v", d.BadConnections, err)
+	}
+	if ref, ok, err := ev(ctx, d.BadConnections[0].ID); err != nil || !ok || !strings.Contains(ref.Summary, " looked up bad-site.net, listed by ") {
+		t.Fatalf("%+v %v %v", ref, ok, err)
+	}
+	area, _, err := askLogs(ctx, s.d)
+	if err != nil || len(area.Rows) < 2 || area.Rows[0].Cells[0] != "lookup of a listed name (no connection)" || area.Rows[1].Cells[0] != "connection to a listed address" {
+		t.Fatalf("%+v %v", area.Rows, err)
+	}
 	if _, ok, _ := logsIocEvidence(svc, func() bool { return false })(ctx, h.ID); ok {
 		t.Fatal("evidence with the module off")
 	}

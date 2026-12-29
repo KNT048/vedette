@@ -3,6 +3,7 @@ package notify_test
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/knt048/vedette/core/events"
 	"github.com/knt048/vedette/core/health"
+	"github.com/knt048/vedette/core/store"
+	"github.com/knt048/vedette/core/store/storetest"
 	"github.com/knt048/vedette/modules/notify"
 	"github.com/knt048/vedette/modules/notify/channel"
 )
@@ -408,7 +411,8 @@ func TestARaisingAttemptKeepsTheWordsOfAConnection(t *testing.T) {
 	}
 }
 
-// A connection seen after only lookups: the incident and the message still waiting say it connected, and nothing more is sent.
+// A connection after days with nothing but lookups, while the incident of an earlier connection is open: the incident and the message still
+// waiting take its words, and nothing more is sent.
 func TestARetellingRepeatReplacesTheWordsWithoutAnotherMessage(t *testing.T) {
 	t.Parallel()
 	for name, flushed := range map[string]bool{"before the message went": false, "after it": true} {
@@ -421,7 +425,7 @@ func TestARetellingRepeatReplacesTheWordsWithoutAnotherMessage(t *testing.T) {
 				ev["title"], ev["link"], ev["supersedes"] = "pc-1 "+words, link, retell
 				e.pubBadAddress(ev)
 			}
-			say("looked up", "/logs?view=bad&bad.q=a", false)
+			say("connected earlier", "/logs?view=bad&bad.q=a", false)
 			var got []string
 			if flushed {
 				got = e.told(&seen)
@@ -430,7 +434,7 @@ func TestARetellingRepeatReplacesTheWordsWithoutAnotherMessage(t *testing.T) {
 			got = append(got, e.told(&seen)...)
 			want := "connected to"
 			if flushed {
-				want = "looked up"
+				want = "connected earlier"
 			}
 			wantMessages(t, got, 1, "pc-1 "+want, want+" what")
 			if i := e.only(); i.Title != "pc-1 connected to" || i.What != "connected to what" || i.Link != "/logs?view=bad&bad.q=b" {
@@ -795,5 +799,199 @@ func TestALaterMessageOfAnIncidentIsAnUpdateOfItOnAWebhook(t *testing.T) {
 				t.Errorf("webhook calls = %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+// badSight is badEvent of one device in the words of what it did, and with the flags the logs module gives them.
+func badSight(did, severity, name string) map[string]any {
+	ev := badEvent(severity, name+" "+did+" what", name)
+	ev["title"], ev["blocked"], ev["looked_up"] = name+" "+did+" bad.example", did == "tried to reach", did == "looked up"
+	return ev
+}
+
+// What an incident says of a destination is the most that was seen of it, whatever comes first and by whichever device: looked up, tried
+// to reach (blocked), connected to. A repeat that saw less takes nothing back, also when it raises the incident.
+func TestAnIncidentSaysTheMostThatWasSeen(t *testing.T) {
+	t.Parallel()
+	type sight struct{ did, severity, device string }
+	look, try, conn := sight{"looked up", "high", "pc-1"}, sight{"tried to reach", "high", "pc-1"}, sight{"connected to", "high", "pc-1"}
+	for name, x := range map[string]struct {
+		seen []sight
+		want []string // each incident, the newest first: "title/attempt/looked_up/count"
+	}{
+		"a lookup":                     {[]sight{look, look}, []string{"pc-1 looked up bad.example/false/true/2"}},
+		"a lookup, then a connection":  {[]sight{look, conn, look}, []string{"pc-1 connected to bad.example/false/false/3"}},
+		"a lookup, then an attempt":    {[]sight{look, try, look}, []string{"pc-1 tried to reach bad.example/true/false/3"}},
+		"an attempt, then a lookup":    {[]sight{try, look, {"looked up", "high", "pc-2"}}, []string{"pc-1 tried to reach bad.example/true/false/3"}},
+		"another device connects":      {[]sight{look, {"connected to", "high", "pc-2"}}, []string{"pc-2 connected to bad.example/false/false/2"}},
+		"a feed lists it lower by now": {[]sight{look, {"connected to", "medium", "pc-1"}}, []string{"pc-1 connected to bad.example/false/false/2"}},
+		"a connection that raises it":  {[]sight{look, {"connected to", "critical", "pc-1"}}, []string{"pc-1 connected to bad.example/false/false/2"}},
+		"an attempt that raises it":    {[]sight{look, {"tried to reach", "critical", "pc-1"}}, []string{"pc-1 tried to reach bad.example/true/false/2"}},
+		"a lookup that raises a connection": {[]sight{conn, {"looked up", "critical", "pc-2"}},
+			[]string{"pc-1 connected to bad.example/false/false/2"}},
+		"a lookup that raises an attempt": {[]sight{try, {"looked up", "critical", "pc-2"}},
+			[]string{"pc-1 tried to reach bad.example/true/false/2"}},
+		"all three": {[]sight{look, try, conn, try, look}, // a blocked attempt never hides the connection that follows it
+			[]string{"pc-1 connected to bad.example/false/false/3", "pc-1 tried to reach bad.example/true/false/2"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := logBench(t)
+			for _, s := range x.seen {
+				e.clock.Add(time.Minute)
+				e.pubBadAddress(badSight(s.did, s.severity, s.device))
+			}
+			var got []string
+			for _, i := range e.incidents() {
+				got = append(got, fmt.Sprintf("%s/%t/%t/%d", i.Title, i.Attempt, i.LookedUp, i.Count))
+			}
+			if !slices.Equal(got, x.want) {
+				t.Fatalf("got %q, want %q", got, x.want)
+			}
+		})
+	}
+}
+
+// Who was told of a lookup is told once more when a device connects after all, at once; an attempt that was blocked only changes the
+// words. A person who acknowledged the lookup has not seen either: the incident is new again.
+func TestAConnectionAfterALookupIsToldAndIsNewAgain(t *testing.T) {
+	t.Parallel()
+	const again = `SELECT count(*) FROM core_audit WHERE action = 'notify.incident_status' AND detail = 'new: more than a lookup'`
+	for name, x := range map[string]struct {
+		did, device string
+		waiting     bool // the first message has not gone yet
+		want        int
+	}{
+		"the same device":         {"connected to", "pc-1", false, 1},
+		"another device":          {"connected to", "pc-2", false, 1},
+		"before the message":      {"connected to", "pc-1", true, 1},
+		"another, before it":      {"connected to", "pc-2", true, 1},
+		"an attempt":              {"tried to reach", "pc-1", false, 0},
+		"an attempt, before it":   {"tried to reach", "pc-1", true, 1},
+		"only the same once more": {"looked up", "pc-1", false, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			e := logBench(t)
+			seen := 0
+			e.pubBadAddress(badSight("looked up", "high", "pc-1"))
+			if !x.waiting {
+				wantMessages(t, e.told(&seen), 1, "pc-1 looked up bad.example")
+			}
+			e.acknowledge(e.only().ID)
+			e.clock.Add(time.Minute)
+			e.pubBadAddress(badSight(x.did, "high", x.device))
+			got := e.told(&seen)
+			wantMessages(t, got, x.want)
+			for _, m := range got {
+				if !strings.Contains(m, x.device+" "+x.did+" bad.example") || strings.Contains(m, "looked up") {
+					t.Errorf("the message: %s", m)
+				}
+			}
+			rows, status := 1, notify.StatusNew
+			if x.did == "looked up" {
+				rows, status = 0, notify.StatusAcknowledged
+			}
+			if n := e.count(again); n != rows || e.only().Status != status {
+				t.Errorf("%d audit rows, status %s", n, e.only().Status)
+			}
+			e.clock.Add(2 * time.Hour)
+			e.pubBadAddress(badSight(x.did, "high", x.device))
+			wantMessages(t, e.told(&seen), 0)
+		})
+	}
+}
+
+// A device that only looked a name up is not named by a message that says a device connected, nor the reverse.
+func TestADeviceThatOnlyLookedUpIsNotAddedToAMessageAboutAConnection(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	seen := 0
+	e.pubBadAddress(badSight("connected to", "high", "pc-1"))
+	e.pubBadAddress(badSight("looked up", "high", "pc-2"))
+	e.pubBadAddress(badSight("connected to", "high", "pc-3"))
+	e.clock.Add(10 * time.Minute)
+	got := e.told(&seen)
+	wantMessages(t, got, 2)
+	for _, m := range got {
+		look := strings.Contains(m, "looked up")
+		if strings.Contains(m, "pc-2") != look || strings.Contains(m, "pc-1") == look || strings.Contains(m, "pc-3") == look {
+			t.Errorf("a message names a device its words do not hold for: %s", m)
+		}
+	}
+}
+
+// A lookup and an attempt of one destination are both open once a person reopened the lookup: a repeat joins the attempt, and the event is
+// not lost to the merge key they would share.
+func TestARepeatJoinsTheAttemptBesideAReopenedLookup(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	e.pubBadAddress(badSight("looked up", "high", "pc-1"))
+	look := e.only().ID
+	e.handle(look, notify.StatusResolved)
+	e.clock.Add(time.Minute)
+	e.pubBadAddress(badSight("tried to reach", "high", "pc-1"))
+	e.handle(look, notify.StatusNew)
+	e.clock.Add(time.Minute)
+	e.pubBadAddress(badSight("tried to reach", "high", "pc-1"))
+	e.pubBadAddress(badSight("looked up", "critical", "pc-1"))
+	if i := e.detail(look); !i.LookedUp || i.Count != 1 {
+		t.Errorf("the lookup: %+v", i)
+	}
+	if n := e.count(`SELECT count(*) FROM notify_incident WHERE attempt = 1 AND looked_up = 0 AND count = 3 AND severity = 'critical'`); n != 1 {
+		t.Errorf("the attempt did not count the repeats: %+v", e.incidents())
+	}
+}
+
+func TestOnlyABadAddressIsALookupAndNeverAnAttemptToo(t *testing.T) {
+	t.Parallel()
+	e := logBench(t)
+	both := badSight("tried to reach", "high", "pc-1")
+	both["looked_up"] = true // an event that says both is an attempt
+	e.pubBadAddress(both)
+	if i := e.only(); !i.Attempt || i.LookedUp {
+		t.Fatalf("blocked and looked up: %+v", i)
+	}
+	for name, in := range map[string]notify.IncidentInput{
+		"a trap": {Kind: notify.IncidentTrap, LookedUp: true}, "both": {Kind: notify.IncidentBadAddress, Attempt: true, LookedUp: true},
+	} {
+		in.Title, in.Severity, in.Link = "t", notify.High, "/x"
+		if _, _, err := e.svc.OpenIncident(e.ctx(), in); !errors.Is(err, notify.ErrInvalidNotice) {
+			t.Errorf("%s = %v, want ErrInvalidNotice", name, err)
+		}
+	}
+}
+
+// The incidents of before the column are told by the title the logs module gave them.
+func TestMigrationMarksTheLookupsABoxAlreadyHas(t *testing.T) {
+	t.Parallel()
+	ctx, db := t.Context(), storetest.New(t)
+	if err := store.MigrateTo(ctx, db, "notify", notify.Migrations, 12); err != nil {
+		t.Fatal(err)
+	}
+	for id, x := range map[string]struct {
+		kind, title string
+		attempt     int
+	}{
+		"in-look":    {"bad_address", "PC-1 (192.0.2.5) looked up bad.example, which a threat feed lists", 0},
+		"in-connect": {"bad_address", "PC-1 (192.0.2.5) connected to bad.example, which a threat feed lists", 0},
+		"in-attempt": {"bad_address", "PC-1 (192.0.2.5) tried to reach bad.example (blocked by FW), which a threat feed lists", 1},
+		"in-other":   {"log_anomaly", "FW looked up x, which a threat feed lists", 0},
+	} {
+		if err := db.Write(ctx, func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(ctx, `INSERT INTO notify_incident (id, kind, attempt, title, link, severity, what, action, first_seen, last_seen, dedupe_key)
+				VALUES (?, ?, ?, ?, '/logs', 'medium', 'w', 'a', '2026-12-29T03:20:03.000Z', '2026-12-29T03:20:03.000Z', printf('%064d', length(?)))`, id, x.kind, x.attempt, x.title, x.title)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// migrates on purpose: the migration runs onto rows the test put there first
+	if err := store.Migrate(ctx, db, "notify", notify.Migrations); err != nil {
+		t.Fatal(err)
+	}
+	var marked string
+	if err := db.Reader().QueryRowContext(ctx, `SELECT group_concat(id) FROM notify_incident WHERE looked_up = 1`).Scan(&marked); err != nil || marked != "in-look" {
+		t.Fatalf("marked %q %v", marked, err)
 	}
 }

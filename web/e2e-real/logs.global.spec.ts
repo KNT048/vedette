@@ -527,7 +527,7 @@ test('digest of a fresh source (INV-6, PRE-3): inside the 24 h warm-up nothing i
       await expect(page.getByText('No new log types compared with 7 days ago.')).toBeVisible()
     }
     // the empty list says plainly why: nothing found, or no switched-on feed lists any IP or domain yet (the e2e box pulls no IOC feed)
-    await expect(page.getByText(/^(None of your devices connected to a listed bad address in the last 24 hours\.|No switched-on threat feed lists any IP address or domain yet, so no connection can be matched\.)/)).toBeVisible()
+    await expect(page.getByText(/^(None of your devices reached or looked up a listed bad address in the last 24 hours\.|No switched-on threat feed lists any IP address or domain yet, so no connection can be matched\.)/)).toBeVisible()
     // Feeds off: the page says that instead (PRE-3); the digest itself keeps working
     const mods = await api<{ modules: { id: string; enabled: boolean }[] }>(c, 'GET', '/modules')
     const feedsWas = mods.body.modules.find((m) => m.id === 'feeds')?.enabled === true
@@ -633,10 +633,10 @@ test('bad connections: a LAN device that asks for a domain a feed lists is in th
     await expect.poll(async () => (await events(c, { source: src.id })).total, { timeout: 15_000 }).toBe(2)
     expect((await bad()).filter((h) => h.dest === ioc)).toHaveLength(1)
     await page.goto('/logs')
-    const table = page.getByRole('table', { name: 'Connections to bad IPs or domains' })
+    const table = page.getByRole('table', { name: 'Bad IPs and domains' })
     await expect(table).toContainText(ioc)
     await expect(table).toContainText('192.168.100.23')
-    await expect(page.getByText('None of your devices connected to a listed bad address')).toHaveCount(0)
+    await expect(page.getByText('None of your devices reached or looked up a listed bad address')).toHaveCount(0)
     noErrors(errors, /status of 501/)
   } finally {
     if (feedId) expect((await api(c, 'DELETE', `/feeds/custom/${feedId}`)).status, 'the feed of this test is deleted').toBe(204)

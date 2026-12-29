@@ -630,7 +630,7 @@ func (s *Service) researchLayer(ctx context.Context, actor string, req ResearchR
 	step.ActivityID, step.Model, step.Profile = res.ActivityID, res.Model, res.Profile
 	step.TokensIn, step.TokensOut = res.TokensIn, res.TokensOut
 	v = answer
-	v.Quote, v.Reason, v.FixedIn, v.Trap = cleanLine(pagetext.DropLabels(v.Quote), 400), cleanLine(v.Reason, 700), cleanLine(v.FixedIn, 100), cleanLine(v.Trap, 300)
+	v.Quote, v.Reason, v.FixedIn, v.Trap = cleanLine(pagetext.DropLabels(v.Quote), 400), sentences(v.Reason, 600), cleanLine(v.FixedIn, 100), sentences(v.Trap, 300) // the lengths findings keeps
 	v.Line, v.Introduced, v.LastAffected = cleanLine(v.Line, 100), cleanLine(v.Introduced, 100), cleanLine(v.LastAffected, 100)
 	v.URL = clipRunes(strings.TrimSpace(v.URL), 2000)
 	if !researchRead(req, run.pages, v.URL) {

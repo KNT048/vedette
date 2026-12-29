@@ -196,7 +196,9 @@ type Incident struct {
 	ID   string       `json:"id"`
 	Kind IncidentKind `json:"kind"`
 	// Attempt (bad_address only): the device that logged the connection blocked it, so it was an attempt, not a connection.
-	Attempt   bool           `json:"attempt"`
+	Attempt bool `json:"attempt"`
+	// LookedUp (bad_address only): the device only asked for the name, no connection to it was seen. Never with Attempt.
+	LookedUp  bool           `json:"looked_up"`
 	Title     string         `json:"title"`
 	Link      string         `json:"link"`
 	Devices   []Device       `json:"devices"`
@@ -335,16 +337,18 @@ type IncidentInput struct {
 	Link     string // where to see the source, a path inside Vedette: /honeypot/hits/<id>, /logs, /devices/<id>
 	Devices  []Device
 	At       time.Time // zero = now
-	// Attempt (bad_address only) says the connection was blocked (logs.bad_address.detected "blocked"). An attempt is a
-	// repeat of an open incident of the same source and target, attempt or not; a connection is never a repeat of an attempt, so
-	// a blocked attempt never hides the connection that follows it.
-	Attempt bool
+	// Attempt (bad_address only) says the connection was blocked (logs.bad_address.detected "blocked"), LookedUp that the name was only
+	// looked up ("looked_up"); neither is a connection. Both are repeats of an open incident of the same source and target, whatever it
+	// says; a connection is one of a connection or a lookup and never of an attempt, so a blocked attempt never hides the connection that
+	// follows it. The incident says the most that was seen (INV-45).
+	Attempt  bool
+	LookedUp bool
 	// Session (trap only) is the quiet that ends a session: a repeat joins the open incident only when it comes within Session
 	// of its last hit and raises it when it is more serious; after a longer quiet the open incident keeps what it had and the
 	// repeat opens a new one. Zero = every repeat joins the open incident, as before.
 	Session time.Duration
-	// Retell says a repeat of equal severity knows better than the incident's words (a connection where only lookups were seen): the
-	// incident and its waiting notice take its title, description, action and link, and no other message goes out.
+	// Retell says a repeat of equal severity that saw as much knows better than the incident's words (a connection after a time with only
+	// weaker sightings): the incident and its waiting notice take its title, description, action and link, and no other message goes out.
 	Retell bool
 	// From is the plain address the event is about. A repeat that names no device adds it to the description.
 	From string

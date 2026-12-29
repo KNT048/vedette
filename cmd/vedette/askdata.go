@@ -227,6 +227,7 @@ type askLogDigest struct {
 		SrcIP     string  `json:"src_ip"`
 		Dest      string  `json:"dest"`
 		Blocked   bool    `json:"blocked"`
+		LookedUp  bool    `json:"looked_up"`
 	} `json:"bad_connections"`
 }
 
@@ -263,8 +264,11 @@ func askLogs(ctx context.Context, d *deps) (ai.AreaData, bool, error) {
 		Note: fmt.Sprintf("The last 24 hours: %s lines in all. These rows are kinds of line and counts: no line is among them.", groupDigits(dg.Lines24h))}
 	for _, c := range dg.BadConnections {
 		what := "connection to a listed address"
-		if c.Blocked {
+		switch {
+		case c.Blocked:
 			what = "blocked attempt to a listed address"
+		case c.LookedUp:
+			what = "lookup of a listed name (no connection)"
 		}
 		src := c.SrcIP
 		if c.AssetName != nil {

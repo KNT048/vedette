@@ -7081,7 +7081,7 @@
     "/ai/logs/test/{profile}": {
       "post": {
         "operationId": "ai_post_ai_logs_test_profile",
-        "summary": "Test again whether this model is good enough to watch the logs (about 60,000 tokens)",
+        "summary": "Test again whether this model is good enough to watch the logs (about 60,000 to 100,000 tokens)",
         "tags": [
           "ai"
         ],
@@ -15763,7 +15763,7 @@
     "/core/logs/export": {
       "get": {
         "operationId": "core_get_core_logs_export",
-        "summary": "Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad connections, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep their hashes for offline verification; a category whose module has no log source yet is listed as missing; chained categories (audit, response, AI activity) are exported unscrubbed with their chain anchor and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over 128 MB is refused (413 logs_too_large); the download, and a refusal, are audited",
+        "summary": "Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad addresses, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep their hashes for offline verification; a category whose module has no log source yet is listed as missing; chained categories (audit, response, AI activity) are exported unscrubbed with their chain anchor and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over 128 MB is refused (413 logs_too_large); the download, and a refusal, are audited",
         "tags": [
           "core"
         ],
@@ -36098,7 +36098,7 @@
     "/detection/overview": {
       "get": {
         "operationId": "detection_get_detection_overview",
-        "summary": "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while any detection module is off",
+        "summary": "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; known-bad addresses met; what each raised by day; the count of intrusion alerts. Answers while any detection module is off",
         "tags": [
           "detection"
         ],
@@ -36180,7 +36180,7 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991,
-                            "description": "What it raised in the last 7 days: trap hits; for logs the connections to bad addresses the logs showed and the log anomalies; the ones the mirror port showed; alerts"
+                            "description": "What it raised in the last 7 days: trap hits; for logs the known-bad addresses the logs showed and the log anomalies; the ones the mirror port showed; alerts"
                           },
                           "daily_7d": {
                             "minItems": 7,
@@ -36271,7 +36271,7 @@
                           "type": "integer",
                           "minimum": 0,
                           "maximum": 9007199254740991,
-                          "description": "Connections to listed addresses in the window, seen in received logs or on the mirror port; the list is GET /logs/bad-connections"
+                          "description": "Listed addresses reached or looked up in the window, seen in received logs or on the mirror port; the list is GET /logs/bad-connections"
                         },
                         "daily_7d": {
                           "minItems": 7,
@@ -96795,6 +96795,12 @@
                             "maximum": 9007199254740991,
                             "description": "How many of the hits the device that logged them blocked"
                           },
+                          "looked_up": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many of the hits only asked for the name (IocHit.looked_up)"
+                          },
                           "other_devices": {
                             "type": "integer",
                             "minimum": 0,
@@ -96816,6 +96822,7 @@
                           "confidence",
                           "seen_via",
                           "blocked",
+                          "looked_up",
                           "other_devices"
                         ],
                         "additionalProperties": false
@@ -96833,6 +96840,24 @@
                       "maximum": 9007199254740991,
                       "description": "Hits in the range, whatever the search"
                     },
+                    "connections": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Rows of the range, whatever the search, with a hit that went through"
+                    },
+                    "attempts": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Rows with no such hit and one that was blocked"
+                    },
+                    "lookups": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Rows where the name was only asked for"
+                    },
                     "ioc_matching": {
                       "type": "boolean",
                       "description": "As Digest.ioc_matching"
@@ -96842,6 +96867,9 @@
                     "items",
                     "total",
                     "hits",
+                    "connections",
+                    "attempts",
+                    "lookups",
                     "ioc_matching"
                   ],
                   "additionalProperties": false
@@ -96865,7 +96893,7 @@
     "/logs/digest": {
       "get": {
         "operationId": "logs_get_logs_digest",
-        "summary": "Digest: connections to known-bad addresses (from SPAN metadata and syslog), new log types, spikes",
+        "summary": "Digest: known-bad addresses reached or looked up (from SPAN metadata and syslog), new log types, spikes",
         "tags": [
           "logs"
         ],
@@ -97049,6 +97077,10 @@
                             "type": "boolean",
                             "description": "The device that sent the log blocked the connection (the line records an attempt, for example a FortiGate deny or a blocked web-filter request); false when the line went through or does not say"
                           },
+                          "looked_up": {
+                            "type": "boolean",
+                            "description": "The device only asked for the name (a DNS query on the mirror port, a DNS line of a firewall): no connection to it was seen. Never true with blocked"
+                          },
                           "listed_as": {
                             "description": "The name a feed lists for itself and all of its subdomains when dest is one of them (hagezi TIF): look this name up in Feeds. null when a feed lists dest itself",
                             "type": [
@@ -97069,6 +97101,7 @@
                           "feeds",
                           "confidence",
                           "blocked",
+                          "looked_up",
                           "listed_as"
                         ],
                         "additionalProperties": false
@@ -103290,7 +103323,7 @@
     "/notify/incidents": {
       "get": {
         "operationId": "notify_get_notify_incidents",
-        "summary": "List incidents: trap touched, connection to a known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities",
+        "summary": "List incidents: trap touched, known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities",
         "tags": [
           "notify"
         ],
@@ -103322,6 +103355,10 @@
                           "attempt": {
                             "type": "boolean",
                             "description": "bad_address only: the device that logged the connection blocked it, so it was an attempt, not a connection; false for the other kinds"
+                          },
+                          "looked_up": {
+                            "type": "boolean",
+                            "description": "bad_address only: the device only asked for the name (a DNS query), no connection to it was seen; follows the title, never true with attempt; false for the other kinds"
                           },
                           "title": {
                             "type": "string",
@@ -103718,6 +103755,7 @@
                           "id",
                           "kind",
                           "attempt",
+                          "looked_up",
                           "title",
                           "link",
                           "devices",
@@ -103810,6 +103848,10 @@
                         "attempt": {
                           "type": "boolean",
                           "description": "bad_address only: the device that logged the connection blocked it, so it was an attempt, not a connection; false for the other kinds"
+                        },
+                        "looked_up": {
+                          "type": "boolean",
+                          "description": "bad_address only: the device only asked for the name (a DNS query), no connection to it was seen; follows the title, never true with attempt; false for the other kinds"
                         },
                         "title": {
                           "type": "string",
@@ -104206,6 +104248,7 @@
                         "id",
                         "kind",
                         "attempt",
+                        "looked_up",
                         "title",
                         "link",
                         "devices",
@@ -104478,6 +104521,10 @@
                           "type": "boolean",
                           "description": "bad_address only: the device that logged the connection blocked it, so it was an attempt, not a connection; false for the other kinds"
                         },
+                        "looked_up": {
+                          "type": "boolean",
+                          "description": "bad_address only: the device only asked for the name (a DNS query), no connection to it was seen; follows the title, never true with attempt; false for the other kinds"
+                        },
                         "title": {
                           "type": "string",
                           "description": "One plain-words sentence: who did what"
@@ -104873,6 +104920,7 @@
                         "id",
                         "kind",
                         "attempt",
+                        "looked_up",
                         "title",
                         "link",
                         "devices",
@@ -105158,6 +105206,10 @@
                           "type": "boolean",
                           "description": "bad_address only: the device that logged the connection blocked it, so it was an attempt, not a connection; false for the other kinds"
                         },
+                        "looked_up": {
+                          "type": "boolean",
+                          "description": "bad_address only: the device only asked for the name (a DNS query), no connection to it was seen; follows the title, never true with attempt; false for the other kinds"
+                        },
                         "title": {
                           "type": "string",
                           "description": "One plain-words sentence: who did what"
@@ -105553,6 +105605,7 @@
                         "id",
                         "kind",
                         "attempt",
+                        "looked_up",
                         "title",
                         "link",
                         "devices",

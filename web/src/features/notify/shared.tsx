@@ -11,8 +11,8 @@ export function IncidentStatusChip({ status, title }: { status: IncidentStatus; 
   return <StateDot tone={TONE[status]} title={title}>{t(`incidents.status.${status}`)}</StateDot>
 }
 
-/** The locale key of an incident's kind: a blocked connection to a known-bad address is an attempt. */
-export const kindKey = (i: Pick<Incident, 'kind' | 'attempt'>) => `incidents.kind.${i.attempt ? 'bad_address_attempt' : knownKind(i.kind)}` as const
+/** The locale key of an incident's kind: a blocked connection to a known-bad address is an attempt, a name only asked for a lookup. */
+export const kindKey = (i: Pick<Incident, 'kind' | 'attempt' | 'looked_up'>) => `incidents.kind.${i.attempt ? 'bad_address_attempt' : i.looked_up ? 'bad_address_lookup' : knownKind(i.kind)}` as const
 
 
 /** The reason there is somewhere to edit: a link to Settings, Alert channels; only an admin can open that page. */

@@ -24,8 +24,7 @@ const (
 	// logWatchMaxTokens is the output of one turn of a look, the thinking of a model before its answer included.
 	logWatchMaxTokens = 8000
 
-	watchSentenceRunes, watchInnocentRunes = 300, 200
-	watchLines, watchNotChecked            = 10, 5
+	watchLines, watchNotChecked = 10, 5
 )
 
 // The calls of a look.
@@ -68,8 +67,9 @@ func noticedIncident(what string) bool {
 	return slices.Contains([]string{NoticedBreakIn, NoticedTakeover, NoticedDataLeaving, NoticedMalware, NoticedLoggingOff}, what)
 }
 
-// parseWatchAnswer reads the answer strictly: the fields of the form and no other, closed words, and line numbers for every call. Text
-// that is too long and lines past watchLines are cut; a number may still name no line of the run, which whoever uses it looks up.
+// parseWatchAnswer reads the answer strictly: the fields of the form and no other, closed words, and line numbers for every call. Lines
+// past watchLines are left out, and long text is cut where it is kept (judgeWatch), at the end of a sentence; a number may still name no
+// line of the run, which whoever uses it looks up.
 func parseWatchAnswer(text string) (watchAnswer, error) {
 	return decodeAnswer(text, func(a *watchAnswer) error {
 		switch {
@@ -86,7 +86,6 @@ func parseWatchAnswer(text string) (watchAnswer, error) {
 				return fmt.Errorf("lines holds line numbers such as L12 only")
 			}
 		}
-		a.Sentence, a.Innocent = cleanLine(a.Sentence, watchSentenceRunes), cleanLine(a.Innocent, watchInnocentRunes)
 		a.NotChecked = a.NotChecked[:min(len(a.NotChecked), watchNotChecked)]
 		return nil
 	})

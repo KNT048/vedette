@@ -50,7 +50,7 @@
   {
    "id": "ioc_connection",
    "name": "A device connects to a known-bad address",
-   "description": "A LAN device talked to an IP address or domain on a threat feed. Read from the known-bad connection list of the Logs module.",
+   "description": "A LAN device reached, tried to reach or looked up an IP address or domain on a threat feed. Read from the known-bad connection list of the Logs module.",
    "fields": [
     {
      "key": "src_ip",

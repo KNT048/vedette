@@ -16,7 +16,7 @@ import (
 // Row types the box makes itself, next to the event types of the signature package.
 const (
 	RowScan    = "scan"    // one address of the office network tried many others (Targets)
-	RowListed  = "listed"  // a connection to an address or name that a threat list has (Listed)
+	RowListed  = "listed"  // an address or name that a threat list has was reached, tried or looked up (Listed)
 	RowReport  = "report"  // a person said "this was not us" about an activity row (Report)
 	RowAnswer  = "answer"  // a person answered the question of a story, or closed its incident (Answer)
 	RowLearned = "learned" // a source has been read for as long as it takes to know what is usual
@@ -87,11 +87,13 @@ const (
 	ShowsFrom    = "from "    // an address of the internet
 )
 
-// Listed is the destination of a RowListed. From is the inside address that reached it.
+// Listed is the destination of a RowListed. From is the inside address that asked for it. Blocked and LookedUp say that no connection was
+// seen: the device that logged it stopped it, or only the name was asked for.
 type Listed struct {
-	Dest    string `json:"dest"`
-	Lists   string `json:"lists"`
-	Blocked bool   `json:"blocked,omitempty"`
+	Dest     string `json:"dest"`
+	Lists    string `json:"lists"`
+	Blocked  bool   `json:"blocked,omitempty"`
+	LookedUp bool   `json:"looked_up,omitempty"`
 }
 
 // Answer is what a person said about the question of a story.

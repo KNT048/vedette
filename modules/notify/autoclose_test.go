@@ -190,7 +190,7 @@ func TestFirstRunHoldsLowAndMediumIncidentsForOneSummary(t *testing.T) {
 	e.autoClose()
 	e.flush()
 	calls := e.net.to("api.telegram.org")
-	if len(calls) != 3 || !strings.Contains(calls[2].Body, "First-run summary: 3 new incidents") || !strings.Contains(calls[2].Body, "1 connection to a known-bad address, 2 log anomalies") {
+	if len(calls) != 3 || !strings.Contains(calls[2].Body, "First-run summary: 3 new incidents") || !strings.Contains(calls[2].Body, "1 known-bad address, 2 log anomalies") {
 		t.Fatalf("calls = %d, last = %.400s", len(calls), calls[len(calls)-1].Body)
 	}
 	e.clock.Add(time.Hour)

@@ -537,6 +537,7 @@
       "access": "Sign-ins and changes",
       "bad_address": "Connection to a known-bad address",
       "bad_address_attempt": "Attempt to reach a known-bad address",
+      "bad_address_lookup": "Lookup of a known-bad name",
       "log_anomaly": "Log anomaly",
       "unknown_device": "Unknown device appeared",
       "intrusion": "Intrusion alert",
@@ -567,9 +568,9 @@
     "sentFailed": "{{channel}} failed",
     "emptyOpenTitle": "No open incidents",
     "emptyBody": "Sign-ins and changes that matter, trap hits, bad connections, odd logs and unknown devices show up here.",
-    "emptyBodyInfo": "When someone gets in or changes an account or a setting, a trap is touched, a machine connects to a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
+    "emptyBodyInfo": "When someone gets in or changes an account or a setting, a trap is touched, a machine reaches or looks up a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
     "emptyBodyNoTraps": "Sign-ins and changes that matter, bad connections, odd logs and unknown devices show up here.",
-    "emptyBodyNoTrapsInfo": "When someone gets in or changes an account or a setting, a machine connects to a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
+    "emptyBodyNoTrapsInfo": "When someone gets in or changes an account or a setting, a machine reaches or looks up a known-bad address, a log looks wrong or an unknown device appears, it shows up here and is sent through the channels you turned on.",
     "setupChannels": "Set up alert channels",
     "noChannelTitle": "No alert channel is set up, so incidents are not sent.",
     "fix": {
@@ -878,7 +879,7 @@
         "why": "Someone got in, or an account or a setting was changed."
       },
       "bad_address": {
-        "label": "Connection to a known-bad address",
+        "label": "Known-bad address",
         "why": "A device talked to an address a threat list names."
       },
       "log_anomaly": {
@@ -923,6 +924,8 @@
       "bad_address": "{{device}} reached {{count}} known-bad addresses, {{times}} times",
       "bad_address_attempt": "{{device}} tried to reach {{count}} known-bad addresses, {{times}} times",
       "bad_address_mixed": "{{device}}: {{count}} incidents with known-bad addresses, some attempts blocked",
+      "bad_address_lookup": "{{device}} looked up {{count}} known-bad names, {{times}} times",
+      "bad_address_some_lookups": "{{device}} reached or looked up {{count}} known-bad addresses, {{times}} times",
       "log_anomaly": "{{device}}: {{count}} log anomalies, {{times}} times",
       "unknown_device": "{{device}}: {{count}} unknown-device incidents, {{times}} times",
       "intrusion": "{{device}}: {{count}} intrusion alerts, {{times}} times",

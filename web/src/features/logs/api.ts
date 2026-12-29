@@ -14,7 +14,7 @@ export function useIgnoreSender() {
 }
 export const useDigest = () => useQuery({ queryKey: ['logs', 'digest'], queryFn: () => api.get<Digest>('/logs/digest') })
 
-/** One page of the connections to known-bad addresses, one row per device and destination; searched, ordered and paged by the box. */
+/** One page of the known-bad addresses reached or looked up, one row per device and destination; searched, ordered and paged by the box. */
 export type BadQuery = { window: '24h' | '7d'; q: string; sort: 'last' | 'hits'; offset: number; limit: number }
 export const badConnectionsUrl = (p: BadQuery) =>
   `/logs/bad-connections?window=${p.window}&q=${encodeURIComponent(p.q)}&sort=${p.sort}&offset=${p.offset}&limit=${p.limit}`

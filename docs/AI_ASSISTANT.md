@@ -109,7 +109,7 @@ Settings → AI → Models; on by default, also on a box that had a model before
   A "now" is checked by a second run before it is raised. Its notes are on the Logs page under **AI watch**.
 - **The AI check** (job `log-investigate`) runs when an incident from the logs turns high or critical or asks a question, and on
   **Check now**: a verdict (attack, probably an attack, cannot tell), two sentences, points that each name their lines, and what was
-  not checked. No finding of an attack is never "it is fine": the page says that this proves nothing.
+  not checked. No finding of an attack is never "it is fine": the page says that this proves nothing. By itself the box checks one incident at most 3 times a day and at most once an hour, and makes at most 5 checks a day of incidents that only ask a question.
 - **Learning a device** (job `log-digest` too). Of a log source of a device type Vedette has no reader for, the model gets at most
   120 lines, a few of each kind, and points: this line is a refused sign-in, these words say so, this is the account, that the
   address. Vedette works out from that how to read such lines, proves it on the lines it has and shows an administrator real ones;
@@ -121,10 +121,10 @@ Settings → AI → Models; on by default, also on a box that had a model before
 - **Code decides.** A model gives its answer through one tool with a closed schema. A line it names must be one that run was shown;
   who the finding is about and from where are read from the box's own reading of that line, never from the model's words. What the
   watch raises becomes one more step of the `logs` diary: at most high, it teaches the rules nothing, and the incident, its words and
-  its question ("Is this expected?") are written by the box. The watch opens at most 3 incidents a day; the same thing about the same
+  its question ("Is this expected?") are written by the box. In a day (UTC) the watch opens at most 5 high incidents and 3 medium ones; a medium one is not sent unless the alert for sign-ins and changes is set to Medium or lower; the same thing about the same
   person is not raised again for 7 days after a person resolved it, or for 90 days after they said it is expected.
 - **A test before a model counts.** Before it watches or checks, a model is run on made-up lines that ship with Vedette: break-ins it
-  must call and odd but ordinary days it must leave alone (about 60,000 tokens). A model that does not pass, is too slow or reads too
+  must call and odd but ordinary days it must leave alone (about 60,000 to 100,000 tokens). A model that does not pass, is too slow or reads too
   little at once (it needs a context of at least 32,000 tokens) does neither, and Settings names why. **Test again** repeats it.
 - **In Ask AI** the model has lookups of the logs: the sources, lines by time, source, words or a pattern, counts, sign-ins and
   changes, the steps of an incident. After a lookup, in that conversation: no connection outside the network is called, no button to
@@ -155,7 +155,7 @@ Settings → AI → Models; on by default, also on a box that had a model before
   provider's console as well.
 - **Shares of the logs.** The AI watch takes at most 45 % of the month and the AI check 15 %; they run until their share or the budget
   is used up. The other work the box does by itself stops at 80 % less what the two still have to come. A smaller share means fewer
-  looks, not silence. **Look now** and **Check now** are not taken from the shares, at most 6 an hour.
+  looks, not silence. **Look now**, **Check now** and **Learn now** are not taken from the shares; people may start 6 of them an hour in all.
 - **Charged tokens.** Input the provider reads from its prompt cache counts one tenth, in every limit and on the Usage tab.
 
 ## 5. Guardrails

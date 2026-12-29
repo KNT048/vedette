@@ -228,7 +228,8 @@ func (s *Service) Subscribe(bus SiemBus) (unsubscribe func()) {
 			siemField{Key: "dest", CEF: "dst", Val: str(m, "dest")}, siemField{Key: "dest_kind", Val: str(m, "dest_kind")},
 			siemField{Key: "seen_via", Val: str(m, "seen_via")}, siemField{Key: "asset_id", Val: str(m, "asset_id")},
 			siemField{Key: "blocked", CEF: "act", Val: strconv.FormatBool(m["blocked"] == true)}, // an event without the key is "false"
-			siemField{Key: "listed_as", Val: str(m, "listed_as")})                                // The listed parent name, "" when a feed lists dest itself
+			siemField{Key: "listed_as", Val: str(m, "listed_as")},                                // The listed parent name, "" when a feed lists dest itself
+			siemField{Key: "looked_up", Val: strconv.FormatBool(m["looked_up"] == true)})         // only the name was asked for, no connection was seen
 	})
 	siem := bus.Subscribe(events.Subscriber{Name: "logs.siem", Events: slices.Sorted(maps.Keys(handlers)), Durable: true,
 		Handle: func(ctx context.Context, e events.Event) error { return handlers[e.Name](ctx, e) }})

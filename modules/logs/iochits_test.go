@@ -285,11 +285,11 @@ func TestIOCListedNameDedupeKeepsAttemptsConfidenceAndOldRowsApart(t *testing.T)
 	}
 	e.feedAll(src, []string{blocked("a.tif-listed.net")})
 	e.advance(time.Minute)
-	e.feedAll(src, []string{blocked("b.tif-listed.net"), dnsLine(lanDevice, "c.tif-listed.net")}) // the attempt repeats, the connection is new
+	e.feedAll(src, []string{blocked("b.tif-listed.net"), webLine(lanDevice, "c.tif-listed.net")}) // the attempt repeats, the connection is new
 	e.advance(time.Minute)
-	e.feedAll(src, []string{dnsLine(lanDevice, "d.tif-listed.net"), dnsLine(lanDevice, "tif-listed.net")}) // a repeat, then 0.9 > 0.6
+	e.feedAll(src, []string{webLine(lanDevice, "d.tif-listed.net"), webLine(lanDevice, "tif-listed.net")}) // a repeat, then 0.9 > 0.6
 	e.advance(time.Minute)
-	e.feedAll(src, []string{dnsLine(lanDevice, "tif-listed.net")}) // as sure as the last one: a repeat
+	e.feedAll(src, []string{webLine(lanDevice, "tif-listed.net")}) // as sure as the last one: a repeat
 	var got []string
 	for _, h := range p.hits {
 		got = append(got, fmt.Sprintf("%s/%v/%.1f", h.Dest, h.Blocked, h.Confidence))
@@ -305,7 +305,7 @@ func TestIOCListedNameDedupeKeepsAttemptsConfidenceAndOldRowsApart(t *testing.T)
 	}); err != nil {
 		t.Fatal(err)
 	}
-	e.feedAll(src, []string{dnsLine("192.168.10.106", "x.tif-listed.net"), dnsLine("192.168.10.106", "y.tif-listed.net")})
+	e.feedAll(src, []string{webLine("192.168.10.106", "x.tif-listed.net"), webLine("192.168.10.106", "y.tif-listed.net")})
 	if n := len(p.hits); n != 4 || p.hits[3].Dest != "x.tif-listed.net" || p.hits[3].ListedAs == nil {
 		t.Errorf("after the old row: %d hits %+v", n, p.hits[3:])
 	}

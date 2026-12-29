@@ -5330,7 +5330,7 @@ func (s *Server) handleAiPostAiLogsNoticeRequest(args [0]string, argsEscaped boo
 
 // handleAiPostAiLogsTestProfileRequest handles ai_post_ai_logs_test_profile operation.
 //
-// Test again whether this model is good enough to watch the logs (about 60,000 tokens).
+// Test again whether this model is good enough to watch the logs (about 60,000 to 100,000 tokens).
 //
 // POST /ai/logs/test/{profile}
 func (s *Server) handleAiPostAiLogsTestProfileRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -5409,7 +5409,7 @@ func (s *Server) handleAiPostAiLogsTestProfileRequest(args [1]string, argsEscape
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    AiPostAiLogsTestProfileOperation,
-			OperationSummary: "Test again whether this model is good enough to watch the logs (about 60,000 tokens)",
+			OperationSummary: "Test again whether this model is good enough to watch the logs (about 60,000 to 100,000 tokens)",
 			OperationID:      "ai_post_ai_logs_test_profile",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -11146,11 +11146,11 @@ func (s *Server) handleCoreGetCoreInternetRequest(args [0]string, argsEscaped bo
 // handleCoreGetCoreLogsExportRequest handles core_get_core_logs_export operation.
 //
 // Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad
-// connections, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep
-// their hashes for offline verification; a category whose module has no log source yet is listed as
-// missing; chained categories (audit, response, AI activity) are exported unscrubbed with their chain
-// anchor and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over
-// 128 MB is refused (413 logs_too_large); the download, and a refusal, are audited.
+// addresses, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep their
+// hashes for offline verification; a category whose module has no log source yet is listed as missing;
+// chained categories (audit, response, AI activity) are exported unscrubbed with their chain anchor
+// and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over 128 MB is
+// refused (413 logs_too_large); the download, and a refusal, are audited.
 //
 // GET /core/logs/export
 func (s *Server) handleCoreGetCoreLogsExportRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -11229,7 +11229,7 @@ func (s *Server) handleCoreGetCoreLogsExportRequest(args [0]string, argsEscaped 
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    CoreGetCoreLogsExportOperation,
-			OperationSummary: "Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad connections, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep their hashes for offline verification; a category whose module has no log source yet is listed as missing; chained categories (audit, response, AI activity) are exported unscrubbed with their chain anchor and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over 128 MB is refused (413 logs_too_large); the download, and a refusal, are audited",
+			OperationSummary: "Download the box logs (audit, AI activity, response, scan probes, alerts, device logs, known-bad addresses, honeypot hits) as one JSON or CSV file; secrets are removed, hash-chained logs keep their hashes for offline verification; a category whose module has no log source yet is listed as missing; chained categories (audit, response, AI activity) are exported unscrubbed with their chain anchor and head; one download at a time (409 busy), at most one a minute (429 rate_limited), over 128 MB is refused (413 logs_too_large); the download, and a refusal, are audited",
 			OperationID:      "core_get_core_logs_export",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -22600,8 +22600,8 @@ func (s *Server) handleDetectionGetDetectionAlertsIDRequest(args [1]string, args
 //
 // Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in
 // firewall logs), each with its true state and one action; the incidents of the last 7 days by kind;
-// connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while
-// any detection module is off.
+// known-bad addresses met; what each raised by day; the count of intrusion alerts. Answers while any
+// detection module is off.
 //
 // GET /detection/overview
 func (s *Server) handleDetectionGetDetectionOverviewRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -22670,7 +22670,7 @@ func (s *Server) handleDetectionGetDetectionOverviewRequest(args [0]string, args
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    DetectionGetDetectionOverviewOperation,
-			OperationSummary: "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; connections to bad addresses; what each raised by day; the count of intrusion alerts. Answers while any detection module is off",
+			OperationSummary: "Intrusion detection at a glance: what watches the network (traps, logs, mirror port, IPS events in firewall logs), each with its true state and one action; the incidents of the last 7 days by kind; known-bad addresses met; what each raised by day; the count of intrusion alerts. Answers while any detection module is off",
 			OperationID:      "detection_get_detection_overview",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -45594,7 +45594,8 @@ func (s *Server) handleLogsGetLogsBadConnectionsRequest(args [0]string, argsEsca
 
 // handleLogsGetLogsDigestRequest handles logs_get_logs_digest operation.
 //
-// Digest: connections to known-bad addresses (from SPAN metadata and syslog), new log types, spikes.
+// Digest: known-bad addresses reached or looked up (from SPAN metadata and syslog), new log types,
+// spikes.
 //
 // GET /logs/digest
 func (s *Server) handleLogsGetLogsDigestRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -45663,7 +45664,7 @@ func (s *Server) handleLogsGetLogsDigestRequest(args [0]string, argsEscaped bool
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    LogsGetLogsDigestOperation,
-			OperationSummary: "Digest: connections to known-bad addresses (from SPAN metadata and syslog), new log types, spikes",
+			OperationSummary: "Digest: known-bad addresses reached or looked up (from SPAN metadata and syslog), new log types, spikes",
 			OperationID:      "logs_get_logs_digest",
 			Body:             nil,
 			RawBody:          rawBody,
@@ -48902,8 +48903,8 @@ func (s *Server) handleNotifyGetNotifyHistoryRequest(args [0]string, argsEscaped
 
 // handleNotifyGetNotifyIncidentsRequest handles notify_get_notify_incidents operation.
 //
-// List incidents: trap touched, connection to a known-bad address, log anomaly, unknown device
-// (repeats grouped); no vulnerabilities.
+// List incidents: trap touched, known-bad address, log anomaly, unknown device (repeats grouped); no
+// vulnerabilities.
 //
 // GET /notify/incidents
 func (s *Server) handleNotifyGetNotifyIncidentsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
@@ -48972,7 +48973,7 @@ func (s *Server) handleNotifyGetNotifyIncidentsRequest(args [0]string, argsEscap
 		mreq := middleware.Request{
 			Context:          ctx,
 			OperationName:    NotifyGetNotifyIncidentsOperation,
-			OperationSummary: "List incidents: trap touched, connection to a known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities",
+			OperationSummary: "List incidents: trap touched, known-bad address, log anomaly, unknown device (repeats grouped); no vulnerabilities",
 			OperationID:      "notify_get_notify_incidents",
 			Body:             nil,
 			RawBody:          rawBody,

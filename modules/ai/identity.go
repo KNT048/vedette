@@ -74,8 +74,11 @@ type identifyAnswer struct {
 	Items []IdentifyChoice `json:"items"`
 }
 
-// identifyReasonMax caps a reason: twice the 200 characters the task asks for and findings keeps.
-const identifyReasonMax = 400
+// identifyReasonMax caps a reason: twice the 200 characters the task asks for and findings keeps (identifyReasonKept).
+const (
+	identifyReasonMax  = 400
+	identifyReasonKept = 200
+)
 
 // check validates the choices: at most one per program asked about, a candidate offered for that program or none or unsure (a product
 // a name talked the model into is refused here, before findings sees it), a match of the enum, a reason within its cap.
@@ -98,6 +101,7 @@ func (a *identifyAnswer) check(offered map[int]map[string]bool) error {
 		if err := capRunes("reason", c.Reason, identifyReasonMax); err != nil {
 			return err
 		}
+		a.Items[i].Reason = sentences(c.Reason, identifyReasonKept)
 	}
 	return nil
 }

@@ -100,8 +100,9 @@ func (s *Service) MatchMirror(ctx context.Context, items []MirrorItem) error {
 		}
 		k := connKey{src, kind, dest}
 		o, seen := conns[k] // of one pair, the strongest sighting is kept, then the earliest
-		if st, old := sightStrength(via, false), sightStrength(o.via, false); !seen || st > old || st == old && at.Before(o.at) {
-			conns[k] = connObs{source: MirrorSourceID, at: at, via: via}
+		n := connObs{source: MirrorSourceID, at: at, via: via, lookedUp: it.Kind == "dns"}
+		if st, old := n.strength(), o.strength(); !seen || st > old || st == old && at.Before(o.at) {
+			conns[k] = n
 		}
 	}
 	if err := s.saveMirror(ctx, lines, pol); err != nil {

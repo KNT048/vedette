@@ -6,11 +6,11 @@ import { renderApp } from '@/test/render'
 import { server } from '@/test/server'
 import { eventsWindowFor } from './LogsPage'
 
-// Connections to bad IPs or domains: one row per device and destination, grouped, searched, ordered and paged by the box; the
+// Bad IPs and domains: one row per device and destination, grouped, searched, ordered and paged by the box; the
 // destination opens the Events tab on its log lines.
 vi.setConfig({ testTimeout: 30_000 })
 const T = { timeout: 5000 }
-const table = () => screen.findByRole('table', { name: 'Connections to bad IPs or domains' }, T)
+const table = () => screen.findByRole('table', { name: 'Bad IPs and domains' }, T)
 const dests = async () => within(await table()).getAllByRole('link', { name: /^Show the log lines of / }).map((a) => a.textContent)
 const range = () => screen.getAllByRole('status').map((s) => s.textContent ?? '').find((x) => /of \d+/.test(x)) ?? ''
 
@@ -46,7 +46,7 @@ describe('logs: connections to bad addresses, one row per device and destination
     renderApp('/logs')
     await table()
     const total = Number(/of (\d+)/.exec(range())![1])
-    await user.click(within(screen.getByRole('navigation', { name: 'Pages of Connections to bad IPs or domains' })).getByRole('button', { name: /^Page 1 of \d+$/ }))
+    await user.click(within(screen.getByRole('navigation', { name: 'Pages of Bad IPs and domains' })).getByRole('button', { name: /^Page 1 of \d+$/ }))
     await user.type(screen.getByLabelText('Go to page'), '999{Enter}')
     await waitFor(() => expect(range()).toBe(`${Math.floor((total - 1) / 25) * 25 + 1}–${total} of ${total}`), T)
     await user.selectOptions(screen.getByRole('combobox', { name: 'Order' }), 'hits')

@@ -215,7 +215,7 @@
     "action": "Do this (from the action catalog)",
     "disabled": "not enabled",
     "triggers": {
-      "ioc_connection": "a device on your network connects to a known-bad IP address or domain",
+      "ioc_connection": "a device on your network reaches or looks up a known-bad IP address or domain",
       "honeypot": "a device touches a honeypot trap",
       "nat_critical": "a critical finding can be reached from the Internet through port forwarding (NAT)"
     },

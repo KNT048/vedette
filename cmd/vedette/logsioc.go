@@ -114,7 +114,7 @@ func logsIocEvidence(svc *logs.Service, on func() bool) func(ctx context.Context
 		if h.AssetName != nil && *h.AssetName != "" {
 			name = *h.AssetName + " (" + h.SrcIP + ")"
 		}
-		return response.EvidenceRef{ID: h.ID, Summary: name + " connected to " + h.Dest + ", listed by " + strings.Join(slices.Clone(h.Feeds), ", "), Relates: []string{h.SrcIP, h.Dest}}, true, nil
+		return response.EvidenceRef{ID: h.ID, Summary: name + " " + h.Did() + " " + h.Dest + ", listed by " + strings.Join(slices.Clone(h.Feeds), ", "), Relates: []string{h.SrcIP, h.Dest}}, true, nil
 	}
 }
 

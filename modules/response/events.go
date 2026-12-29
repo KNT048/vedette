@@ -411,6 +411,8 @@ func (s *Service) iocEvent(ctx context.Context, data any) error {
 		DestKind   string   `json:"dest_kind"`
 		Feeds      []string `json:"feeds"`
 		Confidence float64  `json:"confidence"`
+		Blocked    bool     `json:"blocked"`
+		LookedUp   bool     `json:"looked_up"`
 	}
 	if err := decode(data, &e); err != nil {
 		return err
@@ -493,8 +495,15 @@ func (s *Service) iocEvent(ctx context.Context, data any) error {
 	if t, err := time.Parse(time.RFC3339Nano, e.TS); err == nil {
 		ts = store2(t)
 	}
+	did := " connected to "
+	switch {
+	case e.Blocked:
+		did = " tried to reach "
+	case e.LookedUp:
+		did = " looked up "
+	}
 	return s.StoreEvent(ctx, Det{ID: id, Trigger: "ioc_connection", TS: ts, DeviceKind: dev.Kind, AssetID: dev.ID,
-		Summary: oneLine(who+" connected to "+dest+", listed by "+firstNonEmpty(fields["feeds"], "a feed"), 300), Fields: fields})
+		Summary: oneLine(who+did+dest+", listed by "+firstNonEmpty(fields["feeds"], "a feed"), 300), Fields: fields})
 }
 
 // iocRoom counts a known-bad connection against this hour's cap of its room (sure or not) and reports whether it may reach the rules.

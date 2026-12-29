@@ -27,7 +27,9 @@ export const severityRank = (s: string) => SEVERITIES.indexOf(s as (typeof SEVER
 export type Case = {
   key: string
   kind: string
+  /** The most that was seen (known-bad addresses only): attempts, or attempts and lookups, that reached nothing; or lookups only. */
   attempt: boolean
+  looked_up: boolean
   devices: Incident['devices']
   items: Incident[]
   severity: Incident['severity']
@@ -58,7 +60,8 @@ export function toCases(rows: Incident[]): Case[] {
     return {
       key: one ? items[0]!.id : key,
       kind: items[0]!.kind,
-      attempt: items.every((i) => i.attempt),
+      attempt: items.every((i) => i.attempt || i.looked_up) && items.some((i) => i.attempt),
+      looked_up: items.every((i) => i.looked_up),
       devices: items[0]!.devices,
       items: sorted,
       severity: items.reduce((w, i) => (severityRank(i.severity) > severityRank(w) ? i.severity : w), items[0]!.severity),
@@ -84,8 +87,11 @@ export function useCaseTitle() {
   return (c: Case) => {
     if (!isGroup(c)) return c.items[0]!.title
     const v = { device: deviceText(t, c.devices), count: c.items.length, times: c.count }
-    // A blocked attempt reached nothing: it is never counted as a connection.
-    if (c.kind === 'bad_address' && c.items.some((i) => i.attempt)) return t(c.attempt ? 'cases.title.bad_address_attempt' : 'cases.title.bad_address_mixed', v)
+    // A blocked attempt and a lookup reached nothing: neither is ever counted as a connection.
+    if (c.attempt) return t(c.items.every((i) => i.attempt) ? 'cases.title.bad_address_attempt' : 'cases.title.bad_address_attempt_some_lookups', v)
+    if (c.looked_up) return t('cases.title.bad_address_lookup', v)
+    if (c.items.some((i) => i.attempt)) return t('cases.title.bad_address_mixed', v)
+    if (c.items.some((i) => i.looked_up)) return t('cases.title.bad_address_some_lookups', v)
     return t(`cases.title.${knownKind(c.kind)}`, v)
   }
 }
@@ -366,5 +372,5 @@ function Deliveries({ d, admin, onSetupChannel }: { d: IncidentDetail; admin: bo
 /** The kind of an incident in words ("Internal trap touched"). */
 export function useKindLabel() {
   const { t } = useTranslation('notify')
-  return (c: Pick<Incident, 'kind' | 'attempt'>) => t(kindKey(c))
+  return (c: Pick<Incident, 'kind' | 'attempt' | 'looked_up'>) => t(kindKey(c))
 }

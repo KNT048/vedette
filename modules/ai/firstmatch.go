@@ -73,7 +73,7 @@ const (
 	firstMatchMaxCVEs    = 20
 	firstMatchVendorMax  = 100 // the bytes of a CPE vendor field the box keeps
 	firstMatchProductMax = 200
-	firstMatchReasonMax  = 400 // twice the 200 characters the task asks for
+	firstMatchReasonMax  = 400 // twice the 200 characters the task asks for and findings keeps (identifyReasonKept)
 )
 
 var (
@@ -123,6 +123,7 @@ func (a *firstMatchAnswer) check(asked map[int]bool) error {
 		if err := capRunes("reason", r.Reason, firstMatchReasonMax); err != nil {
 			return err
 		}
+		r.Reason = sentences(r.Reason, identifyReasonKept)
 	}
 	return nil
 }

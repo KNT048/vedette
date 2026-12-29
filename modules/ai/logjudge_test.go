@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -90,6 +91,41 @@ func TestTheTextsOfAnAnswerAreCutAndHoldNoWebAddress(t *testing.T) {
 	if len(got.NotChecked) != 5 || len([]rune(got.NotChecked[0])) > 200 || got.NotChecked[1] != "b" {
 		t.Errorf("not checked %q", got.NotChecked)
 	}
+}
+
+// What a person reads of a model never stops inside a word: a paragraph of Ask, a line about a CVE and a reason end with a sentence.
+func TestLongTextOfAModelEndsWithASentence(t *testing.T) {
+	t.Parallel()
+	first := strings.Repeat("word ", 30) + "end." // 154 characters
+	long := strings.TrimSpace(strings.Repeat(first+" ", 8)) + " and a last one without a stop"
+	ends := func(what, s string, limit int) {
+		if !strings.HasSuffix(s, "end.") || len([]rune(s)) > limit {
+			t.Errorf("%s: %d characters, ends %q", what, len([]rune(s)), s[max(0, len(s)-20):])
+		}
+	}
+	p, err := parseAsk(long)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends("a paragraph", p[0], askParaMax)
+	raw, _ := json.Marshal(map[string]any{"exploited": long, "public_exploit": long, "workaround": long, "other": []string{long}})
+	n, err := parseNews(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ends("a line about a CVE", n.Exploited, maxNewsLine)
+	ends("another line", n.Other[0], maxNewsLine)
+	reason := first + " " + first
+	id := identifyAnswer{Items: []IdentifyChoice{{Index: 1, Choice: "none", Match: "exact", Reason: reason}}}
+	if err := id.check(map[int]map[string]bool{1: {}}); err != nil {
+		t.Fatal(err)
+	}
+	ends("the reason of an identification", id.Items[0].Reason, identifyReasonKept)
+	fm := firstMatchAnswer{Items: []FirstMatchReading{{Index: 1, Reason: reason}}}
+	if err := fm.check(map[int]bool{1: true}); err != nil {
+		t.Fatal(err)
+	}
+	ends("the reason of a reading", fm.Items[0].Reason, identifyReasonKept)
 }
 
 func TestTheAnswerOfACheckOutsideItsFormatIsRefused(t *testing.T) {

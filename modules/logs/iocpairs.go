@@ -38,6 +38,8 @@ type IocPair struct {
 	SeenVia    []string `json:"seen_via"`
 	// Blocked is how many of the hits the device that logged them blocked.
 	Blocked int `json:"blocked"`
+	// LookedUp is how many of the hits only asked for the name.
+	LookedUp int `json:"looked_up"`
 	// OtherDevices is how many other source addresses have hits on the same destination in the range.
 	OtherDevices int `json:"other_devices"`
 }
@@ -48,6 +50,11 @@ type IocPairs struct {
 	// Total is the number of rows that match the search (every page); Hits the hits in the range, whatever the search.
 	Total int `json:"total"`
 	Hits  int `json:"hits"`
+	// Connections, Attempts and Lookups count the rows of the range, whatever the search, each by the most it saw: a hit that went
+	// through, else one that was blocked, else only the name asked for.
+	Connections int `json:"connections"`
+	Attempts    int `json:"attempts"`
+	Lookups     int `json:"lookups"`
 	// IOCMatching is Digest.IOCMatching: false when no connection can be matched now.
 	IOCMatching bool `json:"ioc_matching"`
 }
@@ -63,7 +70,7 @@ type IocPairQuery struct {
 // sub-domains of one listed name are one row, as in the digest, INV-7). The row names the one name asked for, or the listed name when
 // several were. other is a window function over the groups: the source addresses of the same listed destination, this one left out.
 const iocPairsSQL = `SELECT src_ip, CASE WHEN count(DISTINCT dest) > 1 THEN ` + iocListedKey + ` ELSE max(dest) END, dest_kind,
-	CASE WHEN count(DISTINCT dest) > 1 THEN '' ELSE max(listed_as) END, count(*), min(ts), max(ts), max(confidence), sum(blocked),
+	CASE WHEN count(DISTINCT dest) > 1 THEN '' ELSE max(listed_as) END, count(*), min(ts), max(ts), max(confidence), sum(blocked), sum(` + lookedUpSQL + `),
 	json_group_array(DISTINCT feeds), json_group_array(DISTINCT seen_via), count(*) OVER (PARTITION BY dest_kind, ` + iocListedKey + `) - 1
 	FROM logs_ioc_hits WHERE ts >= ? GROUP BY src_ip, dest_kind, ` + iocListedKey
 
@@ -104,6 +111,14 @@ func (s *Service) IocPairs(ctx context.Context, q IocPairQuery) (IocPairs, error
 	}
 	for _, p := range all {
 		out.Hits += p.Hits
+		switch {
+		case p.Hits > p.Blocked+p.LookedUp:
+			out.Connections++
+		case p.Blocked > 0:
+			out.Attempts++
+		default:
+			out.Lookups++
+		}
 	}
 	needle := strings.ToLower(strings.TrimSpace(q.Q))
 	if len([]rune(needle)) > 200 {
@@ -160,7 +175,7 @@ func (s *Service) iocPairs(ctx context.Context, since time.Time) ([]IocPair, err
 	for rows.Next() {
 		var p IocPair
 		var listed, first, last, feeds, via string
-		if err := rows.Scan(&p.SrcIP, &p.Dest, &p.DestKind, &listed, &p.Hits, &first, &last, &p.Confidence, &p.Blocked, &feeds, &via, &p.OtherDevices); err != nil {
+		if err := rows.Scan(&p.SrcIP, &p.Dest, &p.DestKind, &listed, &p.Hits, &first, &last, &p.Confidence, &p.Blocked, &p.LookedUp, &feeds, &via, &p.OtherDevices); err != nil {
 			return nil, fmt.Errorf("logs: reading the bad connections: %w", err)
 		}
 		if listed != "" {

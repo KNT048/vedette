@@ -244,7 +244,7 @@ func parseAsk(text string) ([]string, error) {
 	var out []string
 	text = listLine.ReplaceAllString(strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "**", ""), "\n\n• ")
 	for _, p := range strings.Split(text, "\n\n") {
-		if p = cleanLine(plainText(p), askParaMax); p != "" && len(out) < askParas {
+		if p = aiText(p, askParaMax); p != "" && len(out) < askParas {
 			out = append(out, p)
 		}
 	}

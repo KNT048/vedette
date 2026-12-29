@@ -49,7 +49,7 @@ const SYSTEM_PROBLEMS = [
 const triggers = collection<AlertTriggerView[]>('notify_triggers', () => TRIGGER_DEFAULTS.map((t) => ({ ...t })))
 // The vulnerability trigger: on or off only (a finding alerts only when exploited, always Critical).
 const vulnTrigger = collection<{ on: boolean; default_on: boolean }>('notify_vuln_trigger', () => ({ on: true, default_on: true }))
-const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', access: 'sign-ins and changes', bad_address: 'connection to a known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen', system: "Vedette's own problems" }
+const TRIGGER_NAMES: Record<AlertTrigger['id'], string> = { trap: 'decoy touched', intrusion: 'intrusion alert', access: 'sign-ins and changes', bad_address: 'known-bad address', log_anomaly: 'log anomaly', unknown_device: 'new device seen', system: "Vedette's own problems" }
 const triggerWords = (t: AlertTrigger) => (!t.on ? 'off' : t.min === 'low' ? 'on' : `on from ${t.min}`)
 
 // Vulnerability notices: messages about a finding. They are not incidents; the finding page shows them (slot finding.panels) and Settings, Alert channels, History lists them.
@@ -98,14 +98,14 @@ function yesDoes(a: StoredIncident, q: StoredQuestion) {
 /** The incidents of Vedette's own problems that are open in the sample's system log (core mocks healthSample). */
 export function systemIncidents(): StoredIncident[] {
   return [
-    { id: 'in-sys-1', kind: 'system', attempt: false, link: '/logs?tab=sources', title: 'A log source went silent: SRV-FILE', asset_ids: ['a-srvfile'], severity: 'medium', status: 'new', first_seen: daysAgo(3), last_seen: daysAgo(3), count: 1,
+    { id: 'in-sys-1', kind: 'system', attempt: false, looked_up: false, link: '/logs?tab=sources', title: 'A log source went silent: SRV-FILE', asset_ids: ['a-srvfile'], severity: 'medium', status: 'new', first_seen: daysAgo(3), last_seen: daysAgo(3), count: 1,
       what: 'What happens on it is not seen. No line since it stopped sending.', action: 'Check the device is on and still sends its logs to this box.',
       sends: [], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false,
       not_sent: { reason: 'trigger_off', text: 'Not sent: your alert settings send problems of Vedette from high.' } },
-    { id: 'in-sys-2', kind: 'system', attempt: false, link: '/settings/updates', title: 'A security fix for Vedette is out', asset_ids: [], severity: 'high', status: 'new', first_seen: daysAgo(0, 20), last_seen: daysAgo(0, 20), count: 1,
+    { id: 'in-sys-2', kind: 'system', attempt: false, looked_up: false, link: '/settings/updates', title: 'A security fix for Vedette is out', asset_ids: [], severity: 'high', status: 'new', first_seen: daysAgo(0, 20), last_seen: daysAgo(0, 20), count: 1,
       what: 'Your version has a known weakness.', action: 'Update Vedette.',
       sends: [s('sd-sys-2', 'telegram', 'chat -1002145678901', daysAgo(0, 20))], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null },
-    { id: 'in-sys-3', kind: 'system', attempt: false, link: '/settings/channels', title: 'An alert channel is failing: Email', asset_ids: [], severity: 'high', status: 'new', first_seen: daysAgo(0, 5), last_seen: daysAgo(0, 5), count: 1,
+    { id: 'in-sys-3', kind: 'system', attempt: false, looked_up: false, link: '/settings/channels', title: 'An alert channel is failing: Email', asset_ids: [], severity: 'high', status: 'new', first_seen: daysAgo(0, 5), last_seen: daysAgo(0, 5), count: 1,
       what: 'Alerts sent there do not arrive. The SMTP server rejected the login (code 535).', action: 'Check the channel\'s settings and send a test message.',
       sends: [s('sd-sys-3', 'telegram', 'chat -1002145678901', daysAgo(0, 5))], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null },
   ]
@@ -125,7 +125,7 @@ export function accessIncidents(): StoredIncident[] {
   const make = ({ steps, ...f }: Fields): StoredIncident => {
     const story = `st-0a0b0c0d-a${++stories}`
     return {
-      kind: 'access', attempt: false, link: `/logs?view=activity&story=${story}`, status: 'new', count: steps.length, first_seen: steps[0]!.at, last_seen: steps.at(-1)!.until ?? steps.at(-1)!.at,
+      kind: 'access', attempt: false, looked_up: false, link: `/logs?view=activity&story=${story}`, status: 'new', count: steps.length, first_seen: steps[0]!.at, last_seen: steps.at(-1)!.until ?? steps.at(-1)!.at,
       sends: [], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null,
       question: null, account: null, address: null, rev: steps.length, more_devices: 0, steps, story, ...f,
     }
@@ -206,34 +206,34 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
   const p = (iso: string, h: number) => new Date(new Date(iso).getTime() + h * 36e5).toISOString()
   const t4 = daysAgo(1, 1), t5 = daysAgo(4), t6 = daysAgo(0, 0.2), t7 = daysAgo(0, 1), t8 = daysAgo(2)
   return [
-    { id: 'al-4', kind: 'trap', attempt: false, link: '/honeypot/hits/hit-seed-1', title: 'PC-HR-01 touched the SMB trap on FILESRV-OLD', asset_ids: ['a-pc07'], severity: 'critical', status: 'new', first_seen: t4, last_seen: p(t4, 0.4), count: 3,
+    { id: 'al-4', kind: 'trap', attempt: false, looked_up: false, link: '/honeypot/hits/hit-seed-1', title: 'PC-HR-01 touched the SMB trap on FILESRV-OLD', asset_ids: ['a-pc07'], severity: 'critical', status: 'new', first_seen: t4, last_seen: p(t4, 0.4), count: 3,
       what: 'PC-HR-01 (192.168.10.107) opened an SMB connection to the trap machine FILESRV-OLD (192.168.10.240) 3 times. Nobody uses this trap, so it usually means the machine is infected or someone is probing the network.',
       action: 'Take the machine off the network (unplug the cable, turn off Wi-Fi), then ask its user what they were doing. Do not change passwords from that machine.',
       // Telegram held the first try back with HTTP 429; the box sent it after the wait
       sends: [s('sd-7a', 'telegram', 'chat -1002145678901', plus(t4, 2), false, 'Delayed (rate limited): Telegram asked Vedette to wait 3s. It is sent again by itself after the wait.', true), s('sd-7', 'telegram', 'chat -1002145678901', plus(t4, 5))], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null },
-    { id: 'al-5', kind: 'trap', attempt: false, link: '/honeypot/hits/hit-seed-2', title: '192.168.10.157 touched the RDP trap on FILESRV-OLD', asset_ids: ['a-unk01'], severity: 'critical', status: 'resolved', first_seen: t5, last_seen: t5, count: 1,
+    { id: 'al-5', kind: 'trap', attempt: false, looked_up: false, link: '/honeypot/hits/hit-seed-2', title: '192.168.10.157 touched the RDP trap on FILESRV-OLD', asset_ids: ['a-unk01'], severity: 'critical', status: 'resolved', first_seen: t5, last_seen: t5, count: 1,
       what: 'Unknown device 192.168.10.157 (not in the inventory) tried to sign in over Remote Desktop to the trap machine FILESRV-OLD (192.168.10.240).',
       action: 'Take the device off the network, then find out who brought it into the company.',
       sends: [s('sd-8', 'telegram', 'chat -1002145678901', plus(t5, 5)), s('sd-9', 'email', 'it@acme.example, director@acme.example', plus(t5, 9))], handled_by: 'it@acme.example', handled_at: daysAgo(3), note: "A visitor's phone joined the internal network by mistake. Guest Wi-Fi password changed.", resolved_reason: null, first_run_summary: false, not_sent: null },
-    { id: 'al-6', kind: 'bad_address', attempt: false, link: '/logs?view=bad&bad.q=185.220.101.47', title: 'PC-SALES-02 connected to 185.220.101.47, a known-bad address', asset_ids: ['a-pc05'], severity: 'high', status: 'new', first_seen: p(t6, -23), last_seen: t6, count: 14,
+    { id: 'al-6', kind: 'bad_address', attempt: false, looked_up: false, link: '/logs?view=bad&bad.q=185.220.101.47', title: 'PC-SALES-02 connected to 185.220.101.47, a known-bad address', asset_ids: ['a-pc05'], severity: 'high', status: 'new', first_seen: p(t6, -23), last_seen: t6, count: 14,
       what: 'PC-SALES-02 (192.168.10.105) connected 14 times in 24 hours to 185.220.101.47, a Tor exit node on the malicious address list (Tor exit list, IPsum). This is usually unknown software on that machine calling out.',
       action: 'Open the logs to see whether that machine is still connecting, then run an antivirus scan on it. If you cannot explain it, take the machine off the network.',
       sends: [s('sd-10', 'telegram', 'chat -1002145678901', plus(t6, 20)), s('sd-11', 'email', 'it@acme.example, director@acme.example', plus(t6, 24), false, 'The SMTP server rejected the login (code 535). Check the SMTP username and password in Settings, Alert channels.')], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null },
-    { id: 'in-7', kind: 'log_anomaly', attempt: false, link: '/logs', title: 'WEB01 logged far more failed sign-ins than usual', asset_ids: ['a-web01'], severity: 'medium', status: 'new', first_seen: t7, last_seen: p(t7, 0.8), count: 1,
+    { id: 'in-7', kind: 'log_anomaly', attempt: false, looked_up: false, link: '/logs', title: 'WEB01 logged far more failed sign-ins than usual', asset_ids: ['a-web01'], severity: 'medium', status: 'new', first_seen: t7, last_seen: p(t7, 0.8), count: 1,
       what: 'WEB01 wrote 1,240 failed sign-in lines in 10 minutes. On a normal day it writes fewer than 20. Someone may be guessing passwords.',
       action: 'Open the logs for WEB01 and check the source addresses. If they are not yours, block them and change the passwords of the accounts that were tried.',
       sends: [s('sd-13', 'slack', '#it-alerts', plus(t7, 12))], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null },
-    { id: 'in-8', kind: 'unknown_device', attempt: false, link: '/devices/a-unk01', title: 'A new unknown device appeared: 192.168.10.157', asset_ids: ['a-unk01'], severity: 'medium', status: 'acknowledged', first_seen: t8, last_seen: t8, count: 1,
+    { id: 'in-8', kind: 'unknown_device', attempt: false, looked_up: false, link: '/devices/a-unk01', title: 'A new unknown device appeared: 192.168.10.157', asset_ids: ['a-unk01'], severity: 'medium', status: 'acknowledged', first_seen: t8, last_seen: t8, count: 1,
       what: 'A device that is not in your inventory joined the network at 192.168.10.157.',
       action: 'Find out whose device it is. Add it to the inventory if it belongs to you, otherwise remove it from the network.',
       sends: [s('sd-14', 'telegram', 'chat -1002145678901', plus(t8, 6))], handled_by: 'it@acme.example', handled_at: daysAgo(1, 5), note: 'Asking the office manager.', resolved_reason: null, first_run_summary: false, not_sent: null },
     // An incident no channel took, and why (the channels only sent medium and above then)
-    { id: 'in-9', kind: 'log_anomaly', attempt: false, link: '/logs', title: 'NAS-BACKUP logged a configuration change at night', asset_ids: ['a-nas01'], severity: 'low', status: 'resolved', first_seen: daysAgo(6), last_seen: daysAgo(6), count: 1,
+    { id: 'in-9', kind: 'log_anomaly', attempt: false, looked_up: false, link: '/logs', title: 'NAS-BACKUP logged a configuration change at night', asset_ids: ['a-nas01'], severity: 'low', status: 'resolved', first_seen: daysAgo(6), last_seen: daysAgo(6), count: 1,
       what: 'NAS-BACKUP wrote that its sharing settings changed at 02:14, when nobody usually works.', action: 'Ask who changed the NAS settings, and check the shares it lists now.',
       sends: [], handled_by: 'it@acme.example', handled_at: daysAgo(5), note: 'Scheduled maintenance by the vendor.', resolved_reason: null, first_run_summary: false,
       not_sent: { reason: 'below_min_severity', text: 'Not sent: this incident is low, and your channels only send medium and above.', channel: 'telegram' } },
     // A bad connection of the first 36 hours, told in the first-run summary, closed by Vedette after a quiet week
-    { id: 'in-10', kind: 'bad_address', attempt: false, link: '/logs', title: 'PRINTER-2 connected to 45.95.147.236, which a threat feed lists', asset_ids: [], severity: 'medium', status: 'resolved', first_seen: daysAgo(12), last_seen: daysAgo(12), count: 2,
+    { id: 'in-10', kind: 'bad_address', attempt: false, looked_up: false, link: '/logs', title: 'PRINTER-2 connected to 45.95.147.236, which a threat feed lists', asset_ids: [], severity: 'medium', status: 'resolved', first_seen: daysAgo(12), last_seen: daysAgo(12), count: 2,
       what: 'PRINTER-2 (192.168.10.60) connected to 45.95.147.236 (IP address), which IPsum lists. Confidence 40%. Seen in the log of FW-HQ.',
       action: 'Open Logs and look at this connection. If nobody expected this device to talk to that address, take it off the network and ask its user what it was doing.',
       sends: [], handled_by: 'system', handled_at: daysAgo(5), note: null, resolved_reason: 'Closed by Vedette: no new activity for 7 days.', first_run_summary: true,
@@ -243,7 +243,7 @@ const incidents = collection<StoredIncident[]>('notify_incidents', () => {
     ...(import.meta.env.MODE === 'test' ? [] : [...systemIncidents(), ...accessIncidents()]),
     ...(import.meta.env.MODE === 'test' ? [] : ['File token Passwords', 'File token Payroll-2026', 'File token VPN-setup', 'SSH trap', 'FTP trap', 'URL token Router admin']).map((what, n): StoredIncident => {
       const t = daysAgo(0, 3 + n)
-      return { id: `al-long-${n}`, kind: 'trap', attempt: false, link: '/honeypot', title: `10.0.0.118 opened the ${what}`, asset_ids: ['sales-laptop-07.corp.example.com'], severity: 'critical', status: 'new', first_seen: n === 5 ? p(t, -1) : t, last_seen: t, count: n + 1,
+      return { id: `al-long-${n}`, kind: 'trap', attempt: false, looked_up: false, link: '/honeypot', title: `10.0.0.118 opened the ${what}`, asset_ids: ['sales-laptop-07.corp.example.com'], severity: 'critical', status: 'new', first_seen: n === 5 ? p(t, -1) : t, last_seen: t, count: n + 1,
         what: 'A machine opened a trap.', action: 'Take the machine off the network.',
         sends: [s(`sd-long-${n}`, 'email', 'it@acme.example', plus(t, 4), false, 'The SMTP server rejected the login (code 535).')], handled_by: null, handled_at: null, note: null, resolved_reason: null, first_run_summary: false, not_sent: null }
     }),

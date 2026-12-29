@@ -483,6 +483,12 @@ func clipSentence(s string, n int) (string, bool) {
 	return string(r[:i]) + "…", true
 }
 
+// sentences is free text of a model on one line, cut at the end of a sentence within n characters.
+func sentences(s string, n int) string {
+	s, _ = clipSentence(cleanText(s), n)
+	return s
+}
+
 var abbrevs = []string{"e.g.", "i.e.", "etc.", "vs.", "approx.", "no.", "cf.", "incl."}
 
 // abbrevAt reports whether the stop at r[i] ends a short abbreviation ("e.g."), which is not a sentence end.

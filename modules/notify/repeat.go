@@ -212,28 +212,34 @@ const (
 )
 
 // tellNewDevices tells the devices of an incident that no notice has named: a channel with a notice of the incident still waiting
-// takes them into it when its words hold for them too (as serious, and also about a blocked attempt or also not), the others get one
-// more notice with the words of the repeat. newFrom: the repeat comes from an address no known device has and the incident did not name.
-func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, firstSeen string, in IncidentInput, newFrom bool, at time.Time) error {
+// takes them into it when its words hold for them too (as serious, and it saw the same: a lookup, a blocked attempt or a connection), the
+// others get one more notice with the words of the repeat. newFrom: the repeat comes from an address no known device has and the incident
+// did not name. connected: the repeat is a connection and the incident told of less until now (retell gave the notices that wait its
+// words): its devices are told again, and at once, with those of a notice that waits for its pause, which that one replaces.
+func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, firstSeen string, in IncidentInput, newFrom, connected bool, at time.Time) error {
 	untold, err := incidentDevices(ctx, tx, incidentID, true)
-	if err != nil || len(untold) == 0 && !newFrom {
+	if err != nil || len(untold) == 0 && !newFrom && !connected {
 		return err
+	}
+	if connected {
+		untold = devicesFirst(in.Devices, untold)
 	}
 	waiting, err := waitingNotices(ctx, tx, incidentID)
 	if err != nil {
 		return err
 	}
+	if connected {
+		if waiting, untold, err = s.dropPaused(ctx, tx, waiting, untold); err != nil {
+			return err
+		}
+	}
 	has := map[channel.Type]bool{}
 	for _, w := range waiting {
-		if in.Severity.rank() > w.notice.Severity.rank() || in.Attempt != w.notice.Attempt {
+		if in.Severity.rank() > w.notice.Severity.rank() || in.strength() != strength(w.notice.Attempt, w.notice.LookedUp) {
 			continue
 		}
 		has[w.ch] = true
-		for _, d := range untold {
-			if len(w.notice.Devices) < maxNoticeItems && !slices.Contains(w.notice.DeviceIDs, d.ID) {
-				w.notice.Devices, w.notice.DeviceIDs = append(w.notice.Devices, d.Name), append(w.notice.DeviceIDs, d.ID)
-			}
-		}
+		w.notice.addDevices(untold)
 		if newFrom && !mentions(w.notice.Title, in.From) && !mentions(w.notice.What, in.From) {
 			w.notice.What = appendLine(w.notice.What, alsoFrom+in.From+".")
 		}
@@ -259,20 +265,56 @@ func (s *Service) tellNewDevices(ctx context.Context, tx *sql.Tx, incidentID, fi
 			return nil
 		}
 	}
-	after, err := s.devicesWait(ctx, tx, incidentID, firstSeen)
-	if err != nil {
-		return err
-	}
-	now := s.now()
-	untold = untold[:min(len(untold), maxNoticeItems)]
-	names, ids := splitDevices(untold)
-	about := "-" + string(in.Severity)
-	if in.Attempt {
-		about += "-attempt"
-	}
-	return s.queueIncident(ctx, tx, incidentID, Notice{ID: moreNoticeID(incidentID, now, about), Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title),
+	names, ids := splitDevices(untold[:min(len(untold), maxNoticeItems)])
+	n := Notice{ID: incidentID + "-raised-connected", Kind: KindIncident, Severity: in.Severity, Title: strings.TrimSpace(in.Title),
 		What: in.What, Action: in.Action, Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + incidentID), At: at,
-		Only: only, After: after, Attempt: in.Attempt})
+		Only: only, Attempt: in.Attempt, LookedUp: in.LookedUp}
+	if connected { // the description of the incident also has the addresses that no known device has
+		if err := tx.QueryRowContext(ctx, `SELECT what FROM notify_incident WHERE id = ?`, incidentID).Scan(&n.What); err != nil {
+			return fmt.Errorf("notify: read the words of an incident: %w", err)
+		}
+	} else {
+		if n.After, err = s.devicesWait(ctx, tx, incidentID, firstSeen); err != nil {
+			return err
+		}
+		n.ID = moreNoticeID(incidentID, s.now(), fmt.Sprintf("-%s-%d", in.Severity, in.strength()))
+	}
+	return s.queueIncident(ctx, tx, incidentID, n)
+}
+
+// dropPaused takes the notices that wait for their pause out of the queue, and adds the devices they name to devs.
+func (s *Service) dropPaused(ctx context.Context, tx *sql.Tx, waiting []waitingNotice, devs []Device) (rest []waitingNotice, named []Device, err error) {
+	for _, w := range waiting {
+		if !w.notice.NotBefore.After(s.now()) {
+			rest = append(rest, w)
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM notify_pending WHERE id = ?`, w.row); err != nil {
+			return nil, nil, fmt.Errorf("notify: replace a waiting notice: %w", err)
+		}
+		paused := make([]Device, len(w.notice.DeviceIDs))
+		for i, id := range w.notice.DeviceIDs {
+			paused[i] = Device{ID: id, Name: w.notice.Devices[i]}
+		}
+		devs = devicesFirst(devs, paused)
+	}
+	return rest, devs, nil
+}
+
+// addDevices names devs in the notice as far as it has room for those it does not name.
+func (n *Notice) addDevices(devs []Device) {
+	for _, d := range devs {
+		if len(n.Devices) < maxNoticeItems && !slices.Contains(n.DeviceIDs, d.ID) {
+			n.Devices, n.DeviceIDs = append(n.Devices, d.Name), append(n.DeviceIDs, d.ID)
+		}
+	}
+}
+
+// devicesFirst is first, then the devices of rest that are not in it.
+func devicesFirst(first, rest []Device) []Device {
+	return slices.Concat(first, slices.DeleteFunc(rest, func(d Device) bool {
+		return slices.ContainsFunc(first, func(x Device) bool { return x.ID == d.ID })
+	}))
 }
 
 // devicesWait is how long the next notice about later devices waits: until the last message about the incident (without one, its
@@ -302,23 +344,23 @@ func moreNoticeID(incidentID string, at time.Time, about string) string {
 }
 
 // raise is a repeat at a higher severity than the incident had: an attack at a device that is affected (critical), a known-bad
-// address a feed now rates higher, a log source that says something worse. The incident takes its severity and words and, for a
-// logs incident, its link; its devices have joined already. It is new again for a person who acknowledged it, and one notice of the
+// address a feed now rates higher, a log source that says something worse. The incident takes its severity and, unless it saw more
+// than the repeat did, its words (takeWords); its devices have joined already. It is new again for a person who acknowledged it, and one notice of the
 // raise goes out, with its own id, so that a raise to each level is sent once and never mistaken for the first notice. A held
 // incident (INV-23) is sent only from high up: it then leaves the summary and is queued as if it had been opened at that severity.
 func (s *Service) raise(ctx context.Context, tx *sql.Tx, r opened, in IncidentInput, at time.Time, held bool) error {
-	var title, what, action, link string
-	if err := tx.QueryRowContext(ctx, `SELECT title, what, action, link FROM notify_incident WHERE id = ?`, r.id).Scan(&title, &what, &action, &link); err != nil {
-		return fmt.Errorf("notify: read an incident to raise: %w", err)
-	}
-	// A blocked attempt rated higher than the connection it counts on raises it, and the incident still says it connected.
-	if !in.Attempt || r.attempt {
-		title, what, action, link = strings.TrimSpace(in.Title), keepAlsoFrom(what, in.What), in.Action, newLink(in, link)
+	attempt, lookedUp := r.attempt, r.lookedUp
+	if in.strength() >= r.strength() { // a blocked attempt rated higher than the connection it counts on does not take back that it connected
+		if _, _, err := takeWords(ctx, tx, r.id, in); err != nil {
+			return err
+		}
+		attempt, lookedUp = in.Attempt, in.LookedUp
 	}
 	release := held && in.Severity.rank() >= High.rank()
-	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET severity = ?, title = ?, what = ?, action = ?, link = ?,
-		first_run = CASE WHEN ? THEN 0 ELSE first_run END, summary_id = CASE WHEN ? THEN NULL ELSE summary_id END WHERE id = ?`,
-		string(in.Severity), title, what, action, link, release, release, r.id); err != nil {
+	var title, what, action string
+	if err := tx.QueryRowContext(ctx, `UPDATE notify_incident SET severity = ?, first_run = CASE WHEN ? THEN 0 ELSE first_run END,
+		summary_id = CASE WHEN ? THEN NULL ELSE summary_id END WHERE id = ? RETURNING title, what, action`,
+		string(in.Severity), release, release, r.id).Scan(&title, &what, &action); err != nil {
 		return fmt.Errorf("notify: raise an incident: %w", err)
 	}
 	if err := s.backToNew(ctx, tx, r.id, title, "raised to "+string(in.Severity)); err != nil {
@@ -334,15 +376,11 @@ func (s *Service) raise(ctx context.Context, tx *sql.Tx, r opened, in IncidentIn
 	id := r.id
 	if !held {
 		id = raisedNoticeID(r.id, in.Severity)
-		// the devices of the repeat, then those no notice has named yet
-		untold := slices.DeleteFunc(devs, func(d Device) bool {
-			return slices.ContainsFunc(in.Devices, func(x Device) bool { return x.ID == d.ID })
-		})
-		devs = slices.Concat(in.Devices, untold)
+		devs = devicesFirst(in.Devices, devs) // those of the repeat, then those no notice has named yet
 	}
 	names, ids := splitDevices(devs[:min(len(devs), maxNoticeItems)])
 	return s.queueIncident(ctx, tx, r.id, Notice{ID: id, Kind: KindIncident, Severity: in.Severity, Title: title, What: what, Action: action,
-		Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + r.id), At: at, Attempt: in.Attempt && r.attempt})
+		Devices: names, DeviceIDs: ids, IncidentKind: string(in.Kind), Link: s.link("/incidents/" + r.id), At: at, Attempt: attempt, LookedUp: lookedUp})
 }
 
 // newLink is the link an incident takes from a repeat that says more: a logs incident follows the event to its lines, and keeps a
@@ -357,24 +395,35 @@ func newLink(in IncidentInput, old string) string {
 // logsPage is the Logs page without a search: the link of a logs incident whose event names no better one.
 const logsPage = "/logs"
 
-// retell gives the incident, and its notices still waiting, the words of a repeat that knows better (IncidentInput.Retell). Nothing
-// more is sent.
-func retell(ctx context.Context, tx *sql.Tx, incidentID string, in IncidentInput) error {
-	var what, link string
+// takeWords gives the incident the words of a repeat that saw as much or more, and with them what it is: a lookup followed by a blocked
+// attempt is an attempt from then on, also for its merge key (a connection that follows opens an incident of its own). That key is free: a
+// repeat joins a lookup only when no attempt is open (openOrder).
+func takeWords(ctx context.Context, tx *sql.Tx, incidentID string, in IncidentInput) (title, what string, err error) {
+	var link string
 	if err := tx.QueryRowContext(ctx, `SELECT what, link FROM notify_incident WHERE id = ?`, incidentID).Scan(&what, &link); err != nil {
-		return fmt.Errorf("notify: read an incident to retell: %w", err)
+		return "", "", fmt.Errorf("notify: read the words of an incident: %w", err)
 	}
-	title, what := strings.TrimSpace(in.Title), keepAlsoFrom(what, in.What)
-	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET title = ?, what = ?, action = ?, link = ? WHERE id = ?`,
-		title, what, in.Action, newLink(in, link), incidentID); err != nil {
-		return fmt.Errorf("notify: retell an incident: %w", err)
+	title, what = strings.TrimSpace(in.Title), keepAlsoFrom(what, in.What)
+	if _, err := tx.ExecContext(ctx, `UPDATE notify_incident SET title = ?, what = ?, action = ?, link = ?, attempt = ?, looked_up = ?, dedupe_key = ? WHERE id = ?`,
+		title, what, in.Action, newLink(in, link), in.Attempt, in.LookedUp, dedupeKey(in), incidentID); err != nil {
+		return "", "", fmt.Errorf("notify: change the words of an incident: %w", err)
+	}
+	return title, what, nil
+}
+
+// retell gives the incident, and its notices still waiting, the words of a repeat that saw more or knows better (IncidentInput.Retell).
+func retell(ctx context.Context, tx *sql.Tx, incidentID string, in IncidentInput) error {
+	title, what, err := takeWords(ctx, tx, incidentID, in)
+	if err != nil {
+		return err
 	}
 	waiting, err := waitingNotices(ctx, tx, incidentID)
 	if err != nil {
 		return err
 	}
 	for _, w := range waiting {
-		w.notice.Title, w.notice.What, w.notice.Action, w.notice.Attempt = title, what, in.Action, in.Attempt
+		w.notice.Title, w.notice.What, w.notice.Action, w.notice.Attempt, w.notice.LookedUp = title, what, in.Action, in.Attempt, in.LookedUp
+		w.notice.addDevices(in.Devices)
 		if err := saveWaiting(ctx, tx, &w); err != nil {
 			return err
 		}

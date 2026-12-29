@@ -140,9 +140,22 @@ type IocHit struct {
 	// Blocked says that the device that logged the line stopped the connection (an attempt: a FortiGate deny, a blocked web-filter
 	// request; the profile's conn_blocked). False when the line does not say so.
 	Blocked bool `json:"blocked"`
+	// LookedUp says that the device only asked for the name (a DNS query): no connection to it was seen. Never with Blocked.
+	LookedUp bool `json:"looked_up"`
 	// ListedAs is the parent name a feed lists with all of its subdomains when Dest is one of them; nil when a feed
 	// lists Dest itself. Feeds → Look up finds this name, not Dest.
 	ListedAs *string `json:"listed_as"`
+}
+
+// Did is what the device did with the destination, as a sentence says it: "PC-1 looked up bad.example".
+func (h IocHit) Did() string {
+	switch {
+	case h.Blocked:
+		return "tried to reach"
+	case h.LookedUp:
+		return "looked up"
+	}
+	return "connected to"
 }
 
 // BadAddressEvent is the data of logs.bad_address.detected: the fields notify opens an incident from (Source, Target, Title, What, Action,
@@ -165,6 +178,8 @@ type BadAddressEvent struct {
 	AssetID  *string      `json:"asset_id"`
 	// Blocked is IocHit.Blocked: the SIEM bad_conn record carries it.
 	Blocked bool `json:"blocked"`
+	// LookedUp is IocHit.LookedUp: notify and the SIEM bad_conn record carry it.
+	LookedUp bool `json:"looked_up"`
 	// ListedAs is IocHit.ListedAs: the SIEM bad_conn record carries it, so a SIEM can group the subdomains of one listed name.
 	ListedAs *string `json:"listed_as"`
 	// Supersedes says that this connection went through and that what was recorded of the destination before, by any device, was only
@@ -181,31 +196,36 @@ type connKey struct {
 }
 
 type connObs struct {
-	source  string
-	at      time.Time
-	blocked bool   // every line of the batch that showed it says the device stopped it
-	via     string // how it was seen when not in a log line (span_dns, …: MatchMirror); "" is syslog:<the source's name>
+	source            string
+	at                time.Time
+	blocked, lookedUp bool   // the strongest line of the batch says the device stopped it; that the name was only asked for
+	via               string // how it was seen when not in a log line (span_dns, …: MatchMirror); "" is syslog:<the source's name>
 }
+
+func (o connObs) strength() int { return sightStrength(o.lookedUp, o.blocked) }
 
 // How strong a sighting of a listed destination is. What the box says about a device and a destination is the strongest thing it saw.
 const (
-	sightLookup  = iota // the name was asked for, seen on the mirror port: nothing says a connection followed
+	sightLookup  = iota // the name was asked for (a DNS query): nothing says a connection followed
 	sightBlocked        // an attempt that the device that logged it blocked
 	sightThrough        // a connection that went through, or was not said to be blocked
 )
 
-func sightStrength(via string, blocked bool) int {
+func sightStrength(lookedUp, blocked bool) int {
 	switch {
 	case blocked:
 		return sightBlocked
-	case via == "span_dns":
+	case lookedUp:
 		return sightLookup
 	}
 	return sightThrough
 }
 
+// lookedUpSQL says that a stored hit is a lookup: a row of before the column has only its seen_via to say so.
+const lookedUpSQL = `(looked_up OR seen_via = 'span_dns')`
+
 // strengthSQL is sightStrength of a stored hit.
-const strengthSQL = `(CASE WHEN blocked THEN 1 WHEN seen_via = 'span_dns' THEN 0 ELSE 2 END)`
+const strengthSQL = `(CASE WHEN blocked THEN 1 WHEN ` + lookedUpSQL + ` THEN 0 ELSE 2 END)`
 
 // iocRow is a hit before it is stored. listed is the parent name a feed lists when dest is one of its subdomains, else "". after is
 // the time of the newest stored hit of the pair when the incident it counted on was resolved since (the hit is new although that one is
@@ -216,10 +236,10 @@ type iocRow struct {
 	at                                                   time.Time
 	feeds                                                []string
 	conf                                                 float64
-	blocked, supersedes                                  bool
+	blocked, lookedUp, supersedes                        bool
 }
 
-func (r iocRow) strength() int { return sightStrength(r.via, r.blocked) }
+func (r iocRow) strength() int { return sightStrength(r.lookedUp, r.blocked) }
 
 type lookupResult struct {
 	l     Listing
@@ -261,9 +281,8 @@ func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names
 	for k := range conns {
 		keys = append(keys, k)
 	}
-	strength := func(o connObs) int { return sightStrength(o.via, o.blocked) }
 	slices.SortFunc(keys, func(a, b connKey) int { // the strongest sighting of a pair is met first
-		return cmp.Or(cmp.Compare(strength(conns[b]), strength(conns[a])), conns[a].at.Compare(conns[b].at), a.src.Compare(b.src),
+		return cmp.Or(cmp.Compare(conns[b].strength(), conns[a].strength()), conns[a].at.Compare(conns[b].at), a.src.Compare(b.src),
 			cmp.Compare(a.kind, b.kind), cmp.Compare(a.dest, b.dest))
 	})
 	ctx, cancel := context.WithTimeout(ctx, s.iocTimeout)
@@ -287,7 +306,7 @@ func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names
 		// A stored repeat is remembered for the batch too, so the random subdomains of one listed name read the table once.
 		o, conf := conns[k], clamp01(l.Confidence)
 		pair := [2]string{k.src.String(), cmp.Or(listed, k.dest)}
-		st := strength(o)
+		st := o.strength()
 		if len(l.Feeds) == 0 || seen[pair].repeats(st, conf) {
 			continue
 		}
@@ -304,7 +323,7 @@ func (s *Service) matchIOC(ctx context.Context, conns map[connKey]connObs, names
 			via = "syslog:" + names[o.source]
 		}
 		r := iocRow{id: store.NewID("ih"), src: k.src.String(), dest: k.dest, kind: k.kind, via: via, source: o.source, at: o.at,
-			feeds: cleanFeeds(l.Feeds), conf: conf, blocked: o.blocked, listed: listed, sev: l.Severity()}
+			feeds: cleanFeeds(l.Feeds), conf: conf, blocked: o.blocked, lookedUp: o.lookedUp, listed: listed, sev: l.Severity()}
 		if last, ok := s.recentHit(ctx, pair[0], pair[1], st, conf, cutoff); ok {
 			// A repeat inside the dedupe time is held back while the incident that hit counted on is open; once it was resolved since,
 			// this hit is new and opens a new incident.
@@ -492,7 +511,7 @@ func plainText(s string) string {
 }
 
 // storedPairSQL is the newest stored hit of a pair newer than a cutoff, the row that a stronger or surer hit changes.
-const storedPairSQL = `SELECT id, ts, dest, dest_kind, seen_via, blocked, source_id, listed_as, ` + strengthSQL + `
+const storedPairSQL = `SELECT id, ts, dest, dest_kind, seen_via, blocked, ` + lookedUpSQL + `, source_id, listed_as, ` + strengthSQL + `
 FROM (SELECT * FROM logs_ioc_hits WHERE src_ip = ?1 AND dest = ?2 AND ts > ?3 UNION ALL SELECT * FROM logs_ioc_hits WHERE src_ip = ?1 AND listed_as = ?2 AND ts > ?3)
 ORDER BY ts DESC LIMIT 1`
 
@@ -526,7 +545,7 @@ func (s *Service) storeIOC(ctx context.Context, tx *sql.Tx, rows []iocRow, fresh
 		var old iocRow
 		var oldTS string
 		var oldStrength int
-		err := tx.QueryRowContext(ctx, storedPairSQL, r.src, name, since).Scan(&old.id, &oldTS, &old.dest, &old.kind, &old.via, &old.blocked, &old.source, &old.listed, &oldStrength)
+		err := tx.QueryRowContext(ctx, storedPairSQL, r.src, name, since).Scan(&old.id, &oldTS, &old.dest, &old.kind, &old.via, &old.blocked, &old.lookedUp, &old.source, &old.listed, &oldStrength)
 		stored := err == nil
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("logs: checking a hit: %w", err)
@@ -538,18 +557,18 @@ func (s *Service) storeIOC(ctx context.Context, tx *sql.Tx, rows []iocRow, fresh
 				if err != nil {
 					return fmt.Errorf("logs: checking a hit: %w", err)
 				}
-				r.at, r.dest, r.kind, r.via, r.blocked, r.source, r.listed = at, old.dest, old.kind, old.via, old.blocked, old.source, old.listed
+				r.at, r.dest, r.kind, r.via, r.blocked, r.lookedUp, r.source, r.listed = at, old.dest, old.kind, old.via, old.blocked, old.lookedUp, old.source, old.listed
 			}
 		}
 		feeds, err := json.Marshal(r.feeds)
 		if err != nil {
 			return fmt.Errorf("logs: storing a hit: %w", err)
 		}
-		q := `INSERT INTO logs_ioc_hits (ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, listed_as, id, unannounced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
+		q := `INSERT INTO logs_ioc_hits (ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, looked_up, listed_as, id, unannounced) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`
 		if stored {
-			q = `UPDATE logs_ioc_hits SET ts = ?, src_ip = ?, dest = ?, dest_kind = ?, seen_via = ?, feeds = ?, confidence = ?, source_id = ?, blocked = ?, listed_as = ?, unannounced = 1 WHERE id = ?`
+			q = `UPDATE logs_ioc_hits SET ts = ?, src_ip = ?, dest = ?, dest_kind = ?, seen_via = ?, feeds = ?, confidence = ?, source_id = ?, blocked = ?, looked_up = ?, listed_as = ?, unannounced = 1 WHERE id = ?`
 		}
-		if _, err := tx.ExecContext(ctx, q, store.FormatTS(r.at), r.src, r.dest, r.kind, r.via, string(feeds), r.conf, r.source, r.blocked, r.listed, r.id); err != nil {
+		if _, err := tx.ExecContext(ctx, q, store.FormatTS(r.at), r.src, r.dest, r.kind, r.via, string(feeds), r.conf, r.source, r.blocked, r.lookedUp, r.listed, r.id); err != nil {
 			return fmt.Errorf("logs: storing a hit: %w", err)
 		}
 		if err := listedRow(ctx, tx, r); err != nil {
@@ -576,9 +595,9 @@ const IocSummaryTarget = "more bad connections"
 // A summary a person resolved while the hour still runs over is announced again (a new incident), once per resolve.
 func (s *Service) noteBudgetOut(ctx context.Context, n int, hour int64) {
 	ev := AnomalyEvent{Source: "logs", Target: fmt.Sprintf("ioc:%s %d", IocSummaryTarget, hour),
-		Title:    fmt.Sprintf("At least %d more connections to known-bad addresses this hour, not announced one by one", n),
-		What:     fmt.Sprintf("The limit of %d announced bad connections an hour was reached; more were found and are not announced one by one.", IocEventsPerHour),
-		Action:   "Open Logs and read the bad connections of the digest: a device that meets this many listed addresses in an hour is probably infected.",
+		Title:    fmt.Sprintf("At least %d more known-bad addresses this hour, not announced one by one", n),
+		What:     fmt.Sprintf("The limit of %d announced known-bad addresses an hour was reached; more were found and are not announced one by one.", IocEventsPerHour),
+		Action:   "Open Logs and read Bad destinations: a device that meets this many listed addresses in an hour is probably infected.",
 		Severity: "medium", Devices: []DeviceInfo{}, Link: badView}
 	s.iocMu.Lock()
 	first := s.iocCapLogged != hour
@@ -616,7 +635,7 @@ func (s *Service) iocBudget(critical, other int) (int, int, int64) {
 	return critical, other, h
 }
 
-// listedRow adds the hit to what happened, so that the story of whoever made the connection shows it.
+// listedRow adds the hit to what happened, so that the story of whoever is at that address shows it.
 func listedRow(ctx context.Context, tx *sql.Tx, r iocRow) error {
 	from, err := netip.ParseAddr(r.src)
 	if err != nil {
@@ -624,7 +643,7 @@ func listedRow(ctx context.Context, tx *sql.Tx, r iocRow) error {
 	}
 	ev, _ := cleanEvent(signature.Event{Type: story.RowListed, From: from})
 	_, _, err = insertSecRow(ctx, tx, story.Row{Event: ev, SourceID: r.source, FirstAt: r.at, At: r.at, Count: 1,
-		Listed: &story.Listed{Dest: clipRunes(plainText(r.dest), 120), Lists: clipRunes(strings.Join(r.feeds, ", "), 200), Blocked: r.blocked}})
+		Listed: &story.Listed{Dest: clipRunes(plainText(r.dest), 120), Lists: clipRunes(strings.Join(r.feeds, ", "), 200), Blocked: r.blocked, LookedUp: r.lookedUp}})
 	return err
 }
 
@@ -651,7 +670,7 @@ func (s *Service) announceLeftover(ctx context.Context) {
 	if s.cfg.Events == nil {
 		return
 	}
-	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT id, ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, listed_as
+	rows, err := s.cfg.Volume.Reader().QueryContext(ctx, `SELECT id, ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, source_id, blocked, `+lookedUpSQL+`, listed_as
 		FROM logs_ioc_hits WHERE unannounced = 1 ORDER BY ts LIMIT ?`, MaxIocHitsPerBatch)
 	if err != nil {
 		s.cfg.Log.WarnContext(ctx, "logs: reading the hits that wait to be announced failed", "err", err)
@@ -662,7 +681,7 @@ func (s *Service) announceLeftover(ctx context.Context) {
 	for rows.Next() {
 		var r iocRow
 		var ts, feeds string
-		if err := rows.Scan(&r.id, &ts, &r.src, &r.dest, &r.kind, &r.via, &feeds, &r.conf, &r.source, &r.blocked, &r.listed); err != nil {
+		if err := rows.Scan(&r.id, &ts, &r.src, &r.dest, &r.kind, &r.via, &feeds, &r.conf, &r.source, &r.blocked, &r.lookedUp, &r.listed); err != nil {
 			s.cfg.Log.WarnContext(ctx, "logs: reading the hits that wait to be announced failed", "err", err)
 			return
 		}
@@ -754,7 +773,7 @@ func (s *Service) announceIOC(ctx context.Context, fresh []iocRow) {
 
 // hit is the API form of a stored row, with the device that has the address (devices: by address; nil or missing = unknown).
 func (r iocRow) hit(devices map[string]Device) IocHit {
-	h := IocHit{ID: r.id, TS: r.at, SrcIP: r.src, Dest: r.dest, DestKind: r.kind, SeenVia: r.via, Feeds: r.feeds, Confidence: r.conf, Blocked: r.blocked}
+	h := IocHit{ID: r.id, TS: r.at, SrcIP: r.src, Dest: r.dest, DestKind: r.kind, SeenVia: r.via, Feeds: r.feeds, Confidence: r.conf, Blocked: r.blocked, LookedUp: r.lookedUp}
 	if r.listed != "" {
 		listed := r.listed
 		h.ListedAs = &listed
@@ -767,7 +786,7 @@ func (r iocRow) hit(devices map[string]Device) IocHit {
 }
 
 // badAddressEvent is the event notify and the SIEM forwarder read. A blocked attempt (h.Blocked) is said as one: "tried to reach … (blocked
-// by <the device that logged it>)", never "connected to". h.ListedAs is the parent name a feed lists when h.Dest is one of its
+// by <the device that logged it>)", and a name that was only asked for (h.LookedUp) as "looked up …", never "connected to". h.ListedAs is the parent name a feed lists when h.Dest is one of its
 // subdomains: the text names it, and the incident is keyed on it, so the many subdomains of one listed name that a device asks
 // for are one incident. sev is the severity of the incident (Listing.Severity); one that is not critical, high or medium is medium.
 func badAddressEvent(h IocHit, sev string) BadAddressEvent {
@@ -785,29 +804,29 @@ func badAddressEvent(h IocHit, sev string) BadAddressEvent {
 		sev = "medium"
 	}
 	via := clipRunes(strings.TrimPrefix(h.SeenVia, "syslog:"), 120)
-	verb, by := "connected to", ""
-	action := "Open Logs and look at this connection. If nobody expected this device to talk to that address, take it off the network and ask its user what it was doing."
-	if h.Blocked {
-		verb, by = "tried to reach", "blocked by "+clipRunes(cmp.Or(via, "the device that logged it"), 60)
-		action = "Open Logs and look at this attempt. It was blocked, but a device that tries to reach a listed address may be infected: find out what on it made the request, and take it off the network if nobody expected it."
+	kind, title := destWord(h.DestKind), clipRunes(who, 100)+" "+h.Did()+" "+h.Dest
+	seen, mirror := mirrorSeen[h.SeenVia] // seen on the mirror port, not in a log: no device logged it, nothing says it was blocked
+	if !mirror {
+		seen = "Seen in the log of " + via + "."
 	}
-	kind, title := destWord(h.DestKind), clipRunes(who, 100)+" "+verb+" "+h.Dest
-	if by != "" {
+	action := "Open Logs and look at this connection. If nobody expected this device to talk to that address, take it off the network and ask its user what it was doing."
+	switch {
+	case h.Blocked:
+		by := "blocked by " + clipRunes(cmp.Or(via, "the device that logged it"), 60)
 		kind, title = kind+"; "+by, title+" ("+by+")"
+		action = "Open Logs and look at this attempt. It was blocked, but a device that tries to reach a listed address may be infected: find out what on it made the request, and take it off the network if nobody expected it."
+	case h.LookedUp:
+		if !mirror {
+			seen = "Seen in the log of " + via + ": a DNS query for the name."
+		}
+		seen += " A lookup alone is no connection."
+		action = "Open Logs and see what else this device did. A web page or a security tool can cause a lookup alone; a device that keeps asking for this name, or also connects to it, may be infected: take it off the network if nobody expected it."
 	}
 	as := ""
 	if listed != "" {
 		as = " (listed as " + listed + ", with all of its subdomains)"
 	}
-	seen := "Seen in the log of " + via + "."
-	if m, ok := mirrorSeen[h.SeenVia]; ok { // seen on the mirror port, not in a log: no device logged it, nothing says it was blocked
-		seen = m
-		if h.SeenVia == "span_dns" {
-			verb = "looked up"
-			title = clipRunes(who, 100) + " " + verb + " " + h.Dest
-		}
-	}
-	what := fmt.Sprintf("%s %s %s (%s), which %s%s. Confidence %d%%. %s", clipRunes(who, 300), verb, h.Dest, kind, listedBy(h.Feeds), as, int(h.Confidence*100+0.5), seen)
+	what := fmt.Sprintf("%s %s %s (%s), which %s%s. Confidence %d%%. %s", clipRunes(who, 300), h.Did(), h.Dest, kind, listedBy(h.Feeds), as, int(h.Confidence*100+0.5), seen)
 	title += ", which a threat feed lists"
 	return BadAddressEvent{
 		Source: "logs", Target: clipRunes("ioc:"+cmp.Or(listed, h.Dest), MaxEventKey),
@@ -815,11 +834,11 @@ func badAddressEvent(h IocHit, sev string) BadAddressEvent {
 		What:     clipRunes(what, MaxEventText),
 		Action:   action,
 		Severity: sev, Devices: devices, Link: badLink(cmp.Or(listed, h.Dest)),
-		ID: h.ID, SrcIP: h.SrcIP, Dest: h.Dest, DestKind: h.DestKind, SeenVia: h.SeenVia, AssetID: h.AssetID, Blocked: h.Blocked, ListedAs: h.ListedAs,
+		ID: h.ID, SrcIP: h.SrcIP, Dest: h.Dest, DestKind: h.DestKind, SeenVia: h.SeenVia, AssetID: h.AssetID, Blocked: h.Blocked, LookedUp: h.LookedUp, ListedAs: h.ListedAs,
 	}
 }
 
-// mirrorSeen is the last sentence of a bad-address event seen on the mirror port, by seen_via.
+// mirrorSeen is how a bad-address event seen on the mirror port was seen, by seen_via.
 var mirrorSeen = map[string]string{
 	"span_dns":  "Seen on the mirror port: a DNS query for the name.",
 	"span_sni":  "Seen on the mirror port: the server name of a TLS connection.",
@@ -860,7 +879,7 @@ func (s *Service) assetsFor(ctx context.Context, ips []string) map[string]Device
 	return out
 }
 
-const iocColumns = `id, ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, blocked, listed_as`
+const iocColumns = `id, ts, src_ip, dest, dest_kind, seen_via, feeds, confidence, blocked, ` + lookedUpSQL + ` AS looked_up, listed_as`
 
 // iocHits reads the newest hits since a time with at least minConf, newest first, with the device of each resolved now (INV-7).
 func (s *Service) iocHits(ctx context.Context, where string, limit int, args ...any) ([]IocHit, error) {
@@ -874,7 +893,7 @@ func (s *Service) iocHits(ctx context.Context, where string, limit int, args ...
 	for rows.Next() {
 		var h IocHit
 		var ts, feeds, listed string
-		if err := rows.Scan(&h.ID, &ts, &h.SrcIP, &h.Dest, &h.DestKind, &h.SeenVia, &feeds, &h.Confidence, &h.Blocked, &listed); err != nil {
+		if err := rows.Scan(&h.ID, &ts, &h.SrcIP, &h.Dest, &h.DestKind, &h.SeenVia, &feeds, &h.Confidence, &h.Blocked, &h.LookedUp, &listed); err != nil {
 			return nil, fmt.Errorf("logs: reading the bad connections: %w", err)
 		}
 		if listed != "" {

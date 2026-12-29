@@ -1,12 +1,12 @@
 {
   "title": "Today: {{bad}}, {{fresh}}, {{spikes}}.",
   "headline": {
-    "bad": "{{what}} to bad destinations",
-    "badBoth": "{{connections}} and {{attempts}} to bad destinations",
     "connections_one": "{{count}} connection",
     "connections_other": "{{count}} connections",
     "attempts_one": "{{count}} blocked attempt",
     "attempts_other": "{{count}} blocked attempts",
+    "lookups_one": "{{count}} lookup",
+    "lookups_other": "{{count}} lookups",
     "fresh_one": "{{count}} new log type",
     "fresh_other": "{{count}} new log types",
     "spikes_one": "{{count}} spike",
@@ -19,8 +19,8 @@
   "titleQuiet": "Today: logs look normal, nothing new compared with the last 7 days.",
   "titleLearning": "Learning what is normal: {{n}} of {{days}} days of logs so far.",
   "titleNoIoc": "Today: {{fresh}}, {{spikes}}.",
-  "pageInfo": "Vedette reads the syslog your devices send to the box and compares the last 24 hours with the days before, so new log types, spikes and connections to bad addresses stand out.",
-  "titleMirrorOnly": "No connection to a bad destination seen on the mirror port in this range.",
+  "pageInfo": "Vedette reads the syslog your devices send to the box and compares the last 24 hours with the days before, so new log types, spikes and bad addresses stand out.",
+  "titleMirrorOnly": "No bad destination seen on the mirror port in this range.",
   "titleNoSources": "No device is sending logs to the box yet.",
   "meta": "{{lines}} lines in the last 24 hours vs the previous {{days}} days.",
   "updated": "Updated {{time}}.",
@@ -170,12 +170,12 @@
   },
   "digest": {
     "bad": {
-      "title": "Connections to bad IPs or domains",
-      "description": "Devices that reached, or tried to reach, an address on a threat feed.",
+      "title": "Bad IPs and domains",
+      "description": "Devices that reached, tried to reach or looked up a destination on a threat feed.",
       "descriptionInfo": "The address is on a threat feed stored on the box. The box sees this in metadata from a SPAN or mirror port (DNS queries, TLS server names, HTTP host names, flows) or in syslog from a firewall, DNS server or proxy.",
-      "descriptionNoSpan": "Devices that reached, or tried to reach, an address on a threat feed.",
+      "descriptionNoSpan": "Devices that reached, tried to reach or looked up a destination on a threat feed.",
       "descriptionNoSpanInfo": "The address is on a threat feed stored on the box. The box sees this in syslog from a firewall, DNS server or proxy.",
-      "caption": "Connections to bad IPs or domains",
+      "caption": "Bad IPs and domains",
       "col": {
         "device": "Device",
         "dst": "Destination",
@@ -200,8 +200,10 @@
       "listedAsHint": "The feed lists this name with all of its subdomains, so the name the device asked for is a bad destination too.",
       "blocked": "Blocked",
       "blockedHint": "The device that sent this log blocked the connection: the line records an attempt. A device that tries to reach a listed address may still be infected.",
-      "empty": "None of your devices connected to a listed bad address in the last 24 hours.",
-      "empty7d": "None of your devices connected to a listed bad address in the last 7 days.",
+      "lookedUp": "Looked up only",
+      "lookedUpHint": "The device asked for this name and no connection to it was seen. A web page or a security tool can cause that; a device that keeps asking may still be infected.",
+      "empty": "None of your devices reached or looked up a listed bad address in the last 24 hours.",
+      "empty7d": "None of your devices reached or looked up a listed bad address in the last 7 days.",
       "emptyFeedsOff": "The Threat data module is off, so no connection can be matched.",
       "feedsOffReason": "Turn on Threat data to match connections against IOC feeds.",
       "openModules": "Open Settings, Modules",
@@ -361,7 +363,7 @@
       "findings": "Findings: vulnerabilities matching your devices",
       "alerts": "Alerts sent",
       "honeypot": "Honeypot touches",
-      "bad_conn": "Connections to bad IPs or domains"
+      "bad_conn": "Bad IPs and domains"
     },
     "noHoneypot": "Not on this install: the honeypot needs the appliance install.",
     "sample": "Sample of one record that will be sent",
@@ -408,7 +410,7 @@
     "new": "New log types",
     "spikes": "Spikes",
     "events": "All lines",
-    "badTitle": "Connections to addresses on a threat feed",
+    "badTitle": "Destinations on a threat feed that your devices reached, tried to reach or looked up",
     "newTitle": "Kinds of line never seen before from that source",
     "spikesTitle": "Kinds of line far above their daily average",
     "ai": "AI watch",
@@ -417,7 +419,7 @@
     "activity": "Activity",
     "activityTitle": "What people and devices did, as your devices' logs tell it"
   },
-  "titleRange": "{{bad}} {{range}}. Today: {{fresh}}, {{spikes}}.",
+  "titleRange": "Bad destinations {{range}}: {{bad}}. Today: {{fresh}}, {{spikes}}.",
   "shared": {
     "auto": "All sources together: up to {{size}} (automatic)",
     "chosen": "All sources together: up to {{size}}",

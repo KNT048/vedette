@@ -103,7 +103,9 @@ type Rule struct {
 	LocalField     string   `json:"local_field,omitempty"`
 	DestIPField    string   `json:"dest_ip_field,omitempty"`
 	DestHostFields []string `json:"dest_host_fields,omitempty"`
-	ConnPattern    string   `json:"conn_pattern,omitempty"`
+	// LookupFields (kv) are the keys of DestHostFields whose name was only asked for (a DNS query): no connection to it is known.
+	LookupFields []string `json:"lookup_fields,omitempty"`
+	ConnPattern  string   `json:"conn_pattern,omitempty"`
 	// ConnPatterns (template) are anchored (the loader wraps each in ^(?:...)), whole-line readers for formats with positional or fixed-phrase fields (a pfSense filterlog record, an ASA
 	// "Built outbound" message): has the named groups "local" and "dest", and says whether the device stopped the connection
 	// (Blocked). The first that matches, exactly once, gives the connection; the "->" and quote guards of ConnPattern do not apply because an
@@ -138,10 +140,11 @@ type Sample struct {
 	Signature string   `json:"signature"`
 	Src       string   `json:"src,omitempty"`
 	Dest      string   `json:"dest,omitempty"`
-	Remote    string   `json:"remote,omitempty"`  // the remote peer's address the rule must find (empty: none)
-	Local     string   `json:"local,omitempty"`   // the LAN device of the connection the rule must find (empty: none)
-	Dests     []string `json:"dests,omitempty"`   // its destinations as "ip:<address>" or "domain:<name>"
-	Blocked   bool     `json:"blocked,omitempty"` // the connection was stopped by the device (conn_blocked)
+	Remote    string   `json:"remote,omitempty"`    // the remote peer's address the rule must find (empty: none)
+	Local     string   `json:"local,omitempty"`     // the LAN device of the connection the rule must find (empty: none)
+	Dests     []string `json:"dests,omitempty"`     // its destinations as "ip:<address>" or "domain:<name>"
+	Blocked   bool     `json:"blocked,omitempty"`   // the connection was stopped by the device (conn_blocked)
+	LookedUp  bool     `json:"looked_up,omitempty"` // the name was only asked for (lookup_fields)
 }
 
 type compiledConn struct {
@@ -253,9 +256,9 @@ func Load(fsys fs.FS, dir string) (*Set, error) {
 					dests = append(dests, d.Kind+":"+d.Value)
 				}
 			}
-			if r.Profile != p.ID || r.Signature != s.Signature || r.Src != s.Src || r.Dest != s.Dest || remote != s.Remote || local != s.Local || !slices.Equal(dests, s.Dests) || r.Conn.Blocked != s.Blocked {
-				return nil, fmt.Errorf("signature: profile %s sample %d: the rule gives profile %q signature %q src %q dest %q remote %q local %q dests %q blocked %t, the sample says signature %q src %q dest %q remote %q local %q dests %q blocked %t",
-					p.ID, i+1, r.Profile, r.Signature, r.Src, r.Dest, remote, local, dests, r.Conn.Blocked, s.Signature, s.Src, s.Dest, s.Remote, s.Local, s.Dests, s.Blocked)
+			if r.Profile != p.ID || r.Signature != s.Signature || r.Src != s.Src || r.Dest != s.Dest || remote != s.Remote || local != s.Local || !slices.Equal(dests, s.Dests) || r.Conn.Blocked != s.Blocked || r.Conn.LookedUp != s.LookedUp {
+				return nil, fmt.Errorf("signature: profile %s sample %d: the rule gives profile %q signature %q src %q dest %q remote %q local %q dests %q blocked %t looked up %t, the sample says signature %q src %q dest %q remote %q local %q dests %q blocked %t looked up %t",
+					p.ID, i+1, r.Profile, r.Signature, r.Src, r.Dest, remote, local, dests, r.Conn.Blocked, r.Conn.LookedUp, s.Signature, s.Src, s.Dest, s.Remote, s.Local, s.Dests, s.Blocked, s.LookedUp)
 			}
 		}
 	}
@@ -378,7 +381,7 @@ func compile(f File) (*profile, error) {
 		if len(r.Patterns) == 0 || len(r.Patterns) > MaxPatterns {
 			return nil, fmt.Errorf("an event_id rule needs 1 to %d patterns", MaxPatterns)
 		}
-		if len(r.Fields)+len(r.Mined)+len(r.Vocab)+len(r.HeadVocab)+len(r.RemoteFields)+len(r.DestHostFields) != 0 || r.SrcField != "" || r.DstField != "" || r.Prefix != "" ||
+		if len(r.Fields)+len(r.Mined)+len(r.Vocab)+len(r.HeadVocab)+len(r.RemoteFields)+len(r.DestHostFields)+len(r.LookupFields) != 0 || r.SrcField != "" || r.DstField != "" || r.Prefix != "" ||
 			r.LocalField != "" || r.DestIPField != "" || r.ConnPattern != "" || len(r.ConnPatterns) != 0 || len(r.ConnWhen)+len(r.ConnBlocked) != 0 || r.ConnRefuse != "" {
 			return nil, errors.New("an event_id rule takes only patterns, titles, src_pattern, dst_pattern and remote_patterns")
 		}
@@ -399,7 +402,7 @@ func compile(f File) (*profile, error) {
 			p.patterns = append(p.patterns, re)
 		}
 	case TypeTemplate:
-		if len(r.Fields)+len(r.Mined)+len(r.Patterns)+len(r.Titles)+len(r.Vocab)+len(r.RemoteFields)+len(r.DestHostFields) != 0 || r.SrcField != "" || r.DstField != "" ||
+		if len(r.Fields)+len(r.Mined)+len(r.Patterns)+len(r.Titles)+len(r.Vocab)+len(r.RemoteFields)+len(r.DestHostFields)+len(r.LookupFields) != 0 || r.SrcField != "" || r.DstField != "" ||
 			r.LocalField != "" || r.DestIPField != "" || len(r.ConnWhen)+len(r.ConnBlocked) != 0 {
 			return nil, errors.New("a template rule takes only prefix, head_vocab, src_pattern, dst_pattern, remote_patterns and conn_pattern")
 		}
@@ -720,10 +723,15 @@ func (p *profile) read(l *line) (Result, bool) {
 // compileConnFields checks the connection fields of a kv rule: all or none of the local field and a destination field.
 func (p *profile) compileConnFields(r Rule) error {
 	if r.LocalField == "" && r.DestIPField == "" && len(r.DestHostFields) == 0 {
-		if len(r.ConnWhen)+len(r.ConnBlocked) != 0 {
-			return errors.New("conn_when and conn_blocked need local_field")
+		if len(r.ConnWhen)+len(r.ConnBlocked)+len(r.LookupFields) != 0 {
+			return errors.New("conn_when, conn_blocked and lookup_fields need local_field")
 		}
 		return nil
+	}
+	for _, k := range r.LookupFields {
+		if !slices.Contains(r.DestHostFields, k) {
+			return fmt.Errorf("lookup_fields %q is not one of dest_host_fields", k)
+		}
 	}
 	if r.LocalField == "" || r.DestIPField == "" && len(r.DestHostFields) == 0 || len(r.DestHostFields) > MaxDests {
 		return fmt.Errorf("local_field and at least one destination field (dest_ip_field, dest_host_fields: at most %d) go together", MaxDests)

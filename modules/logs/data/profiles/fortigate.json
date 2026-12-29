@@ -84,6 +84,9 @@
       "hostname",
       "qname"
     ],
+    "lookup_fields": [
+      "qname"
+    ],
     "conn_blocked": {
       "action": [
         "deny",
@@ -135,7 +138,8 @@
       "local": "192.168.10.113",
       "dests": [
         "domain:bad.example.net"
-      ]
+      ],
+      "looked_up": true
     },
     {
       "line": "date=2026-11-09 time=10:05:00 logid=\"0100032002\" type=\"event\" subtype=\"system\" level=\"alert\" user=\"admin\" action=\"login\" msg=\"Administrator admin login failed from https(10.0.0.9) because of invalid password\"",

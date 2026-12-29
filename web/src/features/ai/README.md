@@ -11,7 +11,7 @@ Slots provided: `cve.panels` (props `{ cve }`), `logs.panels` (the AI watch).
 - **One-click suggestion**: a fast model for bulk jobs, a strong model for jobs that need reasoning; internal-data jobs prefer an internal profile, public-data jobs prefer the cloud (`suggest` in mocks.ts).
 - The default address/model of each provider was checked against the official documentation on 2026-11-06 (sources in `AiSettings.tsx`).
 - Shared (mocks/stores.ts, added at the end): `aiProfilesStore`, `aiAssignStore`, `aiCandidates(job)`, `aiAvailable(job?)`, `recordAiRun(skill, in, out, target, profile?, fallback?)`; `aiConfigStore.configured` = at least one usable profile (the ai module updates it).
-- Own tables: `ai_sample_runs`, `ai_downgrades`, `ai_explains`, `ai_news`, `ai_asks`, `ai_logs`, `ai_log_stop`, `ai_log_tests`, `ai_log_checks`, `ai_log_watch`. A clean install: no sample runs, no notes of the watch.
+- Own tables: `ai_sample_runs`, `ai_downgrades`, `ai_explains`, `ai_news`, `ai_asks`, `ai_logs`, `ai_log_stop`, `ai_log_tests`, `ai_log_checks`, `ai_log_watch`, `ai_log_learn`. A clean install: no sample runs, no notes of the watch.
 - No money is shown. The "Ask your data" answers are pre-written, but the tables/numbers are computed from `assetsStore`/`findingsStore`.
 
 ## Harness (S-AI-7)

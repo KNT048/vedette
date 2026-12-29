@@ -169,6 +169,7 @@ The read model of a finding is `findings.View`.
 | `notify_notice`, `notify_notice_finding` | A vulnerability notice: one finding event (`created`, `urgency_changed`, `reopened`, `acceptance_expired` …) and the findings it covers. |
 | `notify_summary` | One row each time the daily summary came due (schedule `notify.summary`) and what the summary job did: sent, empty, skipped. Kept 1 year. |
 | `notify_incident`, `notify_incident_device` | Incidents (an open vocabulary of kinds) and the devices they concern. |
+| `notify_incident_step` | The steps of an `access` incident (what one person did, as the logs tell it): at most 200 per incident, those of medium level or higher stay. The story, the question and its answer are columns of `notify_incident`. |
 | `notify_send`, `notify_send_notice`, `notify_pending` | One row per message sent per channel, which notices it carried, and notices waiting for a channel. |
 | `notify_tg_button`, `notify_slack_button`, `notify_slack_team`, `notify_slack_final` | State of approval buttons in chat messages. |
 | `notify_box` | When notify first ran on this box and when the first-discovery summary last went out. |
@@ -212,13 +213,16 @@ sources that still have lines), `logs_retention` (the shared limit), `logs_siem`
 `logs_volume` (bytes held, for the size bound), `logs_anomaly_sent` and `logs_ioc_hits`; what the lines say happened (`logs_sec_events`, with
 `logs_sec_state` and `logs_sec_quota`), what the rules made of it (`logs_story`, `logs_link`, `logs_habit`, `logs_hold`) and what is new and
 waits for a look of the AI (`logs_news`, its keys taken in `logs_news_had`). `logs_known` in `vedette.db` is what people said is theirs or expected.
+Also in `vedette.db`: `logs_ignored_senders` (addresses whose dropped messages are no longer reported) and `logs_learned` (per source, what
+was learned about reading a device with no reader: the rules in use and those that wait for a person, never a line; it goes with its source).
 
 ### 4.9 `ai` (`ai_`)
 
 Profiles and job assignments (`ai_profile`, `ai_assignment`, `ai_setting`, `ai_downgrade`), customer rules, hooks, memory and
 skills (`ai_rule`, `ai_hook`, `ai_hook_state`, `ai_memory`, `ai_memory_suggestion`, `ai_memory_rejected`, `ai_skill_state`),
 uploaded knowledge (`ai_knowledge_doc`, `ai_knowledge_chunk` with the full-text index `ai_knowledge_chunk_fts`), cached results
-(`ai_result`), connection reads (`ai_read`), the queue and results of the AI watch, check and model test (`ai_log_run`: references to log lines
+(`ai_result`), connection reads (`ai_read`), the ledger of questions the box asks by itself (`ai_asked`), the count of runs of a background
+job on the same input per day (`ai_run_key`), the queue and results of the AI watch, check and model test (`ai_log_run`: references to log lines
 and a few sentences of the model, never a line; those results are left out of the export) and the hash-chained `ai_activity` log. Usage and run lists are views over
 `ai_activity`; there is no separate runs table.
 
@@ -446,10 +450,11 @@ The tables that grow with the network or with time, and what bounds them:
 |---|---|
 | `logs_events` (`logs.db`) | the retention a person chose (7, 30, 90 or 180 days) and a byte bound kept in `logs_volume` |
 | `logs_sec_events` (`logs.db`) | 30 days, or as long as its source keeps lines when that is less; gone with its source; at most 300,000 rows (refused sign-ins go first); unread ones at least 24 hours |
-| `logs_story`, `logs_link`, `logs_habit`, `logs_sec_quota` (`logs.db`) | 72 hours after the last step, at most 2,000; 72 hours, at most 10,000; 90 days, at most 20,000; 8 days |
-| `logs_news`, `logs_news_had` (`logs.db`) | 30 days, 7 while nobody looks, at most 2,000 rows; the keys 3 days; gone with its source |
+| `logs_story`, `logs_link`, `logs_habit`, `logs_sec_quota` (`logs.db`) | 72 hours after the last step (30 days while a question is open), at most 2,000; 72 hours, at most 10,000; 90 days, at most 20,000; 8 days |
+| `logs_hold`, `logs_ioc_hits` (`logs.db`) | at most 1,000 waiting events (when full, one is applied at once); 180 days, at most 10,000 hits |
+| `logs_news`, `logs_news_had` (`logs.db`) | 30 days, 7 while nobody looks, at most 4,000 rows; the keys 3 days; gone with its source |
 | `logs_known` | until it runs out (90 days) or its source is deleted |
-| `ai_log_run` | 90 days, at most 2,000 rows |
+| `ai_log_run` | ended runs 90 days, at most 2,000 rows; the newest result of each model test stays past its age |
 | `core_audit` | 365 days, at most 200,000 rows |
 | `ai_activity` | the configured retention (default 365 days, minimum 90) |
 | `core_run` and children | ended runs 400 days; log lines 30 days, at most 2,000 per run |

@@ -47,8 +47,11 @@ func StepText(r Row, n Names) string {
 			return ""
 		}
 		did := " connected to "
-		if r.Listed.Blocked {
+		switch {
+		case r.Listed.Blocked:
 			did = " tried to reach (blocked) "
+		case r.Listed.LookedUp:
+			did = " looked up "
 		}
 		return cut(addrName(n, r.From)+did+clean(r.Listed.Dest, 120)+", listed by "+clean(r.Listed.Lists, 120)+times, 300)
 	case RowReport:

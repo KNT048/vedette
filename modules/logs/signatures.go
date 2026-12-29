@@ -151,10 +151,9 @@ func (s *Service) tally(kinds map[string]string, senders map[string]netip.Addr, 
 		if c := r.Conn; c.Local.IsValid() && !never(c.Local) { // the box, its gateway and a decoy are not a device that made a connection
 			for _, d := range c.Dests {
 				k := connKey{c.Local, d.Kind, d.Value}
-				if o := b.conns[k]; o.source == "" {
-					b.conns[k] = connObs{source: l.SourceID, at: l.At, blocked: c.Blocked}
-				} else if o.blocked && !c.Blocked { // one line of the batch that went through makes the pair a connection, and that line says it
-					b.conns[k] = connObs{source: l.SourceID, at: l.At}
+				now := connObs{source: l.SourceID, at: l.At, blocked: c.Blocked, lookedUp: c.LookedUp && d.Kind == signature.KindDomain}
+				if o, seen := b.conns[k]; !seen || now.strength() > o.strength() { // the strongest line of the batch says what the pair is
+					b.conns[k] = now
 				}
 			}
 		}

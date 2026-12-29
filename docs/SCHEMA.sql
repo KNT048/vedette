@@ -1829,7 +1829,7 @@ CREATE TABLE notify_incident (
     handled_at TEXT    CHECK (handled_at IS NULL OR handled_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'),
     note       TEXT    CHECK (note IS NULL OR length(note) <= 2000),
     dedupe_key TEXT    NOT NULL CHECK (length(dedupe_key) = 64)
-, attempt INTEGER NOT NULL DEFAULT 0 CHECK (attempt IN (0, 1)), unsent TEXT CHECK (unsent IS NULL OR length(unsent) BETWEEN 1 AND 40), unsent_floor TEXT CHECK (unsent_floor IS NULL OR unsent_floor IN ('critical', 'high', 'medium', 'low')), unsent_channel TEXT CHECK (unsent_channel IS NULL OR unsent_channel IN ('telegram', 'slack', 'zalo', 'zalo-personal', 'email', 'webhook')), resolved_reason TEXT CHECK (resolved_reason IS NULL OR length(resolved_reason) <= 500), active_at TEXT CHECK (active_at IS NULL OR active_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), first_run INTEGER NOT NULL DEFAULT 0 CHECK (first_run IN (0, 1)), summary_id TEXT CHECK (summary_id IS NULL OR length(summary_id) <= 64), daily_summary_id TEXT, story TEXT, story_rev INTEGER NOT NULL DEFAULT 0, question TEXT, answer TEXT, answered_by TEXT, answered_at TEXT, account TEXT, address TEXT, more_devices INTEGER NOT NULL DEFAULT 0, more_steps INTEGER NOT NULL DEFAULT 0);
+, attempt INTEGER NOT NULL DEFAULT 0 CHECK (attempt IN (0, 1)), unsent TEXT CHECK (unsent IS NULL OR length(unsent) BETWEEN 1 AND 40), unsent_floor TEXT CHECK (unsent_floor IS NULL OR unsent_floor IN ('critical', 'high', 'medium', 'low')), unsent_channel TEXT CHECK (unsent_channel IS NULL OR unsent_channel IN ('telegram', 'slack', 'zalo', 'zalo-personal', 'email', 'webhook')), resolved_reason TEXT CHECK (resolved_reason IS NULL OR length(resolved_reason) <= 500), active_at TEXT CHECK (active_at IS NULL OR active_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'), first_run INTEGER NOT NULL DEFAULT 0 CHECK (first_run IN (0, 1)), summary_id TEXT CHECK (summary_id IS NULL OR length(summary_id) <= 64), daily_summary_id TEXT, story TEXT, story_rev INTEGER NOT NULL DEFAULT 0, question TEXT, answer TEXT, answered_by TEXT, answered_at TEXT, account TEXT, address TEXT, more_devices INTEGER NOT NULL DEFAULT 0, more_steps INTEGER NOT NULL DEFAULT 0, looked_up INTEGER NOT NULL DEFAULT 0);
 
 CREATE TABLE notify_incident_device (
     incident_id TEXT NOT NULL REFERENCES notify_incident (id) ON DELETE CASCADE,
@@ -3058,7 +3058,7 @@ CREATE TABLE logs_ioc_hits (
     feeds      TEXT    NOT NULL CHECK (json_valid(feeds)),
     confidence REAL    NOT NULL CHECK (confidence BETWEEN 0 AND 1),
     source_id  TEXT    NOT NULL CHECK (length(source_id) BETWEEN 1 AND 64)
-, blocked INTEGER NOT NULL DEFAULT 0, listed_as TEXT NOT NULL DEFAULT '', unannounced INTEGER NOT NULL DEFAULT 0);
+, blocked INTEGER NOT NULL DEFAULT 0, listed_as TEXT NOT NULL DEFAULT '', unannounced INTEGER NOT NULL DEFAULT 0, looked_up INTEGER NOT NULL DEFAULT 0);
 
 CREATE INDEX logs_events_ts ON logs_events (ts);
 

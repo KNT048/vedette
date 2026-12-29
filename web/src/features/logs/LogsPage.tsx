@@ -263,7 +263,7 @@ export function eventsWindowFor(first: string, now = Date.now()): EventWindow {
 export const eventsLinkFor = (r: Pick<IocPair, 'dest' | 'first_seen'>) => `?${new URLSearchParams({ view: 'events', 'events.q': r.dest, 'events.window': eventsWindowFor(r.first_seen) })}`
 
 /**
- * Connections to bad IPs or domains (S-LOG-2, S-LOG-4): one row per device and destination over the range, grouped, searched, ordered and
+ * Bad IPs and domains (S-LOG-2, S-LOG-4): one row per device and destination over the range, grouped, searched, ordered and
  * paged by the box (GET /logs/bad-connections), the newest last hit first or the most hits first. The destination opens the log lines
  * that show it (the Events tab, keyword and range set). Range, order, search and page are in the URL.
  */
@@ -304,6 +304,7 @@ function BadConnections({ feedsOn }: { feedsOn: boolean | undefined }) {
         {r.listed_as ? <span className="flex items-center gap-1 text-caption text-muted">{t('digest.bad.listedAs', { name: r.listed_as })}<InfoTip topic={t('digest.bad.listedAs', { name: r.listed_as })}>{t('digest.bad.listedAsHint')}</InfoTip></span> : null}
         {r.other_devices > 0 ? <span className="text-caption text-muted">{t('digest.bad.otherDevices', { count: r.other_devices })}</span> : null}
         {r.blocked > 0 ? <span className="flex items-center gap-1"><Tag tone="warn">{r.blocked === r.hits ? t('digest.bad.blocked') : t('digest.bad.blockedSome', { count: r.blocked, hits: r.hits })}</Tag><InfoTip topic={t('digest.bad.blocked')}>{t('digest.bad.blockedHint')}</InfoTip></span> : null}
+        {r.looked_up === r.hits ? <span className="flex items-center gap-1"><Tag>{t('digest.bad.lookedUp')}</Tag><InfoTip topic={t('digest.bad.lookedUp')}>{t('digest.bad.lookedUpHint')}</InfoTip></span> : null}
       </div>
     ) },
     { id: 'hits', header: () => <span className="block text-right">{t('digest.bad.col.hits')}</span>, cell: ({ row }) => <span className="block text-right tabular-nums">{fmtNumber(row.original.hits)}</span> },
@@ -541,20 +542,19 @@ function Content() {
   else if (noLogs) status = t('titleNoLogs')
   else if (digest.data) {
     const { bad_connections: b, new: n, spikes: s } = digest.data
-    // The bad part counts what the Bad destinations list shows, over the same range (its first page is the same read, so shared):
-    // the list's rows, a row the logging device blocked every time being an attempt, counted apart from the connections.
+    // The bad part counts the rows of the Bad destinations list over the same range (its first page is the same read, so shared), each
+    // by the most it saw: a connection, an attempt the logging device blocked, or only a lookup of the name.
     const listed = badList.data
     const total = listed?.total ?? 0
     // No count of bad connections when none can be matched (Feeds off, or no IOC feed lists anything): "0" would read as "none happened".
     const unmatched = total === 0 && b.length === 0 && (feedsOn === false || !digest.data.ioc_matching)
     if (total + n.length + s.length === 0) status = mirrorOnly ? t('titleMirrorOnly') : learning ? t('titleLearning', { n: digest.data.history_days, days: digest.data.baseline_days }) : t('titleQuiet')
     else {
-      const all = !!listed && listed.items.length >= total
-      const attempts = all ? listed.items.filter((r) => r.blocked > 0 && r.blocked === r.hits).length : 0
-      const connections = total - attempts
-      const bad = connections && attempts
-        ? t('headline.badBoth', { connections: t('headline.connections', { count: connections }), attempts: t('headline.attempts', { count: attempts }) })
-        : t('headline.bad', { what: attempts ? t('headline.attempts', { count: attempts }) : t('headline.connections', { count: connections }) })
+      const bad = [
+        listed?.connections ? t('headline.connections', { count: listed.connections }) : '',
+        listed?.attempts ? t('headline.attempts', { count: listed.attempts }) : '',
+        listed?.lookups ? t('headline.lookups', { count: listed.lookups }) : '',
+      ].filter(Boolean).join(', ')
       const rest = { fresh: t('headline.fresh', { count: n.length }), spikes: t('headline.spikes', { count: s.length }) }
       status = unmatched || total === 0 ? t('titleNoIoc', rest) : t('titleRange', { bad, range: t(`headline.range.${badWin}`), ...rest })
     }

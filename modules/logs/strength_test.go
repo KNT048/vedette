@@ -29,6 +29,11 @@ func (e *env) mirror(items ...MirrorItem) {
 	}
 }
 
+// webLine is a web filter line of a firewall: a request to the host went through.
+func webLine(local, host string) string {
+	return fmt.Sprintf(`date=2026-11-09 time=10:21:00 logid="0317013312" type="utm" subtype="webfilter" srcip=%s dstip=104.21.5.5 hostname="%s" action="passthrough"`, local, host)
+}
+
 func hitRow(t *testing.T, e *env, src string) (id, via string, blocked bool) {
 	t.Helper()
 	if n := count(t, e.vol, `SELECT count(*) FROM logs_ioc_hits WHERE src_ip = ?`, src); n != 1 {
@@ -101,9 +106,9 @@ func TestIOCAConnectionOfAnotherDeviceSupersedesOnlyWeakerSightings(t *testing.T
 	t.Parallel()
 	e, src, ff, p := iocEnv(t)
 	ff.listed["domain:"+listedName] = Listing{Feeds: []string{"URLhaus"}, Confidence: 0.9}
-	pass := func(ip string) { e.feedAll(src, []string{dnsLine(ip, listedName)}) }
+	pass := func(ip string) { e.feedAll(src, []string{webLine(ip, listedName)}) }
 	block := func(ip string) {
-		e.feedAll(src, []string{strings.Replace(dnsLine(ip, listedName), `action="pass"`, `action="block"`, 1)})
+		e.feedAll(src, []string{strings.Replace(webLine(ip, listedName), `action="passthrough"`, `action="blocked"`, 1)})
 	}
 	pass(pc1)
 	e.advance(time.Minute)
@@ -242,5 +247,76 @@ func TestIOCAFailedWriteAndRetrySaysTheSame(t *testing.T) {
 	e.mirror(item)
 	if len(p.bad) != 2 || !p.bad[1].Supersedes {
 		t.Fatalf("events %+v", p.bad)
+	}
+}
+
+// A DNS line of a firewall says what a DNS query on the mirror port says: the name was asked for. The connection that follows is news,
+// takes over the row and its words, and each has its own sentence among what happened.
+func TestIOCADNSLineOfAFirewallIsALookup(t *testing.T) {
+	t.Parallel()
+	e, src, ff, p := iocEnv(t)
+	ff.listed["domain:"+listedName] = Listing{Feeds: []string{"URLhaus"}, Confidence: 0.9}
+	e.feedAll(src, []string{dnsLine(pc1, listedName)})
+	if len(p.bad) != 1 || !p.hits[0].LookedUp || !p.bad[0].LookedUp || p.hits[0].Blocked {
+		t.Fatalf("the lookup: %+v %+v", p.hits, p.bad)
+	}
+	if b := p.bad[0]; !strings.Contains(b.Title, " looked up "+listedName) || !strings.Contains(b.What, "Seen in the log of FW-HQ: a DNS query for the name. A lookup alone is no connection.") ||
+		strings.Contains(b.Title+b.What, "connected to") || !strings.Contains(b.Action, "A web page or a security tool can cause a lookup alone") {
+		t.Errorf("the words of a lookup: %q / %q / %q", b.Title, b.What, b.Action)
+	}
+	pairs := func(want string) {
+		t.Helper()
+		l, err := e.svc.IocPairs(t.Context(), IocPairQuery{Window: "24h", Q: "no such device"}) // the counts are of the range, not of the search
+		if got := fmt.Sprint(l.Connections, l.Attempts, l.Lookups); err != nil || len(l.Items) != 0 || got != want {
+			t.Errorf("connections, attempts, lookups = %s %v, want %s", got, err, want)
+		}
+	}
+	if d := e.digest(); len(d.BadConnections) != 1 || !d.BadConnections[0].LookedUp {
+		t.Errorf("digest %+v", d.BadConnections)
+	}
+	pairs("0 0 1")
+	e.advance(time.Minute)
+	e.feedAll(src, []string{webLine(pc1, listedName)})
+	if len(p.bad) != 2 || p.bad[1].LookedUp || !p.bad[1].Supersedes || !strings.Contains(p.bad[1].Title, "connected to "+listedName) || p.hits[1].ID != p.hits[0].ID {
+		t.Fatalf("the connection: %+v", p.bad)
+	}
+	pairs("1 0 0")
+	a, err := e.svc.Activity(t.Context(), ActivityQuery{Window: "24h"})
+	if err != nil || len(a.Items) != 2 || !strings.Contains(a.Items[1].Text, pc1+" looked up "+listedName+", listed by URLhaus") || !strings.Contains(a.Items[0].Text, pc1+" connected to "+listedName) {
+		t.Errorf("what happened: %+v %v", a.Items, err)
+	}
+	// a query the firewall refused is an attempt, never a lookup
+	e.feedAll(src, []string{strings.Replace(dnsLine(pc2, listedName), `action="pass"`, `action="block"`, 1)})
+	if b := p.bad[len(p.bad)-1]; !b.Blocked || b.LookedUp || !strings.Contains(b.Title, pc2+" tried to reach") {
+		t.Errorf("a refused query: %+v", b)
+	}
+	pairs("1 1 0")
+}
+
+// The DNS server a query went to was connected to, whatever the name.
+func TestIOCAQueryToAListedServerIsAConnectionToIt(t *testing.T) {
+	t.Parallel()
+	e, src, _, p := iocEnv(t)
+	e.feedAll(src, []string{strings.Replace(dnsLine(pc1, "www.example.com"), "dstip=192.168.10.1", "dstip="+badIP, 1)})
+	if len(p.bad) != 1 || p.bad[0].LookedUp || !strings.Contains(p.bad[0].Title, "connected to "+badIP) {
+		t.Fatalf("events %+v", p.bad)
+	}
+}
+
+// A hit stored before the column existed: the mirror port's own word for a DNS query still says that it is a lookup.
+func TestIOCALookupStoredByAnOlderVersionStaysOne(t *testing.T) {
+	t.Parallel()
+	e, _, p := mirrorEnv(t)
+	e.mirror(mi("dns", pc1, listedName))
+	if err := e.svc.volumeExec(t.Context(), `UPDATE logs_ioc_hits SET looked_up = 0`); err != nil {
+		t.Fatal(err)
+	}
+	if h, err := e.svc.IocHits(t.Context(), time.Time{}, 0); err != nil || len(h) != 1 || !h[0].LookedUp {
+		t.Fatalf("%+v %v", h, err)
+	}
+	e.advance(time.Minute)
+	e.mirror(mi("sni", pc1, listedName))
+	if len(p.bad) != 2 || !p.bad[1].Supersedes || p.bad[1].LookedUp {
+		t.Errorf("the connection after it: %+v", p.bad)
 	}
 }

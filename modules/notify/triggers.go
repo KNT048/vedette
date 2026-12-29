@@ -76,7 +76,7 @@ var triggerNames = map[string]string{
 	TriggerVuln:                   "vulnerability exploited in the wild",
 	string(IncidentIntrusion):     "intrusion alert",
 	string(IncidentAccess):        "sign-ins and changes",
-	string(IncidentBadAddress):    "connection to a known-bad address",
+	string(IncidentBadAddress):    "known-bad address",
 	string(IncidentLogAnomaly):    "log anomaly",
 	string(IncidentUnknownDevice): "new device seen",
 	string(IncidentSystem):        "Vedette's own problems",

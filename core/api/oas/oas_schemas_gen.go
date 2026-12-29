@@ -75893,8 +75893,8 @@ type DetectionGetDetectionOverviewOKBadAddresses struct {
 	// The same count by day: seven 24-hour days that end now, oldest first. They add up to the total,
 	// except for ips_events, where an alert that repeats counts on each of its days.
 	Daily7d []int `json:"daily_7d"`
-	// Connections to listed addresses in the window, seen in received logs or on the mirror port; the list
-	// is GET /logs/bad-connections.
+	// Listed addresses reached or looked up in the window, seen in received logs or on the mirror port;
+	// the list is GET /logs/bad-connections.
 	Total int `json:"total"`
 }
 
@@ -76034,8 +76034,8 @@ type DetectionGetDetectionOverviewOKWatchersItem struct {
 	// One plain sentence for the row, for display only (for example "3 of 4 log sources are sending.");
 	// logic reads state.
 	Detail string `json:"detail"`
-	// What it raised in the last 7 days: trap hits; for logs the connections to bad addresses the logs
-	// showed and the log anomalies; the ones the mirror port showed; alerts.
+	// What it raised in the last 7 days: trap hits; for logs the known-bad addresses the logs showed and
+	// the log anomalies; the ones the mirror port showed; alerts.
 	Detections7d int `json:"detections_7d"`
 	// Traps = decoy services and honey tokens (honeypot); logs = received logs matched against bad-address
 	// feeds and checked for anomalies (logs); mirror_port = DNS, TLS SNI, HTTP Host and flow metadata read
@@ -226481,13 +226481,29 @@ func (s *LogsGetLogsActivityWindow) UnmarshalText(data []byte) error {
 }
 
 type LogsGetLogsBadConnectionsOK struct {
+	// Rows with no such hit and one that was blocked.
+	Attempts int `json:"attempts"`
+	// Rows of the range, whatever the search, with a hit that went through.
+	Connections int `json:"connections"`
 	// Hits in the range, whatever the search.
 	Hits int `json:"hits"`
 	// As Digest.ioc_matching.
 	IocMatching bool                                   `json:"ioc_matching"`
 	Items       []LogsGetLogsBadConnectionsOKItemsItem `json:"items"`
+	// Rows where the name was only asked for.
+	Lookups int `json:"lookups"`
 	// Rows that match the search, every page.
 	Total int `json:"total"`
+}
+
+// GetAttempts returns the value of Attempts.
+func (s *LogsGetLogsBadConnectionsOK) GetAttempts() int {
+	return s.Attempts
+}
+
+// GetConnections returns the value of Connections.
+func (s *LogsGetLogsBadConnectionsOK) GetConnections() int {
+	return s.Connections
 }
 
 // GetHits returns the value of Hits.
@@ -226505,9 +226521,24 @@ func (s *LogsGetLogsBadConnectionsOK) GetItems() []LogsGetLogsBadConnectionsOKIt
 	return s.Items
 }
 
+// GetLookups returns the value of Lookups.
+func (s *LogsGetLogsBadConnectionsOK) GetLookups() int {
+	return s.Lookups
+}
+
 // GetTotal returns the value of Total.
 func (s *LogsGetLogsBadConnectionsOK) GetTotal() int {
 	return s.Total
+}
+
+// SetAttempts sets the value of Attempts.
+func (s *LogsGetLogsBadConnectionsOK) SetAttempts(val int) {
+	s.Attempts = val
+}
+
+// SetConnections sets the value of Connections.
+func (s *LogsGetLogsBadConnectionsOK) SetConnections(val int) {
+	s.Connections = val
 }
 
 // SetHits sets the value of Hits.
@@ -226523,6 +226554,11 @@ func (s *LogsGetLogsBadConnectionsOK) SetIocMatching(val bool) {
 // SetItems sets the value of Items.
 func (s *LogsGetLogsBadConnectionsOK) SetItems(val []LogsGetLogsBadConnectionsOKItemsItem) {
 	s.Items = val
+}
+
+// SetLookups sets the value of Lookups.
+func (s *LogsGetLogsBadConnectionsOK) SetLookups(val int) {
+	s.Lookups = val
 }
 
 // SetTotal sets the value of Total.
@@ -226549,6 +226585,8 @@ type LogsGetLogsBadConnectionsOKItemsItem struct {
 	// IocHit.listed_as of the hits (the name a feed lists with all of its subdomains); null when a feed
 	// lists dest itself.
 	ListedAs NilString `json:"listed_as"`
+	// How many of the hits only asked for the name (IocHit.looked_up).
+	LookedUp int `json:"looked_up"`
 	// Other source addresses with hits on the same destination in the range.
 	OtherDevices int `json:"other_devices"`
 	// IocHit.seen_via of the hits, distinct, sorted.
@@ -226609,6 +226647,11 @@ func (s *LogsGetLogsBadConnectionsOKItemsItem) GetLastSeen() time.Time {
 // GetListedAs returns the value of ListedAs.
 func (s *LogsGetLogsBadConnectionsOKItemsItem) GetListedAs() NilString {
 	return s.ListedAs
+}
+
+// GetLookedUp returns the value of LookedUp.
+func (s *LogsGetLogsBadConnectionsOKItemsItem) GetLookedUp() int {
+	return s.LookedUp
 }
 
 // GetOtherDevices returns the value of OtherDevices.
@@ -226679,6 +226722,11 @@ func (s *LogsGetLogsBadConnectionsOKItemsItem) SetLastSeen(val time.Time) {
 // SetListedAs sets the value of ListedAs.
 func (s *LogsGetLogsBadConnectionsOKItemsItem) SetListedAs(val NilString) {
 	s.ListedAs = val
+}
+
+// SetLookedUp sets the value of LookedUp.
+func (s *LogsGetLogsBadConnectionsOKItemsItem) SetLookedUp(val int) {
+	s.LookedUp = val
 }
 
 // SetOtherDevices sets the value of OtherDevices.
@@ -226932,6 +226980,9 @@ type LogsGetLogsDigestOKBadConnectionsItem struct {
 	// The name a feed lists for itself and all of its subdomains when dest is one of them (hagezi TIF):
 	// look this name up in Feeds. null when a feed lists dest itself.
 	ListedAs NilString `json:"listed_as"`
+	// The device only asked for the name (a DNS query on the mirror port, a DNS line of a firewall): no
+	// connection to it was seen. Never true with blocked.
+	LookedUp bool `json:"looked_up"`
 	// How the box saw it. SPAN metadata: span_dns | span_sni | span_http | span_flow. Syslog: "syslog:".
 	SeenVia string    `json:"seen_via"`
 	SrcIP   string    `json:"src_ip"`
@@ -226981,6 +227032,11 @@ func (s *LogsGetLogsDigestOKBadConnectionsItem) GetID() string {
 // GetListedAs returns the value of ListedAs.
 func (s *LogsGetLogsDigestOKBadConnectionsItem) GetListedAs() NilString {
 	return s.ListedAs
+}
+
+// GetLookedUp returns the value of LookedUp.
+func (s *LogsGetLogsDigestOKBadConnectionsItem) GetLookedUp() bool {
+	return s.LookedUp
 }
 
 // GetSeenVia returns the value of SeenVia.
@@ -227041,6 +227097,11 @@ func (s *LogsGetLogsDigestOKBadConnectionsItem) SetID(val string) {
 // SetListedAs sets the value of ListedAs.
 func (s *LogsGetLogsDigestOKBadConnectionsItem) SetListedAs(val NilString) {
 	s.ListedAs = val
+}
+
+// SetLookedUp sets the value of LookedUp.
+func (s *LogsGetLogsDigestOKBadConnectionsItem) SetLookedUp(val bool) {
+	s.LookedUp = val
 }
 
 // SetSeenVia sets the value of SeenVia.
@@ -278936,6 +278997,9 @@ type NotifyGetNotifyIncidentsIDOKIncident struct {
 	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
 	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
+	// Bad_address only: the device only asked for the name (a DNS query), no connection to it was seen;
+	// follows the title, never true with attempt; false for the other kinds.
+	LookedUp bool `json:"looked_up"`
 	// Kind access: devices past those listed.
 	MoreDevices int `json:"more_devices"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
@@ -279028,6 +279092,11 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) GetLastSeen() time.Time {
 // GetLink returns the value of Link.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) GetLink() string {
 	return s.Link
+}
+
+// GetLookedUp returns the value of LookedUp.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) GetLookedUp() bool {
+	return s.LookedUp
 }
 
 // GetMoreDevices returns the value of MoreDevices.
@@ -279158,6 +279227,11 @@ func (s *NotifyGetNotifyIncidentsIDOKIncident) SetLastSeen(val time.Time) {
 // SetLink sets the value of Link.
 func (s *NotifyGetNotifyIncidentsIDOKIncident) SetLink(val string) {
 	s.Link = val
+}
+
+// SetLookedUp sets the value of LookedUp.
+func (s *NotifyGetNotifyIncidentsIDOKIncident) SetLookedUp(val bool) {
+	s.LookedUp = val
 }
 
 // SetMoreDevices sets the value of MoreDevices.
@@ -280490,6 +280564,9 @@ type NotifyGetNotifyIncidentsOKIncidentsItem struct {
 	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
 	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
+	// Bad_address only: the device only asked for the name (a DNS query), no connection to it was seen;
+	// follows the title, never true with attempt; false for the other kinds.
+	LookedUp bool `json:"looked_up"`
 	// Kind access: devices past those listed.
 	MoreDevices int `json:"more_devices"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
@@ -280582,6 +280659,11 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetLastSeen() time.Time {
 // GetLink returns the value of Link.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetLink() string {
 	return s.Link
+}
+
+// GetLookedUp returns the value of LookedUp.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) GetLookedUp() bool {
+	return s.LookedUp
 }
 
 // GetMoreDevices returns the value of MoreDevices.
@@ -280712,6 +280794,11 @@ func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetLastSeen(val time.Time) {
 // SetLink sets the value of Link.
 func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetLink(val string) {
 	s.Link = val
+}
+
+// SetLookedUp sets the value of LookedUp.
+func (s *NotifyGetNotifyIncidentsOKIncidentsItem) SetLookedUp(val bool) {
+	s.LookedUp = val
 }
 
 // SetMoreDevices sets the value of MoreDevices.
@@ -282389,6 +282476,9 @@ type NotifyPatchNotifyIncidentsIDOKIncident struct {
 	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
 	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
+	// Bad_address only: the device only asked for the name (a DNS query), no connection to it was seen;
+	// follows the title, never true with attempt; false for the other kinds.
+	LookedUp bool `json:"looked_up"`
 	// Kind access: devices past those listed.
 	MoreDevices int `json:"more_devices"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
@@ -282481,6 +282571,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetLastSeen() time.Time {
 // GetLink returns the value of Link.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetLink() string {
 	return s.Link
+}
+
+// GetLookedUp returns the value of LookedUp.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) GetLookedUp() bool {
+	return s.LookedUp
 }
 
 // GetMoreDevices returns the value of MoreDevices.
@@ -282611,6 +282706,11 @@ func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetLastSeen(val time.Time) {
 // SetLink sets the value of Link.
 func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetLink(val string) {
 	s.Link = val
+}
+
+// SetLookedUp sets the value of LookedUp.
+func (s *NotifyPatchNotifyIncidentsIDOKIncident) SetLookedUp(val bool) {
+	s.LookedUp = val
 }
 
 // SetMoreDevices sets the value of MoreDevices.
@@ -285118,6 +285218,9 @@ type NotifyPostNotifyIncidentsIDAnswerOKIncident struct {
 	// Where to view the source: /honeypot/hits/ (trap), /logs with the view and search of the incident
 	// (bad address, log anomaly), /devices/ (unknown device).
 	Link string `json:"link"`
+	// Bad_address only: the device only asked for the name (a DNS query), no connection to it was seen;
+	// follows the title, never true with attempt; false for the other kinds.
+	LookedUp bool `json:"looked_up"`
 	// Kind access: devices past those listed.
 	MoreDevices int `json:"more_devices"`
 	// Why no channel received it; null when any attempt delivered it (a later failed Resend does not undo
@@ -285210,6 +285313,11 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetLastSeen() time.Time {
 // GetLink returns the value of Link.
 func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetLink() string {
 	return s.Link
+}
+
+// GetLookedUp returns the value of LookedUp.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) GetLookedUp() bool {
+	return s.LookedUp
 }
 
 // GetMoreDevices returns the value of MoreDevices.
@@ -285340,6 +285448,11 @@ func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetLastSeen(val time.Time)
 // SetLink sets the value of Link.
 func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetLink(val string) {
 	s.Link = val
+}
+
+// SetLookedUp sets the value of LookedUp.
+func (s *NotifyPostNotifyIncidentsIDAnswerOKIncident) SetLookedUp(val bool) {
+	s.LookedUp = val
 }
 
 // SetMoreDevices sets the value of MoreDevices.

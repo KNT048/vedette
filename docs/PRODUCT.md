@@ -57,6 +57,7 @@ Build priority: P2 → P1 → P3 → P4. P2 is the person who will **install and
 **Know when someone gets in**
 - An internal honeypot that pretends to be a file/RDP/SSH/SQL server: touching it raises an alert at once, with almost no false alarms. (S-HP-1)
 - Receives logs from your existing firewall/servers, compares them with the previous 7 days to point out what is new, and matches them against malicious IP/domain lists updated every hour. (S-LOG-1, S-LOG-2)
+- Reads from those logs who signed in, from where, and what was changed; makes what one person did one incident and, when needed, asks whether it was you. For a device it has no reader for, your AI can propose how to read its lines, and nothing is used before an administrator agrees. (S-LOG-1, S-ALERT-3)
 
 **Your own AI assistant**
 - Plug in the AI API key you choose (Anthropic, OpenAI, Gemini, or an internal model through Ollama/vLLM). The key stays on your box and goes only to your provider. (S-AI-1)

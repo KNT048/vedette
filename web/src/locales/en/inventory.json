@@ -1091,7 +1091,7 @@
       "no_traffic": "Nothing arriving",
       "no_link": "No cable signal"
     },
-    "spanHint": "Vedette reads DNS queries, TLS server names, HTTP hosts and connection metadata from the mirrored traffic to learn devices and spot connections to known-bad addresses. It does not store packet contents. Without mirrored traffic the sensor only sees broadcast messages (DHCP, ARP, mDNS)."
+    "spanHint": "Vedette reads DNS queries, TLS server names, HTTP hosts and connection metadata from the mirrored traffic to learn devices and spot known-bad addresses they reach or look up. It does not store packet contents. Without mirrored traffic the sensor only sees broadcast messages (DHCP, ARP, mDNS)."
   },
   "agents": {
     "quiet": {
@@ -1487,7 +1487,7 @@
   "incidents": {
     "title_one": "{{count}} open incident",
     "title_other": "{{count}} open incidents",
-    "info": "What Vedette raised about this device that is not handled yet: a trap it touched, an intrusion attempt against it, a connection to a known-bad address. Open one to acknowledge or resolve it.",
+    "info": "What Vedette raised about this device that is not handled yet: a trap it touched, an intrusion attempt against it, a known-bad address it reached or looked up. Open one to acknowledge or resolve it.",
     "all": "All incidents",
     "seen": "seen {{when}}"
   },

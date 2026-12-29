@@ -220,41 +220,11 @@ func textLimit(rec cvereadings.Record, a cvereadings.Affected) []string {
 	return slices.Compact(out)
 }
 
-// onAnotherPlatform says the record's own words tie the flaw of a device's system to one kind of the maker's devices: "PAN-OS software
-// on Panorama", "on SonicOS virtual appliances". The same release number runs on the others, and a box cannot tell them apart. A
-// platform the words do not name (a list of model series) limits nothing.
-func onAnotherPlatform(rec cvereadings.Record, product string, entries []cvereadings.Stated) bool {
-	words := nameWords(product)
-	if len(words) == 0 {
-		return false
-	}
-	text := strings.ToLower(rec.Title + "\n" + rec.Text)
-	name := `\b` + regexp.QuoteMeta(words[len(words)-1]) + `[®™]*`
-	if regexp.MustCompile(name + `\s+virtual\s+appliances?\b`).MatchString(text) {
-		return true
-	}
-	for _, s := range entries {
-		for _, p := range s.Platforms {
-			if p = strings.ToLower(strings.TrimSpace(p)); len(p) < 4 || len(systemsIn(p)) > 0 {
-				continue // a phone's own system
-			}
-			if regexp.MustCompile(name + `(?:\s+(?:software|firmware))?\s+on\s+(?:the\s+)?` + regexp.QuoteMeta(p) + `(?:$|\W)`).MatchString(text) {
-				return true
-			}
-		}
-	}
-	return false
-}
-
 // limitSystems gives each entry the systems it is limited to, and keeps releases of different systems apart.
 func (c *rdChecker) limitSystems(rec cvereadings.Record, entry cvereadings.Affected, device bool, own map[string][]string) []cvereadings.Affected {
-	// a system itself has none; nor has a device or its firmware, whose platform is what it is built on, not where it is found, unless
-	// the record's words say on which of the maker's devices
+	// a system itself has none; nor has a device or its firmware, whose platform is what it is built on, not where it is found. A flaw
+	// of one of a maker's devices ("PAN-OS software on Panorama") counts on all that run the release, as NVD states it
 	if device || operatingSystemRE.MatchString(entry.Product) {
-		if device && onAnotherPlatform(rec, entry.Product, entriesOf(rec, entry)) {
-			entry.Systems = []string{cvereadings.SystemOther}
-			c.count["limited to "+cvereadings.SystemOther]++
-		}
 		return []cvereadings.Affected{entry}
 	}
 	entries := entriesOf(rec, entry)

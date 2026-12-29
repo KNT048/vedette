@@ -799,8 +799,9 @@ detail is in its doc comment.
 - **INV-7** Turning on active scanning needs one day; no network is valid (the automatic scope is then the devices included one by
   one, and no sweep runs). Adding a network, or turning active scanning on, is the administrator's word that the company runs what is
   in the scope and may scan it (only internal ranges get in, INV-6): the write stores who and when (`attest`, `scope_confirmed_at/_by`)
-  and asks for no tick. A write that adds nothing keeps the record; without one no active packet leaves the box.
-  `TestContract_INV7_ActiveScanNeedsScopeAndWindow`, `TestContract_INV7_SetupWithNoNetworkTurnsScanningOn`.
+  and asks for no tick. A write that adds nothing keeps the record. On a box that was never told to scan (setup's scan switch off) adding
+  a network records nothing: turning scanning on does. Without the record no active packet leaves the box.
+  `TestContract_INV7_ActiveScanNeedsScopeAndWindow`, `TestContract_INV7_SetupWithNoNetworkTurnsScanningOn`, `TestContract_INV7_AddingANetworkDoesNotStartAListeningBox`.
 - **INV-62** One function decides a device's place in the automatic scope (`ScopeOf`, `scope.go`): in order the box and its decoys
   (`BoxIPs`), ignored, no address, an address that is not local, an exclusion, the network scan turned off; then a device included as
   one (network scan on; paused when it is known only by its address and two cards, or a card of a device a person kept separate from

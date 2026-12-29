@@ -109,9 +109,13 @@ type TypedField = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 const typedField = (t: EventTarget | null): TypedField | null =>
   (t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement || (t instanceof HTMLInputElement && !['search', 'checkbox', 'radio'].includes(t.type) && t.getAttribute('role') !== 'searchbox') ? t : null)
 
+type Watched = { target: EventTarget; currentTarget: Element }
+/** The field typed in, when it is of this dialog: React also sends it the events of a dialog opened from it, which has its own guard. */
+const ownField = (e: Watched) => (e.currentTarget.contains(e.target as Node) ? typedField(e.target) : null)
+
 type Dirty = { /** A form says itself whether it is dirty (null: it is gone). */ report: (id: string, dirty: boolean | null) => void
   /** The dialog's action was done: what is typed is sent. */ done: () => void
-  /** On the dialog's content: they see typing in a form that says nothing itself. */ watch: { onFocusCapture: (e: { target: EventTarget }) => void; onInputCapture: (e: { target: EventTarget }) => void } }
+  /** On the dialog's content: they see typing in a form that says nothing itself. */ watch: { onFocusCapture: (e: Watched) => void; onInputCapture: (e: Watched) => void } }
 const DirtyCtx = createContext<Dirty | null>(null)
 
 /** A form inside a dialog or drawer says whether it holds unsaved typing. A form that says nothing is watched: a field typed in and not
@@ -136,8 +140,8 @@ export function useCloseGuard(open: boolean, close: () => void) {
     report: (id, dirty) => setSaid((m) => { const n = { ...m }; if (dirty === null) delete n[id]; else n[id] = dirty; return n }),
     done: () => { first.clear(); setTyped(false) },
     watch: {
-      onFocusCapture: (e) => { const el = typedField(e.target); if (el && !first.has(el)) first.set(el, el.value) },
-      onInputCapture: (e) => { if (typedField(e.target)) setTyped([...first].some(([el, v]) => el.isConnected && el.value !== v)) },
+      onFocusCapture: (e) => { const el = ownField(e); if (el && !first.has(el)) first.set(el, el.value) },
+      onInputCapture: (e) => { if (ownField(e)) setTyped([...first].some(([el, v]) => el.isConnected && el.value !== v)) },
     },
   }))
   useEffect(() => { if (!open) ctx.done() }, [open, ctx])

@@ -89,13 +89,12 @@ test('ranges: invalid, public, overlapping and duplicate ones are refused with t
 
 test('the backend refuses what the form refuses (INV-6, INV-7), and nothing is saved', async ({ page }) => {
   const cur = (await api<St>(page.request, 'GET', '/inventory/settings')).body
-  const put = (over: Partial<St> & { scope_confirmed?: boolean; active?: Partial<St['active']> }) =>
-    api<{ code?: string }>(page.request, 'PUT', '/inventory/settings', { ...cur, ...over, active: { ...cur.active, ...over.active }, scope_confirmed: over.scope_confirmed ?? true })
+  const put = (over: Partial<St> & { active?: Partial<St['active']> }) =>
+    api<{ code?: string }>(page.request, 'PUT', '/inventory/settings', { ...cur, ...over, active: { ...cur.active, ...over.active } })
   for (const [label, body] of [
     ['a range with no prefix', { lan_ranges: ['192.168.10.0'] }],
     ['a public range', { lan_ranges: ['8.8.8.0/24'] }],
     ['17 ranges', { lan_ranges: Array.from({ length: 17 }, (_, i) => `10.${i}.0.0/24`) }],
-    ['active scanning with no confirmation', { active: { enabled: true }, scope_confirmed: false, lan_ranges: ['192.168.99.0/24'] }],
     ['a window from 22:00 to 22:00', { active: { from: '22:00', to: '22:00' } }],
     ['a day outside 1..7', { active: { days: [0] } }],
     ['a rate of 0', { active: { rate: 0 } }],

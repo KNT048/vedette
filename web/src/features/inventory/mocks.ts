@@ -83,7 +83,7 @@ export const settingsStore = collection<StoredSettings>('inv_settings', () => ({
 /** Who allowed scanning the scope, after a save (the box's attest): adding a range or turning scanning on records it. */
 export function attest(prev: StoredSettings, ranges: string[], enabled: boolean): Pick<StoredSettings, 'scope_confirmed_at' | 'scope_confirmed_by'> {
   const added = ranges.some((r) => !prev.lan_ranges.includes(r))
-  if (!added && (prev.scope_confirmed_at || !enabled)) return { scope_confirmed_at: prev.scope_confirmed_at, scope_confirmed_by: prev.scope_confirmed_by }
+  if (prev.scope_confirmed_at ? !added : !enabled) return { scope_confirmed_at: prev.scope_confirmed_at, scope_confirmed_by: prev.scope_confirmed_by }
   return { scope_confirmed_at: nowIso(), scope_confirmed_by: currentUser()?.email ?? null }
 }
 // Only the sensor of this box itself (multiple sites are not supported yet).

@@ -95,6 +95,25 @@ func TestContract_INV32_SaveSafety(t *testing.T) {
 	}
 }
 
+// INV-7: a box that listens only since setup is not told to scan by a network added later, nor by a save; turning scanning on tells it.
+func TestContract_INV7_AddingANetworkDoesNotStartAListeningBox(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	if _, err := e.svc.SaveSettings(e.ctx(), "admin@acme.example", okSettings("10.142.0.0/24")); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := e.svc.AddRange(e.ctx(), "admin@acme.example", "192.168.80.0/24")
+	if err != nil || len(saved.LANRanges) != 2 || saved.ScopeConfirmedAt != nil {
+		t.Fatalf("listening only: %+v, %v", saved, err)
+	}
+	if err := e.svc.SetDiscovery(e.ctx(), "admin@acme.example", true); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := e.svc.Settings(e.ctx()); st.ScopeConfirmedAt == nil {
+		t.Fatal("scanning on without a record of who allowed it")
+	}
+}
+
 // INV-32: the nmap-discovery switch is active.enabled alone; on needs no network, records who allowed scanning when nobody did yet
 // (INV-7), and is audited.
 func TestContract_INV32_SetDiscovery(t *testing.T) {

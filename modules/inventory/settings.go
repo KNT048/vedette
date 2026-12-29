@@ -343,10 +343,12 @@ func durationWords(d time.Duration) string {
 
 // attest is who allowed scanning the scope, and when, after a change by actor (INV-7). Adding a network, or turning active scanning
 // on, is the administrator's statement that the company runs it and may scan it, so the change records it and nothing is asked
-// for. A save that adds nothing keeps the record; a box where nobody added a network or turned scanning on has none.
+// for. A save that adds nothing keeps the record. A box that was never told to scan (listening only since setup) stays so when a network
+// is added: the record, which the vulnerability checks go by even with discovery off, comes when scanning is turned on.
 func attest(prev, next Settings, actor, now string) scopeValue {
 	added := slices.ContainsFunc(next.LANRanges, func(r string) bool { return !slices.Contains(prev.LANRanges, r) })
-	if !added && (prev.ScopeConfirmedAt != nil || !next.Active.Enabled) {
+	never := prev.ScopeConfirmedAt == nil && !next.Active.Enabled
+	if never || (!added && prev.ScopeConfirmedAt != nil) {
 		return scopeValue{ConfirmedAt: prev.ScopeConfirmedAt, ConfirmedBy: prev.ScopeConfirmedBy}
 	}
 	sc := scopeValue{ConfirmedAt: &now}

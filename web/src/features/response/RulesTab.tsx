@@ -227,7 +227,7 @@ export function RulesTab({ actions }: { /** The action catalogue, never-touch li
       </Section>
       <Drawer open={browse === 'templates'} onOpenChange={(o) => setBrowse(o ? 'templates' : null)} title={t('templates.title')}><Templates /></Drawer>
       <Drawer open={browse === 'events'} onOpenChange={(o) => setBrowse(o ? 'events' : null)} title={t('det.title')} wide><Events /></Drawer>
-      {actions ? <Drawer open={browse === 'actions'} onOpenChange={(o) => setBrowse(o ? 'actions' : null)} title={t('browse.actionsTitle')} wide><div className="px-5 py-4">{actions}</div></Drawer> : null}
+      {actions ? <Drawer open={browse === 'actions'} onOpenChange={(o) => setBrowse(o ? 'actions' : null)} title={t('browse.actionsTitle')} wide dirty={false}><div className="px-5 py-4">{actions}</div></Drawer> : null}
       {edit ? <RuleDialog key={edit === 'new' ? 'new' : edit.id} rule={edit === 'new' ? null : edit} onClose={() => setEdit(null)} /> : null}
     </div>
   )

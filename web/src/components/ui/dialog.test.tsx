@@ -231,4 +231,25 @@ describe('a form that says nothing about its typing', () => {
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
+
+  it('typing in a dialog opened from it is that dialog\'s: once it is saved, closing the first asks nothing', async () => {
+    const user = userEvent.setup()
+    const Nested = () => {
+      const [open, setOpen] = useState(true)
+      const [inner, setInner] = useState(true)
+      return (
+        <Dialog open={open} onOpenChange={setOpen}><DialogContent title="Outer"><p>Body</p>
+          <Dialog open={inner} onOpenChange={setInner}><DialogContent title="Inner"><input aria-label="Name" /><button type="button" onClick={() => setInner(false)}>Save</button></DialogContent></Dialog>
+        </DialogContent></Dialog>
+      )
+    }
+    render(<Nested />)
+    await user.type(screen.getByLabelText('Name'), 'x')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    const reload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(reload)
+    expect(reload.defaultPrevented).toBe(false)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  })
 })

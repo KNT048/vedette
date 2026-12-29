@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { useUnsaved } from '@/lib/unsaved'
+import { useDialogDirty } from '@/components/ui/dialog'
 import { InfoTip } from './InfoTip'
 
 // The settings page template: each group of settings is a row with its title and one line on the left and its controls on the right
@@ -34,6 +35,7 @@ export function SettingsGroup({ id, title, description, info, aside, children }:
 /** "Unsaved changes" beside the Save of a small form of the page that has no SaveBar. While it shows, leaving the page or its tab asks first. */
 export function Unsaved({ children, className }: { children: ReactNode; className?: string }) {
   useUnsaved(true)
+  useDialogDirty(true) // in a drawer, closing it loses the change too
   return <span className={cn('text-meta text-muted', className)}>{children}</span>
 }
 

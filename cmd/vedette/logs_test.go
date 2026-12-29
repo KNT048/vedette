@@ -194,6 +194,7 @@ func TestWiringLogsIocHitsFromTheFeedsModule(t *testing.T) {
 	s.setModule("feeds", true)
 	s.setModule("logs", true)
 	s.setModule("response", true) // #376: the hit is also response's ioc_connection event and an AI's ioc_hit evidence
+	s.enableNotify()
 	dev, err := s.d.Inventory.AddDevice(ctx, "it@acme.example", inventory.AddInput{CatalogID: "fortigate", Name: "fw-hq", IP: "192.168.30.1"})
 	if err != nil {
 		t.Fatal(err)
@@ -294,6 +295,19 @@ func TestWiringLogsIocHitsFromTheFeedsModule(t *testing.T) {
 	if err != nil || len(area.Rows) < 2 || area.Rows[0].Cells[0] != "lookup of a listed name (no connection)" || area.Rows[1].Cells[0] != "connection to a listed address" {
 		t.Fatalf("%+v %v", area.Rows, err)
 	}
+	// and its incident says so, until the device connects
+	incident := func(did string, lookedUp, count int) {
+		t.Helper()
+		if n := s.count(`SELECT count(*) FROM notify_incident WHERE title LIKE ? AND looked_up = ? AND attempt = 0 AND count = ?`, "% "+did+" bad-site.net, %", lookedUp, count); n != 1 {
+			t.Fatalf("%d incidents of a device that %s the name", n, did)
+		}
+	}
+	incident("looked up", 1, 1)
+	went := `date=2026-11-09 time=10:22:01 logid="0317013312" type="utm" subtype="webfilter" srcip=192.168.30.1 dstip=203.0.113.9 hostname="bad-site.net" action="passthrough"`
+	if _, err := svc.Ingest(ctx, []logs.Line{{SourceID: src.ID, At: time.Now(), Text: went}}); err != nil {
+		t.Fatal(err)
+	}
+	incident("connected to", 0, 2)
 	if _, ok, _ := logsIocEvidence(svc, func() bool { return false })(ctx, h.ID); ok {
 		t.Fatal("evidence with the module off")
 	}

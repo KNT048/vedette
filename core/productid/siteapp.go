@@ -22,18 +22,35 @@ var (
 // SiteVersion says v is a version browsers give the sites they install as apps. A few programs have it too.
 func SiteVersion(v string) bool { return siteVersion.MatchString(v) }
 
-// SiteApp says an entry of the Windows program list is a web site a browser installed as an app. The publisher tells: a Chromium
-// browser writes its own folder, Edge the site's title again and, on the app package, the site's host name. Of 17,620 programs of the
-// public package index two have such an entry, both at "1.0" with their own name as the publisher.
-func SiteApp(name, publisher, version string) bool {
-	if !SiteVersion(version) {
+// edgeSites is the maker of a site Edge installed when Edge's own entry does not name Edge.
+const edgeSites = `Microsoft\Edge`
+
+// SiteApp says program name of a Windows computer, stored under this maker, is a web site a browser installed as an app: a Chromium
+// browser writes its own folder as the publisher, Edge the site's host name on the app package it makes. A program that states no
+// publisher is stored under its own name, whatever that name looks like ("paint.net"), and is no site.
+func SiteApp(name, maker, version string) bool {
+	switch {
+	case maker == name:
 		return false
+	case version == "1.0":
+		return strings.Contains(maker, `\`) || siteBrowsers[maker]
 	}
-	if strings.EqualFold(publisher, name) {
-		return true
+	return SiteVersion(version) && (maker == edgeSites || siteHost.MatchString(maker))
+}
+
+// SiteMaker is the maker a web site of the Windows program list is stored under, "" when the entry is a program: the publisher as sent,
+// but Edge's folder where the publisher is the site's title again. Edge writes that in the Uninstall list, and on the package when the
+// host is the title in lower case. Of 17,620 programs of the public package index two write their own name at "1.0".
+func SiteMaker(name, publisher, version string) string {
+	title := publisher == name
+	if version != "1.0" {
+		title = publisher == strings.ToLower(name) && !strings.Contains(publisher, " ")
 	}
-	if version == "1.0" {
-		return strings.Contains(publisher, `\`) || siteBrowsers[publisher]
+	switch {
+	case title && SiteVersion(version):
+		return edgeSites
+	case SiteApp(name, publisher, version):
+		return publisher
 	}
-	return siteHost.MatchString(publisher)
+	return ""
 }

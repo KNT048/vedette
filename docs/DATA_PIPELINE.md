@@ -3,17 +3,16 @@
 Each box pulls its feeds **directly from their publishers**, parses them on the box and keeps one vulnerability catalogue plus the
 signals that make a CVE urgent. One exception: the NVD's and the CVE Program's records start from the CVE pack, a signed copy the
 project publishes each day ([first-data-load.md](architecture/first-data-load.md)); without a usable pack the box reads both sources
-itself. The project's GitHub
-publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed recommendation packs inside them (§4), and a few
-signed data files of its own, attached to the releases of the feed repository (`github.com/KNT048/vedette-feed`): the shared research
-feed `research.json` and the shared identification feed `identity.json`, built from what boxes read and identified (§5); the facts of
-the OpenJDK Vulnerability Group's advisories `openjdk.json` (§6); and the facts of device makers' bulletins and advisories
-(`bulletins.json`, `advisories.json`, `channel-builds.json`, §2), read by code from the makers' public pages; the CVE records and the
-program names an AI model read once for every box (`cve-readings.json`, `names.json`, §7); and the CVE pack (`cve-pack.json` and its two
-data files). Every one is checked against its signature
-before it is parsed (§5.1).
-The rules the code holds to are in [`modules/feeds/CONTRACT.md`](../modules/feeds/CONTRACT.md); every host a pull reaches, and what it
-sends, is flow 1 of [PRIVACY.md](../PRIVACY.md).
+itself. The project's GitHub publishes signed software updates ([UPDATES.md](UPDATES.md)), with the confirmed recommendation packs
+inside them (§4), and a few signed data files of its own, attached to the releases of the feed repository
+(`github.com/KNT048/vedette-feed`): the shared research feed `research.json` and the shared identification feed `identity.json`,
+built from what boxes read and identified (§5), the latter also from the placed program names whose every word is public (§7); the
+facts of the OpenJDK Vulnerability Group's advisories `openjdk.json` (§6); and the facts of device makers' bulletins and advisories
+(`bulletins.json`, `advisories.json`, `channel-builds.json`, §2), read by code from the makers' public pages; the CVE records and
+the program names an AI model read once for every box (`cve-readings.json`, `names.json`, §7); and the CVE pack (`cve-pack.json` and
+its two data files). Every one is checked against its signature before it is parsed (§5.1). The rules the code holds to are in
+[`modules/feeds/CONTRACT.md`](../modules/feeds/CONTRACT.md); every host a pull reaches, and what it sends, is flow 1 of
+[PRIVACY.md](../PRIVACY.md).
 
 ## 1. The flow
 
@@ -178,12 +177,12 @@ reading of a product serves the others (`core/communityfeed`, `modules/core/comm
 The feed repository's scheduled workflow builds, reviews, signs and publishes the feed files once a day (`cmd/vedette-feed`). A feed
 file is signed by a feed-only key or by the release keys (`cmd/vedette-feed/sign.go`, `releaseVerifier` in `cmd/vedette/feeds.go`);
 the feed key is never accepted for the update index, a manifest or a recommendation pack. A box does not apply on its own a release
-that would close an abnormal number of its open findings (`core/feedguard`: at least 3 CVEs, or program names for the identity feed,
-and either 20 % of those that stand on the applied release or 25 or more, counted over the releases applied in the last 7 days), nor
-one that keeps the applied version but changes the file: it keeps the applied data, records why and tells the administrator once.
-An administrator accepts a held release: for the shared research and identity feeds by switching "Use the shared feed" off and on
-under Settings → Privacy (the next download, within 6 hours, applies it once), for the other feed files with Fetch now on the Feeds
-page. Opening a finding is never held.
+that would close an abnormal number of its open findings (`core/feedguard`: at least 3 CVEs, or program names for the identity feed
+and the placed names, and either 20 % of those that stand on the applied release or 25 or more, counted over the releases applied in
+the last 7 days), nor one that keeps the applied version but changes the file: it keeps the applied data, records why and tells the
+administrator once. An administrator accepts a held release: for the shared research feed, the identity feed and the placed program
+names (`names.json`) by switching "Use the shared feed" off and on under Settings → Privacy (the next download, within 6 hours,
+applies it once), for the other feed files with Fetch now on the Feeds page. Opening a finding is never held.
 
 ## 6. The OpenJDK advisories' facts
 

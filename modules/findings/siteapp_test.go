@@ -16,7 +16,8 @@ func TestMatch_ASiteInstalledAsAnAppIsNoProgram(t *testing.T) {
 		os, publisher, version string
 		found                  int
 	}{
-		{windowsPC, "Jenkins", "1.0", 0}, {windowsPC, `Google\Chrome`, "1.0", 0}, {windowsPC, "ci.corp.example", "1.0.0.0", 0},
+		{windowsPC, `Microsoft\Edge`, "1.0", 0}, {windowsPC, `Google\Chrome`, "1.0", 0}, {windowsPC, "ci.corp.example", "1.0.0.0", 0},
+		{windowsPC, "Jenkins", "1.0", 1}, {windowsPC, "Jenkins", "1.0.0.0", 1}, // a program that states no publisher
 		{windowsPC, "Jenkins", "2.401", 1}, {windowsPC, "Jenkins Project", "1.0", 1}, {"Alpine Linux v3.23", "Jenkins", "1.0", 1},
 	} {
 		s := formsLine("agent", c.publisher, "Jenkins", c.version)
@@ -34,7 +35,7 @@ func TestReconcile_ASitesFindingIsTakenBackNotPatched(t *testing.T) {
 	for _, exploited := range []bool{false, true} {
 		e, a := widgetWorld(t)
 		line := &a.Software[0]
-		line.Display, line.Vendor, line.Product, line.Version = "Widget Server", "Widget Server", "Widget Server", "1.0"
+		line.Display, line.Vendor, line.Product, line.Version = "Widget Server", `Microsoft\Edge`, "Widget Server", "1.0"
 		v := Vuln{CVE: widgetCVE, NVDAnswered: true, Affected: []Affected{{CPE: "cpe:2.3:a:widget_server:widget_server:*:*:*:*:*:*:*:*", Range: VersionRange{EndExcl: "3.3"}}}}
 		if exploited {
 			v.Vendor, v.Product, v.Source = "Widget Server", "Widget Server", "cisa-kev"

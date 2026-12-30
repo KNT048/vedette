@@ -24,10 +24,11 @@ The cosign public key that checks the images is in [INSTALL-CONTAINER.md](INSTAL
 
 ## The feed key
 
-A fourth minisign key signs the project's **feed files only**: `research.json`, `identity.json`, `openjdk.json`, `bulletins.json` and
-`advisories.json` of the releases of [KNT048/vedette-feed](https://github.com/KNT048/vedette-feed). The feed repository's scheduled
-workflow builds, reviews and signs them once a day (`cmd/vedette-feed review`, `sign`, `verify`), so its secret half lives in that
-workflow's environment secret, not with the maintainer.
+A fourth minisign key signs the project's **feed files only**: `research.json`, `identity.json`, `openjdk.json`, `bulletins.json`,
+`advisories.json`, `channel-builds.json`, `cve-readings.json`, `names.json` and the CVE pack's manifest `cve-pack.json`, in the releases
+of [KNT048/vedette-feed](https://github.com/KNT048/vedette-feed). The feed repository's scheduled workflow builds, reviews and signs
+them once a day (`cmd/vedette-feed review`, `sign`, `verify`), so its secret half lives in that workflow's environment secret, not with
+the maintainer.
 
 | Key | ID | Public key |
 |---|---|---|
@@ -42,6 +43,18 @@ workflow's environment secret, not with the maintainer.
 - Rotation: add the new public line to `prodMinisignFeed` (`internal/release/keys.go`) in one Vedette release, switch the workflow's
   secret once boxes run it, and remove the old line in a later release. A leaked feed key: remove its line in the next release and
   sign the feed with a release key (still accepted) until the new feed key is trusted.
+
+## The names key
+
+Not a signing key. A box seals the program names it cannot place for the feed run (`PRIVACY.md` flow 17), and this pair opens them:
+the public half is `communityfeed.NamesPublicKey` (`core/communityfeed/sealednames.go`), built into every release; the private half is
+only the secret `NAMES_PRIVATE_KEY` of the feed repository's environment `feed-release`. `vedette-feed names-key` makes a pair.
+
+- Rotation needs a Vedette release: set the new public half, release, let the feed run build its tool from that release, and change the
+  secret then. Lists sealed for the old key no longer open, and a box sends each name once, so change it only when it leaked.
+- A leaked private half opens every list ever stored on the feed repository's public `submissions` branch. It can sign nothing and
+  changes nothing a box downloads.
+- A run whose secret is missing, or is not the other half of the key its tool was built with, says so in its summary and publishes the rest.
 
 ## Key generation ceremony (2026-11-11)
 

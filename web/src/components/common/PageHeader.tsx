@@ -124,7 +124,7 @@ const NOTICE = {
 } as const
 
 /** A slim frame that reports one state of the page (one style for the whole app): the tone's icon, a heading, one explanatory line,
- *  an action on the right (wraps on a phone).
+ *  an action on the right (under the words on a phone, and in a page area narrower than 42rem: Settings beside its menu).
  *  `tone` has the fixed meaning of FRONTEND §3: danger = broken/urgent, warn = needs a person's attention, accent = product information, off = off/none. */
 /*  `className` wins over the default classes (cn), for example `mb-0` for an error inside a form that has a `gap`. */
 /*  Warnings, errors and status always show (#824): `title` + at most one `children` line; detail goes into `info`. */
@@ -139,7 +139,7 @@ export function Notice({ tone, title, children, info, actions, role, className, 
   }, [role, title])
   const Icon = NOTICE[tone].Icon
   return (
-    <div ref={(el) => { own.current = el; if (typeof ref === 'function') ref(el); else if (ref) (ref as { current: HTMLDivElement | null }).current = el }} id={id} role={role} data-testid={rest['data-testid']} className={cn('mb-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-2.5 rounded-lg px-3.5 py-2.5 text-sm ring-1 ring-inset md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center', NOTICE[tone].box, className)}>
+    <div ref={(el) => { own.current = el; if (typeof ref === 'function') ref(el); else if (ref) (ref as { current: HTMLDivElement | null }).current = el }} id={id} role={role} data-testid={rest['data-testid']} className={cn('mb-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-2.5 rounded-lg px-3.5 py-2.5 text-sm ring-1 ring-inset md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center @max-2xl/page:grid-cols-[auto_minmax(0,1fr)]', NOTICE[tone].box, className)}>
       <Icon aria-hidden className={cn('mt-0.5 size-4 self-start', NOTICE[tone].icon)} />
       <div className="grid min-w-0 gap-0.5">
         <div className="flex items-center gap-1">
@@ -148,7 +148,7 @@ export function Notice({ tone, title, children, info, actions, role, className, 
         </div>
         {children ? <div className="max-w-3xl text-muted">{children}</div> : null}
       </div>
-      {actions ? <div className="col-start-2 flex flex-wrap gap-2 md:col-start-3">{actions}</div> : null}
+      {actions ? <div className="col-start-2 flex flex-wrap gap-2 md:col-start-3 @max-2xl/page:col-start-2">{actions}</div> : null}
     </div>
   )
 }

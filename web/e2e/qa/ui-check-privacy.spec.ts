@@ -16,12 +16,12 @@ for (const theme of THEMES) {
     await page.goto('/settings/privacy')
     await expect(page.getByRole('heading', { name: 'Data flows that leave the box' })).toBeVisible()
     await shot('flows')
-    // Wide screens: a table. Phones (< 768 px): one card per flow, so nothing is cut off (like the other tables of the app).
+    // A wide page: a table. A narrow one (a phone, or beside the settings menu on a laptop): one card per flow, so nothing is cut off.
     const flows = page.getByRole('table', { name: 'Data flows that leave the box' }).or(page.getByRole('list', { name: 'Data flows that leave the box' }))
-    const phone = (page.viewportSize()?.width ?? 1366) < 768
-    const rows = phone ? flows.locator('> li') : flows.locator('tbody tr')
+    const cards = (await flows.evaluate((e) => e.tagName)) === 'UL'
+    const rows = cards ? flows.locator('> li') : flows.locator('tbody tr')
     const n = await rows.count()
-    const names = phone ? await rows.locator('> div > div:first-child > span:first-child').allTextContents() : await rows.locator('td:first-child').allTextContents()
+    const names = cards ? await rows.locator('> div > div:first-child > span:first-child').allTextContents() : await rows.locator('td:first-child').allTextContents()
     console.log('FLOWS', JSON.stringify(names))
     expect(n, 'every flow of PRIVACY.md is on one page (no hidden second page)').toBe(15)
     FLOWS.forEach((re, i) => expect(names[i], `flow ${i + 1}`).toMatch(re))

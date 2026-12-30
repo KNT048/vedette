@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { expectNoA11yViolations } from '@/test/render'
 import { KpiStrip, OldHashToTab, PageTabs, type PageTab } from './PageFrame'
@@ -75,6 +75,20 @@ describe('PageTabs', () => {
     // the name holds the visible text ("Second 3") so a voice user can say what they see (WCAG 2.5.3)
     expect(screen.getByRole('tab', { name: 'Second 3 waiting for you' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Third' })).not.toHaveTextContent('0')
+  })
+
+  it('brings the open tab back into sight when a count arrives and pushes it out of the row', () => {
+    let left = 0 // where the open tab starts; the row is 400 px wide
+    const box = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      return (this.getAttribute('role') === 'tablist' ? new DOMRect(0, 0, 400, 36) : new DOMRect(left, 0, 100, 36))
+    })
+    const page = (count: number) => <MemoryRouter initialEntries={['/page?tab=three']}><PageTabs label="Parts" tabs={TABS.map((x) => (x.id === 'one' ? { ...x, badge: { count, label: 'new' } } : x))} /></MemoryRouter>
+    const view = render(page(0))
+    expect(screen.getByRole('tablist').scrollLeft).toBe(0)
+    left = 350
+    view.rerender(page(5))
+    expect(screen.getByRole('tablist').scrollLeft).toBe(334)
+    box.mockRestore()
   })
 
   it('draws no tab row when only one area is left (for example after role filtering)', () => {

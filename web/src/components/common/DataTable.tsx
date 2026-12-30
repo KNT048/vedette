@@ -1,4 +1,4 @@
-import { Fragment, isValidElement, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
+import { Fragment, isValidElement, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable,
@@ -34,15 +34,21 @@ function Flex<C extends object>({ of, ctx }: { of: unknown; ctx: C }) {
 /** Text is selected in the page (a drag over a row): the click that ends it must not open the row. */
 export const hasSelection = () => typeof window !== 'undefined' && (window.getSelection?.()?.toString().length ?? 0) > 0
 
+/** The narrowest box a table with a list form is still a table in, in rem (576 px): under it the columns are a few letters wide. */
+const LIST_BELOW = 36
+
 /** The list's own width is under `rem` (a size container query, read by a ResizeObserver: the layout is chosen in React, so only one
  *  of the two is built). Off without `rem` or where the browser has no ResizeObserver. */
 function useNarrowBox(box: RefObject<HTMLElement | null>, rem: number | undefined) {
   const [narrow, setNarrow] = useState(false)
-  useEffect(() => {
+  // before the first paint: a narrow page never shows the table for a moment
+  useLayoutEffect(() => {
     const el = box.current
     if (!rem || !el || typeof ResizeObserver === 'undefined') return
-    const px = () => rem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16)
-    const ro = new ResizeObserver(([e]) => { if (e) setNarrow(e.contentRect.width < px()) })
+    // 0: nothing is laid out yet, or the panel is hidden
+    const read = (width: number) => setNarrow(width > 0 && width < rem * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16))
+    read(el.clientWidth)
+    const ro = new ResizeObserver(([e]) => { if (e) read(e.contentRect.width) })
     ro.observe(el)
     return () => ro.disconnect()
   }, [box, rem])
@@ -90,8 +96,8 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
   caption: string
   /** Narrow screen (< 768 px): show a list instead of the table. The content handles its own links/buttons; filtering, sorting and paging are shared. */
   mobileRow?: (row: T) => ReactNode
-  /** With `mobileRow`: the list is also used while the table's own width is under this many rem (a table of many columns in a
-   *  narrow content area, a side panel open), not only on a phone. */
+  /** With `mobileRow`: the list is also used while the table's own width is under this many rem (a narrow content area: Settings
+   *  beside its menu, a side panel open), not only on a phone. Default 36; a table of many or wordy columns names more. */
   listBelow?: number
   /** Every width: show the rows as a list of these items instead of a table (a list of cards with their own buttons). The columns
    *  are then not drawn: they name the text the search reads (an `accessorFn` returning a string) and the sort. */
@@ -195,7 +201,7 @@ export function DataTable<T>({ data, columns, filterPlaceholder, onRowClick, row
     : (empty ?? t('table.empty'))
   // Build only ONE layout (a list on a narrow screen, a table on a wide one): no duplicate buttons in the DOM.
   const narrowScreen = useNarrow()
-  const narrowBox = useNarrowBox(top, mobileRow ? listBelow : undefined)
+  const narrowBox = useNarrowBox(top, mobileRow ? (listBelow ?? LIST_BELOW) : undefined)
   const narrow = narrowScreen || narrowBox
   const rowItem = listRow ?? mobileRow
   const asList = !!listRow || (!!mobileRow && narrow)

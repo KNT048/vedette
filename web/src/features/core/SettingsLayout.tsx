@@ -166,7 +166,8 @@ export function SettingsLayout() {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[13.5rem_minmax(0,1fr)] lg:gap-10">
       {wide ? <aside className="hidden min-w-0 lg:block"><SettingsNav list={a.list} /></aside> : null}
-      <div className="min-w-0">
+      {/* `page`: what stands in a section fits the width the two menus leave it (460 px in a window of 1024 px), not the window's */}
+      <div className="@container/page min-w-0">
         {/* A phone has no nav beside the page: a section leads back to the index. */}
         {section && !wide ? (
           <Link to="/settings" className="mb-3 -ml-1 inline-flex h-8 items-center gap-1 rounded-md pr-2 pl-1 text-meta font-medium text-muted hover:bg-sunken hover:text-ink [&_svg]:size-4">

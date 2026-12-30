@@ -79,6 +79,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 
 ### Fixed
+- Settings pages fit a small laptop window and a tablet. Beside the two menus the text and controls of a page were squeezed to a few letters or stood past their frame; now they go under their title there, and a table without room for its columns shows its rows as a list.
 - A web site that Chrome, Edge or another Chromium browser installed as an app is no longer taken as a program of release 1.0. A pinned Zoom, Jenkins or Grafana page could open dozens of findings of the program of that name. It stays in the software list, is compared with nothing, and its findings close as a corrected match, not as patched.
 - What a threat data source brings while your devices are being matched is used right after that match, no longer up to an hour later.
 - A CVE record that lists only the fixed releases as "unaffected" is no longer read as "no version is affected": such a CVE could be called not affected on every device.

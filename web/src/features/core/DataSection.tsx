@@ -121,7 +121,7 @@ export default function DataSection() {
               ))}
             </div>
           </fieldset>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 @sm:grid-cols-2 @lg:grid-cols-3">
             <Field label={t('data.logs.from')} htmlFor="log-from"><DateField id="log-from" className="w-full" value={from} onChange={setFrom} max={to || undefined} disabled={gate.disabled} /></Field>
             <Field label={t('data.logs.to')} htmlFor="log-to"><DateField id="log-to" className="w-full" value={to} onChange={setTo} min={from || undefined} disabled={gate.disabled} /></Field>
             <Field label={t('data.logs.format')} htmlFor="log-format"><Select id="log-format" value={fmt} onChange={(e) => setFmt(e.target.value as 'json' | 'csv')} disabled={gate.disabled}><option value="json">JSON</option><option value="csv">CSV</option></Select></Field>

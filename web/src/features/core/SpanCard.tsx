@@ -134,7 +134,7 @@ export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: 
                 ))}
               </ul>
             ) : <p className="text-meta text-muted">{t('network.span.filtersNone')}</p>}
-            <div className="grid items-start gap-3 sm:grid-cols-[170px_minmax(0,1fr)_auto]">
+            <div className="grid items-start gap-3 @xl/page:grid-cols-[170px_minmax(0,1fr)_auto]">
               <Field label={t('network.span.ftypeLabel')} htmlFor="span-ftype">
                 <Select id="span-ftype" value={ftype} disabled={locked} onChange={(e) => { setFtype(e.target.value as FilterType); setFvalue(''); setFerror(null) }}>
                   {FILTER_TYPES.map((x) => <option key={x} value={x}>{t(`network.span.ftype.${x}.option`)}</option>)}
@@ -144,7 +144,7 @@ export function SpanCard({ d, readOnly = false }: { d: NetworkState; readOnly?: 
                 <Input id="span-fvalue" autoComplete="off" value={fvalue} disabled={locked} aria-invalid={!!ferror} placeholder={t(`network.span.ftype.${ftype}.example`)} inputMode={ftype === 'port' ? 'numeric' : undefined}
                   onChange={(e) => { setFvalue(e.target.value); setFerror(null) }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addFilter() } }} />
               </Field>
-              <div className="sm:pt-6.5"><Button type="button" disabled={locked} onClick={addFilter}>{t('network.span.filterAdd')}</Button></div>
+              <div className="@xl/page:pt-6.5"><Button type="button" disabled={locked} onClick={addFilter}>{t('network.span.filterAdd')}</Button></div>
             </div>
           </fieldset>
 

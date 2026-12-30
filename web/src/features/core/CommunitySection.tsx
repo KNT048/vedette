@@ -85,7 +85,8 @@ export function CommunitySection({ c }: { c: Community }) {
   return (
     <SettingsGroups className="my-8">
     <SettingsGroup id="community" title={t('privacy.community.title')} description={t('privacy.community.desc')} info={t('privacy.community.info')}>
-      <div className="grid gap-3 text-sm">
+      {/* the example scrolls in its own box: its long lines never widen the column past the card */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 text-sm">
         {/* A switch row: what it does on the left, the switch on the right (it saves at once). */}
         <label className="flex items-start justify-between gap-4">
           <span><span className="font-medium">{t('privacy.community.share')}</span><span className="block text-meta text-muted">{t('privacy.community.shareHint')}</span></span>
@@ -97,7 +98,7 @@ export function CommunitySection({ c }: { c: Community }) {
         </label>
         <div className="flex flex-wrap items-center gap-2 border-t border-rule pt-3">
           <span className="font-medium">{t('privacy.community.relay')}:</span>
-          {c.relay_url ? <span className="font-mono text-meta" data-testid="community-relay">{c.relay_url}</span> : <span className="text-meta text-muted" data-testid="community-relay">{t('privacy.community.noRelay')}</span>}
+          {c.relay_url ? <span className="min-w-0 font-mono text-meta [overflow-wrap:anywhere]" data-testid="community-relay">{c.relay_url}</span> : <span className="text-meta text-muted" data-testid="community-relay">{t('privacy.community.noRelay')}</span>}
           {c.relay_url ? <span data-testid="community-relay-origin"><Tag>{t(c.relay_default ? 'privacy.community.relayBuiltIn' : 'privacy.community.relayByAdmin')}</Tag></span> : null}
           <Button size="sm" disabled={gate.disabled} title={gate.title} onClick={() => { setRelay(c.relay_default ? '' : c.relay_url); setErr(null); setEditing(true) }}>
             {t(!c.relay_default ? 'privacy.community.changeRelay' : c.relay_url ? 'privacy.community.otherRelay' : 'privacy.community.setRelay')}

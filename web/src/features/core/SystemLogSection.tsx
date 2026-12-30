@@ -127,7 +127,7 @@ function History() {
       </ListSummary>
       <QueryState query={q}>
         {(d) => (
-          <DataTable urlKey="history" settling={q.isPlaceholderData} data={d.items} columns={columns} caption={t('log.history.title')} pageSize={HISTORY_PAGE} server={{ total: d.total, list }}
+          <DataTable urlKey="history" settling={q.isPlaceholderData} data={d.items} columns={columns} caption={t('log.history.title')} pageSize={HISTORY_PAGE} server={{ total: d.total, list }} listBelow={44}
             mobileRow={(r) => (
               <div className="grid gap-0.5 text-meta">
                 <span className="font-medium">{r.title}</span>
@@ -172,7 +172,7 @@ function TechnicalLines() {
       <ListSummary id="lines" className="mb-2">{q.data ? t('log.lines.count', { count: q.data.total, n: fmtNumber(q.data.total) }) : ''}</ListSummary>
       <QueryState query={q}>
         {(d) => (
-          <DataTable urlKey="lines" settling={q.isPlaceholderData} data={d.items} columns={columns} caption={t('log.tabs.lines')} pageSize={LINES_PAGE} server={{ total: d.total, list }}
+          <DataTable urlKey="lines" settling={q.isPlaceholderData} data={d.items} columns={columns} caption={t('log.tabs.lines')} pageSize={LINES_PAGE} server={{ total: d.total, list }} listBelow={44}
             mobileRow={(r) => (
               <div className="grid gap-0.5 text-meta">
                 <span className="font-medium break-words">{r.message}</span>

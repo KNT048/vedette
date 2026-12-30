@@ -9,11 +9,12 @@ import { hasSelection } from './DataTable'
 // hairline row per thing. A row reads left to right: its name and one muted line (where it sends, its kind), its state as a dot and
 // words, one value (the last delivery, the last fetch, the use this month), then its switch and its "…" menu. A click on the row opens
 // its drawer with the detail and the edit form; a row whose text is being selected does not open. The name is the row's button, so
-// the keyboard reaches every row the same way. On a phone the state and the value go under the name.
+// the keyboard reaches every row the same way. In a narrow list (a phone, a card beside two menus) the state and the value go under the
+// name and the switch stays beside it: the row follows the list's own width, never the window's.
 
 /** The frame of a resource list: a bordered surface, rows divided by hairlines. `label` names the list for a screen reader. */
 export function ResourceList({ label, id, children, className }: { label: string; id?: string; children: ReactNode; className?: string }) {
-  return <ul id={id} aria-label={label} className={cn('grid divide-y divide-rule overflow-hidden rounded-lg border border-rule bg-surface', className)}>{children}</ul>
+  return <ul id={id} aria-label={label} className={cn('@container grid divide-y divide-rule overflow-hidden rounded-lg border border-rule bg-surface', className)}>{children}</ul>
 }
 
 /**
@@ -36,8 +37,8 @@ export function ResourceRow({ id, title, badges, sub, state, value, control, men
   const open = onOpen ? (e: MouseEvent) => { if (!hasSelection() && !(e.target as HTMLElement).closest('button, a, input, select, label, [role="switch"], [role="menuitem"]')) onOpen() } : undefined
   return (
     <li className={cn('group grid gap-1.5 px-4 py-2.5', onOpen && 'cursor-pointer hover:bg-subtle')} onClick={open}>
-      <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1.5 sm:flex-nowrap">
-        <div className="grid min-w-0 flex-1 basis-56 gap-0.5">
+      <div className="flex min-h-7 flex-wrap items-center gap-x-4 gap-y-1.5 @xl:flex-nowrap">
+        <div className="grid min-w-0 flex-1 basis-40 gap-0.5 @xl:basis-56">
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             {onOpen ? (
               <button id={id} type="button" onClick={onOpen} aria-label={openLabel} className={cn('w-fit text-left text-sm font-medium text-ink [overflow-wrap:anywhere] underline-offset-4 outline-none hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-focus rounded-xs', off && 'text-muted')}>{title}</button>
@@ -47,9 +48,10 @@ export function ResourceRow({ id, title, badges, sub, state, value, control, men
           {sub ? <span className="text-meta text-faint [overflow-wrap:anywhere]">{sub}</span> : null}
         </div>
         {state || value ? (
-          <div className="flex min-w-0 items-center gap-4 sm:w-[19rem] sm:shrink-0">
-            <span className="min-w-0 sm:w-36">{state}</span>
-            {value ? <span className="min-w-0 truncate text-meta text-faint tabular-nums sm:ml-auto sm:text-right">{value}</span> : null}
+          <div className="order-last flex min-w-0 basis-full items-center gap-4 @xl:order-none @xl:w-[19rem] @xl:shrink-0 @xl:basis-auto">
+            {/* no state: its column is kept only in the wide row, so the value starts under the name in the narrow one */}
+            <span className="min-w-0 empty:hidden @xl:w-36 @xl:empty:block">{state}</span>
+            {value ? <span className="min-w-0 truncate text-meta text-faint tabular-nums @xl:ml-auto @xl:text-right">{value}</span> : null}
           </div>
         ) : null}
         {control || menu ? (

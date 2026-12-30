@@ -2762,7 +2762,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   matched again at once, and a finding that rested on it alone ends as `shared_research_withdrawn`, whatever "none" or "unsure" this box's
   own AI had said. `NamesClosing` counts the applied names on a device with an open finding that a new file would change, for core's hold.
   `StuckNames` lists what this box cannot place or compare in the form it may leave the box: cleaned names, none with an address, a path, a
-  person's or this customer's word (`namesLeak`, asked of the raw name too); for a version that cannot be compared, the product's public
+  person's or this customer's word (`namesLeak`, asked of the raw name too), nor one at the version browsers give the web sites they
+  install as apps (`productid.SiteVersion`: a page's title and host); for a version that cannot be compared, the product's public
   name and never the program's. It says not ready until the placed names are loaded and a pass since the start counted every device.
   `NameCatalogue` gives the feed run the box's own naming and checks over a catalogue, without a box. `TestNameMap_AnswersBeforeTheAI`,
   `TestNameMap_FamilyOpensNothing`, `TestNameMap_APersonAndTheBoxsOwnAnswerWin`, `TestNameMap_WithdrawnOverAnOwnNoneCloses`,

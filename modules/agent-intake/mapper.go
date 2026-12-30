@@ -309,6 +309,9 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		if r["reg_key"] != "" {
 			continue // a registry value the programs query reads with the list (SQL Server's PatchLevel, a .NET framework's version), not a program
 		}
+		if productid.SiteApp(r["name"], r["publisher"], r["version"]) {
+			continue // a web site a browser installed as an app: a page's title at the browser's constant version
+		}
 		name, version, conf := r["name"], r["version"], softwareConfidence
 		rel, umbrella := sqlUmbrella(name)
 		if v, ok := sql[rel]; ok && umbrella && (version == "" || v.registry) {

@@ -1,26 +1,32 @@
 package productid
 
-import "testing"
+import (
+	"cmp"
+	"testing"
+)
 
-// The forms are those of a Windows 11 computer with sites installed by Chrome and by Edge.
-func TestSiteApp(t *testing.T) {
+// What an entry is stored under must tell the next reader the same: a site's maker reads as a site, and a program's (its publisher, or
+// its own name when it states none) does not.
+func TestSiteMaker(t *testing.T) {
 	t.Parallel()
-	for _, s := range [][3]string{
-		{"Jenkins", `Google\Chrome`, "1.0"}, {"Jenkins", `BraveSoftware\Brave-Browser`, "1.0"}, {"Jenkins", "Vivaldi", "1.0"},
-		{"All Zabbix Problem", "All Zabbix Problem", "1.0"}, {"Google Photos", "photos.google.com", "1.0.0.0"},
-		{"HR", "hr.corp.example:8443", "1.0.0.12"}, {"Outlook (PWA)", "outlook.office.com", "1.0.0.4"}, {"Jenkins", "ci:8080", "1.0.0.0"}, {"Jenkins", "jenkins", "1.0.0.0"},
+	for _, s := range []struct{ name, publisher, version, want string }{
+		{"Jenkins", `Google\Chrome`, "1.0", `Google\Chrome`}, {"Jenkins", `BraveSoftware\Brave-Browser`, "1.0", `BraveSoftware\Brave-Browser`}, {"Jenkins", "Vivaldi", "1.0", "Vivaldi"},
+		{"3CX", "3CX", "1.0", `Microsoft\Edge`}, {"All Zabbix Problem", "All Zabbix Problem", "1.0", `Microsoft\Edge`}, // Edge's own entry: github.com/wazuh/wazuh/issues/41788
+		{"Google Photos", "photos.google.com", "1.0.0.0", "photos.google.com"}, {"Outlook (PWA)", "outlook.office.com", "1.0.0.4", "outlook.office.com"},
+		{"HR", "hr.corp.example:8443", "1.0.0.12", "hr.corp.example:8443"}, {"Jenkins", "ci:8080", "1.0.0.0", "ci:8080"}, {"Jenkins", "jenkins", "1.0.0.0", `Microsoft\Edge`},
 	} {
-		if !SiteApp(s[0], s[1], s[2]) {
-			t.Errorf("%q is taken as a program", s)
+		if got := SiteMaker(s.name, s.publisher, s.version); got != s.want || !SiteApp(got, s.version) {
+			t.Errorf("%q is stored under %q (a site to its readers: %v), want %q", s, got, SiteApp(got, s.version), s.want)
 		}
 	}
-	for _, s := range [][3]string{
+	for _, s := range []struct{ name, publisher, version string }{
 		{"Jenkins", "Jenkins Project", "1.0"}, {"Zalo", "Zalo", "24.12.1"}, {"Google Chrome", `Google\Chrome`, "143.0.7499.170"}, {"TickTick", "Appest.com", "8.1.0.1"},
 		{"OneNote Virtual Printer", "Microsoft Corporation", "1.0.0.0"}, {"GMX MillionenKlick", "Q14siX.de", "1.0.0.0"}, {"void Image Viewer", "voidtools", "1.0.0.15"},
-		{"360 Folder", "360.cn", "1.0.0.1220"}, {"Tool", "", "1.0"}, {"Tool", "Tool", ""},
+		{"360 Folder", "360.cn", "1.0.0.1220"}, {"Tool", "", "1.0"}, {"Tool", "", "1.0.0.0"}, {"tool", "", "1.0.0.110"}, {"Tool", "Tool", ""},
+		{"OP Auto Clicker", "OP Auto Clicker", "1.0.0.2"}, {"Disk Tool", "disk tool", "1.0.0.0"},
 	} {
-		if SiteApp(s[0], s[1], s[2]) {
-			t.Errorf("%q is taken as a site", s)
+		if got := SiteMaker(s.name, s.publisher, s.version); got != "" || SiteApp(cmp.Or(s.publisher, s.name), s.version) {
+			t.Errorf("%q is taken as a site (%q)", s, got)
 		}
 	}
 }

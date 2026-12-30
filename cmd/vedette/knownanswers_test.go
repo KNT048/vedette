@@ -189,13 +189,8 @@ func answerDevices(t *testing.T, k knownAnswers, vulns []findings.Vuln) []findin
 	return out
 }
 
-// windowsReport is a Windows machine's first osquery report: the release of c, or for a program a release it runs on with the program in
-// its list. n numbers the machine (its name, address and card). It returns the device.
+// windowsReport is a Windows machine with the release of c, or for a program a release it runs on with the program in its list (windowsPC).
 func (b *reporterBox) windowsReport(n int, c answerCase) string {
-	t := b.t
-	t.Helper()
-	b.skew.Add(int64(time.Minute)) // machines enrol one after the other, not all at once
-	addr := fmt.Sprintf("192.168.%d.%d", 40+n/200, 1+n%200)
 	name, version := c.Line, c.Version
 	programs := []map[string]string{{"name": "Microsoft Edge", "version": "143.0.3650.80", "publisher": "Microsoft Corporation"}}
 	if c.Program != "" {
@@ -205,6 +200,16 @@ func (b *reporterBox) windowsReport(n int, c answerCase) string {
 		}
 		programs = append(programs, map[string]string{"name": c.Line, "version": c.Version, "publisher": c.Program})
 	}
+	return b.windowsPC(n, name, version, programs...)
+}
+
+// windowsPC is a Windows machine's first osquery report: its release and its programs. n numbers the machine (its name, address and
+// card). It returns the device.
+func (b *reporterBox) windowsPC(n int, name, version string, programs ...map[string]string) string {
+	t := b.t
+	t.Helper()
+	b.skew.Add(int64(time.Minute)) // machines enrol one after the other, not all at once
+	addr := fmt.Sprintf("192.168.%d.%d", 40+n/200, 1+n%200)
 	dot := strings.LastIndexByte(version, '.')
 	build, rev := version[:dot], version[dot+1:]
 	os := map[string]string{"name": name, "version": build, "build": strings.TrimPrefix(build, "10.0."), "platform": "windows", "arch": "64-bit"}
@@ -223,7 +228,7 @@ func (b *reporterBox) windowsReport(n int, c answerCase) string {
 		t.Fatal(err)
 	}
 	if addrs[addr] == "" {
-		t.Fatalf("%s: no device for the machine", c)
+		t.Fatalf("%s %s: no device for the machine", name, version)
 	}
 	return addrs[addr]
 }

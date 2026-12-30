@@ -309,19 +309,19 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		if r["reg_key"] != "" {
 			continue // a registry value the programs query reads with the list (SQL Server's PatchLevel, a .NET framework's version), not a program
 		}
-		name, version, conf := r["name"], r["version"], softwareConfidence
+		name, publisher, version, conf := r["name"], r["publisher"], r["version"], softwareConfidence
 		rel, umbrella := sqlUmbrella(name)
 		if v, ok := sql[rel]; ok && umbrella && (version == "" || v.registry) {
 			version, conf = v.version, v.confidence // the instance's build, not the one the release was installed with
 		}
-		p, ok := productid.Resolve(productid.Windows, name, r["publisher"], "")
+		p, ok := productid.Resolve(productid.Windows, name, publisher, "")
 		if ok && !umbrella && sql.authoritative(name, p) {
 			ok = false // a component of a release whose own version the setup registry gave: its version is not the release's
 		}
-		if ok && productid.SiteApp(name, r["publisher"], version) {
-			ok = false // a web site a browser installed as an app keeps the page's title and publisher, by which findings knows it
+		if m := productid.SiteMaker(name, publisher, version); m != "" {
+			ok, publisher = false, m // a web site a browser installed as an app keeps the page's title, and the maker findings knows it by
 		}
-		vendor, product, release, kev := programNames(p, ok, name, r["publisher"], version)
+		vendor, product, release, kev := programNames(p, ok, name, publisher, version)
 		add(name, vendor, product, release, kev, false, "", "", conf, observe.PkgMeta{})
 	}
 	dotnetParts(items, snaps)

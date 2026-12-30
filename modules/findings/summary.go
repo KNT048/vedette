@@ -22,7 +22,7 @@ const NotifyModule = "notify"
 type HomeSources struct {
 	Devices   func(ctx context.Context) (total, pending int, err error)
 	Alerts    func(ctx context.Context, since time.Time) (sent, failed, seen int, lastFailed string, err error)
-	Incidents func(ctx context.Context) (open, urgent int, err error)
+	Incidents func(ctx context.Context) (open, urgent int, news string, err error)
 }
 
 // SetHome registers the sources of the device and alert counts (the binary, at start-up).
@@ -43,10 +43,12 @@ type SummaryAlerts struct {
 	Days         int     `json:"days"`
 }
 
-// SummaryIncidents is notify's open incidents (new or acknowledged) and, of them, the high and critical ones.
+// SummaryIncidents is notify's open incidents (new or acknowledged) and, of them, the high and critical ones nobody
+// acknowledged; NewsAt: when the newest of those became one.
 type SummaryIncidents struct {
-	Open   int `json:"open"`
-	Urgent int `json:"urgent"`
+	Open   int     `json:"open"`
+	Urgent int     `json:"urgent"`
+	NewsAt *string `json:"news_at"`
 }
 
 // summaryState is the part of FindingHandlers that holds Home's overview: sumMu serialises the computations; the background loop

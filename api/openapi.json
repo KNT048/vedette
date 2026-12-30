@@ -72290,11 +72290,25 @@
                             "unscored"
                           ],
                           "additionalProperties": false
+                        },
+                        "news_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When an open finding of the first four statuses last became news: it was made at one, rose there as alerts tell it, or opened again; null for none. The menu marks Findings when it is later than the person's last look at the list"
                         }
                       },
                       "required": [
                         "findings",
-                        "by_status"
+                        "by_status",
+                        "news_at"
                       ],
                       "additionalProperties": false
                     },
@@ -74856,11 +74870,25 @@
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991,
                               "description": "Of them, high or critical and still new: an acknowledged one no longer counts"
+                            },
+                            "news_at": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "When the newest of `urgent` became one (opened, raised, or made new again); null for none. The menu marks Incidents when it is later than the person's last look"
                             }
                           },
                           "required": [
                             "open",
-                            "urgent"
+                            "urgent",
+                            "news_at"
                           ],
                           "additionalProperties": false
                         },

@@ -336,7 +336,7 @@ func TestAnAcknowledgedIncidentThatRisesIsNewAgainAndUrgent(t *testing.T) {
 	if i := e.only(); i.Status != notify.StatusNew {
 		t.Fatalf("status %s", i.Status)
 	}
-	if _, urgent, err := e.svc.OpenIncidents(e.ctx()); err != nil || urgent != 1 {
+	if _, urgent, _, err := e.svc.OpenIncidents(e.ctx()); err != nil || urgent != 1 {
 		t.Fatalf("urgent %d, %v", urgent, err)
 	}
 	if n := e.count(`SELECT count(*) FROM core_audit WHERE action = 'notify.incident_status' AND detail = 'new: raised to critical'`); n != 1 {

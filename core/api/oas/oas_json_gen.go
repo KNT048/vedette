@@ -251364,6 +251364,10 @@ func (s *FindingsGetFindingsOverviewOKIncidents) Encode(e *jx.Encoder) {
 // encodeFields encodes fields.
 func (s *FindingsGetFindingsOverviewOKIncidents) encodeFields(e *jx.Encoder) {
 	{
+		e.FieldStart("news_at")
+		s.NewsAt.Encode(e, json.EncodeDateTime)
+	}
+	{
 		e.FieldStart("open")
 		e.Int(s.Open)
 	}
@@ -251373,9 +251377,10 @@ func (s *FindingsGetFindingsOverviewOKIncidents) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKIncidents = [2]string{
-	0: "open",
-	1: "urgent",
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKIncidents = [3]string{
+	0: "news_at",
+	1: "open",
+	2: "urgent",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKIncidents from json.
@@ -251387,8 +251392,18 @@ func (s *FindingsGetFindingsOverviewOKIncidents) Decode(d *jx.Decoder) error {
 
 	if err := d.ObjBytes(func(d *jx.Decoder, k []byte) error {
 		switch string(k) {
-		case "open":
+		case "news_at":
 			requiredBitSet[0] |= 1 << 0
+			if err := func() error {
+				if err := s.NewsAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"news_at\"")
+			}
+		case "open":
+			requiredBitSet[0] |= 1 << 1
 			if err := func() error {
 				v, err := d.Int()
 				s.Open = int(v)
@@ -251400,7 +251415,7 @@ func (s *FindingsGetFindingsOverviewOKIncidents) Decode(d *jx.Decoder) error {
 				return errors.Wrap(err, "decode field \"open\"")
 			}
 		case "urgent":
-			requiredBitSet[0] |= 1 << 1
+			requiredBitSet[0] |= 1 << 2
 			if err := func() error {
 				v, err := d.Int()
 				s.Urgent = int(v)
@@ -251421,7 +251436,7 @@ func (s *FindingsGetFindingsOverviewOKIncidents) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000011,
+		0b00000111,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.
@@ -251637,12 +251652,17 @@ func (s *FindingsGetFindingsOverviewOKOpen) encodeFields(e *jx.Encoder) {
 		e.FieldStart("findings")
 		e.Int(s.Findings)
 	}
+	{
+		e.FieldStart("news_at")
+		s.NewsAt.Encode(e, json.EncodeDateTime)
+	}
 }
 
-var jsonFieldsNameOfFindingsGetFindingsOverviewOKOpen = [3]string{
+var jsonFieldsNameOfFindingsGetFindingsOverviewOKOpen = [4]string{
 	0: "by_severity",
 	1: "by_status",
 	2: "findings",
+	3: "news_at",
 }
 
 // Decode decodes FindingsGetFindingsOverviewOKOpen from json.
@@ -251686,6 +251706,16 @@ func (s *FindingsGetFindingsOverviewOKOpen) Decode(d *jx.Decoder) error {
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"findings\"")
 			}
+		case "news_at":
+			requiredBitSet[0] |= 1 << 3
+			if err := func() error {
+				if err := s.NewsAt.Decode(d, json.DecodeDateTime); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"news_at\"")
+			}
 		default:
 			return errors.Errorf("unexpected field %q", k)
 		}
@@ -251696,7 +251726,7 @@ func (s *FindingsGetFindingsOverviewOKOpen) Decode(d *jx.Decoder) error {
 	// Validate required fields.
 	var failures []validate.FieldError
 	for i, mask := range [1]uint8{
-		0b00000110,
+		0b00001110,
 	} {
 		if result := (requiredBitSet[i] & mask) ^ mask; result != 0 {
 			// Mask only required fields and check equality to mask using XOR.

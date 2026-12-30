@@ -85,7 +85,7 @@ func (h *FindingHandlers) FindingsGetFindingsHandled(ctx context.Context, p oas.
 	return Into[oas.FindingsGetFindingsHandledOK](out)
 }
 
-// FindingsGetFindingsOverview implements findings_get_findings_overview (Home and the nav badges).
+// FindingsGetFindingsOverview implements findings_get_findings_overview (Home and the menu's marks).
 func (h *FindingHandlers) FindingsGetFindingsOverview(ctx context.Context) (*oas.FindingsGetFindingsOverviewOK, error) {
 	o, err := h.Overview(ctx)
 	if err != nil {

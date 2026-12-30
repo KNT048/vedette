@@ -5,7 +5,7 @@ import type { Overview } from '@/features/findings/types'
 import { OPEN_FINDING_STATUSES } from '@/lib/statusCodes'
 import type { Scanning } from '@/features/scanning/contract'
 
-/** The one overview read of the findings model, shared with the nav badges (app/nav.ts). */
+/** The one overview read of the findings model, shared with the menu's marks (app/nav.ts). */
 export const KEY = ['findings', 'model', 'overview'] as const
 
 /**

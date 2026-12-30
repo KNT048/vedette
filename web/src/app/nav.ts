@@ -1,5 +1,5 @@
-// The placement of the nav entries and their badges (docs/UI.md §2, #842), in one table. Features declare their entries (feature.ts); the shell decides where they sit.
-import { useState } from 'react'
+// The placement of the nav entries and their "new" marks (docs/UI.md §2, #842), in one table. Features declare their entries (feature.ts); the shell decides where they sit.
+import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Boxes, Eye, Sparkles, type LucideIcon } from 'lucide-react'
@@ -16,35 +16,61 @@ export const GROUPS: ShellGroup[] = ['assets', 'detect', 'assist']
 /** A group's own icon, one no entry uses. */
 export const GROUP_ICON: Record<ShellGroup, LucideIcon> = { assets: Boxes, detect: Eye, assist: Sparkles }
 
-/** The part of GET /findings/overview the nav reads. Optional fields: an older box, or one whose overview lacks a count, shows no badge. */
+/** The part of GET /findings/overview the nav reads: when the newest urgent finding and incident came. Optional fields: an older box
+ *  shows no mark. */
 type Layers = Partial<Record<'under_attack' | 'exploited' | 'public_exploit' | 'critical_edge' | 'update_recommended', number>>
-export type NavSummary = { open?: { by_status?: Layers }; devices?: { affected?: Layers }; incidents?: { open?: number; urgent?: number } | null; stale?: boolean }
+export type NavSummary = { open?: { by_status?: Layers; news_at?: string | null }; incidents?: { news_at?: string | null } | null; stale?: boolean }
 
-/** The badge of one entry: count and the words read after it. `urgent`: work waits for the user (a dot, and summed on a closed
- *  group); `hot`: something is exploited or under attack (the dot is crimson). */
-export type NavBadge = { count: number; key: string; urgent: boolean; hot?: boolean }
-
-/** The devices with an open finding, the "on N devices" of the Findings screen's By device tab: one count a person can act on, instead
- *  of a sum of findings. Red when one of them is in the first four urgency layers (under attack, exploited, public exploit, critical on
- *  an edge device); "No known exploit" alone can wait. */
-const urgentLayers = (b: Layers) => (b.under_attack ?? 0) + (b.exploited ?? 0) + (b.public_exploit ?? 0) + (b.critical_edge ?? 0)
-const devicesToHandle = (s: NavSummary) => {
-  const b = s.devices?.affected
-  return b ? { count: urgentLayers(b) + (b.update_recommended ?? 0), urgent: urgentLayers(b) > 0, hot: (b.under_attack ?? 0) + (b.exploited ?? 0) > 0 } : { count: 0, urgent: false, hot: false }
+/** The entries that can carry the "new" mark: when their newest came, and the words read after the entry's name. A mark, never a number:
+ *  how much is open is on the page and on Home; the menu says only that something came since the person last looked. */
+const NEWS: Record<string, { at: (s: NavSummary) => string | null | undefined; key: string }> = {
+  '/findings': { at: (s) => s.open?.news_at, key: 'layout.news.findings' },
+  '/incidents': { at: (s) => s.incidents?.news_at, key: 'layout.news.incidents' },
 }
 
-const BADGES: Record<string, (s: NavSummary) => NavBadge | null> = {
-  '/findings': (s) => { const d = devicesToHandle(s); return d.count ? { count: d.count, key: 'layout.badge.findings', urgent: d.urgent, hot: d.hot } : null },
-  // The open high and critical incidents: an attack seen on this network.
-  '/incidents': (s) => (s.incidents?.urgent ? { count: s.incidents.urgent, key: 'layout.badge.incidents', urgent: true, hot: true } : null),
+type Seen = Record<string, string>
+function readSeen(key: string): Seen {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(key) ?? 'null')
+    return v && typeof v === 'object' ? (v as Seen) : {}
+  } catch {
+    return {}
+  }
 }
 
-export function badgeOf(to: string, s: NavSummary | undefined): NavBadge | null {
-  return s ? (BADGES[to]?.(s) ?? null) : null
+/** The words of an entry's "new" mark, or null. An entry is marked while its newest is later than the one the person last had in front of
+ *  them, and opening its list clears it (a detail page does not: the list may hold others). The box's own times are compared, so the
+ *  browser's clock does not matter. Kept per user in localStorage, as the menu's state is; another tab follows. */
+export function useNavNews(summary: NavSummary | undefined): (to: string) => string | null {
+  const { data: me } = useMe()
+  const { pathname } = useLocation()
+  const key = me ? `vedette.nav-seen.${me.id}` : null
+  const [held, setHeld] = useState<{ key: string | null; v: Seen }>(() => ({ key, v: key ? readSeen(key) : {} }))
+  if (held.key !== key) setHeld({ key, v: key ? readSeen(key) : {} })
+  const at = (to: string) => (summary && NEWS[to]?.at(summary)) || null
+  const here = at(pathname)
+  useEffect(() => {
+    if (!key || !here) return
+    const v = readSeen(key)
+    if ((v[pathname] ?? '') >= here) return
+    const next = { ...v, [pathname]: here }
+    try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* private window or blocked storage: keep it for this visit */ }
+    setHeld({ key, v: next })
+  }, [key, pathname, here])
+  useEffect(() => {
+    if (!key) return
+    const follow = (e: StorageEvent) => { if (e.key === key) setHeld({ key, v: readSeen(key) }) }
+    window.addEventListener('storage', follow)
+    return () => window.removeEventListener('storage', follow)
+  }, [key])
+  return (to) => {
+    const news = at(to)
+    return key && news && to !== pathname && news > (held.v[to] ?? '') ? NEWS[to]!.key : null
+  }
 }
 
-/** One cheap read for every badge: the overview Home reads too (same query key, so one request serves both). Only while the
- *  findings module is on; a failure shows no badges and is not retried in a loop. */
+/** One cheap read for every mark: the overview Home reads too (same query key, so one request serves both). Only while the
+ *  findings module is on; a failure shows no marks and is not retried in a loop. */
 export function useNavSummary(enabled: boolean) {
   return useQuery({
     queryKey: ['findings', 'model', 'overview'],

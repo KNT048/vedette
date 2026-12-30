@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { fmtDateTime, fmtRelative, fmtWhen } from '@/lib/format'
 import { useNow } from '@/lib/useNow'
 
-/** How old a list may grow in a visible tab before it is read again (the nav badge's pace, app/nav.ts). */
+/** How old a list may grow in a visible tab before it is read again (the menu's pace, app/nav.ts). */
 export const LIVE_MS = 60_000
 /** A pointer or key that has not moved over the rows for this long no longer holds the list still. */
 export const STILL_MS = 120_000

@@ -647,20 +647,22 @@ func TestCommunity_TheIdentityExampleIsAValidSubmission(t *testing.T) {
 	}
 }
 
-// Privacy shows the identifications' own last submission and identity feed beside the research's, and their example.
+// Privacy shows the identifications' own last submission and identity feed beside the research's, and their example, and the last list
+// of program names.
 func TestCommunity_PrivacyShowsTheIdentityHalf(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	admin := w.setupAdmin()
 	c, _ := admin.get("/core/privacy").JSON["community"].(map[string]any)
-	if c["last_identity_submission"] != nil || c["identity_feed"] != nil || c["example_identity"] == nil {
+	if c["last_identity_submission"] != nil || c["identity_feed"] != nil || c["example_identity"] == nil || c["last_names_submission"] != nil {
 		t.Fatalf("default community = %v", c)
 	}
 	if err := w.env.DB.Write(t.Context(), func(tx *sql.Tx) error {
 		_, err := tx.ExecContext(t.Context(), `INSERT INTO core_setting (key, value, updated_at, updated_by) VALUES ('core_community', ?,
 			'2026-12-18T00:00:00.000Z', 'system') ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
 			`{"identity_last":{"at":"2026-12-18T09:00:00Z","status":"not_taken","items":3,"accepted":0,"rejected":0,"message":"The relay takes no identifications yet."},`+
-				`"identity_feed":{"at":"2026-12-18T10:00:00Z","version":"2026.12.18","items":40,"matched":4}}`)
+				`"identity_feed":{"at":"2026-12-18T10:00:00Z","version":"2026.12.18","items":40,"matched":4},`+
+				`"stuck_last":{"at":"2026-12-18T11:00:00Z","status":"sent","items":14,"accepted":1,"rejected":0}}`)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -673,6 +675,9 @@ func TestCommunity_PrivacyShowsTheIdentityHalf(t *testing.T) {
 		feed["version"] != "2026.12.18" || feed["items"] != float64(40) || feed["matched"] != float64(4) || feed["error"] != nil ||
 		c["last_submission"] != nil || c["last_feed"] != nil {
 		t.Errorf("community = %s", g.Raw)
+	}
+	if names, _ := c["last_names_submission"].(map[string]any); names["status"] != "sent" || names["items"] != float64(14) || names["message"] != nil {
+		t.Errorf("names = %v", names)
 	}
 }
 

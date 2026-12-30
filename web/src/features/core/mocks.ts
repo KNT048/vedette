@@ -1094,6 +1094,7 @@ function communityView(p: PrivacyStore) {
     last_feed: { at: daysAgo(0, 0.2), version: '2026.11.29.1', items: 1840, matched: 6, error: null },
     last_identity_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 3, accepted: 3, rejected: 0, message: null } : null,
     identity_feed: { at: daysAgo(0, 0.2), version: '2026.11.29.1', items: 420, matched: 2, error: null },
+    last_names_submission: relay ? { at: daysAgo(0, 0.4), status: 'sent' as const, items: 14, accepted: 1, rejected: 0, message: null } : null,
     example: COMMUNITY_EXAMPLE,
     example_identity: COMMUNITY_IDENTITY_EXAMPLE,
   }

@@ -296,6 +296,9 @@ export const CommunityFeedState = z.object({
 export const CommunityIdentitySubmission = CommunitySubmission.extend({
   status: z.enum(['sent', 'retry', 'refused', 'failed', 'not_taken']).describe('As last_submission; not_taken: the relay has no route for software identifications (an older relay an administrator runs), so they are offered again the next day'),
 }).describe('The last submission of software identifications (their own run, apart from the research)')
+export const CommunityNamesSubmission = CommunityIdentitySubmission.extend({
+  items: z.number().int().describe('Program names in the list; accepted and rejected count the list as a whole, since the relay cannot read it'),
+}).describe('The last sealed list of the program names this box cannot place (its own run, apart from the research)')
 export const CommunityIdentityFeedState = CommunityFeedState.extend({
   matched: z.number().int().describe('Program names the feed gives a product here (items of this box\'s name cleaning, not contradicted by another item)'),
 }).describe('The last download of the signed identity feed (software identifications other boxes shared)')
@@ -310,6 +313,7 @@ export const CommunityState = z.object({
   last_feed: CommunityFeedState.nullable(),
   last_identity_submission: CommunityIdentitySubmission.nullable(),
   identity_feed: CommunityIdentityFeedState.nullable(),
+  last_names_submission: CommunityNamesSubmission.nullable(),
   example: z.record(z.string(), z.unknown()).describe('An example submission with every field a real one has, one item (no data of this box)'),
   example_identity: z.record(z.string(), z.unknown()).describe('An example submission of software identifications with every field a real one has, one item (no data of this box)'),
 })

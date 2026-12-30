@@ -1555,6 +1555,14 @@
       "failed": "Software identifications, last try {{at}} failed; the box tries again tomorrow.",
       "not_taken": "Software identifications, last try {{at}}: this relay does not take them yet; the box offers them again tomorrow."
     },
+    "namesNone": "No program names sent yet: they go 72 hours after Vedette first could not place them.",
+    "namesLast": {
+      "sent": "Program names last sent {{at}}: {{items}} names, sealed.",
+      "retry": "Program names, last try {{at}}: the relay was not reached; the same {{items}} names go again tomorrow.",
+      "refused": "Program names, last try {{at}}: the relay refused the list, so its {{items}} names were dropped.",
+      "failed": "Program names, last try {{at}} failed; the box tries again tomorrow.",
+      "not_taken": "Program names, last try {{at}}: this relay does not take them yet; the box offers them again tomorrow."
+    },
     "identityFeedNone": "The identity feed has not been downloaded yet.",
     "identityFeedError": "Identity feed checked {{at}}: {{error}}",
     "identityFeedOk": "Identity feed {{version}} checked {{at}}: {{items}} identifications, {{matched}} usable here."

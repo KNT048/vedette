@@ -24976,6 +24976,7 @@ type CoreGetCorePrivacyOKCommunity struct {
 	IdentityFeed           NilCoreGetCorePrivacyOKCommunityIdentityFeed           `json:"identity_feed"`
 	LastFeed               NilCoreGetCorePrivacyOKCommunityLastFeed               `json:"last_feed"`
 	LastIdentitySubmission NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission `json:"last_identity_submission"`
+	LastNamesSubmission    NilCoreGetCorePrivacyOKCommunityLastNamesSubmission    `json:"last_names_submission"`
 	LastSubmission         NilCoreGetCorePrivacyOKCommunityLastSubmission         `json:"last_submission"`
 	// When the next submission may go (at most one a day).
 	NextDue NilDateTime `json:"next_due"`
@@ -25019,6 +25020,11 @@ func (s *CoreGetCorePrivacyOKCommunity) GetLastFeed() NilCoreGetCorePrivacyOKCom
 // GetLastIdentitySubmission returns the value of LastIdentitySubmission.
 func (s *CoreGetCorePrivacyOKCommunity) GetLastIdentitySubmission() NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission {
 	return s.LastIdentitySubmission
+}
+
+// GetLastNamesSubmission returns the value of LastNamesSubmission.
+func (s *CoreGetCorePrivacyOKCommunity) GetLastNamesSubmission() NilCoreGetCorePrivacyOKCommunityLastNamesSubmission {
+	return s.LastNamesSubmission
 }
 
 // GetLastSubmission returns the value of LastSubmission.
@@ -25079,6 +25085,11 @@ func (s *CoreGetCorePrivacyOKCommunity) SetLastFeed(val NilCoreGetCorePrivacyOKC
 // SetLastIdentitySubmission sets the value of LastIdentitySubmission.
 func (s *CoreGetCorePrivacyOKCommunity) SetLastIdentitySubmission(val NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) {
 	s.LastIdentitySubmission = val
+}
+
+// SetLastNamesSubmission sets the value of LastNamesSubmission.
+func (s *CoreGetCorePrivacyOKCommunity) SetLastNamesSubmission(val NilCoreGetCorePrivacyOKCommunityLastNamesSubmission) {
+	s.LastNamesSubmission = val
 }
 
 // SetLastSubmission sets the value of LastSubmission.
@@ -25388,6 +25399,145 @@ func (s *CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatus) UnmarshalTex
 		return nil
 	case CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken:
 		*s = CoreGetCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The last sealed list of the program names this box cannot place (its own run, apart from the
+// research).
+type CoreGetCorePrivacyOKCommunityLastNamesSubmission struct {
+	Accepted int       `json:"accepted"`
+	At       time.Time `json:"at"`
+	// Program names in the list; accepted and rejected count the list as a whole, since the relay cannot
+	// read it.
+	Items    int       `json:"items"`
+	Message  NilString `json:"message"`
+	Rejected int       `json:"rejected"`
+	// As last_submission; not_taken: the relay has no route for software identifications (an older relay
+	// an administrator runs), so they are offered again the next day.
+	Status CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus `json:"status"`
+}
+
+// GetAccepted returns the value of Accepted.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) GetAccepted() int {
+	return s.Accepted
+}
+
+// GetAt returns the value of At.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) GetAt() time.Time {
+	return s.At
+}
+
+// GetItems returns the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) GetItems() int {
+	return s.Items
+}
+
+// GetMessage returns the value of Message.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) GetMessage() NilString {
+	return s.Message
+}
+
+// GetRejected returns the value of Rejected.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) GetRejected() int {
+	return s.Rejected
+}
+
+// GetStatus returns the value of Status.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) GetStatus() CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus {
+	return s.Status
+}
+
+// SetAccepted sets the value of Accepted.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) SetAccepted(val int) {
+	s.Accepted = val
+}
+
+// SetAt sets the value of At.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetItems sets the value of Items.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) SetMessage(val NilString) {
+	s.Message = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmission) SetStatus(val CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus) {
+	s.Status = val
+}
+
+// As last_submission; not_taken: the relay has no route for software identifications (an older relay
+// an administrator runs), so they are offered again the next day.
+type CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus string
+
+const (
+	CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusSent     CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus = "sent"
+	CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRetry    CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus = "retry"
+	CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRefused  CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus = "refused"
+	CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusFailed   CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus = "failed"
+	CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus = "not_taken"
+)
+
+// AllValues returns all CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus values.
+func (CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus) AllValues() []CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus {
+	return []CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus{
+		CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusSent,
+		CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRetry,
+		CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRefused,
+		CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusFailed,
+		CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusSent:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRetry:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRefused:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusFailed:
+		return []byte(s), nil
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus) UnmarshalText(data []byte) error {
+	switch CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus(data) {
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusSent:
+		*s = CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusSent
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRetry:
+		*s = CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRetry
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRefused:
+		*s = CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusRefused
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusFailed:
+		*s = CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusFailed
+		return nil
+	case CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken:
+		*s = CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -30788,6 +30938,7 @@ type CorePatchCorePrivacyOKCommunity struct {
 	IdentityFeed           NilCorePatchCorePrivacyOKCommunityIdentityFeed           `json:"identity_feed"`
 	LastFeed               NilCorePatchCorePrivacyOKCommunityLastFeed               `json:"last_feed"`
 	LastIdentitySubmission NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission `json:"last_identity_submission"`
+	LastNamesSubmission    NilCorePatchCorePrivacyOKCommunityLastNamesSubmission    `json:"last_names_submission"`
 	LastSubmission         NilCorePatchCorePrivacyOKCommunityLastSubmission         `json:"last_submission"`
 	// When the next submission may go (at most one a day).
 	NextDue NilDateTime `json:"next_due"`
@@ -30831,6 +30982,11 @@ func (s *CorePatchCorePrivacyOKCommunity) GetLastFeed() NilCorePatchCorePrivacyO
 // GetLastIdentitySubmission returns the value of LastIdentitySubmission.
 func (s *CorePatchCorePrivacyOKCommunity) GetLastIdentitySubmission() NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission {
 	return s.LastIdentitySubmission
+}
+
+// GetLastNamesSubmission returns the value of LastNamesSubmission.
+func (s *CorePatchCorePrivacyOKCommunity) GetLastNamesSubmission() NilCorePatchCorePrivacyOKCommunityLastNamesSubmission {
+	return s.LastNamesSubmission
 }
 
 // GetLastSubmission returns the value of LastSubmission.
@@ -30891,6 +31047,11 @@ func (s *CorePatchCorePrivacyOKCommunity) SetLastFeed(val NilCorePatchCorePrivac
 // SetLastIdentitySubmission sets the value of LastIdentitySubmission.
 func (s *CorePatchCorePrivacyOKCommunity) SetLastIdentitySubmission(val NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) {
 	s.LastIdentitySubmission = val
+}
+
+// SetLastNamesSubmission sets the value of LastNamesSubmission.
+func (s *CorePatchCorePrivacyOKCommunity) SetLastNamesSubmission(val NilCorePatchCorePrivacyOKCommunityLastNamesSubmission) {
+	s.LastNamesSubmission = val
 }
 
 // SetLastSubmission sets the value of LastSubmission.
@@ -31200,6 +31361,145 @@ func (s *CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatus) UnmarshalT
 		return nil
 	case CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken:
 		*s = CorePatchCorePrivacyOKCommunityLastIdentitySubmissionStatusNotTaken
+		return nil
+	default:
+		return errors.Errorf("invalid value: %q", data)
+	}
+}
+
+// The last sealed list of the program names this box cannot place (its own run, apart from the
+// research).
+type CorePatchCorePrivacyOKCommunityLastNamesSubmission struct {
+	Accepted int       `json:"accepted"`
+	At       time.Time `json:"at"`
+	// Program names in the list; accepted and rejected count the list as a whole, since the relay cannot
+	// read it.
+	Items    int       `json:"items"`
+	Message  NilString `json:"message"`
+	Rejected int       `json:"rejected"`
+	// As last_submission; not_taken: the relay has no route for software identifications (an older relay
+	// an administrator runs), so they are offered again the next day.
+	Status CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus `json:"status"`
+}
+
+// GetAccepted returns the value of Accepted.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) GetAccepted() int {
+	return s.Accepted
+}
+
+// GetAt returns the value of At.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) GetAt() time.Time {
+	return s.At
+}
+
+// GetItems returns the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) GetItems() int {
+	return s.Items
+}
+
+// GetMessage returns the value of Message.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) GetMessage() NilString {
+	return s.Message
+}
+
+// GetRejected returns the value of Rejected.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) GetRejected() int {
+	return s.Rejected
+}
+
+// GetStatus returns the value of Status.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) GetStatus() CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus {
+	return s.Status
+}
+
+// SetAccepted sets the value of Accepted.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) SetAccepted(val int) {
+	s.Accepted = val
+}
+
+// SetAt sets the value of At.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) SetAt(val time.Time) {
+	s.At = val
+}
+
+// SetItems sets the value of Items.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) SetItems(val int) {
+	s.Items = val
+}
+
+// SetMessage sets the value of Message.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) SetMessage(val NilString) {
+	s.Message = val
+}
+
+// SetRejected sets the value of Rejected.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) SetRejected(val int) {
+	s.Rejected = val
+}
+
+// SetStatus sets the value of Status.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmission) SetStatus(val CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus) {
+	s.Status = val
+}
+
+// As last_submission; not_taken: the relay has no route for software identifications (an older relay
+// an administrator runs), so they are offered again the next day.
+type CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus string
+
+const (
+	CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusSent     CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus = "sent"
+	CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRetry    CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus = "retry"
+	CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRefused  CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus = "refused"
+	CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusFailed   CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus = "failed"
+	CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus = "not_taken"
+)
+
+// AllValues returns all CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus values.
+func (CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus) AllValues() []CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus {
+	return []CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus{
+		CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusSent,
+		CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRetry,
+		CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRefused,
+		CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusFailed,
+		CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken,
+	}
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (s CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus) MarshalText() ([]byte, error) {
+	switch s {
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusSent:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRetry:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRefused:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusFailed:
+		return []byte(s), nil
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken:
+		return []byte(s), nil
+	default:
+		return nil, errors.Errorf("invalid value: %q", s)
+	}
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (s *CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus) UnmarshalText(data []byte) error {
+	switch CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatus(data) {
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusSent:
+		*s = CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusSent
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRetry:
+		*s = CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRetry
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRefused:
+		*s = CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusRefused
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusFailed:
+		*s = CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusFailed
+		return nil
+	case CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken:
+		*s = CorePatchCorePrivacyOKCommunityLastNamesSubmissionStatusNotTaken
 		return nil
 	default:
 		return errors.Errorf("invalid value: %q", data)
@@ -240003,6 +240303,51 @@ func (o NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission) Or(d CoreGetCore
 	return d
 }
 
+// NewNilCoreGetCorePrivacyOKCommunityLastNamesSubmission returns new NilCoreGetCorePrivacyOKCommunityLastNamesSubmission with value set to v.
+func NewNilCoreGetCorePrivacyOKCommunityLastNamesSubmission(v CoreGetCorePrivacyOKCommunityLastNamesSubmission) NilCoreGetCorePrivacyOKCommunityLastNamesSubmission {
+	return NilCoreGetCorePrivacyOKCommunityLastNamesSubmission{
+		Value: v,
+	}
+}
+
+// NilCoreGetCorePrivacyOKCommunityLastNamesSubmission is nullable CoreGetCorePrivacyOKCommunityLastNamesSubmission.
+type NilCoreGetCorePrivacyOKCommunityLastNamesSubmission struct {
+	Value CoreGetCorePrivacyOKCommunityLastNamesSubmission
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCoreGetCorePrivacyOKCommunityLastNamesSubmission) SetTo(v CoreGetCorePrivacyOKCommunityLastNamesSubmission) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCoreGetCorePrivacyOKCommunityLastNamesSubmission) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCoreGetCorePrivacyOKCommunityLastNamesSubmission) SetToNull() {
+	o.Null = true
+	var v CoreGetCorePrivacyOKCommunityLastNamesSubmission
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCoreGetCorePrivacyOKCommunityLastNamesSubmission) Get() (v CoreGetCorePrivacyOKCommunityLastNamesSubmission, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCoreGetCorePrivacyOKCommunityLastNamesSubmission) Or(d CoreGetCorePrivacyOKCommunityLastNamesSubmission) CoreGetCorePrivacyOKCommunityLastNamesSubmission {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewNilCoreGetCorePrivacyOKCommunityLastSubmission returns new NilCoreGetCorePrivacyOKCommunityLastSubmission with value set to v.
 func NewNilCoreGetCorePrivacyOKCommunityLastSubmission(v CoreGetCorePrivacyOKCommunityLastSubmission) NilCoreGetCorePrivacyOKCommunityLastSubmission {
 	return NilCoreGetCorePrivacyOKCommunityLastSubmission{
@@ -240807,6 +241152,51 @@ func (o NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) Get() (v CoreP
 
 // Or returns value if set, or given parameter if does not.
 func (o NilCorePatchCorePrivacyOKCommunityLastIdentitySubmission) Or(d CorePatchCorePrivacyOKCommunityLastIdentitySubmission) CorePatchCorePrivacyOKCommunityLastIdentitySubmission {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewNilCorePatchCorePrivacyOKCommunityLastNamesSubmission returns new NilCorePatchCorePrivacyOKCommunityLastNamesSubmission with value set to v.
+func NewNilCorePatchCorePrivacyOKCommunityLastNamesSubmission(v CorePatchCorePrivacyOKCommunityLastNamesSubmission) NilCorePatchCorePrivacyOKCommunityLastNamesSubmission {
+	return NilCorePatchCorePrivacyOKCommunityLastNamesSubmission{
+		Value: v,
+	}
+}
+
+// NilCorePatchCorePrivacyOKCommunityLastNamesSubmission is nullable CorePatchCorePrivacyOKCommunityLastNamesSubmission.
+type NilCorePatchCorePrivacyOKCommunityLastNamesSubmission struct {
+	Value CorePatchCorePrivacyOKCommunityLastNamesSubmission
+	Null  bool
+}
+
+// SetTo sets value to v.
+func (o *NilCorePatchCorePrivacyOKCommunityLastNamesSubmission) SetTo(v CorePatchCorePrivacyOKCommunityLastNamesSubmission) {
+	o.Null = false
+	o.Value = v
+}
+
+// IsNull returns true if value is Null.
+func (o NilCorePatchCorePrivacyOKCommunityLastNamesSubmission) IsNull() bool { return o.Null }
+
+// SetToNull sets value to null.
+func (o *NilCorePatchCorePrivacyOKCommunityLastNamesSubmission) SetToNull() {
+	o.Null = true
+	var v CorePatchCorePrivacyOKCommunityLastNamesSubmission
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o NilCorePatchCorePrivacyOKCommunityLastNamesSubmission) Get() (v CorePatchCorePrivacyOKCommunityLastNamesSubmission, ok bool) {
+	if o.Null {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o NilCorePatchCorePrivacyOKCommunityLastNamesSubmission) Or(d CorePatchCorePrivacyOKCommunityLastNamesSubmission) CorePatchCorePrivacyOKCommunityLastNamesSubmission {
 	if v, ok := o.Get(); ok {
 		return v
 	}

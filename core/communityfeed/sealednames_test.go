@@ -52,6 +52,24 @@ func TestSealNames_OnlyTheKeyReadsAndTheSizeSaysLittle(t *testing.T) {
 	}
 }
 
+// The key built into the release is one a list can be sealed for, and a private key gives the public half it was made with.
+func TestNamesPublicKey(t *testing.T) {
+	t.Parallel()
+	if body, sent, err := SealNames(NamesPublicKey, []StuckName{{Publisher: "acme", Name: "tunnel", Why: StuckNoProduct}}, nil); err != nil || len(sent) != 1 || body == nil {
+		t.Fatalf("the built-in key seals nothing: %d, %v", len(sent), err)
+	}
+	pub, priv, err := NewNamesKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if half, err := NamesPublicHalf(priv); err != nil || half != pub {
+		t.Errorf("the public half is %q, %v; want %q", half, err, pub)
+	}
+	if _, err := NamesPublicHalf("not a key"); err == nil {
+		t.Error("not a key, and it has a public half")
+	}
+}
+
 // The form of a version holds nothing of the version.
 func TestVersionShape(t *testing.T) {
 	t.Parallel()

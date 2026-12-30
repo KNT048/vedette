@@ -36,6 +36,49 @@ func TestStuckNames_OnlyWhatNothingPlacedAndNothingThatNamesTheOwner(t *testing.
 		}
 	}
 	fi.private = nil
+	// a computer that did not report since its browser's sites are left out of the list still has them stored
+	pc := e.inv.match["pc-01"]
+	kept := pc.Software
+	pc.Software = []Software{{ID: "sw-site", Display: "Widget Studio", Vendor: "widgets", Product: "Widget Studio", Version: "1.0.0.0", Source: "agent"}}
+	pair := e.inv.match["pc-02"]
+	pair.Software = nil
+	e.inv.match["pc-01"], e.inv.match["pc-02"] = pc, pair
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := stuck(); len(got) != 0 {
+		t.Errorf("the title and the host of a web site were offered: %v", got)
+	}
+	pc.Software[0].Version = "7.2"
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := stuck(); len(got) != 1 {
+		t.Errorf("the program of that name was not offered: %v", got)
+	}
+	for _, source := range []string{"manual", "snmp"} { // a name a person typed, or a device says of itself
+		pc.Software[0].Source = source
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := stuck(); len(got) != 0 {
+			t.Errorf("a name from %s was offered: %v", source, got)
+		}
+	}
+	pair.Software = []Software{pc.Software[0]} // the same name, listed by the agent of a later device
+	pair.Software[0].ID, pair.Software[0].Source = "sw-agent", "agent"
+	e.inv.match["pc-02"] = pair
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := stuck(); len(got) != 1 {
+		t.Errorf("a name an agent lists too was not offered: %v", got)
+	}
+	pc.Software, pair.Software = kept, nil
+	e.inv.match["pc-01"], e.inv.match["pc-02"] = pc, pair
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	e.svc.SetNameMap(t.Context(), "2026.12.29.1", placed(namemap.FitFamily))
 	if got := stuck(); len(got) != 0 {
 		t.Errorf("a placed name was offered: %v", got)

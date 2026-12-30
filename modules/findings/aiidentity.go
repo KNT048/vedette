@@ -443,6 +443,7 @@ type identityAsk struct {
 	maker                             string
 	index                             []CatalogueProduct
 	link                              string
+	agent                             bool // an agent listed the program (not a name a person typed or a device said of itself)
 }
 
 // unlinkedOf is line s of a match as the identification asks about it, when s has no identity of its own (none, or only the AI's) and
@@ -460,7 +461,7 @@ func unlinkedOf(s Software, in swInfo, method string) (identityAsk, bool) {
 	if !ok {
 		return identityAsk{}, false
 	}
-	ask := identityAsk{key: nameKey{pub, name}, vendor: s.Vendor, product: s.Product, display: s.Display, version: s.Version}
+	ask := identityAsk{key: nameKey{pub, name}, vendor: s.Vendor, product: s.Product, display: s.Display, version: s.Version, agent: s.builtBy() == "agent"}
 	if !s.Packaged && s.Source != "agent" { // the lines linkOf gives a link to
 		ask.link = productKey(s)
 	}

@@ -28070,6 +28070,66 @@
                             }
                           ]
                         },
+                        "last_names_submission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sent",
+                                    "retry",
+                                    "refused",
+                                    "failed",
+                                    "not_taken"
+                                  ],
+                                  "description": "As last_submission; not_taken: the relay has no route for software identifications (an older relay an administrator runs), so they are offered again the next day"
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Program names in the list; accepted and rejected count the list as a whole, since the relay cannot read it"
+                                },
+                                "accepted": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "rejected": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "message": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "status",
+                                "items",
+                                "accepted",
+                                "rejected",
+                                "message"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last sealed list of the program names this box cannot place (its own run, apart from the research)"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "example": {
                           "type": "object",
                           "propertyNames": {
@@ -28098,6 +28158,7 @@
                         "last_feed",
                         "last_identity_submission",
                         "identity_feed",
+                        "last_names_submission",
                         "example",
                         "example_identity"
                       ],
@@ -28500,6 +28561,66 @@
                             }
                           ]
                         },
+                        "last_names_submission": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "sent",
+                                    "retry",
+                                    "refused",
+                                    "failed",
+                                    "not_taken"
+                                  ],
+                                  "description": "As last_submission; not_taken: the relay has no route for software identifications (an older relay an administrator runs), so they are offered again the next day"
+                                },
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991,
+                                  "description": "Program names in the list; accepted and rejected count the list as a whole, since the relay cannot read it"
+                                },
+                                "accepted": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "rejected": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "message": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "status",
+                                "items",
+                                "accepted",
+                                "rejected",
+                                "message"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The last sealed list of the program names this box cannot place (its own run, apart from the research)"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
                         "example": {
                           "type": "object",
                           "propertyNames": {
@@ -28528,6 +28649,7 @@
                         "last_feed",
                         "last_identity_submission",
                         "identity_feed",
+                        "last_names_submission",
                         "example",
                         "example_identity"
                       ],

@@ -220,17 +220,20 @@ type covers struct {
 	gate gateReport          // the last pass's answers of the closing gate in shadow (gateshadow.go): in memory only
 }
 
-// unlinked is every line of identity none of the devices' last full matches, once per name (the first device's reading, by device
-// id), with the devices that have it.
+// unlinked is every line of identity none of the devices' last full matches, once per name (an agent's reading before a person's or
+// the device's own word, else the first device's, by device id), with the devices that have it.
 func (c *covers) unlinked() ([]identityAsk, map[nameKey][]string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var out []identityAsk
-	devices := map[nameKey][]string{}
+	at, devices := map[nameKey]int{}, map[nameKey][]string{}
 	for _, id := range slices.Sorted(maps.Keys(c.m)) {
 		for k, a := range c.m[id].unlinked {
-			if _, ok := devices[k]; !ok {
+			if i, ok := at[k]; !ok {
+				at[k] = len(out)
 				out = append(out, a)
+			} else if a.agent && !out[i].agent {
+				out[i] = a
 			}
 			devices[k] = append(devices[k], id)
 		}
@@ -520,7 +523,7 @@ func coverOf(ctx context.Context, dm *devMatch, rows deviceRows, in causeInputs)
 			if d.unlinked == nil {
 				d.unlinked = map[nameKey]identityAsk{}
 			}
-			if _, ok := d.unlinked[ask.key]; !ok {
+			if have, ok := d.unlinked[ask.key]; !ok || ask.agent && !have.agent {
 				d.unlinked[ask.key] = ask
 			}
 		}

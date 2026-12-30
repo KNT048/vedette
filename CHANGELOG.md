@@ -4,6 +4,12 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Upgrade notes
+- The uninstall of 1.3.0 and older leaves OpenVAS behind. Use the `install.sh` of this release or a newer one to uninstall, also on a box that runs an older version. If you already uninstalled, `docs/RUNBOOK.md`, section 1, has the commands that delete what is left.
+
+### Fixed
+- `install.sh --uninstall --yes` now removes the OpenVAS that Vedette installed: its containers, over 10 GB of data, its images, and the docker-compose package Vedette added for it. Podman then goes too when nothing else uses it. An OpenVAS that was on the machine before Vedette stays, and so does all of it whenever the script cannot tell; the script says so and prints the commands to delete it. `--keep-data` keeps OpenVAS for the next install.
+
 ## [1.3.0] - 2026-12-30
 
 Published on the stable channel. Vedette reads sign-ins and changes in the logs of your devices and makes one incident of what one person did, learns to read a device of a maker it does not know, and, with an AI model, watches the logs for what fixed rules cannot see. Far more programs, packages and network devices are compared with their vulnerabilities, and far fewer questions wait for a person. Vedette lists its own problems in a system log, works behind a company proxy, writes reports with a page for management, and is faster from the first hours on. Boxes on 1.0.0 or later update in place from Settings → Updates.

@@ -20,7 +20,7 @@
    sudo sh install.sh
    ```
 
-   To check the script first, also download `install.sh.minisig` and verify it with minisign, as the README shows. The installer checks the machine before it changes anything. At the end it prints the address of the box (`https://<box>:8443`) and a **one-time setup code**. Keep `install.sh`: running it again repairs an install. If the machine reaches the Internet only through your company's proxy, add it: `sudo sh install.sh --proxy proxy.example.com:3128` (later: **Settings → Internet access**). `sudo sh install.sh --uninstall --yes` removes Vedette and deletes its data (add `--keep-data` to keep it).
+   To check the script first, also download `install.sh.minisig` and verify it with minisign, as the README shows. The installer checks the machine before it changes anything. At the end it prints the address of the box (`https://<box>:8443`) and a **one-time setup code**. Keep `install.sh`: running it again repairs an install. If the machine reaches the Internet only through your company's proxy, add it: `sudo sh install.sh --proxy proxy.example.com:3128` (later: **Settings → Internet access**). `sudo sh install.sh --uninstall --yes` removes Vedette and deletes its data and the OpenVAS it installed (add `--keep-data` to keep both); use the newest `install.sh` for it.
 
 2. **Open the address** in a browser. The certificate is self-signed: accept it once.
 

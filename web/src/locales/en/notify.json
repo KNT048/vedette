@@ -695,8 +695,8 @@
     "resendWaiting": "Sending the message again… this can take up to a minute.",
     "resendFor": "Send again via {{channel}}: {{what}} ({{time}})",
     "seen": {
-      "mark": "Mark as seen",
-      "markFor": "Mark as seen: {{what}} ({{time}})",
+      "mark": "Seen",
+      "markFor": "Seen: {{what}} ({{time}})",
       "unmark": "Not seen",
       "unmarkFor": "Take back the seen mark: {{what}} ({{time}})",
       "all_one": "Mark {{count}} failed as seen",

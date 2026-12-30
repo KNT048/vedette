@@ -1,6 +1,6 @@
 # Vedette: product description
 
-Document version: 2026-12-23, Vedette 1.2.4 (what 1.0 set out to cover: [ROADMAP.md](ROADMAP.md))
+Document version: 2026-12-30, Vedette 1.3.0 (what 1.0 set out to cover: [ROADMAP.md](ROADMAP.md))
 
 ## 1. In one sentence
 

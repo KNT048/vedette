@@ -1,7 +1,7 @@
 # Roadmap
 
 This page states what the 1.x releases promise (set with 1.0), what ships in preview, and what is not offered. The newest release is
-1.2.4 (2026-12-23); the changes of each release are in [CHANGELOG.md](../CHANGELOG.md).
+1.3.0 (2026-12-30); the changes of each release are in [CHANGELOG.md](../CHANGELOG.md).
 
 ## Who 1.0 is for
 

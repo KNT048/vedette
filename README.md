@@ -27,11 +27,16 @@ Vedette is free, open-source software for a small or mid-size office. It runs on
 
 - **Watches what attackers are using now.** The CISA list of known exploited vulnerabilities, every hour, with FIRST EPSS, CVE.org and NVD for detail; VulnCheck's list can be added. Each feed comes straight from its source, except the bulk of the NVD and CVE.org records: those start from a signed copy the project publishes each day, so a new box is ready sooner.
 - **Knows what you have.** Devices are found by listening on the network, by asking them to announce themselves and by scanning (or added by hand and by import), with vendor, model, version and open services. What a device says about itself is shown as *not confirmed* until you confirm it. Nothing is installed on staff computers.
-- **Matches the two, and says how sure it is.** Confirmed (the device reports its version) or suspected (read from a banner), reachable from the Internet or not. Older CVEs of the software you run are reported too, for an affected version. Every device says whether it was checked or what is missing to check it. When the data cannot decide, the CVE is *Not decided*, never guessed; with your own AI provider, one click reads the vendor's advisory and proposes an answer for you to confirm.
+- **Matches the two, and says how sure it is.** Confirmed (the device reports its version) or suspected (read from a banner), reachable from the Internet or not. Older CVEs of the software you run are reported too, for an affected version. Every device says whether it was checked or what is missing to check it. Programs are recognised by the many names installers, vendors and the vulnerability lists give them, and each one is compared by its maker's own release lines. When the data cannot decide, the CVE is *Not decided*, never guessed; with your own AI provider, one click reads the vendor's advisory and proposes an answer for you to confirm.
 - **Tells you what to do.** Each finding starts with the update that fixes it. For a growing set of exploited CVEs: a checked workaround, a ready firewall rule to cut off access (FortiGate, MikroTik or generic) and how to tell whether you were already hit.
 - **Tells the right people.** Email (Microsoft 365, Gmail or any SMTP server), Slack, Telegram or webhook, only for devices you have: at once for what is exploited in the wild and for attacks the box sees, the rest in an optional daily summary.
+- **Says when it is not well itself.** A backup that failed, a silent log source, a full disk or a sensor that stopped is listed in the system log with what to do, and told through the same channels; an audit log keeps who changed what, and from where.
 - **Sees your outside.** Your public IP and the domains you verify, scanned the way an attacker sees them: subdomains, open ports and services, known flaws, WordPress and plugin versions (nmap, nuclei, ZAP, and OpenVAS on a machine with enough memory). An exploited vulnerability found there shows on Home and in Findings, and each scan can send its report by email.
-- **In preview** (off by default, under Settings › Modules): scans of your internal devices, a honeypot that alerts when touched, a log receiver for known-bad connections and firewall alerts, an AI assistant with your own provider and key (it reads your log lines to watch for break-ins and to check incidents, answers questions about your devices, findings, incidents and logs, can hand you commands to run yourself, and runs nothing), and reports.
+- **In preview** (off by default, under Settings › Modules):
+  - **Logs.** Your firewalls, servers and NAS send their logs; Vedette reads who signed in, from where, and what was changed in the logs of 37 kinds of device, makes what one person did one incident, and asks *was this you?* when it needs to know. Known-bad connections and firewall alerts are read too.
+  - **An AI assistant** with your own provider and key, or a model inside your network. It watches the log lines for break-ins fixed rules cannot see, gives an incident a second opinion, helps Vedette learn to read a device of a maker it does not know, and answers questions about your devices, findings, incidents and logs. It can hand you commands to run yourself, and runs nothing.
+  - **Reports.** One page for management with what has to be decided, then a work plan for IT, by email every week or month.
+  - **Traps** that alert when touched, and safe checks of your internal devices.
 
 What it does **not** do: it does not sit in the network path, block traffic or replace your firewall, and it does not find every vulnerability. It watches and warns; the change is yours to make.
 
@@ -120,9 +125,9 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 sudo sh install.sh
 ```
 
-If the machine reaches the Internet only through your company's HTTP proxy, name it (in releases after 1.2.4): `sudo sh install.sh --proxy proxy.example.com:3128` (a user name, a password and a company certificate: [docs/RUNBOOK.md](docs/RUNBOOK.md) §8.8), and download `install.sh` itself with `curl -x`.
+If the machine reaches the Internet only through your company's HTTP proxy, name it: `sudo sh install.sh --proxy proxy.example.com:3128` (a user name, a password and a company certificate: [docs/RUNBOOK.md](docs/RUNBOOK.md) §8.8), and download `install.sh` itself with `curl -x`.
 
-Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.2.4/install.sh`.
+Each `install.sh` installs the release it comes from. To install one release in particular, use its own address, for example `https://github.com/KNT048/vedette/releases/download/v1.3.0/install.sh`.
 
 **2. Open the address it prints**, `https://<address of the machine>:8443`. The certificate is self-signed: accept it once.
 
@@ -138,7 +143,7 @@ curl -fsSLO https://github.com/KNT048/vedette/releases/latest/download/install.s
 minisign -Vm install.sh -P RWTQSA1VTnZ4e4eM2iBmUKE1/t5l9pmrScK2+wR/EohjSfFEZQ8VwT/m
 ```
 
-It must print `Trusted comment: file:install.sh version:` followed by the release you meant to install (for example `version:1.2.4`). The script itself carries the checksum of the package it installs, and the container images are checked against signing keys built into Vedette before anything starts.
+It must print `Trusted comment: file:install.sh version:` followed by the release you meant to install (for example `version:1.3.0`). The script itself carries the checksum of the package it installs, and the container images are checked against signing keys built into Vedette before anything starts.
 </details>
 
 <details>
@@ -159,7 +164,11 @@ Every option and the checks after an install: [docs/RUNBOOK.md](docs/RUNBOOK.md)
 
 ## Status
 
-**Vedette 1.2.4 is the newest stable release** (2026-12-23; 1.0, the first, came out on 2026-12-02), for everyday use in a real office. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page (going back from 1.2.4 restores the database backup taken just before the update, so later changes are lost). What changed in each release is in the [changelog](CHANGELOG.md); a machine still on a 0.1.x release moves to 1.x as [docs/UPDATES.md](docs/UPDATES.md) §2 says. Please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
+**Vedette 1.3.0 is the newest stable release** (2026-12-30; 1.0, the first, came out on 2026-12-02), for everyday use in a real office. A new install follows the stable channel and updates in place from **Settings › Updates**: every release is signed, and you can roll back to the previous version from the same page (going back from 1.3.0 restores the database backup taken just before the update, so later changes are lost).
+
+New in 1.3.0: sign-ins and changes read from your logs, an AI watch over them, a system log, networks behind a proxy, a report page for management, and far more programs and network devices compared with their vulnerabilities. **Before you update**, read its [upgrade notes](CHANGELOG.md): expect new findings that were there unseen, and shared research now also sends sealed program names ([what leaves your machine](#what-leaves-your-machine)).
+
+What changed in each release is in the [changelog](CHANGELOG.md); a machine still on a 0.1.x release moves to 1.x as [docs/UPDATES.md](docs/UPDATES.md) §2 says. Please [open an issue](https://github.com/KNT048/vedette/issues) for anything that looks wrong.
 
 ## What leaves your machine
 

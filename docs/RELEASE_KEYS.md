@@ -24,10 +24,11 @@ The cosign public key that checks the images is in [INSTALL-CONTAINER.md](INSTAL
 
 ## The feed key
 
-A fourth minisign key signs the project's **feed files only**: `research.json`, `identity.json`, `openjdk.json`, `bulletins.json` and
-`advisories.json` of the releases of [KNT048/vedette-feed](https://github.com/KNT048/vedette-feed). The feed repository's scheduled
-workflow builds, reviews and signs them once a day (`cmd/vedette-feed review`, `sign`, `verify`), so its secret half lives in that
-workflow's environment secret, not with the maintainer.
+A fourth minisign key signs the project's **feed files only**: `research.json`, `identity.json`, `openjdk.json`, `bulletins.json`,
+`advisories.json`, `channel-builds.json`, `cve-readings.json`, `names.json` and the CVE pack's manifest `cve-pack.json`, in the releases
+of [KNT048/vedette-feed](https://github.com/KNT048/vedette-feed). The feed repository's scheduled workflow builds, reviews and signs
+them once a day (`cmd/vedette-feed review`, `sign`, `verify`), so its secret half lives in that workflow's environment secret, not with
+the maintainer.
 
 | Key | ID | Public key |
 |---|---|---|

@@ -69,7 +69,7 @@ func identify(it SoftwareItem, source string) (lineIdentity, string) {
 		id.productKey = productid.Key(it.Vendor, it.Product)
 		if p, ok := productid.ByKey(id.productKey); ok && agentSource(source) { // the agent's own name of a catalogue product
 			id.line = p.Line(version)
-		} else if agentSource(source) && !it.Packaged && !productid.SiteApp(it.Vendor, version) {
+		} else if agentSource(source) && !it.Packaged && !productid.SiteApp(it.Product, it.Vendor, version) {
 			// a program no catalogue names: the release its name states (versionscheme.Named); a web site's title states none of its own
 			version = versionscheme.Named(it.Display, version)
 		}

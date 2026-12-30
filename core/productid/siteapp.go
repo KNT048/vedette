@@ -25,29 +25,32 @@ func SiteVersion(v string) bool { return siteVersion.MatchString(v) }
 // edgeSites is the maker of a site Edge installed when Edge's own entry does not name Edge.
 const edgeSites = `Microsoft\Edge`
 
-// SiteApp says a program of a Windows computer stored under this maker is a web site a browser installed as an app: a Chromium browser
-// writes its own folder as the publisher, Edge the site's host name on the app package it makes.
-func SiteApp(maker, version string) bool {
-	if version == "1.0" {
+// SiteApp says program name of a Windows computer, stored under this maker, is a web site a browser installed as an app: a Chromium
+// browser writes its own folder as the publisher, Edge the site's host name on the app package it makes. A program that states no
+// publisher is stored under its own name, whatever that name looks like ("paint.net"), and is no site.
+func SiteApp(name, maker, version string) bool {
+	switch {
+	case maker == name:
+		return false
+	case version == "1.0":
 		return strings.Contains(maker, `\`) || siteBrowsers[maker]
 	}
 	return SiteVersion(version) && (maker == edgeSites || siteHost.MatchString(maker))
 }
 
-// SiteMaker is the maker a web site of the Windows program list is stored under, "" when the entry is a program. In the Uninstall list
-// Edge writes the site's title again as the publisher, and on the package a host of one word can be the title in lower case. Such a site
-// is stored under Edge's folder: a program that states no publisher is stored under its own name, and is no site. Of 17,620 programs of
-// the public package index two write their own name at "1.0".
+// SiteMaker is the maker a web site of the Windows program list is stored under, "" when the entry is a program: the publisher as sent,
+// but Edge's folder where the publisher is the site's title again. Edge writes that in the Uninstall list, and on the package when the
+// host is the title in lower case. Of 17,620 programs of the public package index two write their own name at "1.0".
 func SiteMaker(name, publisher, version string) string {
 	title := publisher == name
 	if version != "1.0" {
-		title = !title && publisher == strings.ToLower(name) && !strings.Contains(publisher, " ")
+		title = publisher == strings.ToLower(name) && !strings.Contains(publisher, " ")
 	}
 	switch {
-	case SiteApp(publisher, version):
-		return publisher
 	case title && SiteVersion(version):
 		return edgeSites
+	case SiteApp(name, publisher, version):
+		return publisher
 	}
 	return ""
 }

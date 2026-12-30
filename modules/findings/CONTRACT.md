@@ -1830,8 +1830,9 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   INV-35). On a Windows device an agent's line at the constant version of such a site (1.0, or 1.0.0.n) whose maker is a Chromium browser's
   folder or the site's host is the title of a page: the match leaves it out, so it opens nothing, asks nothing, is not asked of an AI and is
   offered to nobody (INV-75). A program that states no publisher is stored under its own name and is compared at those versions like any
-  other. What an older release opened on a site closes as `data_corrected`, never as a patch, also when that release had stored the line
-  under its title or as the catalogue's product and it goes with the agent's next list, which gives the site itself (`goneSiteNote`).
+  other, whatever that name looks like. What an older release opened on a site closes as `data_corrected`, never as a patch. A site that
+  release had stored under its title or as the catalogue's product is compared as before until the agent's next list, which gives the site
+  itself; the finding of the line that goes then closes the same way (`goneSiteNote`).
   `TestMatch_ASiteInstalledAsAnAppIsNoProgram`, `TestReconcile_ASitesFindingIsTakenBackNotPatched`,
   `TestReconcile_ASiteNamedAsAProductIsTakenBackWhenItsLineGoes`, `TestASiteInstalledAsAnAppIsNoProgramOfItsName` (cmd/vedette).
 - **INV-6d** (S-INV-2; `replaced.go`) **A finding that opens or closes because a newer reading replaced a person's version says so.**

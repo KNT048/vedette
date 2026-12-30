@@ -349,7 +349,7 @@ func eachListName(v Vuln, f func(l *productid.ListedName)) {
 // siteApp says agent line s of a Windows device is a web site a browser installed as an app (productid.SiteApp): a page's title at a
 // constant version. It stays in the device's software, and the match reads it as no program (withoutSites).
 func siteApp(a Asset, s Software) bool {
-	return s.builtBy() == "agent" && !s.Packaged && familyOf(a.AgentOS) == "windows" && productid.SiteApp(s.Vendor, s.Version)
+	return s.builtBy() == "agent" && !s.Packaged && familyOf(a.AgentOS) == "windows" && productid.SiteApp(s.Product, s.Vendor, s.Version)
 }
 
 // withoutSites is sws without the web sites among them.

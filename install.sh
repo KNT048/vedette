@@ -1606,45 +1606,55 @@ remove_zap_fence() {
 }
 
 # remove_openvas: the OpenVAS that vedette-host installed (Greenbone's compose project, which Vedette switches on by itself), in a full
-# uninstall only. The project has Greenbone's own name, so one the administrator ran before Vedette looks the same and Vedette then
-# worked on it: its volumes are older than this install. It is Vedette's only when vedette-host ran one here (its folder in the state), every
-# container of the project carries the label vedette-host gives and every volume of it was made after Vedette was installed ($HOST_STATE/host.lock,
-# an empty file made once at the first start). Otherwise, and when podman does not answer, all of it stays and the summary says how to remove it.
-# Nothing is forced away from another container: a volume, network or image something else uses stays. Removing the volumes takes minutes (over 10 GB).
+# uninstall only. The project has Greenbone's own name, so one the administrator ran before looks the same once Vedette has worked on it:
+# only its volumes are older. It is Vedette's only when vedette-host ran one here (its folder $HOST_STATE/greenbone, made just before the first
+# start), every container of the project carries the label vedette-host gives and every volume of it is newer than that folder. Otherwise, and
+# when podman does not answer, all of it stays and the summary says how to remove it. Nothing is forced away from another container: a volume,
+# network or image something else uses stays. It comes after everything of Vedette's own, because it can take long (over 10 GB of files) and a
+# podman command that runs out of time ends all that follow.
 OV_PROJECT=greenbone-community-edition
 remove_openvas() {
 	ov_label="label=com.docker.compose.project=$OV_PROJECT"
 	if ! ov_ctrs=$(pm ps -aq --no-trunc --filter "$ov_label") || ! ov_vols=$(pm volume ls -q --filter "$ov_label"); then
-		warn "podman did not say whether OpenVAS is on this box: if it is, it stays"
+		warn "podman did not say whether OpenVAS is on this box: if it is, it stays. $(openvas_by_hand)"
 		return 0
 	fi
 	if ! openvas_is_ours; then
-		say "kept OpenVAS with its data: it was on this box before this install of Vedette, or that could not be ruled out. To delete it: podman rm -f -v \$(podman ps -aq --filter $ov_label); podman volume rm \$(podman volume ls -q --filter $ov_label); podman network rm ${OV_PROJECT}_default"
+		say "kept OpenVAS with its data: it was on this box before Vedette used it, or that could not be ruled out. $(openvas_by_hand)"
 		return 0
 	fi
 	[ -d "$HOST_STATE/greenbone" ] || return 0
 	[ -z "$ov_ctrs$ov_vols" ] || say "removing the OpenVAS that Vedette installed, with its data (this can take a few minutes)"
 	PM_LIMIT=900
+	ov_failed=
 	# shellcheck disable=SC2086 # container ids, one word each; -v: the volumes without a name that belong to them
-	[ -z "$ov_ctrs" ] || pm rm -f -v -t 5 $ov_ctrs >/dev/null || warn "podman could not remove every container of OpenVAS"
+	[ -z "$ov_ctrs" ] || pm rm -f -v -t 5 $ov_ctrs >/dev/null || ov_failed=1
 	for v in $ov_vols; do
-		pm volume rm "$v" >/dev/null || warn "podman could not remove the volume $v of OpenVAS: left in place"
+		pm volume rm "$v" >/dev/null || ov_failed=1
 	done
-	PM_LIMIT=
 	remove_ours network "${OV_PROJECT}_default"
 	pm images --format '{{.ID}} {{.Repository}}' | awk '
 		$2 ~ /^registry\.community\.greenbone\.net\/community\/[a-z0-9-]+$/ { ours[$1] = 1; next }
 		{ other[$1] = 1 }
 		END { for (i in ours) if (!(i in other)) print i }' | while read -r id; do rmi_ours "$id"; done
+	PM_LIMIT=
+	[ -z "$ov_failed" ] || warn "podman could not remove all of OpenVAS (something else may use it). $(openvas_by_hand)"
 	rm -rf /run/vedette-greenbone
 	openvas_provider
+}
+
+# openvas_by_hand: how to delete what stayed; the script cannot be run again for it, its records are gone by then
+openvas_by_hand() {
+	printf '%s' "To delete it with its data: podman rm -f -v \$(podman ps -aq --filter $ov_label); podman volume rm \$(podman volume ls -q --filter $ov_label); podman network rm ${OV_PROJECT}_default"
 }
 
 # openvas_is_ours: the rule above on $ov_ctrs and $ov_vols; true as well when there is nothing of OpenVAS
 openvas_is_ours() {
 	[ -n "$ov_ctrs$ov_vols" ] || return 0
-	[ -d "$HOST_STATE/greenbone" ] && [ -f "$HOST_STATE/host.lock" ] || return 1
-	ov_since=$(stat -c %Y "$HOST_STATE/host.lock") || return 1
+	[ -d "$HOST_STATE/greenbone" ] || return 1
+	# the time the folder was made (%W); its other times change at every start of OpenVAS. 0 or - on a file system that does not keep it
+	ov_since=$(stat -c %W "$HOST_STATE/greenbone") || return 1
+	case $ov_since in '' | 0 | *[!0-9]*) return 1 ;; esac
 	for c in $ov_ctrs; do
 		[ "$(pm container inspect --format '{{index .Config.Labels "io.vedette.started-by"}}' "$c")" = vedette-host ] || return 1
 	done
@@ -1655,16 +1665,18 @@ openvas_is_ours() {
 	done
 }
 
-# openvas_provider: the package of docker-compose v2 joins the packages this script asked for, so purge_added_packages decides about it, when
+# openvas_provider: the package of docker-compose v2 joins the packages this script asked for and apt installed for it (both lists: Debian's
+# podman Suggests it, which autoremove counts as a need), so purge_added_packages decides about it, when
 # vedette-host installed it for OpenVAS: the host's note says so, or for a box of 1.3.0 or older, which left none, apt's history has the host's
 # own command. Not next to a Docker engine, whose "docker compose" it then is.
 openvas_provider() {
-	if installed_pkg docker.io || installed_pkg docker-ce; then return 0; fi
+	if have dockerd || installed_pkg docker.io || installed_pkg docker-ce; then return 0; fi
 	for p in docker-compose-v2 docker-compose; do
 		installed_pkg "$p" || continue
 		if grep -qx "$p" "$HOST_STATE/greenbone-provider.installed" 2>/dev/null ||
 			zcat -f "$APT_HISTORY" "$APT_HISTORY".*.gz 2>/dev/null | grep -qxF "Commandline: /usr/bin/apt-get -y -q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold --no-remove --no-install-recommends install $p"; then
 			add_line "$STATE/asked-packages" "$p"
+			add_line "$STATE/installed-by-us" "$p"
 		fi
 	done
 }
@@ -2158,7 +2170,6 @@ do_uninstall() {
 	fi
 	# the egress fence of a passive web scan the host did not get to clean up (zap.baseline), after its container
 	remove_zap_fence
-	if [ -z "$KEEP_DATA" ] && have podman; then remove_openvas; fi
 	remove_podman_socket
 	if have podman; then
 		for v in vedette-creds-passive vedette-creds-active vedette-hp-log; do
@@ -2166,6 +2177,7 @@ do_uninstall() {
 		done
 		remove_images
 	fi
+	if [ -z "$KEEP_DATA" ] && have podman; then remove_openvas; fi
 	podman_stays
 	restore_runtime
 	say "removing packages"

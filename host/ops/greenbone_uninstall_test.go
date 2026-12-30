@@ -44,11 +44,14 @@ func TestInstallSh_UninstallNeverWipesPodman(t *testing.T) {
 	if stays := strings.Index(do, "\n\tpodman_stays\n"); stays < at {
 		t.Error("remove_openvas runs after podman_stays: podman would stay for an OpenVAS that is gone")
 	}
+	if own := strings.Index(do, "\t\tremove_images\n"); own < 0 || own > at {
+		t.Error("remove_openvas runs before Vedette's own volumes and images are gone: a slow removal would leave them")
+	}
 }
 
 // A full uninstall removes the OpenVAS that vedette-host installed and no other one. The project's name is Greenbone's own, so
-// a project that was here before Vedette looks the same: any container without Vedette's label, any volume older than the install, no trace
-// that vedette-host ran one, or a podman that does not answer, and the whole of it stays.
+// a project that was here before looks the same: any container without Vedette's label, any volume older than vedette-host's own first
+// start of OpenVAS, no trace that vedette-host ran one, or a podman that does not answer, and the whole of it stays.
 func TestInstallSh_UninstallRemovesOnlyTheOpenVASVedetteInstalled(t *testing.T) {
 	t.Parallel()
 	const (
@@ -62,8 +65,9 @@ func TestInstallSh_UninstallRemovesOnlyTheOpenVASVedetteInstalled(t *testing.T) 
 	for name, tc := range map[string]struct {
 		ctrs, vols string // "id label" and "name unix-time" lines; "-" is no label
 		noFolder   bool   // vedette-host never ran OpenVAS here
-		noLock     bool
-		psExit     string
+		noBirth    bool   // the file system does not say when a folder was made
+		dockerd    bool
+		fails      string // the podman command that fails
 		user       string // a container of someone else that uses what is asked about
 		marker     string // greenbone-provider.installed
 		history    string // apt's history
@@ -79,11 +83,15 @@ func TestInstallSh_UninstallRemovesOnlyTheOpenVASVedetteInstalled(t *testing.T) 
 		"the provider serves a Docker engine":  {want: all, marker: "docker-compose-v2\n", installed: "docker.io\ndocker-compose-v2\n"},
 		"switched off: only the volumes":       {ctrs: "none", want: all[1:]},
 		"a container without the label":        {ctrs: "c1 vedette-host\nc2 -\n", wantKept: true},
-		"a volume older than the install":      {vols: project + "_vt_data_vol 2000\n" + project + "_psql_data_vol 999\n", wantKept: true},
+		"a volume older than Vedette's use":    {vols: project + "_vt_data_vol 2000\n" + project + "_psql_data_vol 999\n", wantKept: true},
 		"a volume whose age podman cannot say": {vols: project + "_vt_data_vol <nil>\n", wantKept: true},
 		"no trace of vedette-host's OpenVAS":   {noFolder: true, wantKept: true},
-		"the time of the install is not known": {noLock: true, wantKept: true},
-		"podman does not answer":               {psExit: "125"},
+		"the time of the first start is lost":  {noBirth: true, wantKept: true},
+		"podman does not list containers":      {fails: "ps -aq"},
+		"podman does not list volumes":         {fails: "volume ls"},
+		"podman does not show a container":     {fails: "container inspect", wantKept: true},
+		"podman does not show a volume":        {fails: "volume inspect", wantKept: true},
+		"a Docker engine of another package":   {want: all, marker: "docker-compose-v2\n", dockerd: true},
 		"no OpenVAS at all":                    {ctrs: "none", vols: "none", noFolder: true},
 		"the images serve another project":     {user: "their-gvmd", want: all[:3]},
 	} {
@@ -113,9 +121,6 @@ func TestInstallSh_UninstallRemovesOnlyTheOpenVASVedetteInstalled(t *testing.T) 
 			if tc.marker != "" {
 				files[filepath.Join(host, "greenbone-provider.installed")] = tc.marker
 			}
-			if !tc.noLock {
-				files[filepath.Join(host, "host.lock")] = ""
-			}
 			for p, v := range files {
 				if err := os.WriteFile(p, []byte(v), 0o600); err != nil {
 					t.Fatal(err)
@@ -127,11 +132,19 @@ func TestInstallSh_UninstallRemovesOnlyTheOpenVASVedetteInstalled(t *testing.T) 
 				}
 			}
 			fakeProgram(t, dir, "dpkg-query", fakeDpkgQuery)
-			fakeProgram(t, dir, "stat", "echo 1000\n")
+			birth := "1000"
+			if tc.noBirth {
+				birth = "0"
+			}
+			fakeProgram(t, dir, "stat", `[ "$2" = %W ] && echo `+birth+"\n")
+			if tc.dockerd {
+				fakeProgram(t, dir, "dockerd", "")
+			}
 			fakeProgram(t, dir, "zcat", `[ "$1" = -f ] && cat "$2"`+"\n")
 			fakeProgram(t, dir, "podman", `last=; for a in "$@"; do last=$a; done
+[ "$1 $2" != "$FAILS" ] || exit 125
 case "$1 $2" in
-"ps -aq") [ "$last" = label=com.docker.compose.project=greenbone-community-edition ] || exit 1; awk '{ print $1 }' "$FAKE/ctrs"; exit ${PS_EXIT:-0} ;;
+"ps -aq") [ "$last" = label=com.docker.compose.project=greenbone-community-edition ] || exit 1; awk '{ print $1 }' "$FAKE/ctrs" ;;
 "ps -a") cat "$FAKE/users" ;;
 "volume ls") [ "$last" = label=com.docker.compose.project=greenbone-community-edition ] || exit 1; awk '{ print $1 }' "$FAKE/vols" ;;
 "container inspect") awk -v c="$last" '$1 == c && $2 != "-" { print $2 }' "$FAKE/ctrs" ;;
@@ -143,9 +156,9 @@ case "$1 $2" in
 esac
 `)
 			out, err := runInstallShFns(t, dir,
-				[]string{"FAKE=" + dir, "STATE=" + state, "HOST_STATE=" + host, "TMP=" + t.TempDir(), "PS_EXIT=" + tc.psExit, "PM_LIMIT=",
+				[]string{"FAKE=" + dir, "STATE=" + state, "HOST_STATE=" + host, "TMP=" + t.TempDir(), "FAILS=" + tc.fails, "PM_LIMIT=",
 					"OV_PROJECT=" + project, "APT_HISTORY=" + filepath.Join(dir, "history.log")},
-				[]string{"remove_openvas", "openvas_is_ours", "openvas_provider", "pm", "others_use", "remove_ours", "rmi_ours", "add_line"},
+				[]string{"remove_openvas", "openvas_is_ours", "openvas_by_hand", "openvas_provider", "pm", "others_use", "remove_ours", "rmi_ours", "add_line"},
 				installShLine(t, "installed_pkg")+"remove_openvas\n")
 			if err != nil {
 				t.Fatalf("remove_openvas: %v\n%s", err, out)
@@ -157,9 +170,14 @@ esac
 			if kept := strings.Contains(out, "kept OpenVAS with its data"); kept != tc.wantKept {
 				t.Errorf("says it is kept: %v, want %v\n%s", kept, tc.wantKept, out)
 			}
-			asked, _ := os.ReadFile(filepath.Join(state, "asked-packages")) //nolint:gosec // G304: a file of the test's own temp dir
-			if string(asked) != tc.wantAsked {
-				t.Errorf("packages to purge %q, want %q", asked, tc.wantAsked)
+			if tc.fails != "" && !strings.Contains(out, "podman rm -f -v $(podman ps -aq") {
+				t.Errorf("does not say how to delete it by hand:\n%s", out)
+			}
+			for _, list := range []string{"asked-packages", "installed-by-us"} {
+				got, _ := os.ReadFile(filepath.Join(state, list)) //nolint:gosec // G304: a file of the test's own temp dir
+				if string(got) != tc.wantAsked {
+					t.Errorf("%s %q, want %q", list, got, tc.wantAsked)
+				}
 			}
 		})
 	}

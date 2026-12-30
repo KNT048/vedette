@@ -37,7 +37,8 @@ import (
 // The third compose file is Greenbone's own tags of the pinned images, which the host writes only when Greenbone's registry no longer
 // has a pinned image (greenbone_images.go). The volume inspect finds the scanner's log, which the host bounds (greenbone_log.go).
 // The project's name, volumes and images are Greenbone's own, so one that was here before Vedette looks the same: a full install.sh
-// --uninstall removes the project only when every container carries Vedette's label and every volume is newer than the install.
+// --uninstall removes the project only when every container carries Vedette's label and every volume is newer than <state>/greenbone, which
+// the first up makes.
 // The two compose files ship in the vedette-host package (deploy/greenbone): Greenbone's file, unmodified apart from the digest pins, and
 // Vedette's override (the gvmd socket on a host directory, the web interface and its helpers off, the SCAP and CERT data off, labels, a 10 MB log file and a
 // memory limit per service).

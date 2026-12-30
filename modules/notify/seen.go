@@ -47,16 +47,17 @@ SELECT ifnull(sum(ok = 1), 0), ifnull(sum(bad AND seen_at IS NULL), 0), ifnull(s
   ifnull(max(CASE WHEN bad AND seen_at IS NULL THEN at END), '') FROM x`
 
 // MarkSeen sets (or, seen false, takes back) the seen mark (POST /notify/history/seen). ids names the messages; or until names every
-// alert the count holds (the last seenDays days) whose attempt is not after it, so one that failed after the person looked stays counted. Only a message that did
-// not arrive can carry the mark; any other id is left alone. It returns the messages it changed, so the same call can be taken back.
-// One audit row for the call.
+// alert the count holds (the last seenDays days) whose attempt is not after it, so one that failed after the person looked stays counted.
+// The API writes times to the second and an attempt is kept to the millisecond: until stands for its whole second, or the newest failure,
+// the one it was read from, would never be marked. Only a message that did not arrive can carry the mark; any other id is left alone.
+// It returns the messages it changed, so the same call can be taken back. One audit row for the call.
 func (s *Service) MarkSeen(ctx context.Context, actor string, ids []string, until time.Time, seen bool) ([]string, error) {
 	if (len(ids) == 0) == until.IsZero() || len(ids) > maxSeen || !until.IsZero() && !seen {
 		return nil, apierr.New(http.StatusBadRequest, "invalid", "Name the messages, or the time up to which every failed one is seen.")
 	}
 	where, args, by := `s.ok = 0 AND s.delayed = 0`, []any{}, ""
 	if !until.IsZero() {
-		where, args = waitingFailure+` AND s.at >= ? AND s.at <= ?`, append(args, store.FormatTS(s.now().AddDate(0, 0, -seenDays)), store.FormatTS(until))
+		where, args = waitingFailure+` AND s.at >= ? AND s.at < ?`, append(args, store.FormatTS(s.now().AddDate(0, 0, -seenDays)), store.FormatTS(until.Truncate(time.Second).Add(time.Second)))
 		by = `INDEXED BY notify_send_at_ix`
 	} else {
 		where += ` AND s.id IN (?` + strings.Repeat(", ?", len(ids)-1) + `)`

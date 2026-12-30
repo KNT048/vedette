@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Popover } from 'radix-ui'
-import { ChevronDown } from 'lucide-react'
+import { Check, ChevronDown } from 'lucide-react'
 import { api } from '@/lib/api'
 import { fmtDateTime, fmtRelative } from '@/lib/format'
 import { useModuleEnabled } from '@/lib/modules'
@@ -90,7 +90,7 @@ export function PipelineStatus() {
             <Step tone={feedTone} name={t('layout.pipeline.feed')} to="/settings/feeds" onGo={() => setOpen(false)}>{feedLine}</Step>
             {findingsOn ? <Step tone={pass ? 'ok' : 'off'} name={t('layout.pipeline.match')}>{matchLine}</Step> : null}
             {alertLine ? <Step tone={alerts === null ? 'off' : failed ? 'warn' : 'ok'} name={t('layout.pipeline.alerts')} to="/settings/channels/history" onGo={() => setOpen(false)}
-              action={failed && canMark && alerts?.last_failed_at ? <Button size="sm" className="mt-1.5 w-fit" busy={mark.isPending} busyLabel={t('busy.saving')} title={t('notify:history.seen.hint')} onClick={() => run({ until: alerts.last_failed_at! })}>{t('notify:history.seen.mark')}</Button> : null}>{alertLine}</Step> : null}
+              action={failed && canMark && alerts?.last_failed_at ? <Button size="sm" className="-my-1 shrink-0" busy={mark.isPending} busyLabel={t('busy.saving')} title={t('notify:history.seen.hint')} onClick={() => run({ until: alerts.last_failed_at! })}><Check aria-hidden />{t('notify:history.seen.mark')}</Button> : null}>{alertLine}</Step> : null}
           </ol>
         </Popover.Content>
       </Popover.Portal>
@@ -102,16 +102,18 @@ function Dot({ tone }: { tone: Tone }) {
   return <i aria-hidden className={cn('size-1.75 shrink-0 rounded-full', tone === 'ok' ? 'bg-ok-vivid ring-3 ring-ok-soft' : tone === 'warn' ? 'bg-warn-vivid ring-3 ring-warn-soft' : 'bg-control ring-3 ring-off-soft')} />
 }
 
-/** One step: its state dot, its name (a link to where it is set up), and one line of what it last did and does next. */
+/** One step: its state dot, its name (a link to where it is set up) with its action at the right, and one line of what it last did and does next. */
 function Step({ tone, name, to, onGo, action, children }: { tone: Tone; name: string; to?: string; onGo?: () => void; action?: ReactNode; children: ReactNode }) {
   const title = <span className="text-sm font-medium text-ink">{name}</span>
   return (
     <li className="grid grid-cols-[16px_minmax(0,1fr)] items-baseline gap-x-2 rounded-md px-2.5 py-2">
       <span className="grid h-5 place-items-center self-start"><Dot tone={tone} /></span>
       <span className="grid gap-0.5">
-        {to ? <Link to={to} onClick={onGo} className="w-fit no-underline underline-offset-3 hover:underline">{title}</Link> : title}
+        <span className="flex items-center justify-between gap-2">
+          {to ? <Link to={to} onClick={onGo} className="w-fit no-underline underline-offset-3 hover:underline">{title}</Link> : title}
+          {action}
+        </span>
         <span className="text-meta text-muted">{children}</span>
-        {action}
       </span>
     </li>
   )

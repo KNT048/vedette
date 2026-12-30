@@ -297,6 +297,8 @@ function history(): HistoryItem[] {
   return [...inc, ...vul, ...apr].sort((a, b) => b.at.localeCompare(a.at))
 }
 
+/** The box's API writes times to the second. */
+const toSecond = (iso: string) => new Date(iso).toISOString().slice(0, 19) + 'Z'
 /** The alerts that did not arrive since a time, wait for no resend and were not resent with success (notify's waitingFailure). */
 function waitingFailures(since: string): HistoryItem[] {
   const rows = history().filter((h) => h.at >= since && (h.kind === 'incident' || h.kind === 'vuln'))
@@ -309,7 +311,7 @@ export function sentSince(since: string): { sent: number; failed: number; seen: 
   const rows = history().filter((h) => h.at >= since && (h.kind === 'incident' || h.kind === 'vuln'))
   const bad = waitingFailures(since)
   const failed = bad.filter((h) => !h.seen_at) // newest first, as history() is
-  return { sent: rows.filter((h) => h.ok).length, failed: failed.length, seen: bad.length - failed.length, last_failed_at: failed[0]?.at ?? null }
+  return { sent: rows.filter((h) => h.ok).length, failed: failed.length, seen: bad.length - failed.length, last_failed_at: failed[0] ? toSecond(failed[0].at) : null }
 }
 
 /** #825: the open incidents (new, acknowledged) and the urgent ones (high, critical), as notify.OpenIncidents. */
@@ -814,7 +816,7 @@ export const handlers = [
     const denied = guard('operator'); if (denied) return denied
     const b = (await request.json()) as { ids?: string[]; until?: string; seen: boolean }
     if (!b.ids?.length === !b.until || (b.until && !b.seen)) return fail(400, 'invalid', 'Name the messages, or the time up to which every failed one is seen.')
-    const ids = history().filter((h) => !h.ok && !h.delayed && !!h.seen_at !== b.seen && (b.ids ? b.ids.includes(h.id) : waitingFailures(daysAgo(7)).some((x) => x.id === h.id) && h.at <= b.until!)).map((h) => h.id)
+    const ids = history().filter((h) => !h.ok && !h.delayed && !!h.seen_at !== b.seen && (b.ids ? b.ids.includes(h.id) : waitingFailures(daysAgo(7)).some((x) => x.id === h.id) && toSecond(h.at) <= toSecond(b.until!))).map((h) => h.id)
     for (const id of ids) { if (b.seen) seenMarks.set(id, { seen_at: nowIso(), seen_by: currentUser()?.email ?? 'admin@acme.example' }); else seenMarks.delete(id) }
     if (ids.length) audit(b.seen ? 'notify.failed_seen' : 'notify.failed_unseen', `Messages that did not arrive: ${ids.length}`, '')
     return HttpResponse.json({ ids })

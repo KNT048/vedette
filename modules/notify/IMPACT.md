@@ -275,6 +275,8 @@ The only caller in every item is `response` (through the adapter in `cmd/vedette
 
 - Read by `SentSince` (findings' overview: Home, the top bar), `lastDeliveries` (the channel's row), the incidents' and findings' sends, History. A new place that warns about a failed message reads it too.
 - A new row (Send again that fails, a new alert) carries no mark: it must warn again.
+- `until` is `alerts.last_failed_at` of findings' overview sent back by the top bar (`PipelineStatus.tsx`). `notify_send.at` keeps milliseconds and the API writes none, so `MarkSeen` takes the whole second `until` names (`TestMarkSeenUntilHoldsTheNewestFailure`); an exact compare leaves the newest failure counted for good. The sample data (`mocks.ts`, `toSecond`) writes it to the second too. Any other time a client reads and sends back to be compared with a stored one needs the same care.
+- The words: "Seen" in the top bar and History, "Not seen" (takes it back) in History (`notify.json`, `history.seen`), "(seen)" beside the count (`common.json`, `layout.pipeline.alertsSeen`), the rule in `docs/UI.md`.
 - `modules/core/export_policy.go` classifies both columns (exported).
 
 ## Modifying: Not sent and the resend mark (INV-29; `notSentNotices`, `untold`, `notify_send.resend_of`)

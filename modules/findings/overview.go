@@ -117,6 +117,7 @@ type Overview struct {
 		Findings   int            `json:"findings"`
 		ByStatus   StatusCounts   `json:"by_status"`
 		BySeverity SeverityCounts `json:"by_severity"` // the bands add up to Findings
+		NewsAt     *string        `json:"news_at"`     // openNews: the menu's mark
 	} `json:"open"`
 	Devices struct {
 		Total    int                `json:"total"` // the added devices, as the Devices page lists them
@@ -229,11 +230,14 @@ func (h *FindingHandlers) Overview(ctx context.Context) (*Overview, error) {
 		}
 	}
 	if src.Incidents != nil && notifyOn {
-		open, urgent, err := src.Incidents(ctx)
+		open, urgent, news, err := src.Incidents(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("findings: overview: counting incidents: %w", err)
 		}
 		o.Incidents = &SummaryIncidents{Open: open, Urgent: urgent}
+		if news != "" {
+			o.Incidents.NewsAt = &news
+		}
 	}
 	return &o, nil
 }
@@ -491,6 +495,9 @@ func (h *FindingHandlers) overviewIn(ctx context.Context, src HomeSources, now t
 	if o.Open.BySeverity, err = s.openBySeverity(ctx); err != nil {
 		return nil, err
 	}
+	if o.Open.NewsAt, err = s.openNews(ctx); err != nil {
+		return nil, err
+	}
 	o.Fixes = fixTotals(gs)
 	if o.Exploited, err = s.exploitedEvidence(ctx); err != nil {
 		return nil, err
@@ -651,6 +658,41 @@ func (s *Service) openByLayer(ctx context.Context, c *StatusCounts) error {
 		c.add(u.f.Urgency, 1)
 	}
 	return nil
+}
+
+// openNews is when an open finding of the first four layers last became news, on a device nobody ignored; nil for none. News is a
+// finding made at such a layer (its urgency is as old as it is: no rise says so), and what alerts tell of an older one (Tell): a rise told
+// as news or in a first-run summary, and one that opened again. A rise under the Backlog mark is not. A public target's finding is news when it was first seen, or its reason began. The menu marks Findings when it is later than the
+// person's last look at the list.
+func (s *Service) openNews(ctx context.Context) (*string, error) {
+	rows, args, _, _, err := s.where(ctx, StateOpen, ListFilter{})
+	if err != nil {
+		return nil, err
+	}
+	var news string
+	if err := s.rd(ctx).QueryRowContext(ctx, `SELECT max(ifnull(max(CASE WHEN urgency_at = first_seen THEN first_seen END), ''), ifnull(max((SELECT max(e.ts) FROM fnd_finding_event e WHERE e.finding_id = fnd_finding.id
+		AND (e.kind = ? OR e.kind = ? AND json_extract(e.detail, '$.tell') IN (?, ?)))), '')) FROM fnd_finding WHERE urgency < ? AND `+rows,
+		append([]any{string(EvReopened), string(EvUrgencyChanged), tellName(TellNews, false), tellName(TellFirstRun, false), UrgencyUpdate}, args...)...).Scan(&news); err != nil {
+		return nil, fmt.Errorf("findings: overview: reading the newest urgent finding: %w", err)
+	}
+	ps, err := s.public(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range ps.open() {
+		if u.f.Urgency >= UrgencyUpdate {
+			continue
+		}
+		for _, at := range []time.Time{u.f.FirstSeen, u.f.UrgencyAt} {
+			if !at.IsZero() {
+				news = max(news, store.FormatTS(at))
+			}
+		}
+	}
+	if news == "" {
+		return nil, nil
+	}
+	return &news, nil
 }
 
 // openBySeverity counts the open findings of devices nobody ignored by the band of their CVE's score, as By fix counts each card

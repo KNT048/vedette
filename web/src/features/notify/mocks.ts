@@ -313,9 +313,10 @@ export function sentSince(since: string): { sent: number; failed: number; seen: 
 }
 
 /** #825: the open incidents (new, acknowledged) and the urgent ones (high, critical), as notify.OpenIncidents. */
-export function openIncidents(): { open: number; urgent: number } {
+export function openIncidents(): { open: number; urgent: number; news_at: string | null } {
   const open = incidents.get().filter((i) => i.status !== 'resolved')
-  return { open: open.length, urgent: open.filter((i) => i.status === 'new' && (i.severity === 'high' || i.severity === 'critical')).length }
+  const urgent = open.filter((i) => i.status === 'new' && (i.severity === 'high' || i.severity === 'critical'))
+  return { open: open.length, urgent: urgent.length, news_at: urgent.map((i) => i.first_seen).sort().at(-1) ?? null }
 }
 
 /** A saved secret is returned as a mark, never a character of it (as the box does). */

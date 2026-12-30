@@ -20,7 +20,7 @@ export const useChannels = (opts: { retry?: boolean; enabled?: boolean } = {}) =
 
 function useInvalidating<V, R>(fn: (v: V) => Promise<R>) {
   const qc = useQueryClient()
-  // The nav badge and Home count open incidents from GET /findings/overview: read it again too, or the badge keeps the old count
+  // Home counts open incidents, and the menu marks new ones, from GET /findings/overview: read it again too, or they stay as they were
   return useMutation({ mutationFn: fn, onSuccess: () => { void qc.invalidateQueries({ queryKey: ['notify'] }); void qc.invalidateQueries({ queryKey: ['findings', 'model', 'overview'] }) } })
 }
 

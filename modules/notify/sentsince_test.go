@@ -48,12 +48,12 @@ func TestSentSinceCountsAlertsArrivedAndFailedNotDelayedNotResent(t *testing.T) 
 	}
 }
 
-// OpenIncidents (#825, the shell's nav badge and Home): the incidents of the Open tab (new, acknowledged) and, of them, the new high and
+// OpenIncidents (#825, Home): the incidents of the Open tab (new, acknowledged) and, of them, the new high and
 // critical ones (an acknowledged one is in someone's hands); resolved incidents do not count.
 func TestOpenIncidentsCountsOpenAndUrgent(t *testing.T) {
 	e := newEnv(t)
-	if open, urgent, err := e.svc.OpenIncidents(e.ctx()); err != nil || open != 0 || urgent != 0 {
-		t.Fatalf("none: %d, %d, %v", open, urgent, err)
+	if open, urgent, news, err := e.svc.OpenIncidents(e.ctx()); err != nil || open != 0 || urgent != 0 || news != "" {
+		t.Fatalf("none: %d, %d, %q, %v", open, urgent, news, err)
 	}
 	e.write(func(tx *sql.Tx) error {
 		for i, r := range []struct{ severity, status string }{
@@ -71,8 +71,58 @@ func TestOpenIncidentsCountsOpenAndUrgent(t *testing.T) {
 		}
 		return nil
 	})
-	if open, urgent, err := e.svc.OpenIncidents(e.ctx()); err != nil || open != 4 || urgent != 1 {
+	if open, urgent, _, err := e.svc.OpenIncidents(e.ctx()); err != nil || open != 4 || urgent != 1 {
 		t.Fatalf("OpenIncidents = %d open, %d urgent, %v; want 4, 1", open, urgent, err)
+	}
+}
+
+// The menu's mark: an incident is news when it opens high or critical, rises there, or is made new again; a repeat, a person's
+// acknowledgement and an incident of lower severity are not.
+func TestOpenIncidentsNews(t *testing.T) {
+	const old = "2026-01-01T00:00:00.000Z"
+	e := newEnv(t)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		e.write(func(tx *sql.Tx) error { _, err := tx.ExecContext(e.ctx(), q, args...); return err })
+	}
+	news := func() string {
+		t.Helper()
+		_, _, at, err := e.svc.OpenIncidents(e.ctx())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	add := func(id, severity string, key int) {
+		t.Helper()
+		exec(`INSERT INTO notify_incident (id, kind, title, link, severity, what, action, first_seen, last_seen, dedupe_key)
+			VALUES (?, 'trap', 't', '/x', ?, 'w', 'a', ?, ?, ?)`, id, severity, old, old, fmt.Sprintf("%064d", key))
+	}
+	add("in-low", "medium", 1)
+	if at := news(); at != "" {
+		t.Fatalf("a medium incident is news at %q", at)
+	}
+	add("in-high", "high", 2)
+	if at := news(); at <= old {
+		t.Fatalf("a high incident opened: news at %q", at)
+	}
+	exec(`UPDATE notify_incident SET news_at = ?`, old)
+	exec(`UPDATE notify_incident SET count = count + 1, status = 'new', severity = 'critical' WHERE id = 'in-high'`)
+	if at := news(); at != old {
+		t.Fatalf("a repeat of an urgent incident moved the news to %q", at)
+	}
+	exec(`UPDATE notify_incident SET status = 'acknowledged' WHERE id = 'in-high'`)
+	if at := news(); at != "" {
+		t.Fatalf("an acknowledged incident is news at %q", at)
+	}
+	exec(`UPDATE notify_incident SET status = 'new' WHERE id = 'in-high'`)
+	if at := news(); at <= old {
+		t.Fatalf("made new again: news at %q", at)
+	}
+	exec(`UPDATE notify_incident SET news_at = NULL, status = 'resolved' WHERE id = 'in-high'`)
+	exec(`UPDATE notify_incident SET severity = 'high' WHERE id = 'in-low'`)
+	if at := news(); at <= old {
+		t.Fatalf("raised to high: news at %q", at)
 	}
 }
 
@@ -103,7 +153,7 @@ func TestIncidentsListsEveryOpenOneBeforeTheLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	open, urgent, _ := e.svc.OpenIncidents(e.ctx())
+	open, urgent, _, _ := e.svc.OpenIncidents(e.ctx())
 	listed := 0
 	for _, i := range list {
 		if i.Status != "resolved" {

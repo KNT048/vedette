@@ -600,8 +600,7 @@ describe('notify: why not sent, bulk acknowledge and resolve (S-ALERT-3)', () =>
   it('select all shown, Resolve with one note: one audit row per incident, the list empties', async () => {
     renderApp('/incidents')
     await screen.findByRole('table', { name: 'Incidents' })
-    // The nav badge counts the open high and critical incidents (GET /findings/overview)
-    expect(await mainNavLink(/^Incidents \d+ new, high or critical$/)).toBeInTheDocument()
+    expect(await mainNavLink('Incidents')).toBeInTheDocument() // the page is open: no "new" mark on its entry
     await userEvent.click(screen.getByRole('checkbox', { name: 'Select all 4 incidents on this page' }))
     const bar = screen.getByRole('region', { name: 'Selected incidents' })
     expect(within(bar).getByText('4 incidents selected')).toBeInTheDocument()

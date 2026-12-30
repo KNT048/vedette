@@ -40,7 +40,7 @@ export function PipelineStatus() {
   const findingsOn = useModuleEnabled('findings')
   const [open, setOpen] = useState(false)
   const feeds = useQuery({ queryKey: ['feeds', 'status'], queryFn: () => api.get<FeedHealth>('/feeds/status'), enabled: feedsOn === true, staleTime: 60_000, retry: false })
-  // The overview the nav badges and Home read (same key, one request); the last match pass from the box's status, for every role, once open
+  // The overview the menu's marks and Home read (same key, one request); the last match pass from the box's status, for every role, once open
   const overview = useQuery({ queryKey: ['findings', 'model', 'overview'], queryFn: () => api.get<Overview>('/findings/overview'), enabled: findingsOn === true, staleTime: 60_000, retry: false })
   const status = useBoxStatus(findingsOn === true && open)
   const canMark = useCan('operator')

@@ -522,7 +522,8 @@ export function overview(): Overview {
   const notifyOn = isOn('notify')
   const fixes = [...groupBy(open, (r) => stepOf(r).key).values()] // one By fix card per step
   return {
-    open: { findings: open.length, by_status: statusCounts(open), by_severity: severityCounts(open) },
+    open: { findings: open.length, by_status: statusCounts(open), by_severity: severityCounts(open),
+      news_at: open.filter((r) => r.layer < 5).map((r) => r.first_seen).sort().at(-1) ?? null },
     fixes: { total: fixes.length, exploited: fixes.filter((g) => mostUrgent(g).layer <= 2).length },
     exploited: exploitedEvidence(open),
     // the state rule (inventory DeviceCounts): the added devices the Devices list holds, and the To review count; the devices with open

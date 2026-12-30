@@ -591,7 +591,7 @@ func (s *Service) topNames(ctx context.Context, db dbtx, top []IncidentTop, ids 
 
 // Incidents lists the incidents for GET /notify/incidents: every open one (new or acknowledged) first, then the resolved ones, each
 // most recently seen first, at most incidentsLimit. An open incident is never cut by the limit (the page once counted its "open" from
-// the 500 seen last, while Home and the nav badge count every open one with OpenIncidents).
+// the 500 seen last, while Home counts every open one with OpenIncidents).
 func (s *Service) Incidents(ctx context.Context) ([]Incident, error) {
 	db := s.cfg.DB.Reader()
 	rows, err := db.QueryContext(ctx, `SELECT `+incidentCols+` FROM notify_incident WHERE `+visible+` ORDER BY `+incidentsOrder+` LIMIT ?`, seesAccounts(ctx), incidentsLimit)
@@ -929,14 +929,16 @@ func (s *Service) History(ctx context.Context) (HistoryView, error) {
 }
 
 // OpenIncidents counts the open incidents (new or acknowledged, the Incidents page's Open tab) and, of them, the urgent ones (high or
-// critical and still new: an acknowledged one is in someone's hands and raises no red number; its "?severity=urgent" filter): the shell's nav badge and Home (#825). One read on notify_incident_status_ix.
-func (s *Service) OpenIncidents(ctx context.Context) (open, urgent int, err error) {
-	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), ifnull(sum(status = 'new' AND severity IN ('high', 'critical')), 0) FROM notify_incident WHERE status IN ('new', 'acknowledged') AND `+visible, seesAccounts(ctx)).
-		Scan(&open, &urgent)
+// critical and still new: an acknowledged one is in someone's hands and raises no red number; its "?severity=urgent" filter): Home (#825). news is when the newest
+// of the urgent ones became one ("" for none): the menu's mark. One read on notify_incident_status_ix.
+func (s *Service) OpenIncidents(ctx context.Context) (open, urgent int, news string, err error) {
+	err = s.cfg.DB.Reader().QueryRowContext(ctx, `SELECT count(*), ifnull(sum(status = 'new' AND severity IN ('high', 'critical')), 0),
+		ifnull(max(CASE WHEN status = 'new' AND severity IN ('high', 'critical') THEN news_at END), '') FROM notify_incident WHERE status IN ('new', 'acknowledged') AND `+visible, seesAccounts(ctx)).
+		Scan(&open, &urgent, &news)
 	if err != nil {
-		return 0, 0, fmt.Errorf("notify: count open incidents: %w", err)
+		return 0, 0, "", fmt.Errorf("notify: count open incidents: %w", err)
 	}
-	return open, urgent, nil
+	return open, urgent, news, nil
 }
 
 // historyLimit is the most rows History returns (API_CONVENTIONS 6: /notify/history max 500).

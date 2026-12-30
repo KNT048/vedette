@@ -81,7 +81,7 @@ func TestInstallSh_UninstallRemovesOnlyTheOpenVASVedetteInstalled(t *testing.T) 
 			history: hostApt + strings.Join(ops.GBAptInstallArgv("docker-compose-v2"), " ") + "\n"},
 		"the provider is the administrator's":  {want: all, history: "Commandline: apt install docker-compose-v2\n"},
 		"the provider serves a Docker engine":  {want: all, marker: "docker-compose-v2\n", installed: "docker.io\ndocker-compose-v2\n"},
-		"switched off: only the volumes":       {ctrs: "none", want: all[1:]},
+		"volumes without a container":          {ctrs: "none", wantKept: true},
 		"a container without the label":        {ctrs: "c1 vedette-host\nc2 -\n", wantKept: true},
 		"a volume older than Vedette's use":    {vols: project + "_vt_data_vol 2000\n" + project + "_psql_data_vol 999\n", wantKept: true},
 		"a volume whose age podman cannot say": {vols: project + "_vt_data_vol <nil>\n", wantKept: true},
@@ -136,7 +136,7 @@ func TestInstallSh_UninstallRemovesOnlyTheOpenVASVedetteInstalled(t *testing.T) 
 			if tc.noBirth {
 				birth = "0"
 			}
-			fakeProgram(t, dir, "stat", `[ "$2" = %W ] && echo `+birth+"\n")
+			fakeProgram(t, dir, "stat", `[ "$2 $3" = "%W $HOST_STATE/greenbone" ] && echo `+birth+"\n")
 			if tc.dockerd {
 				fakeProgram(t, dir, "dockerd", "")
 			}

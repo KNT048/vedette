@@ -1609,7 +1609,7 @@ remove_zap_fence() {
 # remove_openvas: the OpenVAS that vedette-host installed (Greenbone's compose project, which Vedette switches on by itself), in a full
 # uninstall only. The project has Greenbone's own name, so one the administrator ran before looks the same once Vedette has worked on it:
 # only its volumes are older. It is Vedette's only when vedette-host ran one here (its folder $HOST_STATE/greenbone, made just before the first
-# start), every container of the project carries the label vedette-host gives and every volume of it is newer than that folder. Otherwise, and
+# start), the project has containers and every one carries the label vedette-host gives and every volume of it is newer than that folder. Otherwise, and
 # when podman does not answer, all of it stays and the summary says how to remove it. Nothing is forced away from another container: a volume,
 # network or image something else uses stays. It comes after everything of Vedette's own, because it can take long (over 10 GB of files) and a
 # podman command that runs out of time ends all that follow.
@@ -1652,7 +1652,8 @@ openvas_by_hand() {
 # openvas_is_ours: the rule above on $ov_ctrs and $ov_vols; true as well when there is nothing of OpenVAS
 openvas_is_ours() {
 	[ -n "$ov_ctrs$ov_vols" ] || return 0
-	[ -d "$HOST_STATE/greenbone" ] || return 1
+	# volumes alone say nothing of who made them, and vedette-host's own switch-off only stops the containers
+	[ -n "$ov_ctrs" ] && [ -d "$HOST_STATE/greenbone" ] || return 1
 	# the time the folder was made (%W); its other times change at every start of OpenVAS. 0 or - on a file system that does not keep it
 	ov_since=$(stat -c %W "$HOST_STATE/greenbone") || return 1
 	case $ov_since in '' | 0 | *[!0-9]*) return 1 ;; esac

@@ -122,6 +122,31 @@ func TestSentSinceReadsItsRangeOnly(t *testing.T) {
 	}
 }
 
+// The time a person marks up to went through the API, which writes no milliseconds: the newest failure is marked with the others, and one
+// of the next second still warns.
+func TestMarkSeenUntilHoldsTheNewestFailure(t *testing.T) {
+	e := newEnv(t)
+	for i, at := range []string{"2026-11-09T01:00:00.120Z", "2026-11-09T02:00:00.456Z", "2026-11-09T02:00:01.000Z"} {
+		e.write(func(tx *sql.Tx) error {
+			_, err := tx.ExecContext(e.ctx(), `INSERT INTO notify_send (id, kind, ref_id, channel, "to", at, ok, delayed, what, link, message) VALUES (?, 'vuln', ?, 'email', 'it@acme.example', ?, 0, 0, 'a title', '/findings', '{}')`,
+				fmt.Sprintf("s-%d", i), fmt.Sprintf("v%d", i), at)
+			return err
+		})
+	}
+	until, err := time.Parse(time.RFC3339, "2026-11-09T02:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := e.svc.MarkSeen(e.ctx(), "an@acme.example", nil, until, true)
+	slices.Sort(ids)
+	if err != nil || !slices.Equal(ids, []string{"s-0", "s-1"}) {
+		t.Fatalf("MarkSeen = %v, %v; want s-0 and s-1", ids, err)
+	}
+	if _, failed, seen, _, err := e.svc.SentSince(e.ctx(), until.Add(-24*time.Hour)); err != nil || failed != 1 || seen != 2 {
+		t.Fatalf("SentSince: %d failed, %d seen, %v; want 1 and 2", failed, seen, err)
+	}
+}
+
 // What `until` marks is what the count held: a failure older than its days keeps no mark. A mark as large as one bad week is taken back
 // in one call, and the channel and the incident say it too.
 func TestMarkSeenUntilTakesTheCountsDaysOnly(t *testing.T) {

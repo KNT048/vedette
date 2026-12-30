@@ -360,6 +360,25 @@ func withoutSites(a Asset, sws []Software) []Software {
 	return slices.DeleteFunc(slices.Clone(sws), func(s Software) bool { return siteApp(a, s) })
 }
 
+func siteNote(s Software) string {
+	return fmt.Sprintf("This match was wrong and Vedette took it back: %s is a web site a browser installed as an app, not the program of that name.", clean(s.Display))
+}
+
+// goneSiteNote is siteNote for finding f whose line is gone, "" when the line was no web site: an older release named a site as the
+// catalogue's product of its title, and the agent's next list gives the site itself, a new line of the same title and version.
+func goneSiteNote(a Asset, f Finding) string {
+	if f.Evidence == nil || f.Evidence.Read == nil || f.Evidence.Read.Source != "agent" {
+		return ""
+	}
+	r := f.Evidence.Read
+	for _, s := range a.Software {
+		if siteApp(a, s) && s.Version == r.Version && softwareName(s.Display, s.Version) == r.Software {
+			return siteNote(s)
+		}
+	}
+	return ""
+}
+
 // misnamedNote says why a finding of entry v on program line s was a wrong match, "" when nothing shows it: the line is a web site (siteApp), or the reviewed table
 // (content/programs "!" and "~") names a product v gives as another one than the program, and neither a row of v nor its exploited entry
 // names the line by any name it has now. A rule the matcher no longer has opened it. Only the table's word counts: that the rules no longer
@@ -369,7 +388,7 @@ func misnamedNote(a Asset, s Software, v Vuln) string {
 		return ""
 	}
 	if siteApp(a, s) {
-		return fmt.Sprintf("This match was wrong and Vedette took it back: %s is a web site a browser installed as an app, not the program of that name.", clean(s.Display))
+		return siteNote(s)
 	}
 	in := rowInfo(s, a)
 	if !in.reviewed.HasOthers() || keyedBy(rowKeys(s, in), keyOf(v)) {

@@ -1829,8 +1829,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-6e** **A web site a browser installed as an app is no program** (`siteApp`, `withoutSites`; `core/productid` `SiteApp`, agent-intake
   INV-35). On a Windows device an agent's line at the constant version of such a site (1.0, or 1.0.0.n) whose publisher is a Chromium
   browser's folder, the site's host or the title again is the title of a page: the match leaves it out, so it opens nothing, asks nothing, is
-  not asked of an AI and is offered to nobody (INV-75). What an older release opened on it closes as `data_corrected`, never as a patch.
-  `TestMatch_ASiteInstalledAsAnAppIsNoProgram`, `TestReconcile_ASitesFindingIsTakenBackNotPatched`.
+  not asked of an AI and is offered to nobody (INV-75). What an older release opened on it closes as `data_corrected`, never as a patch,
+  also when that release had named the line as the catalogue's product and it goes with the agent's next list (`goneSiteNote`).
+  `TestMatch_ASiteInstalledAsAnAppIsNoProgram`, `TestReconcile_ASitesFindingIsTakenBackNotPatched`,
+  `TestReconcile_ASiteNamedAsAProductIsTakenBackWhenItsLineGoes`.
 - **INV-6d** (S-INV-2; `replaced.go`) **A finding that opens or closes because a newer reading replaced a person's version says so.**
   Inventory gives a line whose person's value a newer reading replaced within 30 days (inventory INV-73) `Software.Replaced` on its
   row. The first match of the device after that lapse (the lapse is newer than the device's match before, `fnd_device_check`, read in

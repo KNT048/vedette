@@ -65,8 +65,17 @@ func TestStuckNames_OnlyWhatNothingPlacedAndNothingThatNamesTheOwner(t *testing.
 			t.Errorf("a name from %s was offered: %v", source, got)
 		}
 	}
-	pc.Software = kept
-	e.inv.match["pc-01"] = pc
+	pair.Software = []Software{pc.Software[0]} // the same name, listed by the agent of a later device
+	pair.Software[0].ID, pair.Software[0].Source = "sw-agent", "agent"
+	e.inv.match["pc-02"] = pair
+	if _, err := e.svc.Reconcile(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := stuck(); len(got) != 1 {
+		t.Errorf("a name an agent lists too was not offered: %v", got)
+	}
+	pc.Software, pair.Software = kept, nil
+	e.inv.match["pc-01"], e.inv.match["pc-02"] = pc, pair
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {
 		t.Fatal(err)
 	}

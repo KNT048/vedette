@@ -270,6 +270,10 @@ func (s *Service) applyMatch(ctx context.Context, tx *sql.Tx, a Asset, vulns []V
 			if misnamed = misnamedNote(a, l.sw, byCVE[f.CVE]); misnamed != "" { // Vedette's own wrong match, taken back: an exit
 				how, note = goneHow{via: ViaDataCorrected}, misnamed
 			}
+		} else if how.via == ViaSoftwareRemoved {
+			if misnamed = goneSiteNote(a, f); misnamed != "" {
+				how, note = goneHow{via: ViaDataCorrected}, misnamed
+			}
 		}
 		g := gateGoneOf(a, lines, byCVE, vulns, f, how.via, how.rejected || saidBy != "" || misnamed != "", shared, now)
 		if !g.closes() && answered && (f.State == StateOpen || f.windowClosed()) {

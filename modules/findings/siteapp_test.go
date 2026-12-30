@@ -52,3 +52,30 @@ func TestReconcile_ASitesFindingIsTakenBackNotPatched(t *testing.T) {
 		}
 	}
 }
+
+// A release that did not know sites named one as the catalogue's product of its title, so its line goes when the agent's next list names
+// the site itself: that is no removal and no patch either. The same line gone for good is.
+func TestReconcile_ASiteNamedAsAProductIsTakenBackWhenItsLineGoes(t *testing.T) {
+	t.Parallel()
+	site := Software{ID: "s-2", Display: "Acme Widget Server", Vendor: `Google\Chrome`, Product: "Acme Widget Server", Version: "1.0", Source: "agent"}
+	for name, c := range map[string]struct {
+		now        []Software
+		resolution Resolution
+		via        Via
+	}{
+		"the site is listed":      {[]Software{site}, ResolutionNotRelevant, ViaDataCorrected},
+		"nothing of it is listed": {[]Software{}, ResolutionPatched, ViaSoftwareRemoved},
+	} {
+		e, a := widgetWorld(t)
+		a.OS, a.AgentOS = windowsPC, windowsPC
+		a.Software[0].Version = "1.0"
+		v := heldVuln(false, VersionRange{EndExcl: "3.3"})
+		if f := widgetPass(t, e, a, v); f.State != StateOpen || !f.Detected {
+			t.Fatalf("setup: %+v, want open", f)
+		}
+		a.Software = c.now
+		if f := widgetPass(t, e, a, v); f.State != StateHandled || f.Resolution != c.resolution || f.Via != c.via {
+			t.Errorf("%s: %s %s/%s, note %q; want %s/%s", name, f.State, f.Resolution, f.Via, f.Note, c.resolution, c.via)
+		}
+	}
+}

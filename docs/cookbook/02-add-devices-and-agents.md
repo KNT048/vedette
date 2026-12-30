@@ -16,7 +16,7 @@
 
    ![The Devices list](images/02-devices-list.webp)
 
-   ① Not added: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan network now (only when you confirmed scanning) ⑤ Sources: Network scan, Listening, Manual, SNMP, osquery…
+   ① Not added: new devices the sensor found ② Sensor and agents: the sensor, the agents and the scan scope ③ Add a device ④ Scan network now (when network discovery is on) ⑤ Sources: Network scan, Listening, Manual, SNMP, osquery…
 
 2. **Add what the sensor found.** Open **Not added**. Press **Add device** on yours, or **Ignore** on a device you know but need not watch (it moves to the ignored list). A device you do not recognise can be removed from the list (**More → Remove from list** on its page). Removing deletes it and what Vedette knows about it, and nothing keeps it out: if it is seen again, it comes back under **Not added** as a new device. For a device that is still on your network and that you do not want to watch, use **Ignore** instead. **Add all** takes them all.
 
@@ -47,6 +47,10 @@
 6. **Many devices at once:** **Add a device → CSV import → Download sample file**, fill it in Excel and choose it (up to 500 rows, 200 KB).
 
 7. **Already run Wazuh?** **Add a device → Wazuh** shows how to create a read-only API user; Vedette then reads the software Wazuh knows.
+
+## What Vedette does with a device you add
+
+When network scanning is on, Vedette checks a device right after you add it, then in its automatic scans, however you added it. A device of a fragile kind, such as a printer or a camera, is scanned once, gently, and not again after that. To keep one device out, untick **Scan this device automatically** in the dialog, or turn **Scan automatically** off on its page later.
 
 ## Check that it worked
 

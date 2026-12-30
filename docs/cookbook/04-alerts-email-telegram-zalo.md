@@ -172,6 +172,8 @@ A changed permission can take a few minutes to reach Microsoft's servers; wait f
 
   ① Not sent: vulnerability alerts that could not go out ② filter by result ③ a failed message and the reason ④ Send again
 
+- When alerts failed in the last 7 days, the status at the top right of every page says how many. Once you know about them and have nothing to send again, press it, then **Seen**: the warning goes away for everybody, the messages stay in the Delivery history with who pressed it, and a new failure warns again.
+
 ## Next
 
 Check what your company exposes to the Internet ([recipe 05](05-external-exposure-scan.md)), or set a trap ([recipe 06](06-honeypot-decoys.md)).

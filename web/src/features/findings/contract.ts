@@ -201,7 +201,8 @@ export const HomeSummary = z.object({
   devices: z.object({ total: z.number().int().describe('Devices on the Devices page'), pending: z.number().int().describe('Devices waiting for review') }),
   alerts: z.object({ sent: z.number().int(), failed: z.number().int(), days: z.number().int(),
     seen: z.number().int().describe('Failed ones a person marked as seen; `failed` does not hold them'), last_failed_at: iso.nullable().describe('When the newest of `failed` was tried: what POST /notify/history/seen takes as `until`') }).nullable().describe('Alert messages (incidents, vulnerabilities; not approval requests) sent and failed in the last `days` days; a failure resent later with success to the same channel is not counted as failed; null when Notifications is off'),
-  incidents: z.object({ open: z.number().int().describe('Open incidents (new or acknowledged)'), urgent: z.number().int().describe('Of them, high or critical and still new: an acknowledged one no longer counts') }).nullable().describe('null when Notifications is off'),
+  incidents: z.object({ open: z.number().int().describe('Open incidents (new or acknowledged)'), urgent: z.number().int().describe('Of them, high or critical and still new: an acknowledged one no longer counts'),
+    news_at: iso.nullable().describe('When the newest of `urgent` became one (opened, raised, or made new again); null for none. The menu marks Incidents when it is later than the person\'s last look') }).nullable().describe('null when Notifications is off'),
   unchecked: z.object({ cves: z.number().int().describe('Distinct exploited CVEs in the Findings "could not be checked" list'), devices: z.number().int() }).describe('#910 phase 1'),
   generated_at: iso.describe('When the box computed this summary (it keeps it up to 60 s, and drops it at every finding change)'),
 })
@@ -913,6 +914,7 @@ export const Overview = z.object({
     findings: z.number().int().min(0).describe('Open findings on devices that are not ignored, the public targets\' included (DeviceRef.public)'),
     by_status: StatusCounts,
     by_severity: SeverityCounts.optional().describe('The same open findings by the band of their CVE\'s score, as By fix counts each card; the bands add up to findings'),
+    news_at: iso.nullable().describe('When an open finding of the first four statuses last became news: it was made at one, rose there as alerts tell it, or opened again; null for none. The menu marks Findings when it is later than the person\'s last look at the list'),
   }),
   fixes: z.object({
     total: z.number().int().min(0).describe('Cards of By fix with no filter (FixCards.total): one per fix with open findings'),

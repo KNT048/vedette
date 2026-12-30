@@ -1,5 +1,5 @@
 // docs/UI.md §2 (#842): pinned entries, collapsible groups remembered per user, single-entry groups as plain items, the icon rail,
-// badges from GET /findings/overview.
+// the "new" marks from GET /findings/overview.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -12,8 +12,8 @@ import { modulesStore } from '@/mocks/stores'
 
 const mainNav = () => screen.findByRole('navigation', { name: 'Main navigation' })
 const off = (...ids: string[]) => modulesStore.update((l) => l.map((m) => (ids.includes(m.id) ? { ...m, enabled: false } : m)))
-// A nav link's name, its count badge allowed after it ("Incidents 2 new, high or critical"): the mock box answers GET /findings/overview.
-const named = (label: string) => new RegExp(`^${label}( \\d+ .+)?$`)
+// A nav link's name, the words of its "new" mark allowed after it ("Incidents new high or critical incidents"): the mock box answers GET /findings/overview.
+const named = (label: string) => new RegExp(`^${label}( new .+)?$`)
 const region = (button: HTMLElement) => document.getElementById(button.getAttribute('aria-controls')!)!
 
 beforeEach(() => localStorage.clear())
@@ -182,57 +182,96 @@ describe('Scans in the main menu (it was Settings › Scanning)', () => {
   })
 })
 
-describe('badges from the one overview read', () => {
-  it('Findings and Incidents carry their counts; Devices has none, and a closed group sums only the urgent ones', async () => {
-    server.use(http.get(`${API}/findings/overview`, () => HttpResponse.json({ open: { findings: 9, by_status: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6 } }, devices: { total: 30, not_added: 15, by_status: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6, possible: 0 }, affected: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6 } }, input: 0, possible: { possible: 0, proposals: 0, unchecked: 0, settled: 0 }, first: [], trend: [], trend_start: '2026-10-18', held: [], generated_at: '2026-11-16T00:00:00Z', incidents: { open: 4, urgent: 2 }, alerts: null })))
-    renderApp('/')
+// GET /findings/overview with only what the menu reads and Home needs to draw.
+const layers = { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6 }
+const overview = (findings: string | null, incidents: string | null, more: object = {}) => ({ open: { findings: 9, by_status: layers, news_at: findings }, devices: { total: 30, not_added: 15, by_status: { ...layers, possible: 0 }, affected: layers }, input: 0, possible: { possible: 0, proposals: 0, unchecked: 0, settled: 0 }, first: [], trend: [], trend_start: '2026-10-18', held: [], generated_at: '2026-11-16T00:00:00Z', incidents: { open: 4, urgent: 2, news_at: incidents }, alerts: null, ...more })
+const SEEN = 'vedette.nav-seen.u-admin'
+const NEW_FINDINGS = 'Findings new urgent findings'
+const NEW_INCIDENTS = 'Incidents new high or critical incidents'
+
+describe('the "new" mark of Findings and Incidents', () => {
+  it('no number anywhere in the menu; a mark until the list is opened, then none, also after a reload', async () => {
+    server.use(http.get(`${API}/findings/overview`, () => HttpResponse.json(overview('2026-11-16T01:00:00Z', '2026-11-16T02:00:00Z'))))
+    const u = userEvent.setup()
+    const first = renderApp('/')
     const nav = within(await mainNav())
-    expect(await nav.findByRole('link', { name: 'Findings 9 devices need action' }, { timeout: 3000 })).toBeInTheDocument() // devices with an open finding (2 + 1 + 6), not a sum of findings
-    const assets = nav.getByRole('button', { name: 'Assets' }) // no count and no "waiting" words: pending devices are not an alarm
-    expect(assets).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.setup().click(assets)
-    expect(nav.getByRole('link', { name: 'Devices' })).toHaveAccessibleName('Devices')
-    expect(nav.getByRole('link', { name: 'Devices' })).not.toHaveTextContent(/\d/)
+    const findings = await nav.findByRole('link', { name: NEW_FINDINGS }, { timeout: 3000 })
+    expect(findings.querySelector('.lucide-triangle-alert')).not.toBeNull()
+    expect(nav.getByRole('link', { name: NEW_INCIDENTS })).toBeInTheDocument()
+    expect(await mainNav()).not.toHaveTextContent(/\d/)
+    expect(nav.getByRole('button', { name: 'Assets' })).toBeInTheDocument() // devices to review are not an alarm
     // WCAG 2.5.3: every name starts with its visible text (axe's label-content-name-mismatch, off by default, is turned on here).
     const r = await axe.run(await mainNav(), { runOnly: ['label-content-name-mismatch'] })
     expect(r.violations.map((v) => v.nodes.map((n) => n.target.join(' ')).join(', '))).toEqual([])
-    expect(nav.getByRole('link', { name: /^Incidents/ })).toHaveAccessibleName('Incidents 2 new, high or critical')
+    await u.click(findings)
+    await waitFor(() => expect(nav.getByRole('link', { name: 'Findings' }).querySelector('.lucide-triangle-alert')).toBeNull())
+    expect(nav.getByRole('link', { name: NEW_INCIDENTS })).toBeInTheDocument() // the other one waits for its own page
+    await u.click(nav.getByRole('link', { name: 'Home' }))
+    expect(await nav.findByRole('link', { name: 'Findings' })).toBeInTheDocument()
+    first.unmount()
+    renderApp('/')
+    const again = within(await mainNav())
+    expect(await again.findByRole('link', { name: NEW_INCIDENTS }, { timeout: 3000 })).toBeInTheDocument()
+    expect(again.getByRole('link', { name: 'Findings' })).toBeInTheDocument()
   })
-})
 
-describe('badges while the box counts newer findings', () => {
-  it('a kept answer is asked again every few seconds on any page, and the badge follows the new counts', async () => {
+  it('something newer marks it again; the same news, or none, does not', async () => {
+    localStorage.setItem(SEEN, JSON.stringify({ '/findings': '2026-11-16T01:00:00Z', '/incidents': '2026-11-16T02:00:00Z' }))
+    server.use(http.get(`${API}/findings/overview`, () => HttpResponse.json(overview('2026-11-16T01:00:00Z', '2026-11-16T02:00:01Z'))))
+    renderApp('/')
+    const nav = within(await mainNav())
+    expect(await nav.findByRole('link', { name: NEW_INCIDENTS }, { timeout: 3000 })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Findings' })).toBeInTheDocument()
+  })
+
+  it("one incident's page does not clear the mark: the list may hold others", async () => {
+    server.use(http.get(`${API}/findings/overview`, () => HttpResponse.json(overview(null, '2026-11-16T02:00:00Z'))))
+    renderApp('/incidents/none')
+    const nav = within(await mainNav())
+    expect(await nav.findByRole('link', { name: NEW_INCIDENTS }, { timeout: 3000 })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Findings' })).toBeInTheDocument()
+    expect(localStorage.getItem(SEEN)).toBeNull()
+  })
+
+  it('an older box that says no time shows no mark', async () => {
+    let calls = 0
+    server.use(http.get(`${API}/findings/overview`, () => { calls++; return HttpResponse.json(overview(null, null, { incidents: { open: 4, urgent: 2 } })) }))
+    renderApp('/devices')
+    const nav = within(await mainNav())
+    await waitFor(() => expect(calls).toBeGreaterThan(0))
+    expect(nav.getByRole('link', { name: 'Findings' })).toBeInTheDocument()
+    expect(nav.getByRole('link', { name: 'Incidents' })).toBeInTheDocument()
+  })
+
+  it('the rail carries the mark on the icon, with its meaning in the name', async () => {
+    server.use(http.get(`${API}/findings/overview`, () => HttpResponse.json(overview('2026-11-16T01:00:00Z', null))))
+    localStorage.setItem('vedette.nav.u-admin', JSON.stringify({ rail: true, open: [] }))
+    renderApp('/')
+    const nav = within(await mainNav())
+    expect((await nav.findByRole('link', { name: NEW_FINDINGS }, { timeout: 3000 })).querySelector('.lucide-triangle-alert')).not.toBeNull()
+    expect(nav.getByRole('link', { name: 'Devices' })).toHaveAccessibleName('Devices')
+  })
+
+  it('a kept answer is asked again every few seconds on any page, and the mark follows', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
-      const layers = (n: number) => ({ under_attack: 0, exploited: 0, public_exploit: 0, critical_edge: 0, update_recommended: n })
       let calls = 0
       server.use(http.get(`${API}/findings/overview`, () => {
         calls++
-        const n = calls === 1 ? 3 : 2 // the person handled one device's findings: the kept answer still counts 3
-        return HttpResponse.json({ open: { findings: n, by_status: layers(n) }, devices: { total: 3, not_added: 0, by_status: { ...layers(n), possible: 0 }, affected: layers(n) }, input: 0, possible: { possible: 0, proposals: 0, unchecked: 0, settled: 0 }, first: [], trend: [], trend_start: '2026-10-18', generated_at: '2026-11-16T00:00:00Z', incidents: null, alerts: null, stale: calls === 1 })
+        return HttpResponse.json(overview(calls === 1 ? null : '2026-11-16T01:00:00Z', null, { stale: calls === 1 }))
       }))
       renderApp('/incidents')
       const nav = within(await mainNav())
-      expect(await nav.findByRole('link', { name: 'Findings 3 devices need action' })).toBeInTheDocument()
+      await waitFor(() => expect(calls).toBe(1))
+      expect(await nav.findByRole('link', { name: 'Findings' })).toBeInTheDocument()
       await vi.advanceTimersByTimeAsync(3_000)
-      expect(await nav.findByRole('link', { name: 'Findings 2 devices need action' })).toBeInTheDocument()
+      expect(await nav.findByRole('link', { name: NEW_FINDINGS })).toBeInTheDocument()
       const asked = calls
       await vi.advanceTimersByTimeAsync(30_000) // fresh now: back to once a minute
       expect(calls).toBe(asked)
     } finally {
       vi.useRealTimers()
     }
-  })
-})
-
-describe('icon rail without a Devices count', () => {
-  it('the collapsed Devices link carries no count either', async () => {
-    server.use(http.get(`${API}/findings/overview`, () => HttpResponse.json({ open: { findings: 9, by_status: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6 } }, devices: { total: 30, not_added: 15, by_status: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6, possible: 0 }, affected: { under_attack: 0, exploited: 2, public_exploit: 1, critical_edge: 0, update_recommended: 6 } }, input: 0, possible: { possible: 0, proposals: 0, unchecked: 0, settled: 0 }, first: [], trend: [], trend_start: '2026-10-18', held: [], generated_at: '2026-11-16T00:00:00Z', incidents: { open: 4, urgent: 2 }, alerts: null })))
-    localStorage.setItem('vedette.nav.u-admin', JSON.stringify({ rail: true, open: [] }))
-    renderApp('/')
-    const nav = within(await mainNav())
-    expect(await nav.findByRole('link', { name: /^Findings 9/ }, { timeout: 3000 })).toBeInTheDocument()
-    expect(nav.getByRole('link', { name: 'Devices' })).toHaveAccessibleName('Devices')
   })
 })
 

@@ -442,11 +442,10 @@
     "expand": "Expand menu",
     "breadcrumb": "Breadcrumb",
     "version": "Version",
-    "badge": {
-      "findings": "devices need action",
-      "incidents": "new, high or critical"
+    "news": {
+      "findings": "new urgent findings",
+      "incidents": "new high or critical incidents"
     },
-    "groupWaiting": "waiting: {{parts}}",
     "groupHere": "holds this page",
     "logoHome": "home page",
     "search": {

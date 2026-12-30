@@ -141076,10 +141076,18 @@ func (s *FindingsGetFindingsOverviewOKHeldItemCause) UnmarshalText(data []byte) 
 }
 
 type FindingsGetFindingsOverviewOKIncidents struct {
+	// When the newest of `urgent` became one (opened, raised, or made new again); null for none. The menu
+	// marks Incidents when it is later than the person's last look.
+	NewsAt NilDateTime `json:"news_at"`
 	// Open incidents (new or acknowledged).
 	Open int `json:"open"`
 	// Of them, high or critical and still new: an acknowledged one no longer counts.
 	Urgent int `json:"urgent"`
+}
+
+// GetNewsAt returns the value of NewsAt.
+func (s *FindingsGetFindingsOverviewOKIncidents) GetNewsAt() NilDateTime {
+	return s.NewsAt
 }
 
 // GetOpen returns the value of Open.
@@ -141090,6 +141098,11 @@ func (s *FindingsGetFindingsOverviewOKIncidents) GetOpen() int {
 // GetUrgent returns the value of Urgent.
 func (s *FindingsGetFindingsOverviewOKIncidents) GetUrgent() int {
 	return s.Urgent
+}
+
+// SetNewsAt sets the value of NewsAt.
+func (s *FindingsGetFindingsOverviewOKIncidents) SetNewsAt(val NilDateTime) {
+	s.NewsAt = val
 }
 
 // SetOpen sets the value of Open.
@@ -141162,6 +141175,10 @@ type FindingsGetFindingsOverviewOKOpen struct {
 	ByStatus FindingsGetFindingsOverviewOKOpenByStatus `json:"by_status"`
 	// Open findings on devices that are not ignored, the public targets' included (DeviceRef.public).
 	Findings int `json:"findings"`
+	// When an open finding of the first four statuses last became news: it was made at one, rose there as
+	// alerts tell it, or opened again; null for none. The menu marks Findings when it is later than the
+	// person's last look at the list.
+	NewsAt NilDateTime `json:"news_at"`
 }
 
 // GetBySeverity returns the value of BySeverity.
@@ -141179,6 +141196,11 @@ func (s *FindingsGetFindingsOverviewOKOpen) GetFindings() int {
 	return s.Findings
 }
 
+// GetNewsAt returns the value of NewsAt.
+func (s *FindingsGetFindingsOverviewOKOpen) GetNewsAt() NilDateTime {
+	return s.NewsAt
+}
+
 // SetBySeverity sets the value of BySeverity.
 func (s *FindingsGetFindingsOverviewOKOpen) SetBySeverity(val OptFindingsGetFindingsOverviewOKOpenBySeverity) {
 	s.BySeverity = val
@@ -141192,6 +141214,11 @@ func (s *FindingsGetFindingsOverviewOKOpen) SetByStatus(val FindingsGetFindingsO
 // SetFindings sets the value of Findings.
 func (s *FindingsGetFindingsOverviewOKOpen) SetFindings(val int) {
 	s.Findings = val
+}
+
+// SetNewsAt sets the value of NewsAt.
+func (s *FindingsGetFindingsOverviewOKOpen) SetNewsAt(val NilDateTime) {
+	s.NewsAt = val
 }
 
 // The same open findings by the band of their CVE's score, as By fix counts each card; the bands add

@@ -35,7 +35,7 @@ func TestAccountIncidentsAreForAdministratorsOnly(t *testing.T) {
 		}
 		listed = slices.ContainsFunc(list, func(i notify.Incident) bool { return i.ID == signin })
 		_, detail = e.svc.IncidentDetail(ctx, signin)
-		if open, _, err = e.svc.OpenIncidents(ctx); err != nil {
+		if open, _, _, err = e.svc.OpenIncidents(ctx); err != nil {
 			t.Fatal(err)
 		}
 		kinds, err := e.svc.KindCounts(ctx, time.Time{})

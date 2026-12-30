@@ -1,17 +1,17 @@
 // The lean sidebar (docs/UI.md §2): the brand, an always-visible block, groups that open and close and remember it per user, then
 // Settings and Help, and the account at the foot. An icon rail from lg, the same list in the phone drawer. Every number lives once,
-// on its page: an entry with work waiting shows a dot (crimson when something is exploited or under attack) and says the count to a
-// screen reader and on hover. Lives in app/ (one caller: Layout).
+// on its page: Findings and Incidents carry an amber mark, no number, while something urgent came since the person last opened them.
+// Lives in app/ (one caller: Layout).
 import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bug, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, PanelLeft, Settings, Tag as TagIcon, UserCog } from 'lucide-react'
+import { Bug, ChevronRight, ChevronsUpDown, CircleHelp, LogOut, PanelLeft, Settings, Tag as TagIcon, TriangleAlert, UserCog } from 'lucide-react'
 import { BugReportDialog } from '@/features/core/BugReportDialog'
 import { useUpdatesBanner } from '@/features/core/api'
 import { navItems, type NavItem } from './feature'
-import { GROUPS, GROUP_ICON, badgeOf, navItemOf, useNavSummary, type NavBadge, type NavState, type NavSummary, type ShellGroup } from './nav'
+import { GROUPS, GROUP_ICON, navItemOf, useNavNews, useNavSummary, type NavState, type ShellGroup } from './nav'
 import { useModules } from '@/lib/modules'
 import { useCurrentNavPlace } from '@/lib/navPlace'
 import { scopeOf, type Scope } from '@/lib/v1'
@@ -23,18 +23,17 @@ import { setTheme, useTheme, type ThemePref } from '@/lib/theme'
 import { Logo } from '@/components/brand/Logo'
 import { Tooltip } from '@/components/ui/tooltip'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { fmtNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
-type Entry = { item: NavItem; scope: Scope; badge: NavBadge | null }
+type Entry = { item: NavItem; scope: Scope; news: string | null }
 
 function useEntries(): { pinned: Entry[]; groups: { id: ShellGroup; entries: Entry[] }[]; ready: boolean } {
   const { data } = useModules()
   const enabled = new Set(data?.modules.filter((m) => m.enabled).map((m) => m.id))
-  const summary: NavSummary | undefined = useNavSummary(!!data && enabled.has('findings'))
+  const news = useNavNews(useNavSummary(!!data && enabled.has('findings')))
   // A module left out of v1 has no entry unless this box has it on (#819); while loading, it is not shown either.
   const scope = (n: NavItem) => scopeOf(n.module, data ? enabled.has(n.module) : undefined)
-  const all = navItems.filter((n) => !n.hidden && (!data || enabled.has(n.module)) && scope(n) !== 'hidden').map((item) => ({ item, scope: scope(item), badge: badgeOf(item.to, summary) }))
+  const all = navItems.filter((n) => !n.hidden && (!data || enabled.has(n.module)) && scope(n) !== 'hidden').map((item) => ({ item, scope: scope(item), news: news(item.to) }))
   const pinned = all.filter((e) => e.item.group === 'pinned')
   return { pinned, ready: !!data, groups: GROUPS.map((id) => ({ id, entries: all.filter((e) => e.item.group === id) })) }
 }
@@ -56,38 +55,31 @@ function RailLink({ to, end, here = false, children, ...rest }: Omit<ComponentPr
   return <NavLink to={to} end={end} {...rest} className={entryClass(true, false, here)}>{children}</NavLink>
 }
 
-/** Work waiting behind an entry of the rail, where a number has no room: a dot on its icon, crimson when something is exploited or under
- *  attack (or a high or critical incident is open), ink when other urgent work waits. The count is in the words. */
-function BadgeDot({ badge }: { badge: NavBadge }) {
-  if (!badge.urgent) return null
-  return <i aria-hidden className={cn('absolute -top-0.5 -right-0.75 size-1.75 rounded-full ring-2 ring-side', badge.hot ? 'bg-exploited' : 'bg-muted')} />
-}
-
-/** How much waits, at the end of the entry's line; crimson as the dot is. The words after it are for a screen reader and the title. */
-function Count({ n, hot }: { n: number; hot?: boolean }) {
-  return <span className={cn('ml-auto shrink-0 rounded-full px-1.5 text-caption leading-4.5 font-semibold tabular-nums', hot ? 'bg-exploited-deep text-on-exploited' : 'bg-sunken text-muted')}>{fmtNumber(n)}</span>
+/** Something urgent came since the person last opened this entry's list (useNavNews): an amber warning sign, no number. Its meaning is in
+ *  the link's title and in words for a screen reader. [&&]: over the entry's own icon size and colour, also while it is current. */
+function NewMark({ className }: { className?: string }) {
+  return <TriangleAlert aria-hidden className={cn('[&&]:text-warn-vivid', className)} />
 }
 
 function EntryLink({ e, rail, drawer, onNavigate, here = false }: { e: Entry; rail: boolean; drawer: boolean; onNavigate?: () => void; here?: boolean }) {
   const { t } = useTranslation()
   const label = t(e.item.label)
-  const words = e.badge ? `${e.badge.count} ${t(e.badge.key)}` : null
+  const words = e.news ? t(e.news) : null
   const preview = e.scope === 'leaving' ? t(`scope.${e.scope}`) : null
-  // The name is the visible label, then the count and its meaning ("Findings 9 devices to handle", WCAG 2.5.3)
+  // The name is the visible label, then what the mark means ("Incidents new high or critical incidents", WCAG 2.5.3)
   const sr = words ? <>{' '}<span className="sr-only">{words}</span></> : null
-  const count = e.badge ? <>{' '}<Count n={e.badge.count} hot={e.badge.hot} />{' '}<span className="sr-only">{t(e.badge.key)}</span></> : null
   if (rail) {
     return (
       <Tooltip describe={false} content={[label, words, preview].filter(Boolean).join(', ')}>
         <RailLink to={e.item.to} end={e.item.end} here={here} onClick={onNavigate}>
-          <span className="relative grid shrink-0 place-items-center"><e.item.icon aria-hidden />{e.badge ? <BadgeDot badge={e.badge} /> : null}</span><span className="sr-only">{label}{preview ? ` ${preview}` : ''}</span>{sr}
+          <span className="relative grid shrink-0 place-items-center"><e.item.icon aria-hidden />{words ? <NewMark className="absolute -top-1.5 -right-2 [&&]:size-3" /> : null}</span><span className="sr-only">{label}{preview ? ` ${preview}` : ''}</span>{sr}
         </RailLink>
       </Tooltip>
     )
   }
   return (
     <NavLink to={e.item.to} end={e.item.end} onClick={onNavigate} title={words ?? undefined} className={entryClass(false, drawer, here)}>
-      <e.item.icon aria-hidden /><span className="min-w-0 truncate">{label}</span>{count}
+      <e.item.icon aria-hidden /><span className="min-w-0 truncate">{label}</span>{words ? <NewMark className="ml-auto" /> : null}{sr}
       {/* the space keeps the badge a word of the link's name ("Response Not in release") */}{e.scope === 'leaving' ? ' ' : null}<ScopeBadge short scope={e.scope === 'preview' ? 'v1' : e.scope} className="-mr-0.5 ml-auto h-5 shrink-0 px-1" />
     </NavLink>
   )
@@ -104,9 +96,6 @@ function Group({ id, entries, nav, drawer, onNavigate, here }: { id: ShellGroup;
   const [moved, setMoved] = useState(false) // a group open when the menu arrives is simply there
   if (open !== was) { setWas(open); setMoved(true) }
   const Icon = GROUP_ICON[id]
-  const urgent = entries.filter((e) => e.badge?.urgent)
-  const total = urgent.reduce((n, e) => n + e.badge!.count, 0)
-  const parts = urgent.map((e) => `${t(e.item.label)} ${e.badge!.count} ${t(e.badge!.key)}`).join(', ')
   const region = `nav-group-${id}${drawer ? '-drawer' : ''}`
   return (
     <div className="grid grid-cols-[minmax(0,1fr)]">
@@ -121,9 +110,7 @@ function Group({ id, entries, nav, drawer, onNavigate, here }: { id: ShellGroup;
       >
         <Icon aria-hidden className={cn('size-4', current ? 'text-accent' : 'text-faint')} />
         <span className="min-w-0 truncate">{name}{current ? <span className="sr-only">, {t('layout.groupHere')}</span> : null}</span>
-        {/* No aria-label: the name is the visible text (WCAG 2.5.3) plus sr-only words after it: "Assets 2 waiting: Devices 2 to review". */}
-        {!open && total ? <>{' '}<Count n={total} hot={urgent.some((e) => e.badge!.hot)} />{' '}<span className="sr-only">{t('layout.groupWaiting', { parts })}</span></> : null}
-        <ChevronRight aria-hidden className={cn('size-3.5 text-faint', !(!open && total) && 'ml-auto', open && 'rotate-90')} />
+        <ChevronRight aria-hidden className={cn('ml-auto size-3.5 text-faint', open && 'rotate-90')} />
       </button>
       {/* The closed links stay in the page but `hidden`: out of the tab order, the accessibility tree and every role query, while the
           header still controls something. A div, not a ul: many page tests query the one list or listitem of their page. */}

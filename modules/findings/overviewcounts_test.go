@@ -2,6 +2,7 @@ package findings
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/knt048/vedette/core/api/oas"
+	"github.com/knt048/vedette/core/store"
 )
 
 // withSources wires the urgency inputs: each CVE's exploited signals (source id and age before t0) and the sources' names.
@@ -122,6 +124,57 @@ func TestOverview_TheNewestSignalIsTheNewestDatedReason(t *testing.T) {
 	ex := overviewJSON(t, e).Exploited
 	if ex.Findings != 2 || len(ex.BySource) != 0 || ex.Newest != nil {
 		t.Fatalf("exploited %+v, want 2 findings, no source, no newest", ex)
+	}
+}
+
+// The menu's mark follows a finding made urgent and what alerts tell of an older one: a rise told as news or in a first-run summary, and
+// one that opened again; not a rise under the Backlog mark, not a finding that is no longer urgent, not an ignored device's.
+func TestOverview_NewsIsWhatAlertsTell(t *testing.T) {
+	e := modelEnv(t)
+	news := func() string {
+		t.Helper()
+		if at := overviewJSON(t, e).Open.NewsAt; at != nil {
+			return *at
+		}
+		return ""
+	}
+	write := func(q string, args ...any) {
+		t.Helper()
+		if err := e.db.Write(t.Context(), func(tx *sql.Tx) error { _, err := tx.ExecContext(t.Context(), q, args...); return err }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	event := func(id string, kind EventKind, detail string, at time.Time) string {
+		t.Helper()
+		write(`INSERT INTO fnd_finding_event (finding_id, ts, actor, kind, detail) VALUES (?, ?, 'system', ?, ?)`, id, store.FormatTS(at), string(kind), detail)
+		return at.UTC().Format(time.RFC3339)
+	}
+	write(`UPDATE fnd_finding SET urgency_at = ?`, store.FormatTS(t0.Add(time.Minute))) // each rose after it was made, untold
+	if at := news(); at != "" {
+		t.Fatalf("untold rises are news at %q", at)
+	}
+	write(`UPDATE fnd_finding SET first_seen = ?1, urgency_at = ?1 WHERE id = 'f-n1'`, store.FormatTS(t0.Add(30*time.Minute))) // made at its layer
+	before := news()
+	if before != t0.Add(30*time.Minute).UTC().Format(time.RFC3339) {
+		t.Fatalf("a finding made urgent is news at %q", before)
+	}
+	event("f-n1", EvUrgencyChanged, `{"layer":2,"tell":"backlog"}`, t0.Add(time.Hour))
+	event("f-n1", EvUrgencyChanged, `{"layer":3}`, t0.Add(time.Hour)) // a drop
+	if at := news(); at != before {
+		t.Fatalf("a silent rise and a drop moved the news from %q to %q", before, at)
+	}
+	for i, c := range []struct {
+		kind   EventKind
+		detail string
+	}{{EvUrgencyChanged, `{"layer":2,"tell":"first_run"}`}, {EvUrgencyChanged, `{"layer":2,"tell":"news"}`}, {EvReopened, `{}`}, {EvAcceptanceExpire, `{}`}} {
+		want := event("f-n1", c.kind, c.detail, t0.Add(time.Duration(i+2)*time.Hour))
+		if at := news(); at != want {
+			t.Errorf("%s %s: news at %q, want %q", c.kind, c.detail, at, want)
+		}
+	}
+	write(`UPDATE fnd_finding SET urgency = 5 WHERE id = 'f-n1'`)
+	if at := news(); at != "" {
+		t.Errorf("a finding that is no longer urgent is still the news: %q", at)
 	}
 }
 

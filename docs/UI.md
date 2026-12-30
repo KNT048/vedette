@@ -126,7 +126,7 @@ groups ([Primer NavList](https://primer.style/product/components/nav-list/)), ic
   **Assistant and reports** (AI assistant, Reports, Lookup); at the foot the `shell.status` slot, **Settings** (one entry,
   decided 2026-11-16: its sections stay in its own menu, as Linear and GitHub do), the user menu (with the running
   version). Each entry names its place (`group`: `pinned` or a group) where its feature declares it
-  (`features/<m>/index.tsx`); `app/nav.ts` holds the group order and the badges.
+  (`features/<m>/index.tsx`); `app/nav.ts` holds the group order and the "new" marks.
 - **Groups**: a group with one visible item renders as that plain item (no header, no chevron); a group with none is not
   drawn ([Primer NavList](https://primer.style/product/components/nav-list/) groups related items, never one link). On a
   default v1 box (Preview modules off) Lookup is therefore a plain item and Intrusion detection is not drawn. A real group's header is a disclosure
@@ -145,19 +145,20 @@ groups ([Primer NavList](https://primer.style/product/components/nav-list/)), ic
   action only opens the page or dialog where it is done: nothing runs from the list.
 - **Place**: from `xl` the top bar names the page in the menu's words ("Assets / Devices"), as words: the way back from a page below it is its own breadcrumb. The logo leads Home.
   A page of the menu carries its menu icon beside its title (`PageIcon`).
-- **Badges** come from one cheap read, `GET /findings/overview` (cached on the box, shared with Home through the same
-  query key `['findings','model','overview']`, 60 s refresh, paused in a hidden tab). A plain selector table in `app/nav.ts` maps it to
-  items: Findings ← the open findings of the four urgent statuses (`open.by_status`: under attack, exploited, public exploit,
-  critical on an edge device), Incidents ← `incidents.urgent` ("new, high or critical"; an acknowledged one does not count); all urgent (red), as work waits for the
-  user. Each count is drawn at the end of its entry (crimson when `hot`), a dot in the rail. An error stops the polling. No per-item hook and no list fetch in the shell. A closed group shows only the **urgent** total
-  of its items; its accessible name starts with the visible text and then lists the parts ("Assets 15 waiting: Devices 15 to review"; no
-  `aria-label` that would hide the visible label, WCAG 2.5.3). No summary (findings off, error): no badges.
+- **"New" marks, never a number**: Findings and Incidents carry an amber `TriangleAlert` while something urgent came since the person last
+  opened that list; how much is open is on the page and on Home. They come from one cheap read, `GET /findings/overview` (cached on the box, shared with Home through the same
+  query key `['findings','model','overview']`, 60 s refresh, paused in a hidden tab). A plain table in `app/nav.ts` maps it to
+  items: Findings ← `open.news_at` (a finding of the four urgent statuses was made, rose there as alerts tell it, or opened again), Incidents ←
+  `incidents.news_at` (a high or critical one opened, rose, or was made new again). Opening the list clears the mark; a detail page does
+  not, the list may hold others. What the person saw is kept per user in localStorage. The mark is at the end of the entry, on the icon's
+  corner in the rail; its meaning is the hover text and `sr-only` words after the label (no `aria-label` that would hide the visible
+  label, WCAG 2.5.3). An error stops the polling. No list fetch in the shell. No summary (findings off, error): no marks.
 - **Rail**: from `lg`, "Collapse menu" beside the logo shrinks 240 px to 56 px (then "Expand menu", under the logo; one element, so it keeps the focus; the name always equals the tooltip); groups flatten into icons,
   each group a `role=group` with its own `aria-label` (not a `ul`: page tests query their page's one list), split by a rule. Every nav icon is unique (Internal traps moves from
   `ShieldAlert` to `Radar`). Each icon has a `Tooltip` (**build** `components/ui/tooltip.tsx`, Radix, in `radix-ui`) with the
-  label, the badge words and "Preview" when it is one; the link keeps its label as `sr-only` text and the tooltip
+  label, the mark's words and "Preview" when it is one; the link keeps its label as `sr-only` text and the tooltip
   (`describe={false}`) is not its description, so nothing is read twice. One `TooltipProvider` in `App.tsx`. Focus rings of nav
-  entries are drawn inside the entry (`-outline-offset-2`), so a group's clipping never cuts them. A badge is a counter on the icon's corner. The logo becomes the mark; the org name hides; the user
+  entries are drawn inside the entry (`-outline-offset-2`), so a group's clipping never cuts them. The logo becomes the mark; the org name hides; the user
   menu is an icon button with a tooltip; the version lives inside the user menu. The column paints its background and rule the
   full page height at 56 px too (UI-4).
 - **Below `lg`** (tablets included, a choice: no persistent nav under 1024 px): a 56 px top bar (menu button, logo, the

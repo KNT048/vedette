@@ -163,3 +163,4 @@
 
 ## Modifying: the names a Windows program row is read as (`program.go` `programNames`, `ProgramNames`)
 - Read by the box's own intake and, outside a box, by `cmd/vedette-feed names`, which asks the model only about programs these names do not reach: a change here changes what that run asks and publishes.
+- **findings and inventory know a web site installed as an app only by what is stored here** (`productid.SiteMaker`, `SiteApp`; INV-35, findings INV-6e): the site's title as the product, the maker `SiteMaker` gives and the version as sent. A program with no publisher is stored under its own name, which must never read as a site's maker. `TestMapPackages_ASiteInstalledAsAnAppKeepsItsOwnName`, `TestASiteInstalledAsAnAppIsNoProgramOfItsName` (cmd/vedette).

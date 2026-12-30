@@ -1827,12 +1827,13 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-6c** A line a person marked not installed is not matched; its findings close as `not_relevant` via `not_installed` under
   that person's name.
 - **INV-6e** **A web site a browser installed as an app is no program** (`siteApp`, `withoutSites`; `core/productid` `SiteApp`, agent-intake
-  INV-35). On a Windows device an agent's line at the constant version of such a site (1.0, or 1.0.0.n) whose publisher is a Chromium
-  browser's folder, the site's host or the title again is the title of a page: the match leaves it out, so it opens nothing, asks nothing, is
-  not asked of an AI and is offered to nobody (INV-75). What an older release opened on it closes as `data_corrected`, never as a patch,
-  also when that release had named the line as the catalogue's product and it goes with the agent's next list (`goneSiteNote`).
+  INV-35). On a Windows device an agent's line at the constant version of such a site (1.0, or 1.0.0.n) whose maker is a Chromium browser's
+  folder or the site's host is the title of a page: the match leaves it out, so it opens nothing, asks nothing, is not asked of an AI and is
+  offered to nobody (INV-75). A program that states no publisher is stored under its own name and is compared at those versions like any
+  other. What an older release opened on a site closes as `data_corrected`, never as a patch, also when that release had stored the line
+  under its title or as the catalogue's product and it goes with the agent's next list, which gives the site itself (`goneSiteNote`).
   `TestMatch_ASiteInstalledAsAnAppIsNoProgram`, `TestReconcile_ASitesFindingIsTakenBackNotPatched`,
-  `TestReconcile_ASiteNamedAsAProductIsTakenBackWhenItsLineGoes`.
+  `TestReconcile_ASiteNamedAsAProductIsTakenBackWhenItsLineGoes`, `TestASiteInstalledAsAnAppIsNoProgramOfItsName` (cmd/vedette).
 - **INV-6d** (S-INV-2; `replaced.go`) **A finding that opens or closes because a newer reading replaced a person's version says so.**
   Inventory gives a line whose person's value a newer reading replaced within 30 days (inventory INV-73) `Software.Replaced` on its
   row. The first match of the device after that lapse (the lapse is newer than the device's match before, `fnd_device_check`, read in
@@ -2773,10 +2774,10 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   matched again at once, and a finding that rested on it alone ends as `shared_research_withdrawn`, whatever "none" or "unsure" this box's
   own AI had said. `NamesClosing` counts the applied names on a device with an open finding that a new file would change, for core's hold.
   `StuckNames` lists what this box cannot place or compare in the form it may leave the box: cleaned names of programs an agent lists (never
-  what a person typed or a device says of itself), none with an address, a path, a
-  person's or this customer's word (`namesLeak`, asked of the raw name too), nor one at the version browsers give the web sites they
-  install as apps (`productid.SiteVersion`: a page's title and host); for a version that cannot be compared, the product's public
-  name and never the program's. It says not ready until the placed names are loaded and a pass since the start counted every device.
+  what a person typed or a device says of itself), none with an address, a path, a person's or this customer's word (`namesLeak`, asked of
+  the raw name too). A name nothing places is not offered at the version browsers give the web sites they install as apps
+  (`productid.SiteVersion`): it may be the title of a page only this network has. For a version that cannot be compared, the product's public
+  name is offered and never the program's. It says not ready until the placed names are loaded and a pass since the start counted every device.
   `NameCatalogue` gives the feed run the box's own naming and checks over a catalogue, without a box. `TestNameMap_AnswersBeforeTheAI`,
   `TestNameMap_FamilyOpensNothing`, `TestNameMap_APersonAndTheBoxsOwnAnswerWin`, `TestNameMap_WithdrawnOverAnOwnNoneCloses`,
   `TestStuckNames_OnlyWhatNothingPlacedAndNothingThatNamesTheOwner`, `TestNamesLeak`, `TestNameCatalogue`.

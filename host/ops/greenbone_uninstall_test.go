@@ -145,7 +145,8 @@ func TestInstallSh_UninstallRemovesOnlyTheOpenVASVedetteInstalled(t *testing.T) 
 [ "$1 $2" != "$FAILS" ] || exit 125
 case "$1 $2" in
 "ps -aq") [ "$last" = label=com.docker.compose.project=greenbone-community-edition ] || exit 1; awk '{ print $1 }' "$FAKE/ctrs" ;;
-"ps -a") cat "$FAKE/users" ;;
+"ps -a") [ "$last" != "{{.Names}}" ] || case "$4" in ancestor=i[0-9]full | network=*) cat "$FAKE/users" ;; esac ;;
+"image inspect") echo "sha256:${last}full" ;;
 "volume ls") [ "$last" = label=com.docker.compose.project=greenbone-community-edition ] || exit 1; awk '{ print $1 }' "$FAKE/vols" ;;
 "container inspect") awk -v c="$last" '$1 == c && $2 != "-" { print $2 }' "$FAKE/ctrs" ;;
 "volume inspect") awk -v v="$last" '$1 == v { print $2 }' "$FAKE/vols" ;;

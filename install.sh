@@ -1520,9 +1520,10 @@ remove_ours() {
 
 # rmi_ours <id>: an image of Vedette's by ID, when no container that is not Vedette's runs it (rmi -f, because our images carry two
 # names and podman refuses to remove an image by ID with more than one name otherwise; the check before keeps -f from taking anyone's
-# container with it)
+# container with it). It asks by the full ID: podman 5.4 (Debian 13) finds no container for a short one
 rmi_ours() {
-	if others_use "ancestor=$1"; then
+	rmi_id=$(pm image inspect --format '{{.Id}}' "$1") || return 0 # gone already, or podman hangs (pm said so)
+	if [ -z "$rmi_id" ] || others_use "ancestor=${rmi_id#sha256:}"; then
 		warn "image $1 is Vedette's but a container that is not Vedette's uses it (or podman did not say): left in place (podman ps -a --filter ancestor=$1)"
 	else
 		pm rmi -f "$1" >/dev/null || true

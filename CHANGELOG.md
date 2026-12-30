@@ -9,6 +9,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ### Fixed
 - `install.sh --uninstall --yes` now removes the OpenVAS that Vedette installed: its containers, over 10 GB of data, its images, and the docker-compose package Vedette added for it. Podman then goes too when nothing else uses it. An OpenVAS that was on the machine before Vedette stays, and so does all of it whenever the script cannot tell; the script says so and prints the commands to delete it. `--keep-data` keeps OpenVAS for the next install.
+- On Debian 13, `install.sh --uninstall --yes` deleted a container of somebody else that ran on one of Vedette's own images. It stays now, with that image and a warning, as on the other systems.
 
 ## [1.3.0] - 2026-12-30
 

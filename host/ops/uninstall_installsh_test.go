@@ -62,6 +62,7 @@ func TestInstallSh_UninstallRemovesOnlyVedettesImages(t *testing.T) {
 	}
 	fakeProgram(t, dir, "podman", `case "$1" in
 images) [ "$2" = -a ] && exit 0; cat "$FAKE/images" ;;
+image) [ "$2" = inspect ] && [ "$4" = '{{.Id}}' ] && echo "sha256:$5full" ;;
 rmi) echo "$*" >>"$FAKE/calls" ;;
 ps) ;;
 *) exit 1 ;;
@@ -425,7 +426,8 @@ exit 0
 }
 
 // fakePodmanUsers is a podman that logs every call to $FAKE/calls and answers "ps -a --filter <f>" from $FAKE/users.<f> (the filter
-// with = and / as _), exists with yes, and images from $FAKE/images.
+// with = and / as _), exists with yes, and images from $FAKE/images. As podman 5.4 it finds the containers of an image only by the
+// full ID ("aaafull" of the image it lists as "aaa").
 const fakePodmanUsers = `echo "$*" >>"$FAKE/calls"
 case "$1 $2" in
 "ps -a") f=$(printf '%s' "$4" | tr '=/' '__'); cat "$FAKE/users.$f" 2>/dev/null; exit 0 ;;
@@ -433,6 +435,7 @@ case "$1 $2" in
 "container exists") exit 1 ;; # no ZAP container
 "images --format") cat "$FAKE/images" ;;
 "images -a") ;;
+"image inspect") [ "$4" = '{{.Id}}' ] && echo "sha256:$5full" ;;
 esac
 exit 0
 `
@@ -447,8 +450,8 @@ func TestInstallSh_UninstallNeverForcesOutSomeoneElsesContainer(t *testing.T) {
 		"users.network_vedette-int":         "caddy\n",
 		"users.volume_vedette-hp-log":       "logship\n",
 		"users.volume_vedette-creds-active": "vedette-core\n",
-		"users.ancestor_aaa":                "web\nvedette-sensor\n",
-		"users.ancestor_bbb":                "vedette-sensor\n",
+		"users.ancestor_aaafull":            "web\nvedette-sensor\n",
+		"users.ancestor_bbbfull":            "vedette-sensor\n",
 		"images":                            "aaa ghcr.io/knt048/vedette-core\nbbb localhost/vedette-sensor\nccc ghcr.io/knt048/vedette-honeypot\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, k), []byte(v), 0o600); err != nil {
@@ -614,7 +617,7 @@ func TestInstallSh_UninstallKnowsVedettesPodmanNames(t *testing.T) {
 "volume ls") cat "$FAKE/vol" ;;
 "images --format") cat "$FAKE/img" ;;
 "images -a") ;;
-"image inspect") [ "$5" = "$ZAP_IMAGE" ] && echo "zapimg 0" ;;
+"image inspect") if [ "$4" = '{{.Id}}' ]; then echo "sha256:$5"; else [ "$5" = "$ZAP_IMAGE" ] && echo "zapimg 0"; fi ;;
 rmi*) echo "$*" >>"$FAKE/calls" ;;
 esac
 exit 0

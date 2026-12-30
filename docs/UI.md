@@ -378,7 +378,7 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
 - **Format errors** show when a filled field is left (`useBlurCheck`, with the check submit runs). Submit focuses the first wrong field.
 - **Messages** (`toast`): top right over the top bar (under an open drawer's header), 82% surface with a blur, each with a ✕ ("Hide message"). One pressed over an open dialog does not close it.
 - **Copy**: every copy goes through `copyText` (plain http has no `navigator.clipboard`) and says when it failed; addresses people copy get a `CopyButton`.
-- **A warning about something that happened can be marked as seen** by the person who knows it ("Mark as seen", with Undo): it leaves the counts,
+- **A warning about something that happened can be marked as seen** by the person who knows it ("Seen", with Undo): it leaves the counts,
   the dots and Home, stays in its list in grey with who and when, and a new occurrence warns again. Never for a security or data-loss warning.
 - **Before turning off or removing something others depend on**, name what stops, with links; if that cannot be read, say so.
 

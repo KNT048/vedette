@@ -28,8 +28,9 @@ const (
 	SealedNamesSchema = "vedette.names.sealed.v1"
 
 	// NamesPublicKey is the feed run's public key (base64 of 32 bytes), made with `vedette-feed names-key`; its private half is the
-	// workflow's secret. "": no key is built in, and a box sends no name.
-	NamesPublicKey = ""
+	// workflow's secret NAMES_PRIVATE_KEY. A box seals for the key its release was built with, so replacing the pair leaves the lists
+	// of older releases unreadable. "": a box sends no name.
+	NamesPublicKey = "s6LPmBy7XbuF0FR3a1tGYnUGw0lShuwbMr+jR2qdSRA="
 
 	// MaxStuckNames bounds the names of one list.
 	MaxStuckNames = 200
@@ -166,6 +167,19 @@ func namesKey(s string) (*[32]byte, error) {
 		return nil, invalid("names key")
 	}
 	return (*[32]byte)(b), nil
+}
+
+// NamesPublicHalf is the public half of the feed run's private key, written as NamesPublicKey is.
+func NamesPublicHalf(private string) (string, error) {
+	priv, err := namesKey(private)
+	if err != nil {
+		return "", err
+	}
+	pub, err := curve25519.X25519(priv[:], curve25519.Basepoint)
+	if err != nil {
+		return "", invalid("names key")
+	}
+	return base64.StdEncoding.EncodeToString(pub), nil
 }
 
 // SealNames builds the body of one submission of items for the public key: the valid items (the others are dropped), at most

@@ -91,6 +91,11 @@
   itself within minutes unless it is uninstalled or the token is revoked (the delete dialog says so). `?agent=keep` changes nothing
   here. `TestContract_RemovingADeviceWithAnAgent`.
 
+- **INV-35** (S-INV-4) **A web site a browser installed as an app keeps its own title and publisher** (`core/productid` `SiteApp`, the
+  `programs` rows of osquery and of Wazuh). Chromium browsers list such a site in the Uninstall list at the constant version 1.0, with the
+  browser's own folder ("Google\Chrome") or, Edge, the site's title as the publisher; Edge also makes an app package at 1.0.0.n with the
+  site's host as the publisher. It is never named as the catalogue's product of that title: findings knows it by these three and compares it
+  with nothing (findings INV-6e). `TestMapPackages_ASiteInstalledAsAnAppKeepsItsOwnName`, `TestSiteApp`.
 - **INV-34** **A dead agent of the same machine is replaced by the live one** (`replace.go`). A machine that enrols again under another
   token has two nodes, and the inventory keeps its device bound to the first node that read it. At a result post that carries an
   `interfaces` answer (bound address and card of that very post), node N replaces node M, and M's device is rebound to N, when all

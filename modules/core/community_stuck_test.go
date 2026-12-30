@@ -18,6 +18,7 @@ func TestCommunity_StuckNamesLeaveSealedOnceAfterTheWait(t *testing.T) {
 	}
 	e := newCommunityEnv(t, relayOn)
 	e.src.stuck = []communityfeed.StuckName{{Publisher: "acme", Name: "payroll bridge", Why: communityfeed.StuckNoProduct}}
+	e.m.ExportSetNamesKey("")
 	run := func(after time.Duration) {
 		t.Helper()
 		e.now = e.now.Add(after)

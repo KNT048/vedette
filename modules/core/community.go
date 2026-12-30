@@ -190,7 +190,7 @@ type Community struct {
 	idRestored bool       // the applied identity feed was handed to findings since the start (restoreIdentity)
 	// namesRestored: the same of the placed program names (restoreNames)
 	namesRestored bool
-	namesKey      string // communityfeed.NamesPublicKey, "" in an unreleased build; tests set another
+	namesKey      string // communityfeed.NamesPublicKey; tests set another, or none ("": no name is sent)
 }
 
 // NewCommunity checks the config.
@@ -924,6 +924,7 @@ type communityView struct {
 	FeedRec      *feedRecord
 	IdentityLast *submitRecord // the identifications' last submission (their own run)
 	IdentityFeed *feedRecord   // the identity feed's last download
+	NamesLast    *submitRecord // the last sealed list of program names (community_stuck.go)
 }
 
 func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (communityView, error) {
@@ -933,7 +934,7 @@ func communityViewOf(ctx context.Context, db *store.DB, p privacySetting) (commu
 	}
 	relay, builtIn := relayOf(p, DefaultRelayURL)
 	v := communityView{Share: p.communityShare(), Feed: p.communityFeed(), Relay: relay, RelayBuiltIn: builtIn, Last: s.Last, FeedRec: s.Feed,
-		IdentityLast: s.IdentityLast, IdentityFeed: s.IdentityFeed}
+		IdentityLast: s.IdentityLast, IdentityFeed: s.IdentityFeed, NamesLast: s.StuckLast}
 	if !s.LastAttempt.IsZero() {
 		v.NextDue = s.LastAttempt.Add(shareEvery)
 	}

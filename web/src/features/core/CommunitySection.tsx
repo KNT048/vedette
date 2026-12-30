@@ -81,6 +81,7 @@ export function CommunitySection({ c }: { c: Community }) {
   const last = c.last_submission
   const idLast = c.last_identity_submission
   const idFeed = c.identity_feed
+  const namesLast = c.last_names_submission
   return (
     <SettingsGroups className="my-8">
     <SettingsGroup id="community" title={t('privacy.community.title')} description={t('privacy.community.desc')} info={t('privacy.community.info')}>
@@ -113,6 +114,11 @@ export function CommunitySection({ c }: { c: Community }) {
             <span className="block text-muted" data-testid="community-identity-last">
               {idLast ? t(`privacy.community.identityLast.${idLast.status}`, { at: fmtDateTime(idLast.at), items: idLast.items, accepted: idLast.accepted, rejected: idLast.rejected })
                 : t('privacy.community.identityNone')}
+            </span>
+          ) : null}
+          {c.share && c.relay_url ? (
+            <span className="block text-muted" data-testid="community-names-last">
+              {namesLast ? t(`privacy.community.namesLast.${namesLast.status}`, { at: fmtDateTime(namesLast.at), items: namesLast.items }) : t('privacy.community.namesNone')}
             </span>
           ) : null}
         </p>

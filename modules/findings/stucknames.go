@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/knt048/vedette/core/communityfeed"
+	"github.com/knt048/vedette/core/productid"
 )
 
 // The program names this box cannot place, for the project's feed run (communityfeed.StuckName; core seals and sends them). Only two
@@ -16,7 +17,7 @@ import (
 // identifications nor the box's own AI) though the catalogue has products like it, and a known product whose installed version cannot
 // be compared. A name that may say who runs it is never offered: one the scrubber would change (a device's or account's name, an
 // email address, a user's folder), one with an address, a path, a long number or an id, one holding a word of an account's or a
-// device's name, or the word of the organisation's own mail or network domain.
+// device's name, or the word of the organisation's own mail or network domain, one at the version browsers give installed web sites.
 
 // stuckVersion is what a line's pair says of a version that cannot be compared: one CVE and the version's form, never the version,
 // and the public name of the CVE's product. The product is known, so the program's own name has no reason to leave: raw holds it as
@@ -114,6 +115,9 @@ func (s *Service) StuckNames(ctx context.Context) (names []communityfeed.StuckNa
 		}
 	}
 	for _, a := range asks {
+		if !a.agent || productid.SiteVersion(a.version) {
+			continue // at that version it may be a web site installed as an app: the title and the host of a page, maybe one only this network has
+		}
 		if r, ok := ids.ai[a.key]; ok && r.Choice == ChoiceProduct {
 			continue // this box's AI placed it: it is shared as an identification
 		}

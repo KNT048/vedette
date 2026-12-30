@@ -318,6 +318,9 @@ func mapPackages(snaps map[string][]row, limit int) (items []observe.Software, d
 		if ok && !umbrella && sql.authoritative(name, p) {
 			ok = false // a component of a release whose own version the setup registry gave: its version is not the release's
 		}
+		if ok && productid.SiteApp(name, r["publisher"], version) {
+			ok = false // a web site a browser installed as an app keeps the page's title and publisher, by which findings knows it
+		}
 		vendor, product, release, kev := programNames(p, ok, name, r["publisher"], version)
 		add(name, vendor, product, release, kev, false, "", "", conf, observe.PkgMeta{})
 	}

@@ -116,6 +116,7 @@ func (h *APIHandlers) communityJSON(ctx context.Context, p privacySetting) (oas.
 		LastSubmission: oas.NilCoreGetCorePrivacyOKCommunityLastSubmission{Null: true}, LastFeed: oas.NilCoreGetCorePrivacyOKCommunityLastFeed{Null: true},
 		LastIdentitySubmission: oas.NilCoreGetCorePrivacyOKCommunityLastIdentitySubmission{Null: true},
 		IdentityFeed:           oas.NilCoreGetCorePrivacyOKCommunityIdentityFeed{Null: true},
+		LastNamesSubmission:    oas.NilCoreGetCorePrivacyOKCommunityLastNamesSubmission{Null: true},
 		Example:                oas.CoreGetCorePrivacyOKCommunityExample{}, ExampleIdentity: oas.CoreGetCorePrivacyOKCommunityExampleIdentity{}}
 	if !v.NextDue.IsZero() {
 		out.NextDue = oas.NewNilDateTime(v.NextDue)
@@ -142,6 +143,11 @@ func (h *APIHandlers) communityJSON(ctx context.Context, p privacySetting) (oas.
 	if f := v.IdentityFeed; f != nil {
 		out.IdentityFeed = oas.NewNilCoreGetCorePrivacyOKCommunityIdentityFeed(oas.CoreGetCorePrivacyOKCommunityIdentityFeed{At: f.At,
 			Version: nilText(f.Version), Items: f.Items, Matched: f.Matched, Error: nilText(f.Error)})
+	}
+	if l := v.NamesLast; l != nil {
+		out.LastNamesSubmission = oas.NewNilCoreGetCorePrivacyOKCommunityLastNamesSubmission(oas.CoreGetCorePrivacyOKCommunityLastNamesSubmission{
+			At: l.At, Status: oas.CoreGetCorePrivacyOKCommunityLastNamesSubmissionStatus(l.Status), Items: l.Items, Accepted: l.Accepted,
+			Rejected: l.Rejected, Message: nilText(l.Message)})
 	}
 	if err := rawObject(CommunityExample(), out.Example); err != nil {
 		return out, err

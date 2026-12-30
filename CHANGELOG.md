@@ -48,6 +48,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - When a box cannot reach the Internet at all, Vedette says so once, with the cause, in Settings, Threat data, in the system log and wherever data is still missing, instead of an error on every source.
 
 ### Changed
+- The menu shows no numbers beside Findings and Incidents any more: an amber mark appears when something urgent is new since you last opened the list, and goes away when you open it.
 - Adding a network to the scan policy stores it at once and asks for no confirmation: only internal ranges are accepted, and Vedette records who added it and when. The same in setup and wherever a network can be added; in setup, scanning the networks you enter is on unless you switch it off. Turning on network discovery is one press.
 - In the API, `PUT /scanning/safety` no longer takes `scope.confirmed`, `POST /scanning/safety/ranges` takes only `range`, and `PUT /inventory/settings` no longer takes `scope_confirmed`.
 - Failed sign-ins no longer open an incident for each address that tries. Guessing at a sign-in page that is open to the internet is told once in 30 days for each device, and again, as high or critical, when somebody gets in.
@@ -78,6 +79,7 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - An outage of the internet or of a source for hours or a few days changes no finding: a distribution's data is trusted by its age (5 days), whatever the number of failed downloads, and a source that could not be reached is asked again within 30 minutes. A new box waits up to 48 hours for a distribution's list of fixes instead of 3, and says on each device which data it waits for.
 
 ### Fixed
+- A web site that Chrome, Edge or another Chromium browser installed as an app is no longer taken as a program of release 1.0. A pinned Zoom, Jenkins or Grafana page could open dozens of findings of the program of that name. It stays in the software list, is compared with nothing, and its findings close as a corrected match, not as patched.
 - What a threat data source brings while your devices are being matched is used right after that match, no longer up to an hour later.
 - A CVE record that lists only the fixed releases as "unaffected" is no longer read as "no version is affected": such a CVE could be called not affected on every device.
 - Versions written as build strings or revisions (for example "R13", "r2117") are now compared for CVEs whose versions were read by AI.

@@ -245,16 +245,16 @@ try {
       else await page.keyboard.press('Escape').catch(() => {})
     }
   }
-  // The README's pictures: the Home page at twice the pixel density, in the light and the dark scheme, as PNG.
+  // The README's pictures: 1600 x 1000 pixels at 1.25 times the pixel density, in the light and the dark scheme.
   for (const shot of readmeTodo) {
-    const ctx = await browser.newContext({ viewport: shot.viewport, deviceScaleFactor: 2, locale: 'en-US', timezoneId: 'Asia/Ho_Chi_Minh', colorScheme: shot.scheme, reducedMotion: 'reduce', baseURL: server.base })
+    const ctx = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1.25, locale: 'en-US', timezoneId: 'Asia/Ho_Chi_Minh', colorScheme: shot.scheme, reducedMotion: 'reduce', baseURL: server.base })
     const page = await ctx.newPage()
     try {
       await page.clock.setFixedTime(NOW)
       await signInWithSample(page)
       await shot.run(page)
       await page.mouse.move(0, 0)
-      writeFileSync(path.join(README_OUT, shot.file), await page.screenshot({ animations: 'disabled', caret: 'hide' }))
+      writeFileSync(path.join(README_OUT, shot.file), await toWebp(await page.screenshot({ animations: 'disabled', caret: 'hide' })))
       console.log(`ok   ${shot.name}`)
     } catch (e) {
       failed++

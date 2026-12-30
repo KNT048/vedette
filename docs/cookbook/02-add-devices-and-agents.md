@@ -50,7 +50,7 @@
 
 ## What Vedette does with a device you add
 
-When network scanning is on, a device you add is scanned automatically inside the scan window, however you added it. A device of a fragile kind, such as a printer or a camera, is scanned once, gently, and not again after that. To keep one device out, turn **Scan automatically** off on its page.
+When network scanning is on, Vedette checks a device right after you add it, then in its automatic scans, however you added it. A device of a fragile kind, such as a printer or a camera, is scanned once, gently, and not again after that. To keep one device out, untick **Scan this device automatically** in the dialog, or turn **Scan automatically** off on its page later.
 
 ## Check that it worked
 

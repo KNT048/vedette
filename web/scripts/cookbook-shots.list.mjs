@@ -131,7 +131,7 @@ export const SHOTS = [
       await mark(page.getByRole('region', { name: 'After that' }), 3)
       await mark(page.getByRole('region', { name: 'Needs review' }), 4)
       await mark(page.getByRole('region', { name: 'On your devices' }), 5)
-      await shoot({ area: main(page), margin: 0, maxHeight: 1180 })
+      await shoot({ area: main(page), margin: 0, maxHeight: 1560 })
     },
   },
 
@@ -181,7 +181,7 @@ export const SHOTS = [
       await page.getByRole('button', { name: 'Add a device' }).click()
       const d = dialog(page)
       await d.getByRole('radio', { name: /SNMP/ }).click()
-      await mark(d.getByText('Copy from another device').locator('xpath=ancestor::*[.//select or .//button[@role="combobox"]][1]'), 1)
+      await mark(d.getByText('Copy from another device', { exact: true }).locator('..'), 1)
       await mark(d.getByText('SNMP version').locator('xpath=ancestor::*[contains(., "clear text")][1]'), 2)
       await mark(d.getByText(/^Saving turns SNMP on/), 3)
       await mark(d.getByRole('button', { name: 'Add device and turn SNMP on' }), 4)
@@ -500,7 +500,8 @@ export const SHOTS = [
       await mark(main(page).getByText('Not sent automatically').locator('..'), 1)
       await mark(page.getByRole('button', { name: /Print/ }), 2)
       await mark(page.getByRole('button', { name: 'Send now' }), 3)
-      await mark(main(page).getByText('Do these first', { exact: true }), 4, { tight: true })
+      await mark(main(page).getByText('Full report', { exact: true }).locator('xpath=ancestor::*[contains(., "Management page")][1]'), 4)
+      await mark(main(page).getByText('Decisions needed from you', { exact: true }), 5, { tight: true })
       await shoot()
     },
   },
@@ -509,9 +510,10 @@ export const SHOTS = [
     async run({ page, mark, shoot }) {
       await page.goto('/reports?tab=settings')
       await mark(main(page).getByRole('button', { name: 'Change' }).first(), 1)
-      await mark(main(page).getByLabel('Period'), 2)
-      await mark(main(page).getByText(/^Sections/).first().locator('..'), 3)
-      await mark(main(page).getByLabel('Add a recipient'), 4)
+      await mark(main(page).getByLabel('Add a recipient'), 2)
+      await mark(main(page).getByRole('combobox').first(), 3)
+      await mark(main(page).getByLabel('Period'), 4)
+      await mark(main(page).getByText(/^Sections/).first().locator('..'), 5)
       await shoot({ area: main(page), margin: 0 })
     },
   },
@@ -693,13 +695,21 @@ export const SHOTS = [
   },
 ]
 
-/** The README's pictures (docs/images/): the Home page of the sample box, light and dark. */
-const readmeHome = async (page) => {
-  await page.goto('/')
-  await page.getByRole('heading', { level: 1 }).waitFor()
-  await page.getByRole('region', { name: 'After that' }).getByRole('button').first().waitFor()
-}
-export const README_SHOTS = [
-  { name: 'readme-home', file: 'screenshot-home.png', scheme: 'light', viewport: { width: 1440, height: 756 }, run: readmeHome },
-  { name: 'readme-home-dark', file: 'screenshot-home-dark.png', scheme: 'dark', viewport: { width: 1440, height: 756 }, run: readmeHome },
+/** The README's and the project page's pictures (docs/images/<name>-<scheme>.webp), each in the light and the dark scheme. `ready` waits for
+ *  what the page answers last. */
+const README_PAGES = [
+  { name: 'home', path: '/', ready: (page) => page.getByRole('region', { name: 'After that' }).getByRole('button') },
+  { name: 'devices', path: '/devices', ready: (page) => page.getByRole('table').getByRole('link') },
+  { name: 'fix', path: '/findings/fv-fw01-fos-1', ready: (page) => page.getByRole('tab', { name: 'Summary' }) },
+  { name: 'cve', path: '/cve/CVE-2024-27834', ready: (page) => page.getByText('Maybe', { exact: false }) },
+  { name: 'exposure', path: '/exposure', ready: (page) => page.getByRole('button', { name: 'Add target' }) },
 ]
+export const README_SHOTS = README_PAGES.flatMap(({ name, path, ready }) => ['light', 'dark'].map((scheme) => ({
+  name: `readme-${name}-${scheme}`, file: `${name}-${scheme}.webp`, scheme,
+  async run(page) {
+    await page.goto(path)
+    await page.getByRole('heading', { level: 1 }).waitFor()
+    await ready(page).first().waitFor()
+    await page.waitForTimeout(800) // the last answers of the sample data
+  },
+})))

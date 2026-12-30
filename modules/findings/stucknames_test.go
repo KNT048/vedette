@@ -56,6 +56,15 @@ func TestStuckNames_OnlyWhatNothingPlacedAndNothingThatNamesTheOwner(t *testing.
 	if got := stuck(); len(got) != 1 {
 		t.Errorf("the program of that name was not offered: %v", got)
 	}
+	for _, source := range []string{"manual", "snmp"} { // a name a person typed, or a device says of itself
+		pc.Software[0].Source = source
+		if _, err := e.svc.Reconcile(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := stuck(); len(got) != 0 {
+			t.Errorf("a name from %s was offered: %v", source, got)
+		}
+	}
 	pc.Software = kept
 	e.inv.match["pc-01"] = pc
 	if _, err := e.svc.Reconcile(t.Context()); err != nil {

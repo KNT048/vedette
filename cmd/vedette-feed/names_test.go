@@ -318,9 +318,9 @@ func TestNames_RunsOnFromTheReleaseBefore(t *testing.T) {
 	}
 }
 
-// A private key that is not the other half of the key boxes seal for is said, in the summary and as a warning: their lists are
-// skipped like anything else that does not open, and a box sends a name once.
-func TestNames_SaysThatTheKeysDoNotBelongTogether(t *testing.T) {
+// A run that cannot read what boxes send says so, in the summary and as a warning: with a private key that is not the other half of
+// the one they seal for, their lists are skipped like anything else that does not open, and a box sends a name once.
+func TestNames_SaysThatItCannotReadWhatBoxesSend(t *testing.T) {
 	t.Parallel()
 	public, private, err := communityfeed.NewNamesKey()
 	if err != nil {
@@ -351,14 +351,14 @@ func TestNames_SaysThatTheKeysDoNotBelongTogether(t *testing.T) {
 	for name, c := range map[string]struct {
 		private string
 		opens   bool
-	}{"the pair": {private, true}, "another's": {other, false}, "no key": {"not a key", false}} {
+	}{"the pair": {private, true}, "another's": {other, false}, "not a key": {"x", false}, "no secret": {"", false}} {
 		var out, warned strings.Builder
 		at := filepath.Join(dir, strings.ReplaceAll(name, "'", ""))
 		r := &namesRunner{client: srv.Client(), base: srv.URL, now: time.Now, sleep: sleepCtx, key: provider.NewSecret("k"), namesKey: c.private, public: public, out: &out, cat: &cat}
 		if err := r.run(t.Context(), []string{"--state", at, "--winget", index, "--catalogue-db", "unused", "--out", at, "--submissions", sent}, &warned); err != nil {
 			t.Fatal(err)
 		}
-		if says := strings.Contains(out.String(), "does not belong to the key") && strings.HasPrefix(warned.String(), "::warning::"); says == c.opens {
+		if says := strings.Contains(out.String(), "- the secret "+namesPrivateEnv) && strings.HasPrefix(warned.String(), "::warning::"); says == c.opens {
 			t.Errorf("%s: warned %q, %s", name, warned.String(), out.String())
 		}
 		if read := strings.Contains(out.String(), "names boxes sent: 1; files that did not open: 0"); read != c.opens {

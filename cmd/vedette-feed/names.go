@@ -933,11 +933,15 @@ func newNamesRunner(out io.Writer) *namesRunner {
 		namesKey: strings.TrimSpace(os.Getenv(namesPrivateEnv)), public: communityfeed.NamesPublicKey, out: out}
 }
 
-// namesKeyNote says that the run's private key is not the other half of the key the boxes of this release seal for: every list they
-// send would be skipped like junk, and a box sends a name once. "" when the two belong together, or one is not there.
+// namesKeyNote says that the run cannot read what the boxes of this release send: its private key is not there, or is not the other
+// half of the key they seal for (every list is then skipped like junk, and a box sends a name once). "" when it can, or when the
+// release has no key.
 func namesKeyNote(private, public string) string {
-	if private == "" || public == "" {
+	switch {
+	case public == "":
 		return ""
+	case private == "":
+		return "the secret " + namesPrivateEnv + " is not set: the names boxes send are not read"
 	}
 	if half, err := communityfeed.NamesPublicHalf(private); err == nil && half == public {
 		return ""

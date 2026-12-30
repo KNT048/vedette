@@ -115,8 +115,8 @@ func (s *Service) StuckNames(ctx context.Context) (names []communityfeed.StuckNa
 		}
 	}
 	for _, a := range asks {
-		if productid.SiteVersion(a.version) {
-			continue // it may be a web site installed as an app: the title and the host of a page, maybe one only this network has
+		if !a.agent || productid.SiteVersion(a.version) {
+			continue // at that version it may be a web site installed as an app: the title and the host of a page, maybe one only this network has
 		}
 		if r, ok := ids.ai[a.key]; ok && r.Choice == ChoiceProduct {
 			continue // this box's AI placed it: it is shared as an identification

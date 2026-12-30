@@ -5,29 +5,24 @@ import (
 	"testing"
 )
 
-// A web site a browser installed as an app is no program: "Jenkins 1.0" is a page of somebody's Jenkins, and as a program it would be
-// older than every fix. The same list from osquery and from Wazuh gives the programs only.
-func TestMapPackages_ASiteInstalledAsAnAppIsNoProgram(t *testing.T) {
+// A web site a browser installed as an app stays under its own title and publisher, from osquery and from Wazuh: named as the product of
+// that name it would be a Bitwarden of release 1.0, older than every fix.
+func TestMapPackages_ASiteInstalledAsAnAppKeepsItsOwnName(t *testing.T) {
 	t.Parallel()
-	list := [][3]string{
-		{"Jenkins", `Google\Chrome`, "1.0"}, {"Zoom", "Zoom", "1.0"}, {"Grafana", "grafana.corp.example", "1.0.0.0"},
-		{"Zoom Workplace", "Zoom Communications, Inc.", "6.6.11.23272"}, {"OneNote Virtual Printer", "Microsoft Corporation", "1.0.0.0"},
-	}
 	var programs []row
 	var pkgs []wzPackage
-	for _, p := range list {
+	for _, p := range [][3]string{{"Bitwarden", `Google\Chrome`, "1.0"}, {"Bitwarden", "vault.corp.example", "1.0.0.0"}, {"Bitwarden", "8bit Solutions LLC", "2026.11.1"}} {
 		programs = append(programs, row{"name": p[0], "publisher": p[1], "version": p[2], "install_date": "20261201", "reg_key": ""})
 		pkgs = append(pkgs, wzPackage{Name: p[0], Vendor: p[1], Version: p[2], Format: "win"})
 	}
 	for source, snaps := range map[string]map[string][]row{"osquery": {"programs": programs}, "wazuh": wazuhSnaps(pkgs, "")} {
-		items, dropped := mapPackages(snaps, maxRows)
+		items, _ := mapPackages(snaps, maxRows)
 		var got []string
 		for _, s := range items {
-			got = append(got, s.Display)
+			got = append(got, s.Vendor+" / "+s.Product+" "+s.Version)
 		}
-		slices.Sort(got)
-		if want := []string{"OneNote Virtual Printer", "Zoom Workplace"}; !slices.Equal(got, want) || dropped != 0 {
-			t.Errorf("%s: %q, %d dropped; want %q", source, got, dropped, want)
+		if want := []string{`Google\Chrome / Bitwarden 1.0`, "vault.corp.example / Bitwarden 1.0.0.0", "Bitwarden / Bitwarden 2026.11.1"}; !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", source, got, want)
 		}
 	}
 }

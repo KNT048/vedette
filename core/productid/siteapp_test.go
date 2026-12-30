@@ -8,7 +8,7 @@ func TestSiteApp(t *testing.T) {
 	for _, s := range [][3]string{
 		{"Jenkins", `Google\Chrome`, "1.0"}, {"Jenkins", `BraveSoftware\Brave-Browser`, "1.0"}, {"Jenkins", "Vivaldi", "1.0"},
 		{"All Zabbix Problem", "All Zabbix Problem", "1.0"}, {"Google Photos", "photos.google.com", "1.0.0.0"},
-		{"HR", "hr.corp.example:8443", "1.0.0.12"}, {"Outlook (PWA)", "outlook.office.com", "1.0.0.4"},
+		{"HR", "hr.corp.example:8443", "1.0.0.12"}, {"Outlook (PWA)", "outlook.office.com", "1.0.0.4"}, {"Jenkins", "ci:8080", "1.0.0.0"}, {"Jenkins", "jenkins", "1.0.0.0"},
 	} {
 		if !SiteApp(s[0], s[1], s[2]) {
 			t.Errorf("%q is taken as a program", s)

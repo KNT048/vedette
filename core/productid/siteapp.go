@@ -12,8 +12,9 @@ import (
 var (
 	// siteVersion: Chromium browsers write "1.0" in the Uninstall list, Edge also makes an app package at 1.0.0.n.
 	siteVersion = regexp.MustCompile(`^1\.0(?:\.0\.[0-9]{1,3})?$`)
-	// siteHost is a site's host name as Edge writes it for the package's publisher: lower case, with a dot.
-	siteHost = regexp.MustCompile(`^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]+)?$`)
+	// siteHost is a site's host as Edge writes it for the package's publisher: lower case, with a dot or a port. A host of one word
+	// ("intranet") reads like a maker's name.
+	siteHost = regexp.MustCompile(`^(?:[a-z0-9-]+(?:\.[a-z0-9-]+)+(?::[0-9]+)?|[a-z0-9-]+:[0-9]+)$`)
 	// siteBrowsers are the folders of Chromium browsers that hold no maker's folder; the others are "Google\Chrome".
 	siteBrowsers = map[string]bool{"Chromium": true, "Vivaldi": true}
 )
@@ -25,11 +26,14 @@ func SiteVersion(v string) bool { return siteVersion.MatchString(v) }
 // browser writes its own folder, Edge the site's title again and, on the app package, the site's host name. Of 17,620 programs of the
 // public package index two have such an entry, both at "1.0" with their own name as the publisher.
 func SiteApp(name, publisher, version string) bool {
-	switch {
-	case !SiteVersion(version):
+	if !SiteVersion(version) {
 		return false
-	case version == "1.0":
-		return strings.Contains(publisher, `\`) || siteBrowsers[publisher] || strings.EqualFold(publisher, name)
+	}
+	if strings.EqualFold(publisher, name) {
+		return true
+	}
+	if version == "1.0" {
+		return strings.Contains(publisher, `\`) || siteBrowsers[publisher]
 	}
 	return siteHost.MatchString(publisher)
 }

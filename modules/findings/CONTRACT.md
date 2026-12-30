@@ -184,7 +184,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   than the program, or one whose versions it counts another way, and no row of the entry nor its exploited-list key names the line by any
   name it has now; `data_corrected`, the closing note names the product. A device's pass reads the entries of such a product for this alone
   (`matchSet.misnamed`; `TestMatch_AnEntryOfAnotherProductIsReadToTakeItBack`). Only the table's word is such an exit: that a rule of names
-  no longer reaches the line proves nothing, and the finding is held; `TestHeld_AWrongMatchTheReviewedTableNamesEndsByItself`), and a person's own "not affected" answer to
+  no longer reaches the line proves nothing, and the finding is held; `TestHeld_AWrongMatchTheReviewedTableNamesEndsByItself`; or the line is
+  a web site a browser installed as an app, INV-6e), and a person's own "not affected" answer to
   the question of exactly the finding's pair (device, line, CVE) that the match still asks, for the version the line has now, when the
   gate proves nothing (it would hold the finding): any open finding, and an earlier release's `outside_window` close the answer now
   speaks for, closes as that person's handling (`Trigger.Answered`: state handled, `not_relevant`, via `person`, `resolved_by` the
@@ -1825,6 +1826,11 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
 - **INV-6** Writing a match is idempotent per (device, CVE, line) and goes only through `Transition`.
 - **INV-6c** A line a person marked not installed is not matched; its findings close as `not_relevant` via `not_installed` under
   that person's name.
+- **INV-6e** **A web site a browser installed as an app is no program** (`siteApp`, `withoutSites`; `core/productid` `SiteApp`, agent-intake
+  INV-35). On a Windows device an agent's line at the constant version of such a site (1.0, or 1.0.0.n) whose publisher is a Chromium
+  browser's folder, the site's host or the title again is the title of a page: the match leaves it out, so it opens nothing, asks nothing, is
+  not asked of an AI and is offered to nobody (INV-75). What an older release opened on it closes as `data_corrected`, never as a patch.
+  `TestMatch_ASiteInstalledAsAnAppIsNoProgram`, `TestReconcile_ASitesFindingIsTakenBackNotPatched`.
 - **INV-6d** (S-INV-2; `replaced.go`) **A finding that opens or closes because a newer reading replaced a person's version says so.**
   Inventory gives a line whose person's value a newer reading replaced within 30 days (inventory INV-73) `Software.Replaced` on its
   row. The first match of the device after that lapse (the lapse is newer than the device's match before, `fnd_device_check`, read in
@@ -2761,7 +2767,8 @@ IDs are stable (code and tests cite them); a retired ID is not reused.
   chosen product it only opens findings, and a part of a product's family opens none. A name whose entry changed or left has its devices
   matched again at once, and a finding that rested on it alone ends as `shared_research_withdrawn`, whatever "none" or "unsure" this box's
   own AI had said. `NamesClosing` counts the applied names on a device with an open finding that a new file would change, for core's hold.
-  `StuckNames` lists what this box cannot place or compare in the form it may leave the box: cleaned names, none with an address, a path, a
+  `StuckNames` lists what this box cannot place or compare in the form it may leave the box: cleaned names of programs an agent lists (never
+  what a person typed or a device says of itself), none with an address, a path, a
   person's or this customer's word (`namesLeak`, asked of the raw name too), nor one at the version browsers give the web sites they
   install as apps (`productid.SiteVersion`: a page's title and host); for a version that cannot be compared, the product's public
   name and never the program's. It says not ready until the placed names are loaded and a pass since the start counted every device.

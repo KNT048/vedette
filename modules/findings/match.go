@@ -1196,7 +1196,7 @@ func newDevMatch(a Asset, vulns []Vuln, now time.Time) *devMatch {
 		if ra.memo == nil {
 			ra.memo = &deviceMemo{}
 		}
-		sws = deviceSoftware(a) // its rows, and the network OS it states with its version
+		sws = withoutSites(a, deviceSoftware(a)) // its rows, and the network OS it states with its version
 		infos = make([]swInfo, len(sws))
 		keys = make([]rowNames, len(sws))
 		for i, s := range sws {

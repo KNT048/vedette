@@ -469,6 +469,30 @@ func TestSettle_ADeviceThatMatchesSlowlyIsAnsweredAtOnce(t *testing.T) {
 	}
 }
 
+// A match whose result the write's request has is no longer in flight: the read that follows the answer never says pending.
+func TestSettle_AResultInHandIsNoLongerInFlight(t *testing.T) {
+	t.Parallel()
+	e := outcomeWorld(t)
+	e.svc.waitDone = func() <-chan time.Time { return nil } // no clock: matchNow returns only when the match does
+	var stop atomic.Bool
+	defer stop.Store(true)
+	for range 4 { // others at the ledger, as on a busy box: a step that takes its lock again waits for them
+		go func() {
+			for !stop.Load() {
+				e.svc.matches.state("another-device")
+			}
+		}()
+	}
+	for i := range 1000 { // the two steps once ran one after the other: a reader fell between them now and then
+		if pending, failed := e.svc.matchNow(t.Context(), []string{"no-such-device"}, time.Now(), 0, nil); pending || failed != nil {
+			t.Fatalf("pending %v, failed %v", pending, failed)
+		}
+		if inflight, _, _ := e.svc.matches.state("no-such-device"); inflight {
+			t.Fatalf("match %d: its result was read and it still counts as running", i)
+		}
+	}
+}
+
 // One device failing while another still matches is failed, with how to follow the other: the failure is not hidden by pending.
 func TestSettle_AFailureIsNotHiddenByAPendingMatch(t *testing.T) {
 	t.Parallel()

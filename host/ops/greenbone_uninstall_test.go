@@ -160,7 +160,8 @@ esac
 				[]string{"FAKE=" + dir, "STATE=" + state, "HOST_STATE=" + host, "TMP=" + t.TempDir(), "FAILS=" + tc.fails, "PM_LIMIT=",
 					"OV_PROJECT=" + project, "APT_HISTORY=" + filepath.Join(dir, "history.log")},
 				[]string{"remove_openvas", "openvas_is_ours", "openvas_by_hand", "openvas_provider", "pm", "others_use", "remove_ours", "rmi_ours", "add_line"},
-				installShLine(t, "installed_pkg")+"remove_openvas\n")
+				// the machine that runs the test may have a Docker engine of its own
+				installShLine(t, "installed_pkg")+"have() { [ -x \"$FAKE/$1\" ]; }\nremove_openvas\n")
 			if err != nil {
 				t.Fatalf("remove_openvas: %v\n%s", err, out)
 			}

@@ -36,7 +36,9 @@ import (
 //
 // The third compose file is Greenbone's own tags of the pinned images, which the host writes only when Greenbone's registry no longer
 // has a pinned image (greenbone_images.go). The volume inspect finds the scanner's log, which the host bounds (greenbone_log.go).
-// The project is not Vedette's: its name, its volumes and its images are Greenbone's own, and install.sh --uninstall never names them.
+// The project's name, volumes and images are Greenbone's own, so one that was here before Vedette looks the same: a full install.sh
+// --uninstall removes the project only when every container carries Vedette's label and every volume is newer than <state>/greenbone, which
+// the first up makes.
 // The two compose files ship in the vedette-host package (deploy/greenbone): Greenbone's file, unmodified apart from the digest pins, and
 // Vedette's override (the gvmd socket on a host directory, the web interface and its helpers off, the SCAP and CERT data off, labels, a 10 MB log file and a
 // memory limit per service).
@@ -75,6 +77,8 @@ const (
 	gbGvmdUID      = 1001
 	gbPodmanSocket = "podman.socket"
 	gbSocketMarker = "greenbone-podman-socket.enabled" // in the state directory: vedette-host enabled podman.socket (install.sh reads it)
+	// in the state directory: the name of the compose provider's package vedette-host installed (install.sh --uninstall reads it)
+	gbProviderMarker = "greenbone-provider.installed"
 	// The floor of docker-compose: 2.24.4, the first with the merge tag !override that compose.vedette.yaml uses for gvmd's volumes
 	// (2.24.0-2.24.3 ignore it silently and mount the SCAP/CERT volumes again). Ubuntu 24.04 ships 2.24.6.
 	gbProviderFloorM = 2
@@ -830,6 +834,9 @@ func (o *Ops) gbProvider(ctx context.Context, logf func(string)) error {
 	}
 	if _, stderr, code, err := o.gbStepE(ctx, gbAptWait, binAptGet, gbAptInstallArgv(pkg)...); err != nil || code != 0 {
 		return o.gbFailed(ctx, "installing "+pkg, code, err, stderr)
+	}
+	if err := writeFileAtomic(o.stateFile(gbProviderMarker), []byte(pkg+"\n"), 0o600); err != nil {
+		o.log.ErrorContext(ctx, "greenbone: could not record that the compose provider was installed", "error", err.Error())
 	}
 	if !o.gbProviderOK(ctx) {
 		return fail(api.CodeGreenboneNoProvider, fmt.Sprintf("OpenVAS: %s is installed, but podman compose does not find docker-compose %d.%d.%d or newer.", pkg, gbProviderFloorM, gbProviderFloorN, gbProviderFloorP))

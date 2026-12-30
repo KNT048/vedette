@@ -62,6 +62,7 @@ func TestInstallSh_UninstallRemovesOnlyVedettesImages(t *testing.T) {
 	}
 	fakeProgram(t, dir, "podman", `case "$1" in
 images) [ "$2" = -a ] && exit 0; cat "$FAKE/images" ;;
+image) [ "$2" = inspect ] && [ "$4" = '{{.Id}}' ] && echo "sha256:$5full" ;;
 rmi) echo "$*" >>"$FAKE/calls" ;;
 ps) ;;
 *) exit 1 ;;
@@ -213,8 +214,8 @@ func TestInstallSh_UninstallKeepsAPodmanThatHoldsOthers(t *testing.T) {
 			wantKeep:  "kept? 21 containers, 1 network, 1 volume and 1 image that are not Vedette's use it (greenbone-a, greenbone-b, greenbone-c, greenbone-d, greenbone-e, and 19 more)",
 			wantInUse: true,
 		},
-		// OpenVAS as vedette-host runs it (docker-compose's names, the project's volumes, Greenbone's images) is not Vedette's
-		"OpenVAS of greenbone.up": {
+		// an OpenVAS that remove_openvas left (it was here before Vedette) keeps podman
+		"an OpenVAS that stayed": {
 			lists: map[string]string{
 				"ctr": "vedette-core\ngreenbone-community-edition-gvmd-1\ngreenbone-community-edition-pg-gvm-1\n", "pod": "",
 				"net": "podman\nvedette-int\ngreenbone-community-edition_default\n", "vol": "vedette-hp-log\ngreenbone-community-edition_vt_data_vol\n",
@@ -425,7 +426,8 @@ exit 0
 }
 
 // fakePodmanUsers is a podman that logs every call to $FAKE/calls and answers "ps -a --filter <f>" from $FAKE/users.<f> (the filter
-// with = and / as _), exists with yes, and images from $FAKE/images.
+// with = and / as _), exists with yes, and images from $FAKE/images. As podman 5.4 it finds the containers of an image only by the
+// full ID ("aaafull" of the image it lists as "aaa").
 const fakePodmanUsers = `echo "$*" >>"$FAKE/calls"
 case "$1 $2" in
 "ps -a") f=$(printf '%s' "$4" | tr '=/' '__'); cat "$FAKE/users.$f" 2>/dev/null; exit 0 ;;
@@ -433,6 +435,7 @@ case "$1 $2" in
 "container exists") exit 1 ;; # no ZAP container
 "images --format") cat "$FAKE/images" ;;
 "images -a") ;;
+"image inspect") [ "$4" = '{{.Id}}' ] && echo "sha256:$5full" ;;
 esac
 exit 0
 `
@@ -447,8 +450,8 @@ func TestInstallSh_UninstallNeverForcesOutSomeoneElsesContainer(t *testing.T) {
 		"users.network_vedette-int":         "caddy\n",
 		"users.volume_vedette-hp-log":       "logship\n",
 		"users.volume_vedette-creds-active": "vedette-core\n",
-		"users.ancestor_aaa":                "web\nvedette-sensor\n",
-		"users.ancestor_bbb":                "vedette-sensor\n",
+		"users.ancestor_aaafull":            "web\nvedette-sensor\n",
+		"users.ancestor_bbbfull":            "vedette-sensor\n",
 		"images":                            "aaa ghcr.io/knt048/vedette-core\nbbb localhost/vedette-sensor\nccc ghcr.io/knt048/vedette-honeypot\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, k), []byte(v), 0o600); err != nil {
@@ -464,7 +467,7 @@ func TestInstallSh_UninstallNeverForcesOutSomeoneElsesContainer(t *testing.T) {
 	if i < 0 || j < i {
 		t.Fatalf("do_uninstall has no removal of the network and volumes before podman_stays:\n%s", body)
 	}
-	out, err := runInstallShFns(t, dir, []string{"FAKE=" + dir, "TMP=" + t.TempDir(), "ZAP_IMAGE=" + ops.ZapImage, "HOST_STATE=" + t.TempDir()},
+	out, err := runInstallShFns(t, dir, []string{"FAKE=" + dir, "TMP=" + t.TempDir(), "ZAP_IMAGE=" + ops.ZapImage, "HOST_STATE=" + t.TempDir(), "PM_LIMIT=", "KEEP_DATA=1"},
 		[]string{"remove_ours", "rmi_ours", "others_use", "remove_images", "pm", "remove_zap", "remove_zap_fence", "remove_podman_socket"}, body[i:j])
 	if err != nil {
 		t.Fatalf("removal: %v\n%s", err, out)
@@ -614,7 +617,7 @@ func TestInstallSh_UninstallKnowsVedettesPodmanNames(t *testing.T) {
 "volume ls") cat "$FAKE/vol" ;;
 "images --format") cat "$FAKE/img" ;;
 "images -a") ;;
-"image inspect") [ "$5" = "$ZAP_IMAGE" ] && echo "zapimg 0" ;;
+"image inspect") if [ "$4" = '{{.Id}}' ]; then echo "sha256:$5"; else [ "$5" = "$ZAP_IMAGE" ] && echo "zapimg 0"; fi ;;
 rmi*) echo "$*" >>"$FAKE/calls" ;;
 esac
 exit 0

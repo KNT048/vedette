@@ -100,3 +100,6 @@ var (
 	BoxAgentFlagsOwned    = boxAgentFlagsOwned
 	BoxAgentUnitUsesFlags = boxAgentUnitUsesFlags
 )
+
+// GBAptInstallArgv is the command that installs the compose provider: install.sh looks for it in the history of apt.
+var GBAptInstallArgv = gbAptInstallArgv

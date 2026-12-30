@@ -580,6 +580,10 @@ func testGreenboneFirstStart(t *testing.T) {
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatalf("no marker after enabling podman.socket: %v", err)
 	}
+	// and which package it installed as the compose provider
+	if b, err := os.ReadFile(w.o.stateFile(gbProviderMarker)); err != nil || string(b) != "docker-compose-v2\n" {
+		t.Fatalf("the note of the installed provider: %q %v", b, err)
+	}
 	// A second start finds the provider and the socket enabled: no apt-get, no enable, no new marker.
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)

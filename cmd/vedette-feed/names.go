@@ -133,7 +133,7 @@ type namesCounts struct {
 	Sent, Unreadable                                                                                                           int
 	shapes                                                                                                                     map[string]int
 	Packages, Reached, NoCandidate, Known, Asked, Product, Family, None, Unsure, Refused, Unchecked, Left, Published, Identity int
-	Stopped                                                                                                                    string
+	Stopped, Key                                                                                                               string
 }
 
 func shortKey(k communityfeed.IdentityKey) string {
@@ -920,8 +920,9 @@ type namesRunner struct {
 	now    func() time.Time
 	sleep  func(context.Context, time.Duration) error
 	key    provider.Secret
-	// namesKey is the private half of communityfeed.NamesPublicKey, "" without it
+	// namesKey is the private half of public, "" without it
 	namesKey string
+	public   string // communityfeed.NamesPublicKey; tests set another
 	out      io.Writer
 	cat      *namesCatalogue // tests': the catalogue, instead of --pack or --catalogue-db
 }
@@ -929,7 +930,19 @@ type namesRunner struct {
 func newNamesRunner(out io.Writer) *namesRunner {
 	return &namesRunner{client: &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
 		base: trAPIBase, now: time.Now, sleep: sleepCtx, key: provider.NewSecret(strings.TrimSpace(os.Getenv(namesKeyEnv))),
-		namesKey: strings.TrimSpace(os.Getenv(namesPrivateEnv)), out: out}
+		namesKey: strings.TrimSpace(os.Getenv(namesPrivateEnv)), public: communityfeed.NamesPublicKey, out: out}
+}
+
+// namesKeyNote says that the run's private key is not the other half of the key the boxes of this release seal for: every list they
+// send would be skipped like junk, and a box sends a name once. "" when the two belong together, or one is not there.
+func namesKeyNote(private, public string) string {
+	if private == "" || public == "" {
+		return ""
+	}
+	if half, err := communityfeed.NamesPublicHalf(private); err == nil && half == public {
+		return ""
+	}
+	return "the secret " + namesPrivateEnv + " does not belong to the key built into this release: the names its boxes send cannot be read"
 }
 
 // runNamesKey prints a new key pair: the public half goes into communityfeed.NamesPublicKey, the private one into the workflow's
@@ -1001,6 +1014,9 @@ func (r *namesRunner) run(ctx context.Context, args []string, stderr io.Writer) 
 	asks, spelled, err := indexNames(ctx, pkgs, names, &n)
 	if err != nil {
 		return err
+	}
+	if n.Key = namesKeyNote(r.namesKey, r.public); n.Key != "" {
+		_, _ = fmt.Fprintf(stderr, "::warning::names: %s\n", n.Key)
 	}
 	boxAsks, err := submissionAsks(*submissions, r.namesKey, names, &n)
 	if err != nil {
@@ -1164,6 +1180,9 @@ func (n namesCounts) summary(c *namesCaller) string {
 			s += fmt.Sprintf(" %s %d", k, n.shapes[k])
 		}
 		s += "\n"
+	}
+	if n.Key != "" {
+		s += "- " + n.Key + "\n"
 	}
 	if n.Bound != "" {
 		s += "- " + n.Bound + "\n"

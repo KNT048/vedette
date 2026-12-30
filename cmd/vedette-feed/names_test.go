@@ -318,6 +318,55 @@ func TestNames_RunsOnFromTheReleaseBefore(t *testing.T) {
 	}
 }
 
+// A private key that is not the other half of the key boxes seal for is said, in the summary and as a warning: their lists are
+// skipped like anything else that does not open, and a box sends a name once.
+func TestNames_SaysThatTheKeysDoNotBelongTogether(t *testing.T) {
+	t.Parallel()
+	public, private, err := communityfeed.NewNamesKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, other, err := communityfeed.NewNamesKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _, err := communityfeed.SealNames(public, []communityfeed.StuckName{{Publisher: "acme", Name: "secret tunnel", Why: communityfeed.StuckNoProduct}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	srv := fakeNamesModel(t, &calls)
+	defer srv.Close()
+	dir := t.TempDir()
+	index, sent := filepath.Join(dir, "index.db"), filepath.Join(dir, "sent")
+	testIndex(t, index, [3]string{"Acme.Tunnel", "Tunnel Studio", "acme"})
+	if err := os.Mkdir(sent, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(sent, "a.json"), body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cat := namesCatalogue{example: func(communityfeed.IdentityKey) string { return "CVE-2026-1234" }, about: func(communityfeed.IdentityKey) string { return "A tunnel." },
+		names: []findings.OutsideName{{CatalogueName: findings.CatalogueName{Vendor: "acme", Product: "tunnel", CVEs: 2}, MatchVendor: "acme", MatchProduct: "tunnel"}}}
+	for name, c := range map[string]struct {
+		private string
+		opens   bool
+	}{"the pair": {private, true}, "another's": {other, false}, "no key": {"not a key", false}} {
+		var out, warned strings.Builder
+		at := filepath.Join(dir, strings.ReplaceAll(name, "'", ""))
+		r := &namesRunner{client: srv.Client(), base: srv.URL, now: time.Now, sleep: sleepCtx, key: provider.NewSecret("k"), namesKey: c.private, public: public, out: &out, cat: &cat}
+		if err := r.run(t.Context(), []string{"--state", at, "--winget", index, "--catalogue-db", "unused", "--out", at, "--submissions", sent}, &warned); err != nil {
+			t.Fatal(err)
+		}
+		if says := strings.Contains(out.String(), "does not belong to the key") && strings.HasPrefix(warned.String(), "::warning::"); says == c.opens {
+			t.Errorf("%s: warned %q, %s", name, warned.String(), out.String())
+		}
+		if read := strings.Contains(out.String(), "names boxes sent: 1; files that did not open: 0"); read != c.opens {
+			t.Errorf("%s: %s", name, out.String())
+		}
+	}
+}
+
 func TestBoundNames(t *testing.T) {
 	t.Parallel()
 	var old []namemap.Entry

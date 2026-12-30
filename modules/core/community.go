@@ -190,7 +190,7 @@ type Community struct {
 	idRestored bool       // the applied identity feed was handed to findings since the start (restoreIdentity)
 	// namesRestored: the same of the placed program names (restoreNames)
 	namesRestored bool
-	namesKey      string // communityfeed.NamesPublicKey, "" in an unreleased build; tests set another
+	namesKey      string // communityfeed.NamesPublicKey; tests set another, or none ("": no name is sent)
 }
 
 // NewCommunity checks the config.

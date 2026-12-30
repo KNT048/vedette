@@ -136,7 +136,7 @@ func (l *matchLedger) release(id string) {
 	<-ch
 }
 
-// enter counts a match of the device asked for; leave counts it done.
+// enter counts a match of the device asked for; leave counts it done and hands over its result.
 func (l *matchLedger) enter(id string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -144,12 +144,16 @@ func (l *matchLedger) enter(id string) {
 	l.inflight[id]++
 }
 
-func (l *matchLedger) leave(id string) {
+// leave's two steps are one for everybody who asks the ledger: whoever has the result finds the match done (else the read right after a
+// settled answer says pending), and whoever finds it done finds its result there (else a failure hides behind pending). results has room
+// for it: nothing waits under the lock.
+func (l *matchLedger) leave(id string, results chan<- error, err error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.inflight[id]--; l.inflight[id] <= 0 {
 		delete(l.inflight, id)
 	}
+	results <- err
 	close(l.idle)
 	l.idle = make(chan struct{})
 }
@@ -447,17 +451,14 @@ func (s *Service) afterWrite(ctx context.Context, devices []string, actor string
 // device the write's events named (byEvents), one that read the event log past head (the reader, which picks the events up as the
 // write commits). A device only findings' own change named has no event to tell by: its match is skipped only by time.
 func (s *Service) matchNow(ctx context.Context, devices []string, done time.Time, head int64, byEvents map[string]bool) (pending bool, failed error) {
-	results := make(chan error, len(devices))
+	results := make(chan error, len(devices)) // room for each: leave sends under the ledger's lock
 	for _, d := range devices {
 		s.matches.enter(d)
 		c := matchCause{name: causePerson, queued: s.now(), after: done}
 		if byEvents[d] {
 			c.afterSeq = head
 		}
-		go func() {
-			defer s.matches.leave(d)
-			results <- s.personMatch(ctx, d, c)
-		}()
+		go func() { s.matches.leave(d, results, s.personMatch(ctx, d, c)) }() // personMatch returns also after a panic
 	}
 	note := func(err error) {
 		if err != nil && !errors.Is(err, ErrUnknownAsset) && failed == nil {

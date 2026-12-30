@@ -6,11 +6,13 @@ import { Figure } from './CountUp'
 // holds its label, the figure in the display size, an optional trend (a Sparkline and the change), and below it the distribution
 // that explains the figure (DistributionBar with its Legend) or a Meter.
 
-/** The surface of a few stat blocks side by side; `columns` is the grid of the caller ("1.7fr 1fr 1fr" gives the lead block room). */
+/** The surface of a few stat blocks side by side; `columns` is the grid of the caller ("1.7fr 1fr 1fr" gives the lead block room). In a
+ *  page area narrower than 42rem (Settings beside its menu) they stand one under the other, as on a phone. */
 export function StatGroup({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
     <section aria-label={label}
-      className={cn('grid grid-cols-1 overflow-hidden rounded-lg border border-rule bg-surface md:auto-cols-fr md:grid-flow-col [&>*+*]:border-t [&>*+*]:border-rule md:[&>*+*]:border-t-0 md:[&>*+*]:border-l', className)}>
+      className={cn('grid grid-cols-1 overflow-hidden rounded-lg border border-rule bg-surface md:auto-cols-fr md:grid-flow-col [&>*+*]:border-t [&>*+*]:border-rule md:[&>*+*]:border-t-0 md:[&>*+*]:border-l',
+        '@max-2xl/page:grid-flow-row @max-2xl/page:[&>*+*]:border-t @max-2xl/page:[&>*+*]:border-l-0', className)}>
       {children}
     </section>
   )

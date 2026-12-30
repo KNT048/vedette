@@ -62,13 +62,16 @@ function Body({ s, locked = false }: { s: McpState; locked?: boolean }) {
     m.revoke.mutate(tk.id, { onSuccess: () => { setAskRevoke(null); toast.success(t('mcp.token.revoked', { name: tk.name })) } })
   }
 
+  const revokeButton = (x: McpToken) => <Button size="sm" aria-label={t('mcp.token.revokeOf', { name: x.name })} disabled={gate.disabled || m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === x.id} busyLabel={t('mcp.token.revoking')} title={gate.title} onClick={() => setAskRevoke(x)}>{t('mcp.token.revoke')}</Button>
+  const scopesOf = (x: McpToken) => x.scopes.map((s) => t(`mcp.scope.${s}`)).join(', ')
+  const usedOf = (x: McpToken) => (x.last_used ? fmtAgo(x.last_used) : t('mcp.token.never'))
   const tokenCols: ColumnDef<McpToken>[] = [
     { id: 'name', header: t('mcp.token.col.name'), accessorFn: (x) => x.name, cell: ({ row }) => <span className="font-medium">{row.original.name}</span> },
-    { id: 'scopes', header: t('mcp.token.col.scopes'), accessorFn: (x) => x.scopes.join(','), cell: ({ row }) => row.original.scopes.map((x) => t(`mcp.scope.${x}`)).join(', ') },
+    { id: 'scopes', header: t('mcp.token.col.scopes'), accessorFn: (x) => x.scopes.join(','), cell: ({ row }) => scopesOf(row.original) },
     { id: 'last4', header: t('mcp.token.col.last4'), accessorFn: (x) => x.last4, cell: ({ row }) => <span className="font-mono text-meta">…{row.original.last4}</span> },
     { id: 'created', header: t('mcp.token.col.created'), accessorFn: (x) => x.created_at, cell: ({ row }) => fmtDateTime(row.original.created_at) },
-    { id: 'used', header: t('mcp.token.col.used'), accessorFn: (x) => x.last_used ?? '', cell: ({ row }) => (row.original.last_used ? fmtAgo(row.original.last_used) : t('mcp.token.never')) },
-    { id: 'rev', header: t('mcp.token.col.revoke'), enableSorting: false, accessorFn: () => '', cell: ({ row }) => <Button size="sm" aria-label={t('mcp.token.revokeOf', { name: row.original.name })} disabled={gate.disabled || m.revoke.isPending} busy={m.revoke.isPending && m.revoke.variables === row.original.id} busyLabel={t('mcp.token.revoking')} title={gate.title} onClick={() => setAskRevoke(row.original)}>{t('mcp.token.revoke')}</Button> },
+    { id: 'used', header: t('mcp.token.col.used'), accessorFn: (x) => x.last_used ?? '', cell: ({ row }) => usedOf(row.original) },
+    { id: 'rev', header: t('mcp.token.col.revoke'), enableSorting: false, accessorFn: () => '', cell: ({ row }) => revokeButton(row.original) },
   ]
   const toolCols: ColumnDef<{ name: string; scope: string }>[] = [
     { id: 'name', header: t('mcp.tools.col.name'), accessorFn: (x) => x.name, cell: ({ row }) => <span className="font-mono text-meta">{row.original.name}</span> },
@@ -117,7 +120,18 @@ function Body({ s, locked = false }: { s: McpState; locked?: boolean }) {
                 </DialogContent>
               ) : null}
             </Dialog>
-            <DataTable urlKey="mcp-tokens" data={s.tokens} search={s.tokens.length > 12} columns={tokenCols} caption={t('mcp.token.title')} empty={t('mcp.token.empty')} />
+            <DataTable urlKey="mcp-tokens" data={s.tokens} search={s.tokens.length > 12} columns={tokenCols} caption={t('mcp.token.title')} empty={t('mcp.token.empty')}
+              mobileRow={(x) => (
+                <div className="flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 gap-0.5">
+                    <span className="flex flex-wrap items-baseline gap-x-2"><span className="font-medium">{x.name}</span><span className="font-mono text-meta text-muted">…{x.last4}</span></span>
+                    <span className="text-meta text-muted">{scopesOf(x)}</span>
+                    <span className="text-meta text-muted">{t('mcp.token.col.created')}: {fmtDateTime(x.created_at)}</span>
+                    <span className="text-meta text-muted">{t('mcp.token.col.used')}: {usedOf(x)}</span>
+                  </div>
+                  {revokeButton(x)}
+                </div>
+              )} />
           </Section>
 
           <Section title={t('mcp.tools.title')} description={t('mcp.tools.desc')} info={t('mcp.tools.info')}>

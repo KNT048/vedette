@@ -113,20 +113,33 @@ function CoverageTable({ c }: { c: Coverage }) {
   const fmt = (n: number | null) => (n === null ? '' : fmtNumber(n))
   const label = (r: Row) => (r.outcome === 'decided' ? t(`coverage.by.${r.name}`, { defaultValue: r.name }) : t(`coverage.cause.${r.name}`, { defaultValue: r.name }))
   const num = (n: number | null) => <span className="tabular-nums">{fmt(n)}</span>
+  const reasons = (r: Row) => (r.details.length ? r.details.map((d) => `${t(`coverage.cause.${d.detail}`, { defaultValue: d.detail })} ${fmt(d.count)}`).join(' · ')
+    // a count kept from a pass before the matcher named its reasons: say when they come rather than leave the cell blank
+    : r.outcome === 'undecided' && !r.name.startsWith('other') ? t('coverage.detailsNext') : '')
   const columns: ColumnDef<Row>[] = [
     { id: 'outcome', header: t('coverage.col.outcome'), enableSorting: false, accessorFn: (r) => r.outcome, cell: ({ row }) => t(`coverage.outcome.${row.original.outcome}`) },
     { id: 'source', header: t('coverage.col.source'), enableSorting: false, accessorFn: (r) => label(r), cell: ({ row }) => <span title={t(`coverage.byInfo.${row.original.name}`, { defaultValue: row.original.name })}>{label(row.original)}</span> },
     { id: 'detail', header: t('coverage.col.detail'), enableSorting: false, accessorFn: (r) => r.details.map((d) => d.detail).join(' '),
-      cell: ({ row }) => <span className="text-meta text-muted">{row.original.details.length
-        ? row.original.details.map((d) => `${t(`coverage.cause.${d.detail}`, { defaultValue: d.detail })} ${fmt(d.count)}`).join(' · ')
-        // a count kept from a pass before the matcher named its reasons: say when they come rather than leave the cell blank
-        : row.original.outcome === 'undecided' && !row.original.name.startsWith('other') ? t('coverage.detailsNext') : ''}</span> },
+      cell: ({ row }) => <span className="text-meta text-muted">{reasons(row.original)}</span> },
     { id: 'affected', header: t('coverage.col.affected'), enableSorting: false, accessorFn: (r) => r.affected, cell: ({ row }) => num(row.original.affected) },
     { id: 'notAffected', header: t('coverage.col.notAffected'), enableSorting: false, accessorFn: (r) => r.notAffected, cell: ({ row }) => num(row.original.notAffected) },
     { id: 'pairs', header: t('coverage.col.pairs'), enableSorting: false, accessorFn: (r) => r.pairs, cell: ({ row }) => num(row.original.pairs) },
     { id: 'share', header: t('coverage.col.share'), enableSorting: false, accessorFn: (r) => r.pairs, cell: ({ row }) => <span className="tabular-nums">{share(row.original.pairs, c.pairs)}</span> },
   ]
-  return <DataTable urlKey="coverage" data={coverageRows(c)} columns={columns} caption={t('coverage.caption')} pageSize={50} />
+  // seven columns: on a phone and beside the settings menu a row names its figures instead
+  return <DataTable urlKey="coverage" data={coverageRows(c)} columns={columns} caption={t('coverage.caption')} pageSize={50} listBelow={44} mobileRow={(r) => (
+    <div className="grid gap-1">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="font-medium" title={t(`coverage.byInfo.${r.name}`, { defaultValue: r.name })}>{label(r)}</span>
+        <span className="text-meta text-muted">{t(`coverage.outcome.${r.outcome}`)}</span>
+      </div>
+      {reasons(r) ? <p className="text-meta text-muted">{reasons(r)}</p> : null}
+      <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-meta">
+        {([['affected', fmt(r.affected)], ['notAffected', fmt(r.notAffected)], ['pairs', fmt(r.pairs)], ['share', share(r.pairs, c.pairs)]] as const).map(([k, v]) => (v
+          ? <div key={k} className="flex gap-1.5"><dt className="text-muted">{t(`coverage.col.${k}`)}</dt><dd className="tabular-nums">{v}</dd></div> : null))}
+      </dl>
+    </div>
+  )} />
 }
 
 /** The installations nothing on the box can judge, by cause: their CVEs are never checked, so the table above does not show them. */

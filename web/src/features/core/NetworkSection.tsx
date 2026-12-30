@@ -76,7 +76,7 @@ function Interfaces({ d }: { d: NetworkState }) {
   ]
   return (
     <Section id="interfaces" label={t('network.interfaces.title')} description={t('network.interfaces.desc')} stories={['S-CORE-8']}>
-      <DataTable urlKey="network-interfaces" caption={t('network.interfaces.caption')} data={d.interfaces} search={d.interfaces.length > 12} columns={columns}
+      <DataTable urlKey="network-interfaces" caption={t('network.interfaces.caption')} data={d.interfaces} search={d.interfaces.length > 12} columns={columns} listBelow={48}
         mobileRow={(i) => (
           <div className="grid gap-2">
             <div className="flex flex-wrap items-center justify-between gap-2">

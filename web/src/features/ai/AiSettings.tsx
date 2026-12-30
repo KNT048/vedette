@@ -638,7 +638,7 @@ function AssignSection({ profiles, draft, blocked, setSlot, note, setNote, onSug
     if (p.usable && !blocked(p, data)) { onCreated({ value: p.id, label: p.name }); return }
     setNote(t('assign.addedNotSelected', { name: p.name, why: blocked(p, data) ? t('assign.notSelectedCloud') : t('assign.notSelectedUnusable') }))
   }} /> : null)
-  const cell = 'px-3 py-2 align-top max-sm:block max-sm:px-0 max-sm:py-1'
+  const cell = 'px-3 py-2 align-top @max-xl/page:block @max-xl/page:px-0 @max-xl/page:py-1'
   // One usable profile: every task can only use it, so the table is folded behind one line that says what it does
   const only = profiles.length === 1 && profiles[0]!.usable ? profiles[0]! : null
   const [routing, setRouting] = useState(false)
@@ -659,14 +659,14 @@ function AssignSection({ profiles, draft, blocked, setSlot, note, setNote, onSug
         ) : null}
         {noProfiles ? <EmptyState title={t('assign.noProfiles')} info={t('assign.noProfilesInfo')} action={<Button variant="primary" onClick={() => setAdding(true)} disabled={!admin} title={reason}>{t('profiles.add')}</Button>}>{t('assign.noProfilesBody')}</EmptyState> : (
           <Collapse id="ai-routing-table" open={!folded} className={only ? 'pt-3' : undefined}><div className="rounded-lg border border-rule bg-surface">
-            <table className="w-full border-collapse text-sm max-sm:block">
+            <table className="w-full border-collapse text-sm @max-xl/page:block">
               <caption className="sr-only">{t('assign.caption')}</caption>
-              <thead className="max-sm:hidden"><tr className="border-b border-rule bg-subtle text-left text-caption text-faint">
+              <thead className="@max-xl/page:hidden"><tr className="border-b border-rule bg-subtle text-left text-caption text-faint">
                 <th scope="col" className="px-3 py-2 font-medium">{t('assign.col.job')}</th>
                 <th scope="col" className="w-52 px-3 py-2 font-medium">{t('assign.col.primary')}</th>
                 <th scope="col" className="w-52 px-3 py-2 font-medium">{t('assign.col.fallback')}</th>
               </tr></thead>
-              <tbody className="max-sm:block">
+              <tbody className="@max-xl/page:block">
                 {jobs.map((j) => {
                   const s = draft.jobs[j.id]
                   const opts = (slot: 'primary' | 'fallback'): SelectOption[] => [{ value: '', label: t('assign.none') }, ...profiles.map((p) => {
@@ -675,19 +675,19 @@ function AssignSection({ profiles, draft, blocked, setSlot, note, setNote, onSug
                     return { value: p.id, label: `${p.name}${why ? ` (${why})` : ''}`, disabled: off }
                   })]
                   return (
-                    <tr key={j.id} className="border-b border-rule last:border-b-0 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-2 max-sm:gap-y-1 max-sm:px-3 max-sm:py-2.5">
-                      <th scope="row" className={`${cell} text-left font-normal max-sm:col-span-2`}>
+                    <tr key={j.id} className="border-b border-rule last:border-b-0 @max-xl/page:grid @max-xl/page:grid-cols-2 @max-xl/page:gap-x-2 @max-xl/page:gap-y-1 @max-xl/page:px-3 @max-xl/page:py-2.5">
+                      <th scope="row" className={`${cell} text-left font-normal @max-xl/page:col-span-2`}>
                         <span className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-medium">{t(`jobs.${j.id}.name`)}</span>{j.data === 'public' ? <Tag>{t('assign.data.public')}</Tag> : null}</span>
                         <span className="block text-caption text-faint">{t(`jobs.${j.id}.what`)}</span>
                       </th>
                       <td className={cell}>
-                        <span aria-hidden className="mb-1 block text-caption text-faint sm:hidden">{t('assign.col.primary')}</span>
+                        <span aria-hidden className="mb-1 block text-caption text-faint @xl/page:hidden">{t('assign.col.primary')}</span>
                         {/* §0: the profile a task needs is created right here and selected */}
                         <CreatableSelect id={`ai-job-${j.id}`} className="w-full" aria-label={t('assign.primaryFor', { job: t(`jobs.${j.id}.name`) })} value={s.primary ?? ''} onChange={(v) => setSlot(j.id, 'primary', v)} disabled={!admin} title={reason}
                           options={opts('primary')} newLabel={t('assign.newProfile')} canCreate={admin} renderCreate={newProfile(j.data)} />
                       </td>
                       <td className={cell}>
-                        <span aria-hidden className="mb-1 block text-caption text-faint sm:hidden">{t('assign.col.fallback')}</span>
+                        <span aria-hidden className="mb-1 block text-caption text-faint @xl/page:hidden">{t('assign.col.fallback')}</span>
                         <Select className="w-full" aria-label={t('assign.fallbackFor', { job: t(`jobs.${j.id}.name`) })} value={s.fallback ?? ''} onChange={(e) => setSlot(j.id, 'fallback', e.target.value)} disabled={!admin || !s.primary} title={reason ?? (!s.primary ? t('assign.fallbackNeedsPrimary') : undefined)}>
                           {opts('fallback').map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
                         </Select>

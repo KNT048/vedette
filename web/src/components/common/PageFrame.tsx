@@ -59,7 +59,9 @@ export function PageTabs({ tabs, label }: { tabs: PageTab[]; label: string }) {
   // the tab shown, for the links of the page that would point at it (a stat tile above the tabs): see here.ts
   useLayoutEffect(() => { setShownTabs(pathname, open && tabs.length > 1 ? { shown: open.id, first: tabs[0]!.id } : null) }, [pathname, open, tabs])
   useLayoutEffect(() => () => setShownTabs(pathname, null), [pathname])
-  // On a phone the open tab may sit outside the visible part of the tab row: scroll it into view (only the tab row, not the page).
+  // On a narrow page the open tab may sit outside the visible part of the tab row: scroll it into view (only the tab row, not the
+  // page); again when the counts arrive, which push the tabs to the right.
+  const marks = tabs.map((x) => `${x.id} ${x.badge?.count ?? ''}`).join()
   useEffect(() => {
     const row = list.current
     const el = row?.querySelector<HTMLElement>('[data-state="active"]')
@@ -67,7 +69,7 @@ export function PageTabs({ tabs, label }: { tabs: PageTab[]; label: string }) {
     const r = row.getBoundingClientRect()
     const e = el.getBoundingClientRect()
     if (e.left < r.left || e.right > r.right) row.scrollLeft += e.left - r.left - 16
-  }, [open?.id])
+  }, [open?.id, marks])
   if (!open) return null
   if (tabs.length === 1) return <>{open.panel}</>
   return (

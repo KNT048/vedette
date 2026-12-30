@@ -123,7 +123,7 @@ export function BudgetsAndLimits({ cfg }: { cfg: AiConfigView }) {
           <SettingsGroup id="ai-safety" title={t('limits.title')} description={t('limits.description')} info={t('limits.info')}>
             <div className="grid gap-4">
               {LIMITS.map((k) => (
-                <div key={k} className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-start sm:gap-4">
+                <div key={k} className="grid gap-2 @md:grid-cols-[minmax(0,1fr)_14rem] @md:items-start @md:gap-4">
                   <div className="flex items-start gap-3">
                     <Switch id={`ai-${k}-on`} checked={d.on[k]} onCheckedChange={(v) => { set({ on: { ...d.on, [k]: v } }); clear(k) }} disabled={!admin} className="mt-0.5" />
                     <div className="grid gap-0.5">

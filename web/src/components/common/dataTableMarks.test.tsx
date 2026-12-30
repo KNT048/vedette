@@ -1,11 +1,11 @@
-// The sort mark of a column and the "still settling" state of a server-answered list.
+// The sort mark of a column, the "still settling" state of a server-answered list, and the list a table becomes in a narrow box.
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import '@/lib/i18n'
 import { DataTable, type ColumnDef } from './DataTable'
 
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
 type Row = { id: string; name: string }
 const data: Row[] = [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Beta' }]
@@ -35,5 +35,29 @@ describe('DataTable', () => {
     expect(screen.getByRole('table')).toBe(table) // the same table: nothing was rebuilt
     view.rerender(<DataTable caption="Rows" data={data} columns={columns} settling={false} />)
     expect(view.container.querySelector('.settling-bar')).toBeNull()
+  })
+
+  // Settings beside its two menus is 460 px wide in a window of 1024 px: six columns there were a few letters wide each
+  it.each([[460, 'list'], [634, 'table'], [0, 'table']])('in a box %i px wide the rows are a %s, whatever the window', (width, role) => {
+    vi.stubGlobal('ResizeObserver', class {
+      cb: (e: { contentRect: { width: number } }[]) => void
+      constructor(cb: (e: { contentRect: { width: number } }[]) => void) { this.cb = cb }
+      observe() { this.cb([{ contentRect: { width } }]) }
+      disconnect() {}
+    })
+    render(<DataTable caption="Rows" data={data} columns={columns} mobileRow={(r) => r.name} />)
+    expect(screen.getByRole(role, { name: 'Rows' })).toHaveTextContent('Alpha')
+    expect(screen.queryByRole(role === 'list' ? 'table' : 'list')).toBeNull()
+  })
+
+  it('a table without a list form stays a table in a narrow box', () => {
+    vi.stubGlobal('ResizeObserver', class {
+      cb: (e: { contentRect: { width: number } }[]) => void
+      constructor(cb: (e: { contentRect: { width: number } }[]) => void) { this.cb = cb }
+      observe() { this.cb([{ contentRect: { width: 460 } }]) }
+      disconnect() {}
+    })
+    render(<DataTable caption="Rows" data={data} columns={columns} />)
+    expect(screen.getByRole('table', { name: 'Rows' })).toBeInTheDocument()
   })
 })

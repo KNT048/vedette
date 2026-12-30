@@ -4,9 +4,12 @@ import { useUnsaved } from '@/lib/unsaved'
 import { useDialogDirty } from '@/components/ui/dialog'
 import { InfoTip } from './InfoTip'
 
-// The settings page template: each group of settings is a row with its title and one line on the left and its controls on the right
-// (one column on a phone), the rows divided by hairlines. A form of such rows saves through one SaveBar that sticks to the bottom of
-// the view while something changed, so Save is always in reach and never repeated per group.
+// The settings page template: each group of settings is a row with its title and one line on the left and its controls on the right,
+// the rows divided by hairlines. A form of such rows saves through one SaveBar that sticks to the bottom of the view while something
+// changed, so Save is always in reach and never repeated per group.
+// The two columns follow the card's own width, never the window's: beside the main menu and the settings menu a card is 460 px wide in
+// a window of 1024 px. The controls sit beside the title only where 480 px are left for them (a card of 50rem); in a narrower card they
+// go under it and get its whole width. The controls' column is a container too: what stands in it uses `@md:`, never `sm:`.
 
 /** A frame around the groups of one settings form. */
 export function SettingsGroups({ label, children, className }: { label?: string; children: ReactNode; className?: string }) {
@@ -18,16 +21,18 @@ export function SettingsGroup({ id, title, description, info, aside, children }:
   id?: string; title: string; description?: ReactNode; info?: ReactNode; /** A quiet fact under the description (a count, a link). */ aside?: ReactNode; children: ReactNode
 }) {
   return (
-    <section id={id} aria-labelledby={id ? `${id}-title` : undefined} className="grid scroll-mt-24 gap-4 px-4 py-5 sm:px-5 md:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] md:gap-8">
-      <div className="grid content-start gap-1">
-        <div className="flex items-center gap-1">
-          <h2 id={id ? `${id}-title` : undefined} className="text-sm font-semibold text-ink">{title}</h2>
-          {info ? <InfoTip topic={title}>{info}</InfoTip> : null}
+    <section id={id} data-settings-group="" aria-labelledby={id ? `${id}-title` : undefined} className="@container scroll-mt-24">
+      <div className="grid gap-4 px-4 py-5 sm:px-5 @min-[50rem]:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] @min-[50rem]:gap-8">
+        <div className="grid content-start gap-1">
+          <div className="flex items-center gap-1">
+            <h2 id={id ? `${id}-title` : undefined} className="text-sm font-semibold text-ink">{title}</h2>
+            {info ? <InfoTip topic={title}>{info}</InfoTip> : null}
+          </div>
+          {description ? <p className="text-meta text-muted">{description}</p> : null}
+          {aside ? <div className="mt-1 text-meta">{aside}</div> : null}
         </div>
-        {description ? <p className="text-meta text-muted">{description}</p> : null}
-        {aside ? <div className="mt-1 text-meta">{aside}</div> : null}
+        <div className="@container grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-4">{children}</div>
       </div>
-      <div className="grid min-w-0 content-start gap-4">{children}</div>
     </section>
   )
 }

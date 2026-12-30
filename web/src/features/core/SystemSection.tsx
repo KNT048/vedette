@@ -189,14 +189,14 @@ function HealthRow({ r }: { r: Row }) {
   const { t } = useTranslation('core')
   const body = (
     <>
-      <span className="grid min-w-0 flex-1 gap-0.5 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-baseline sm:gap-4">
+      <span className="grid min-w-0 flex-1 gap-0.5 @xl/page:grid-cols-[11rem_minmax(0,1fr)] @xl/page:items-baseline @xl/page:gap-4">
         <span className="text-sm font-medium text-ink">{r.name}</span>
         <span className="grid min-w-0 gap-0.5">
           <StateDot tone={r.tone} title={r.title} className="whitespace-normal">{r.state}</StateDot>
           {r.detail ? <span className="text-meta text-muted [overflow-wrap:anywhere]">{r.detail}</span> : null}
         </span>
       </span>
-      {r.extra ? <span className="hidden sm:block">{r.extra}</span> : null}
+      {r.extra ? <span className="hidden @xl/page:block">{r.extra}</span> : null}
       {r.to ? <ChevronRight aria-hidden className="size-4 shrink-0 text-faint" /> : <span aria-hidden className="w-4" />}
     </>
   )

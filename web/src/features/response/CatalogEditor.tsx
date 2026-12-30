@@ -232,9 +232,9 @@ export function CatalogEditor() {
                     <label htmlFor={`ai-${a.id}`} className="text-muted">{t('catalog.aiMay')}</label>
                   </div>
                   {a.device ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <label htmlFor={`cc-${a.id}`} className="text-muted">{t('catalog.connection')}:</label>
-                      {a.builtin ? <Select id={`cc-${a.id}`} className="h-8 w-auto max-w-56 sm:max-w-none" value={a.connection_id ?? ''} onChange={(e) => save.mutate({ id: a.id, input: { connection_id: e.target.value } }, { onError: fail })}>{a.connection_id ? null : <option value="">{t('catalog.chooseConnection')}</option>}<ConnectionOptions connections={cat.connections} /></Select> : <span>{a.connection}</span>}
+                      {a.builtin ? <Select id={`cc-${a.id}`} className="h-8 w-auto max-w-full" value={a.connection_id ?? ''} onChange={(e) => save.mutate({ id: a.id, input: { connection_id: e.target.value } }, { onError: fail })}>{a.connection_id ? null : <option value="">{t('catalog.chooseConnection')}</option>}<ConnectionOptions connections={cat.connections} /></Select> : <span>{a.connection}</span>}
                       {!a.available ? <span className="text-warn">{a.unavailable_reason}</span> : null}
                     </div>
                   ) : <span className="text-muted">{t('catalog.boxOnly')}</span>}

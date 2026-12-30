@@ -213,7 +213,8 @@ tabs: [tabs](https://m3.material.io/components/tabs/guidelines)). At most 6 tabs
   wide table would make "sticky" a lie); rows 40 px, `rule` between, hover `sunken` only when the row opens something; the
   row's first cell holds a real link (keyboard), the row click is a pointer shortcut; risk bar 3 px inset left (danger, warn);
   numbers right-aligned; 50 rows a page with `Pager` (exists). Below `md` (768 px, as the code) a `mobileRow` list (required
-  over 3 columns). `empty` is "nothing yet"; when filters hide every row (its own text filter, or the page's: `filtered`) it shows
+  over 3 columns), and at any window where the table's own box is under 36rem (576 px); `listBelow` names more for a table of many or
+  wordy columns. `empty` is "nothing yet"; when filters hide every row (its own text filter, or the page's: `filtered`) it shows
   `emptyFiltered`, by default "No rows match these filters." with "Clear filters" (`onClearFilters` clears the page's). Anatomy as
   [Primer DataTable](https://primer.style/product/components/data-table/).
 - **List anatomy** (`components/common/ListParts.tsx`), the same on every page and tab, top to bottom:
@@ -402,14 +403,22 @@ when quiet. `Loading` (`States.tsx`) only for waits under about 5 s with nothing
 
 ## 11. Breakpoints, phone, keyboard
 
-Below 768 px (`md`): top bar + drawer, tables as `mobileRow`. 768–1023: top bar + drawer, tables scroll inside their card.
-From 1024 (`lg`): sidebar 240 px or rail 56 px. Check at 360, 390, 768, 1024 and 1440 px, light and dark: no sideways
+Below 768 px (`md`): top bar + drawer, tables as `mobileRow`. 768–1023: top bar + drawer, tables scroll inside their card (one too wide
+for its box is a list instead: `listBelow`, §5).
+From 1024 (`lg`): sidebar 240 px or rail 56 px. Check at 360, 390, 768, 1024, 1280 and 1440 px, light and dark: no sideways
 scroll of the page, ever ([Tailwind breakpoints](https://tailwindcss.com/docs/responsive-design)). Inputs 16 px text on
 phones. Targets: 40 px for buttons and the ⓘ on phones, at least 36 px for small buttons, checkboxes and the table filter,
 never under 24 px ([WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)). Keyboard: "Skip to
 content" first (exists); every action reachable by Tab in visual order; focus ring 2 px `focus`, offset 2; groups are
 disclosure buttons ([APG disclosure](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/)); dialogs and the drawer trap
 focus. Status is never colour alone (words, shape). axe runs in the component tests (exists).
+
+**Settings follows its own width, never the window's.** Beside the main menu and the settings menu its page area is 460 px wide in a
+window of 1024 px and 716 px in one of 1280 px, narrower than on a tablet, so `sm:` and `md:` choose the wrong layout there. The page
+area is a container named `page` (`features/core/SettingsLayout.tsx`): what stands in a section uses `@xl/page:`, and a shared part
+that also stands elsewhere (`Notice`, `StatGroup`) corrects itself with `@max-2xl/page:`. A `SettingsGroup` sets its controls beside
+its title only in a card of 50rem, where 480 px are left for them; in a narrower card they go under it. Its controls' column is a
+container too (`@md:`), and so is a `ResourceList`. Measured on every settings page by `web/e2e/qa/settings-fit.spec.ts`.
 
 ## 12. Keeping it standard: codemod, then the style guard
 

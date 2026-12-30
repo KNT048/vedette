@@ -259,7 +259,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
       </Section>
 
       <Section title={t('updates.components')} description={t('updates.componentsDesc')} info={t('updates.componentsInfo')}>
-        <DataTable urlKey="updates-components" data={s.components} search={s.components.length > 12} columns={columns} caption={t('updates.components')} pageSize={20}
+        <DataTable urlKey="updates-components" data={s.components} search={s.components.length > 12} columns={columns} caption={t('updates.components')} pageSize={20} listBelow={44}
           mobileRow={(c) => {
             const a = availableOf(c.id)
             return (
@@ -314,7 +314,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
         <Band id="managed-band" title={t('updates.managed.title')} desc={t('updates.managed.desc')} info={t('updates.managed.info')} />
         {/* No empty table: the list comes from the running release's signed manifest, which a build without a release never gets. */}
         {s.managed.length ? (
-          <DataTable urlKey="updates-managed" data={s.managed} search={s.managed.length > 12} columns={managedCols} caption={t('updates.managed.title')} pageSize={20}
+          <DataTable urlKey="updates-managed" data={s.managed} search={s.managed.length > 12} columns={managedCols} caption={t('updates.managed.title')} pageSize={20} listBelow={44}
             mobileRow={(p) => <div className="flex flex-wrap items-center justify-between gap-2"><div className="grid"><span className="font-medium">{pkgLabel(p.name)}</span><span className="font-mono text-caption text-muted">{p.version}</span></div>{p.status === 'ok' ? <StateDot tone="ok">{t('updates.managed.pinned')}</StateDot> : <StateDot tone="warn">{t('updates.managed.pending')}</StateDot>}</div>} />
         ) : (
           <div className="flex flex-wrap items-center gap-x-1">
@@ -348,7 +348,7 @@ const Body = memo(function Body({ s, part, setAfter }: { s: UpdatesState; part: 
       </Section>
 
       <Section title={t('updates.history')} description={t('updates.historyDesc')}>
-        <DataTable urlKey="updates-history" data={s.history} search={s.history.length > 12} columns={hist} caption={t('updates.history')} pageSize={20} empty={t('updates.historyEmpty')}
+        <DataTable urlKey="updates-history" data={s.history} search={s.history.length > 12} columns={hist} caption={t('updates.history')} pageSize={20} empty={t('updates.historyEmpty')} listBelow={44}
           mobileRow={(h) => <div className="grid gap-0.5"><span className="font-medium">{comp(h.component)}, {t(`updates.act.${h.action}`)}</span><span className="font-mono text-caption [overflow-wrap:anywhere]">{h.from ?? '–'} {'>'} {h.to}</span><span className="text-caption text-muted">{fmtDateTime(h.ts)}, {h.user === 'system' ? t('updates.hist.system') : h.user}</span></div>} />
       </Section>
   </>

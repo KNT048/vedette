@@ -109,8 +109,8 @@ function SiemForm({ cfg }: { cfg: SiemConfig }) {
                 </Field>
               </>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-[1fr_120px_120px]">
-                <Field label={t('siem.host')} hint={t('siem.hostHint')} htmlFor="siem-host"><Input id="siem-host" value={host} onChange={(e) => setHost(e.target.value)} autoComplete="off" aria-describedby="siem-host-hint" /></Field>
+              <div className="grid grid-cols-2 gap-4 @lg:grid-cols-[minmax(0,1fr)_120px_120px]">
+                <Field label={t('siem.host')} hint={t('siem.hostHint')} htmlFor="siem-host" className="col-span-2 @lg:col-span-1"><Input id="siem-host" value={host} onChange={(e) => setHost(e.target.value)} autoComplete="off" aria-describedby="siem-host-hint" /></Field>
                 <Field label={t('siem.port')} htmlFor="siem-port"><Input id="siem-port" type="number" min={1} max={65535} value={port} onChange={(e) => setPort(e.target.value)} /></Field>
                 <Field label={t('siem.proto')} htmlFor="siem-proto"><Select id="siem-proto" value={proto} onChange={(e) => setProto(e.target.value as Proto)}>{(['udp', 'tcp', 'tls'] as const).map((p) => <option key={p} value={p}>{p.toUpperCase()}</option>)}</Select></Field>
               </div>

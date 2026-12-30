@@ -98,12 +98,12 @@ function Body({ d }: { d: PrivacyState }) {
     <>
       <ReadOnlyNote role="admin" />
       <Section id="flows" title={t('privacy.flows')} description={t('privacy.flowsDesc')} info={t('privacy.flowsInfo')}>
-        <DataTable urlKey="privacy-flows" data={d.flows} search={d.flows.length > 12} columns={columns} caption={t('privacy.flows')} pageSize={20} mobileRow={(f) => (
+        <DataTable urlKey="privacy-flows" data={d.flows} search={d.flows.length > 12} columns={columns} caption={t('privacy.flows')} pageSize={20} listBelow={54} mobileRow={(f) => (
           <div className="grid gap-1.5">
             <div className="flex flex-wrap items-center justify-between gap-2"><span id={`flow-${f.id}`} className="font-medium">{f.id}. {t(`privacy.flow.${f.id}.name`)}</span>{stateChip(f)}</div>
             <div className="text-meta">{whatCell(f)}</div>
             <div className="text-meta text-muted"><span className="font-medium text-ink">{t('privacy.col.to')}: </span>{toCell(f)}</div>
-            <div className="text-meta text-muted"><span className="font-medium text-ink">{t('privacy.col.control')}: </span>{control(f)}</div>
+            <div className="text-meta text-muted [&>span]:max-w-none">{/* no table column to keep narrow here */}<span className="font-medium text-ink">{t('privacy.col.control')}: </span>{control(f)}</div>
           </div>
         )} />
       </Section>

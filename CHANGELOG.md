@@ -4,7 +4,15 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
+Published on the stable channel. Vedette reads sign-ins and changes in the logs of your devices and makes one incident of what one person did, learns to read a device of a maker it does not know, and, with an AI model, watches the logs for what fixed rules cannot see. Far more programs, packages and network devices are compared with their vulnerabilities, and far fewer questions wait for a person. Vedette lists its own problems in a system log, works behind a company proxy, writes reports with a page for management, and is faster from the first hours on. Boxes on 1.0.0 or later update in place from Settings → Updates.
+
 ### Upgrade notes
+- Boxes on 1.0.0, 1.1.1, 1.1.2, 1.2.0, 1.2.1, 1.2.2 and 1.2.4 are offered 1.3.0 under Settings → Updates. Boxes that follow the beta channel move to Stable first (Settings → Updates → Settings → Software channel → Stable).
+- New data leaves the box, unless sharing is switched off. Shared research, which is on by default, now also sends the project the names of installed programs Vedette cannot place, and the public names of known products whose version it cannot compare: each once, 72 hours after it was first found, sealed so that only the project's daily run can read them. That run asks an AI model of Anthropic which product each unplaced name is. Some may be programs only you run. To send nothing, switch sharing off under Settings → Privacy (`PRIVACY.md`, flow 17).
+- The terms of use have a new paragraph (version 2026-12-25): an AI model you give Vedette reads lines of your logs, by itself, until you switch that off; with a model outside your network those lines leave it. Please read it before you update a box that has both.
+- Rolling back from 1.3.0 to 1.2.4 restores the database backup taken just before the update: what changed after the update is lost.
 - Vedette now reads sign-ins and changes in the logs of your devices. A device sends only what its settings tell it to: open Logs, Settings, Device setup of each source once and compare. The steps for Cisco IOS, Juniper SRX, EdgeRouter, pfSense and OPNsense are new: with the earlier ones these devices do not send their sign-ins or their changes. Windows machines set up with the earlier NXLog block keep sending sign-ins, new accounts, group changes and a cleared security log; the new block adds passwords set by somebody else, deleted accounts, new services and scheduled tasks, changes of the audit policy and deleted backups.
 - The first 14 days after the update are for learning who usually signs in from where. Somebody who guesses a password, or changes something from the internet, is told from the first day.
 - A box that has an AI model and receives logs: the model now reads lines of the logs by itself, names and addresses included, to watch for break-ins. Passwords, keys and tokens are masked first, as well as the box can. A notice says so once, with a button to turn it off; the switch stays in Settings, AI. Before it watches, the box tests the model on nine made-up cases; one that misses them does not watch, and Settings, AI says what to do. What the box does of this by itself (watching, checking and testing) stays within 60% of the monthly budget; what you start yourself is on top. The default monthly AI budget is now 12,000,000 tokens; a box that already had a model keeps 6,000,000 unless an administrator set another number.
@@ -55,9 +63,9 @@ All notable changes to Vedette are recorded here. Format: [Keep a Changelog](htt
 - New kinds of log message, and far more of one kind than usual, open an incident only for devices whose changes Vedette cannot read: one of low severity for each device. They are listed in Logs for every device, as before.
 - The list of open incidents is in two parts: what needs you now (critical, high, or a question for you) and what to check when you can. Long titles are shown in full on two lines.
 - A webhook gets `incident.updated` with the incident's own id when more happens in it, instead of a second `incident.created`: a ticket system can keep one ticket.
-- An incident someone acknowledged no longer counts in the red numbers of the menu and Home; those count new high and critical incidents.
+- An incident someone acknowledged no longer counts as urgent on Home, which counts new high and critical incidents.
 - The notice of a used-up AI budget can be skipped until the budget renews. The 80 % warning and the used-up notice are skipped separately.
-- The menu opens one group at a time and answers at once; each group has its icon, the waiting counts are shown as numbers, and the group of the page shown can be closed. The top bar names the page, the logo leads Home, and a page carries its menu icon beside its title. The button that folds the menu is in the menu, beside the logo, instead of in the top bar.
+- The menu opens one group at a time and answers at once; each group has its icon, and the group of the page shown can be closed. The top bar names the page, the logo leads Home, and a page carries its menu icon beside its title. The button that folds the menu is in the menu, beside the logo, instead of in the top bar.
 - The small moves (a page settling in, a menu, a part that opens) are shown on every computer; one that asks for less motion still gets panels that fade instead of sliding.
 - The message that says what came of an action is shown at the top right instead of over the bottom of the page, a little see-through, and its ✕ takes it away at once.
 - What a tab, a filter button or a section of Settings opens settles in like a page, and the settings menu stays still while you move between sections.
@@ -737,7 +745,9 @@ First public beta, for testing on a lab or spare box, not for production. Instal
 - SPAN capture and the offline update bundle are not in this beta.
 - Zalo personal is experimental.
 
-[Unreleased]: https://github.com/KNT048/vedette/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/KNT048/vedette/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/KNT048/vedette/releases/tag/v1.3.0
+[1.2.4]: https://github.com/KNT048/vedette/releases/tag/v1.2.4
 [1.2.2]: https://github.com/KNT048/vedette/releases/tag/v1.2.2
 [1.2.1]: https://github.com/KNT048/vedette/releases/tag/v1.2.1
 [1.2.0]: https://github.com/KNT048/vedette/releases/tag/v1.2.0

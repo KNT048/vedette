@@ -209,9 +209,15 @@ func TestLineForms_TierWords(t *testing.T) {
 	}
 }
 
-// The dictionary's makers are read once and not kept: only the names' hashes stay.
+// The dictionary's makers are read once and not kept: only the names' hashes stay. Not parallel: it empties the package's key cache, which
+// other tests fill with every maker, and loads the names again, so what it finds there is what loading keeps, in any order of the tests.
 func TestLoadNames_KeepsNoMakerOfTheDictionary(t *testing.T) {
-	inDictionary("x", "x")
+	names.once.Do(func() {})
+	makerKeys.mu.Lock()
+	makerKeys.m.Clear()
+	makerKeys.n = 0
+	makerKeys.mu.Unlock()
+	loadNames()
 	kept, makers := 0, map[string]bool{}
 	cpenames.Each(func(v, _ string) {
 		if !makers[v] {
@@ -221,7 +227,7 @@ func TestLoadNames_KeepsNoMakerOfTheDictionary(t *testing.T) {
 			}
 		}
 	})
-	if len(makers) < 10000 || kept > len(makers)/10 { // other tests of the package cache the makers they name
+	if len(makers) < 10000 || kept > len(makers)/10 { // the exploited list's makers are kept
 		t.Errorf("%d of the dictionary's %d makers are in the key cache", kept, len(makers))
 	}
 }

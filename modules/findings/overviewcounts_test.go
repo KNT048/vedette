@@ -166,7 +166,7 @@ func TestOverview_NewsIsWhatAlertsTell(t *testing.T) {
 	for i, c := range []struct {
 		kind   EventKind
 		detail string
-	}{{EvUrgencyChanged, `{"layer":2,"tell":"first_run"}`}, {EvUrgencyChanged, `{"layer":2,"tell":"news"}`}, {EvReopened, `{}`}} {
+	}{{EvUrgencyChanged, `{"layer":2,"tell":"first_run"}`}, {EvUrgencyChanged, `{"layer":2,"tell":"news"}`}, {EvReopened, `{}`}, {EvAcceptanceExpire, `{}`}} {
 		want := event("f-n1", c.kind, c.detail, t0.Add(time.Duration(i+2)*time.Hour))
 		if at := news(); at != want {
 			t.Errorf("%s %s: news at %q, want %q", c.kind, c.detail, at, want)

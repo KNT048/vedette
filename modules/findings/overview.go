@@ -662,7 +662,7 @@ func (s *Service) openByLayer(ctx context.Context, c *StatusCounts) error {
 
 // openNews is when an open finding of the first four layers last became news, on a device nobody ignored; nil for none. News is a
 // finding made at such a layer (its urgency is as old as it is: no rise says so), and what alerts tell of an older one (Tell): a rise told
-// as news or in a first-run summary, and one that opened again. A rise under the Backlog mark is not. A public target's finding is news when it was first seen, or its reason began. The menu marks Findings when it is later than the
+// as news or in a first-run summary, and one that opened again, also because its risk acceptance ended. A rise under the Backlog mark is not. A public target's finding is news when it was first seen, or its reason began. The menu marks Findings when it is later than the
 // person's last look at the list.
 func (s *Service) openNews(ctx context.Context) (*string, error) {
 	rows, args, _, _, err := s.where(ctx, StateOpen, ListFilter{})
@@ -671,8 +671,8 @@ func (s *Service) openNews(ctx context.Context) (*string, error) {
 	}
 	var news string
 	if err := s.rd(ctx).QueryRowContext(ctx, `SELECT max(ifnull(max(CASE WHEN urgency_at = first_seen THEN first_seen END), ''), ifnull(max((SELECT max(e.ts) FROM fnd_finding_event e WHERE e.finding_id = fnd_finding.id
-		AND (e.kind = ? OR e.kind = ? AND json_extract(e.detail, '$.tell') IN (?, ?)))), '')) FROM fnd_finding WHERE urgency < ? AND `+rows,
-		append([]any{string(EvReopened), string(EvUrgencyChanged), tellName(TellNews, false), tellName(TellFirstRun, false), UrgencyUpdate}, args...)...).Scan(&news); err != nil {
+		AND (e.kind IN (?, ?) OR e.kind = ? AND json_extract(e.detail, '$.tell') IN (?, ?)))), '')) FROM fnd_finding WHERE urgency < ? AND `+rows,
+		append([]any{string(EvReopened), string(EvAcceptanceExpire), string(EvUrgencyChanged), tellName(TellNews, false), tellName(TellFirstRun, false), UrgencyUpdate}, args...)...).Scan(&news); err != nil {
 		return nil, fmt.Errorf("findings: overview: reading the newest urgent finding: %w", err)
 	}
 	ps, err := s.public(ctx)

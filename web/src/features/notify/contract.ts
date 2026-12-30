@@ -204,7 +204,7 @@ export const endpoints = defineEndpoints([
   { method: 'post', path: '/notify/history/seen', summary: 'Mark messages that did not arrive as seen, or take the mark back: they are no longer counted as failed on Home and in the top bar (INV-37)', stories: ['S-NOT-1'], role: 'operator',
     body: z.object({
       ids: z.array(z.string().min(1).max(96)).min(1).max(MAX_SEEN).optional().describe('The messages; one that arrived or waits to be sent again is left as it is'),
-      until: iso.optional().describe('Instead of ids, with seen true: every alert counted as failed in the last 7 days that was tried up to this time (last_failed_at of the overview the person looked at), so a later failure stays counted'),
+      until: iso.optional().describe('Instead of ids, with seen true: every alert counted as failed in the last 7 days that was tried up to the end of this second (last_failed_at of the overview the person looked at, which carries no milliseconds), so a later failure stays counted'),
       seen: z.boolean(),
     }),
     response: z.object({ ids: z.array(z.string()).describe('The messages changed, to take the same step back') }) },

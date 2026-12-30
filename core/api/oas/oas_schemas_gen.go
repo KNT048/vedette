@@ -285482,7 +285482,8 @@ type NotifyPostNotifyHistorySeenReq struct {
 	Ids  []string `json:"ids"`
 	Seen bool     `json:"seen"`
 	// Instead of ids, with seen true: every alert counted as failed in the last 7 days that was tried up
-	// to this time (last_failed_at of the overview the person looked at), so a later failure stays counted.
+	// to the end of this second (last_failed_at of the overview the person looked at, which carries no
+	// milliseconds), so a later failure stays counted.
 	Until OptDateTime `json:"until"`
 }
 

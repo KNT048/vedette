@@ -12,6 +12,9 @@
 #      deploys from its tag).
 #   3. Settings > Secrets and variables > Actions > Variables: DEMO_PAGES = on.
 #   4. Actions > demo > Run workflow on main.
+# Every deployment has an id of its own (the run and the attempt), which the site carries in build.txt; the run is green only once the
+# public page answers with that id. GitHub's deploy-pages action names a deployment by the commit, and Pages keeps the old site when a
+# commit is deployed a second time while it reports success: a release tagged on a commit whose site was already up never showed.
 # Until then a manual run builds the site and keeps it as the run's github-pages artifact; a pull request that changes the demo or
 # the page only checks that both build (its demo is its own code).
 name: demo
@@ -50,6 +53,9 @@ jobs:
     if: (github.event_name != 'release' && github.event_name != 'push') || vars.DEMO_PAGES == 'on'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      id: ${{ steps.site.outputs.id }}
+      artifact: ${{ steps.artifact.outputs.artifact_id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,10 +72,16 @@ jobs:
           DEMO_BASE: /${{ github.event.repository.name }}/demo/
         run: make demo-build DEMO_BASE="$DEMO_BASE"
       - name: Put the site together
+        id: site
         env:
           BASE: /${{ github.event.repository.name }}/
-        run: scripts/site.sh "$BASE" web/dist-demo "$RUNNER_TEMP/site"
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        run: |
+          scripts/site.sh "$BASE" web/dist-demo "$RUNNER_TEMP/site"
+          id=$(git rev-parse HEAD)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT
+          echo "$id" >"$RUNNER_TEMP/site/build.txt"
+          echo "id=$id" >>"$GITHUB_OUTPUT"
+      - id: artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         if: github.event_name != 'pull_request'
         with:
           path: ${{ runner.temp }}/site
@@ -87,4 +99,21 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+          BUILD: ${{ needs.build.outputs.id }}
+        run: |
+          oidc=$(curl -fsS --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -er .value)
+          echo "::add-mask::$oidc"
+          # the attempt of this job too: a deployment that is run again on its own is a new one
+          page=$(jq -n --argjson a "$ARTIFACT" --arg v "$BUILD-$GITHUB_RUN_ATTEMPT" --arg t "$oidc" '{artifact_id: $a, pages_build_version: $v, oidc_token: $t}' |
+            gh api -X POST "repos/$GITHUB_REPOSITORY/pages/deployments" --input - --jq .page_url)
+          echo "page_url=$page" >>"$GITHUB_OUTPUT"
+          for _ in $(seq 60); do
+            live=$(curl -fsS -m 10 "${page%/}/build.txt?$RANDOM" || true)
+            if [ "$live" = "$BUILD" ]; then echo "$page serves $BUILD"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$page still serves '${live:-no build.txt}', not $BUILD"
+          exit 1
